@@ -173,3 +173,166 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 .cabecera-banda .cabecera-derecha{margin-left:auto}
 @media (max-width:1023px){.cabecera{--cabecera-logo-alto:56px;padding-top:var(--ttk-espacio-8)}.cabecera-arriba,.cabecera-menu,.cabecera-banda{padding:0 var(--ttk-espacio-16)}.cabecera-menu,.cabecera-banda{overflow-x:auto;gap:var(--ttk-espacio-24)}.cabecera-opcion[aria-current]::after{display:none}.cabecera-opcion[aria-current]{text-decoration:underline;text-underline-offset:var(--ttk-espacio-8)}}
 @media (max-width:600px){.cabecera{--cabecera-logo-alto:40px;--cabecera-fila-alto:44px}.cabecera-usuario span{display:none}}
+/* Cabecera con dos bandas (30-11-2026, Madre: sección y apartado). «cabecera-banda cabecera-banda-doble» > dos «cabecera-banda-fila»; la segunda, de 40, con filete fino; la opción de la página con aria-current en negrita; «cabecera-banda-mas» (Ver las 128 →) queda fija a la derecha. */
+.cabecera-banda-doble{flex-direction:column;align-items:stretch;height:auto;gap:0;padding:0 var(--ttk-espacio-40)}
+.cabecera-banda-fila{display:flex;align-items:center;gap:var(--ttk-espacio-32);height:var(--cabecera-fila-alto);overflow-x:auto;scrollbar-width:none}
+.cabecera-banda-fila+.cabecera-banda-fila{--cabecera-fila-alto:40px;border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-paleta-noche-800) 8%,transparent)}
+.cabecera-banda-opcion[aria-current]{font-weight:var(--ttk-peso-negrita)}
+.cabecera-banda-mas{position:sticky;right:0;margin-left:auto;padding-left:var(--ttk-espacio-12);background:var(--ttk-paleta-crema-600);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)!important;white-space:nowrap;box-shadow:-14px 0 12px -4px var(--ttk-paleta-crema-600)}
+@media (max-width:1023px){.cabecera-banda-doble{padding:0 var(--ttk-espacio-16)}}
+
+/* ===== Piezas de Madre traídas al manual (30-11-2026, Frankie: CAMBIALO 18:34, «cambia todas las demás»). Medidas y colores solo del manual; lo propio de cada pieza tiene nombre al principio de su regla. ===== */
+
+/* Portada: foto de fondo velada de noche, título de portada con raya lima, saludo y dato del día, buscador grande. «portada» > «portada-fondo» (imagen) · «portada-titulo» · «portada-saludo» (b) · «portada-dato» · «portada-buscar» (input). */
+.portada{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;padding:var(--ttk-espacio-80) var(--ttk-espacio-40);background:var(--ttk-paleta-noche-800);color:var(--ttk-paleta-crema-00);font-family:var(--ttk-font-textos)}
+.portada-fondo{position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center}
+.portada::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,color-mix(in srgb,var(--ttk-paleta-noche-800) 90%,transparent) 0%,color-mix(in srgb,var(--ttk-paleta-noche-800) 72%,transparent) 55%,color-mix(in srgb,var(--ttk-paleta-noche-800) 40%,transparent) 100%)}
+.portada .portada-titulo{font-family:var(--ttk-font-titulos);margin:0 0 var(--ttk-espacio-16);padding-left:var(--ttk-espacio-16);border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-paleta-lima-800);font-size:var(--ttk-letra-portada);line-height:var(--ttk-letra-portada-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-crema-00)}
+.portada-saludo{margin:0 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto)}
+.portada-saludo b{font-weight:var(--ttk-peso-negrita)}
+.portada-dato{max-width:760px;margin:0 0 var(--ttk-espacio-32);padding:var(--ttk-espacio-4) 0 var(--ttk-espacio-4) var(--ttk-espacio-16);border-left:var(--ttk-acento-fino) solid var(--ttk-paleta-lima-800);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto);color:color-mix(in srgb,var(--ttk-paleta-crema-00) 86%,transparent)}
+.portada-dato a{color:inherit;text-decoration-color:color-mix(in srgb,var(--ttk-paleta-lima-800) 70%,transparent);text-underline-offset:3px}
+.portada-buscar{display:flex;align-items:center;gap:var(--ttk-espacio-12);box-sizing:border-box;width:100%;padding:var(--ttk-espacio-16);background:var(--ttk-paleta-crema-00);box-shadow:var(--ttk-sombra-tarjeta);color:var(--ttk-paleta-noche-400)}
+.portada-buscar svg{width:var(--ttk-espacio-24);height:var(--ttk-espacio-24);flex:none;opacity:.5;color:var(--ttk-paleta-noche-600)}
+.portada-buscar input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:var(--ttk-letra-campo);line-height:var(--ttk-letra-campo-alto);color:var(--ttk-paleta-noche-800)}
+@media (max-width:767px){.portada{padding:var(--ttk-espacio-64) var(--ttk-espacio-16) var(--ttk-espacio-48)}.portada::after{background:color-mix(in srgb,var(--ttk-paleta-noche-800) 80%,transparent)}}
+@media (max-width:599px){.portada .portada-titulo{font-size:var(--ttk-letra-h1);line-height:var(--ttk-letra-h1-alto)}.portada-buscar{padding:var(--ttk-espacio-12)}}
+
+/* Aviso rojo: los avisos que no pueden esperar (tickets abiertos). «aviso-rojo» > «aviso-cab» (icono y título en mayúsculas) > filas «aviso-fila» (la primera grande; las demás «aviso-fila-menor»): «aviso-quien» (empresa y asunto) y «aviso-crono». */
+.aviso-rojo{box-sizing:border-box;padding:var(--ttk-espacio-16);background:var(--ttk-paleta-rojo-600);border-radius:var(--ttk-radio-grande);color:var(--ttk-paleta-crema-00);box-shadow:var(--ttk-sombra-tarjeta);font-family:var(--ttk-font-textos);width:100%}
+.aviso-cab{display:flex;align-items:center;gap:var(--ttk-espacio-12);margin:0 0 var(--ttk-espacio-4);font-size:var(--ttk-letra-parrafo);font-weight:var(--ttk-peso-negrita);letter-spacing:var(--ttk-espaciado-mayusculas);text-transform:uppercase}
+.aviso-cab svg{width:var(--ttk-espacio-24);height:var(--ttk-espacio-24);flex:none}
+.aviso-fila{display:flex;align-items:center;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-8) 0}
+.aviso-fila+.aviso-fila{border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-paleta-crema-00) 25%,transparent)}
+.aviso-quien{flex:1 1 auto;min-width:0;font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
+.aviso-quien a{color:var(--ttk-paleta-crema-00);text-decoration:none;font-weight:var(--ttk-peso-negrita)}.aviso-quien a:hover{text-decoration:underline}
+.aviso-quien span{opacity:.85;font-weight:var(--ttk-peso-negrita);margin-right:var(--ttk-espacio-4)}
+.aviso-crono{flex:none;font-size:var(--ttk-letra-h1);line-height:1;font-weight:var(--ttk-peso-negrita);font-variant-numeric:tabular-nums;white-space:nowrap}
+.aviso-fila-menor .aviso-crono{font-size:var(--ttk-letra-entradilla)}
+@media (max-width:767px){.aviso-fila{flex-wrap:wrap;gap:var(--ttk-espacio-8)}.aviso-crono{font-size:var(--ttk-letra-h2)}}
+
+/* Tarjeta de sección (portada de Madre): icono, nombre y número de fichas; frase; lista de apartados con sus fotos y su número; «Ver la sección →». «seccion» > «seccion-cabeza» (img · «seccion-nombre» h3 · «seccion-cuenta») · «seccion-texto» · «seccion-lista» (li: a · «seccion-fotos» · «seccion-numero») · «seccion-ver». «seccion-fotos-persona» para caras en círculo. */
+.seccion{--seccion-icono:48px;--seccion-foto:24px;display:flex;flex-direction:column;box-sizing:border-box;width:100%;max-width:560px;padding:var(--ttk-espacio-24) var(--ttk-espacio-24) var(--ttk-espacio-16);background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos);transition:box-shadow var(--ttk-tiempo-rapido) ease}
+.seccion:hover{box-shadow:var(--ttk-sombra-tarjeta)}
+.seccion a{text-decoration:none}
+.seccion-cabeza{display:flex;align-items:center;gap:var(--ttk-espacio-12);color:var(--ttk-paleta-noche-800)}
+.seccion-cabeza img{width:var(--seccion-icono);height:var(--seccion-icono);object-fit:contain;flex:none}
+.seccion .seccion-nombre{font-family:var(--ttk-font-titulos);margin:0;font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.seccion-cuenta{display:block;font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400)}
+.seccion-texto{margin:var(--ttk-espacio-12) 0;font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto);color:var(--ttk-paleta-noche-400)}
+.seccion-lista{list-style:none;margin:0 0 var(--ttk-espacio-12);padding:0;border-top:var(--ttk-borde) solid var(--ttk-paleta-crema-600)}
+.seccion-lista li{display:flex;align-items:center;gap:var(--ttk-espacio-12);margin:0;padding:var(--ttk-espacio-8) 0;border-bottom:var(--ttk-borde) solid var(--ttk-paleta-crema-600);font-size:var(--ttk-letra-parrafo)}
+.seccion-lista li>a{flex:1 1 0;min-width:0;color:var(--ttk-paleta-noche-800)}.seccion-lista li>a:hover{color:var(--ttk-paleta-rojo-600)}
+.seccion-fotos{display:flex;align-items:center;flex:none}
+.seccion-fotos img{width:var(--seccion-foto);height:var(--seccion-foto);object-fit:contain;display:block}
+.seccion-fotos img+img{margin-left:var(--ttk-espacio-4)}
+.seccion-fotos-persona img{border-radius:50%;object-fit:cover;border:var(--ttk-foco) solid var(--ttk-paleta-crema-00);background:var(--ttk-paleta-crema-600)}
+.seccion-fotos-persona img+img{margin-left:calc(-1 * var(--ttk-espacio-8))}
+.seccion-numero{flex:none;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);background:var(--ttk-paleta-crema-600);font-size:var(--ttk-letra-minima);line-height:1;color:var(--ttk-paleta-noche-400)}
+.seccion-ver{margin-top:auto;align-self:flex-end;font-size:var(--ttk-letra-parrafo);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-rojo-600)}
+.seccion-ver span{display:inline-block;transition:transform var(--ttk-tiempo-rapido) ease}.seccion-ver:hover span{transform:translateX(3px)}
+
+/* Lo último actualizado: rejilla de fichas recientes, nombre en negrita y debajo sección · fecha. «ultimos-titulo» (h2 pequeño gris) + «ultimos» (li: a · span). Una columna en el móvil. */
+.m-pagina .ultimos-titulo,.ultimos-titulo{font-family:var(--ttk-font-titulos);margin:0 0 var(--ttk-espacio-16);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-400)}
+.ultimos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:0 var(--ttk-espacio-32);list-style:none;margin:0;padding:0;border-top:var(--ttk-borde) solid var(--ttk-paleta-noche-00);font-family:var(--ttk-font-textos);width:100%}
+.ultimos li{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);margin:0;padding:var(--ttk-espacio-12) 0;border-bottom:var(--ttk-borde) solid var(--ttk-paleta-noche-00)}
+.ultimos a{color:var(--ttk-paleta-noche-800);font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-parrafo);text-decoration:none}.ultimos a:hover{color:var(--ttk-paleta-rojo-600)}
+.ultimos span{font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400)}
+@media (max-width:767px){.ultimos{grid-template-columns:1fr}}
+
+/* Pie: fondo noche, columnas de enlaces con su título, logo a la derecha y línea de derechos con filete. «pie» > «pie-arriba» (nav > «pie-columna» (h2 · enlaces) · «pie-logo») · «pie-derechos». */
+.pie{box-sizing:border-box;width:100%;padding:var(--ttk-espacio-40) var(--ttk-espacio-40) var(--ttk-espacio-32);background:var(--ttk-paleta-noche-800);color:var(--ttk-paleta-crema-600);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
+.pie a{color:var(--ttk-paleta-crema-600);text-decoration:none}.pie a:hover{text-decoration:underline}
+.pie-arriba{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--ttk-espacio-24);flex-wrap:wrap;padding-bottom:var(--ttk-espacio-64)}
+.pie-arriba nav{display:flex;gap:var(--ttk-espacio-24);flex-wrap:wrap}
+.pie-columna{min-width:210px;display:flex;flex-direction:column;gap:var(--ttk-espacio-12)}
+.pie .pie-columna h2{font-family:var(--ttk-font-titulos);margin:0 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-crema-600)}
+.pie-logo img{height:var(--ttk-espacio-48);width:auto;display:block}
+.pie-derechos{border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-paleta-crema-00) 18%,transparent);padding-top:var(--ttk-espacio-32)}
+@media (max-width:600px){.pie{padding:var(--ttk-espacio-40) var(--ttk-espacio-16) var(--ttk-espacio-32)}.pie-columna{min-width:100%}.pie-arriba{padding-bottom:var(--ttk-espacio-40)}}
+
+/* Miga: dónde estás. «miga» > enlaces separados por «/». */
+.miga{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-4) var(--ttk-espacio-8);margin:0 0 var(--ttk-espacio-16);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-paleta-noche-400)}
+.miga a{color:inherit;text-decoration:none}.miga a:hover{text-decoration:underline}
+.miga a+a::before,.miga a+span::before{content:"/";margin-right:var(--ttk-espacio-8);color:var(--ttk-paleta-noche-200)}
+
+/* Título de página (sección): raya lima gruesa, número de fichas debajo y la introducción con icono. «titulo-pagina» (h1) · «titulo-pagina-cuenta» · «intro» > «intro-titulo» (img y texto) · «intro-texto». */
+.m-pagina .titulo-pagina,.titulo-pagina{font-family:var(--ttk-font-titulos);margin:0;padding-left:var(--ttk-espacio-16);border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-paleta-lima-800);font-size:var(--ttk-letra-h1);line-height:var(--ttk-letra-h1-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800);display:flex;align-items:center;gap:var(--ttk-espacio-12)}
+.titulo-pagina img{width:1.2em;height:1.2em;object-fit:contain;flex:none}
+.titulo-pagina-cuenta{margin:var(--ttk-espacio-8) 0 0 var(--ttk-espacio-24);font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400)}
+.intro{margin:var(--ttk-espacio-32) 0 0;font-family:var(--ttk-font-textos)}
+.intro .intro-titulo{font-family:var(--ttk-font-titulos);display:flex;align-items:center;gap:var(--ttk-espacio-12);margin:0 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.intro-titulo img{width:44px;height:44px;object-fit:contain;flex:none}
+.intro-texto{margin:0 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto);color:var(--ttk-paleta-noche-400)}
+@media (max-width:600px){.m-pagina .titulo-pagina,.titulo-pagina{font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-h2-alto)}}
+
+/* Tarjeta de ficha (empresa, persona…): logo y nombre, fecha de la última actualización, resumen de tres líneas y «Ver la ficha →»; toda la tarjeta es el enlace. «tarjeta-ficha» > «tarjeta-ficha-nombre» (img · a) · «tarjeta-ficha-fecha» · «tarjeta-ficha-texto» · «tarjeta-ficha-ver». */
+.tarjeta-ficha{position:relative;box-sizing:border-box;width:100%;max-width:400px;padding:var(--ttk-espacio-24);background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-grande);box-shadow:var(--ttk-sombra-tarjeta);font-family:var(--ttk-font-textos);transition:transform var(--ttk-tiempo-rapido)}
+.tarjeta-ficha:hover{transform:translateY(-2px)}
+.tarjeta-ficha .tarjeta-ficha-nombre{display:flex;align-items:center;gap:var(--ttk-espacio-12);margin:0 0 var(--ttk-espacio-4);font-size:var(--ttk-letra-campo);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita)}
+.tarjeta-ficha-nombre img{width:44px;height:44px;object-fit:contain;flex:none}
+.tarjeta-ficha-nombre a{color:var(--ttk-paleta-noche-800);text-decoration:none}
+.tarjeta-ficha-nombre a::after{content:"";position:absolute;inset:0;border-radius:var(--ttk-radio-grande)}
+.tarjeta-ficha:hover .tarjeta-ficha-nombre a{text-decoration:underline}
+.tarjeta-ficha-fecha{display:block;margin:0 0 var(--ttk-espacio-8);font-size:var(--ttk-letra-minima);color:var(--ttk-paleta-noche-200)}
+.tarjeta-ficha-texto{margin:0 0 var(--ttk-espacio-16);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-paleta-noche-600);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tarjeta-ficha-ver{display:block;text-align:right;font-size:var(--ttk-letra-parrafo);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-rojo-600)}
+.tarjeta-ficha-ver span{display:inline-block;transition:transform var(--ttk-tiempo-rapido)}.tarjeta-ficha:hover .tarjeta-ficha-ver span{transform:translateX(4px)}
+
+/* Sello: pastilla pequeña con un punto delante (Ficha actualizada · fecha). «sello» > span (punto). */
+.sello{display:inline-flex;align-items:center;gap:var(--ttk-espacio-4);box-sizing:border-box;padding:var(--ttk-espacio-4) var(--ttk-espacio-12);border-radius:var(--ttk-radio-pildora);background:var(--ttk-paleta-crema-600);color:var(--ttk-paleta-noche-600);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-minima);line-height:1.5;font-weight:var(--ttk-peso-negrita)}
+.sello>span{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+
+/* Cabecera de ficha: miga y sello en una línea, título con icono y raya lima, y debajo los cuadros plegables (Actualizar, Resumen). «ficha-arriba» (miga · sello) · «titulo-pagina» · «plegables» > «plegable» (details; summary: «plegable-nombre» · «plegable-dato» · «plegable-quien»); «plegable-admin» con filete gris en vez de rojo. */
+.ficha-arriba{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-12);flex-wrap:wrap;margin:0 0 var(--ttk-espacio-16)}
+.ficha-arriba .miga{margin:0}
+.plegables{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-24);font-family:var(--ttk-font-textos)}
+.plegable{background:var(--ttk-paleta-crema-00);border-left:var(--ttk-acento-fino) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-grande);overflow:hidden;color:var(--ttk-paleta-noche-600)}
+.plegable>summary{display:flex;align-items:center;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);list-style:none;cursor:pointer;font-size:var(--ttk-letra-pequena);user-select:none}
+.plegable>summary::-webkit-details-marker{display:none}
+.plegable>summary::before{content:"";flex:none;width:7px;height:7px;border-right:var(--ttk-foco) solid currentColor;border-bottom:var(--ttk-foco) solid currentColor;transform:rotate(-45deg);opacity:.6;transition:transform var(--ttk-tiempo-rapido)}
+.plegable[open]>summary::before{transform:rotate(45deg)}
+.plegable-nombre{font-weight:var(--ttk-peso-negrita);opacity:.6;white-space:nowrap}
+.plegable-dato{flex:1;min-width:0;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plegable-dato b{font-weight:var(--ttk-peso-negrita)}
+.plegable-quien{margin-left:auto;flex:none;padding:0 var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);background:var(--ttk-paleta-crema-600);color:var(--ttk-paleta-noche-400);font-size:var(--ttk-letra-minima);line-height:20px;font-weight:var(--ttk-peso-negrita)}
+.plegable-cuerpo{padding:0 var(--ttk-espacio-12) var(--ttk-espacio-12) var(--ttk-espacio-32);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
+
+/* Índice de la ficha: título y lista numerada en dos columnas, número en caja lima, flecha ↓ que se enciende al pasar. «indice» > p · ol > li > a. Una columna en el móvil. */
+.indice{font-family:var(--ttk-font-textos);width:100%}
+.indice p{margin:0 0 var(--ttk-espacio-8) var(--ttk-espacio-8);font-size:var(--ttk-letra-campo);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.indice ol{list-style:none;margin:0;padding:0;columns:2;column-gap:var(--ttk-espacio-16);counter-reset:indice}
+.indice li{counter-increment:indice;margin:0 0 var(--ttk-espacio-4);break-inside:avoid;font-size:var(--ttk-letra-parrafo);line-height:1.35}
+.indice a{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande);color:var(--ttk-paleta-noche-600);text-decoration:none;transition:background var(--ttk-tiempo-rapido)}
+.indice a::before{content:counter(indice);flex:none;min-width:22px;padding:var(--ttk-espacio-4);border-radius:var(--ttk-radio-grande);background:var(--ttk-paleta-lima-800);color:var(--ttk-paleta-noche-800);text-align:center;font-family:var(--ttk-font-mono,"Courier New",monospace);font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita)}
+.indice a::after{content:"↓";margin-left:auto;opacity:.35;transition:opacity var(--ttk-tiempo-rapido)}
+.indice a:hover{background:var(--ttk-paleta-crema-600);text-decoration:underline;text-underline-offset:3px}.indice a:hover::after{opacity:1}
+@media (max-width:767px){.indice ol{columns:1}}
+
+/* Título de apartado numerado: Syne 21, número en caja lima delante y filete lima encima (salvo el primero). «apartado» (h2) dentro de «apartados» (lleva la cuenta). */
+.apartados{counter-reset:apartado;font-family:var(--ttk-font-textos);width:100%}
+.apartados .apartado{counter-increment:apartado;font-family:var(--ttk-font-titulos);display:flex;align-items:center;gap:var(--ttk-espacio-12);margin:var(--ttk-espacio-32) 0 var(--ttk-espacio-16);padding-top:var(--ttk-espacio-32);border-top:2px solid var(--ttk-paleta-lima-800);font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-h2-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.apartados .apartado:first-child{margin-top:0;padding-top:0;border-top:0}
+.apartado::before{content:counter(apartado) ".";padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pequeno);background:var(--ttk-paleta-lima-800);color:var(--ttk-paleta-noche-800);font-family:var(--ttk-font-mono,"Courier New",monospace);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
+@media (max-width:600px){.apartados .apartado{font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}}
+
+/* Cuadro de datos: caja con filete rojo a la izquierda y sombra; cada fila, etiqueta gris en negrita con su icono a la izquierda (170) y el dato a la derecha. «cuadro-datos» > table > tr > td (span «cuadro-etiqueta» con data-i) + td. En el móvil la etiqueta va encima. */
+.cuadro-datos{--cuadro-etiqueta-ancho:170px;box-sizing:border-box;width:100%;overflow:hidden;background:var(--ttk-paleta-crema-00);border-left:var(--ttk-acento-fino) solid var(--ttk-paleta-rojo-800);border-radius:var(--ttk-radio-grande);box-shadow:var(--ttk-sombra-tarjeta);font-family:var(--ttk-font-textos)}
+.cuadro-datos table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}
+.cuadro-datos td{padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border-bottom:var(--ttk-borde) solid var(--ttk-paleta-crema-600);vertical-align:top;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-paleta-noche-800)}
+.cuadro-datos tr:last-child td{border-bottom:0}
+.cuadro-datos td:first-child{width:var(--cuadro-etiqueta-ancho)}
+.cuadro-datos td ol,.cuadro-datos td ul{margin:0;padding-left:var(--ttk-espacio-24)}
+.cuadro-etiqueta{display:inline-flex;align-items:center;gap:var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-200)}
+.cuadro-etiqueta[data-i]::before{content:"";flex:none;width:var(--ttk-icono);height:var(--ttk-icono);background:var(--ttk-paleta-noche-600);-webkit-mask:var(--i) no-repeat center/contain;mask:var(--i) no-repeat center/contain}
+.cuadro-etiqueta[data-i="info"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h.01'/%3E%3C/svg%3E")}
+.cuadro-etiqueta[data-i="actualiza"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.5 15A9 9 0 1 1 20.3 8.5'/%3E%3Cpath d='M15 9h3c1.4 0 2.1 0 2.6-.4.4-.5.4-1.2.4-2.6V3'/%3E%3C/svg%3E")}
+.cuadro-etiqueta[data-i="persona"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M20 21c-.3-3.7-3.3-6.7-7-7h-2c-3.7.2-6.7 3.3-7 7'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E")}
+@media (max-width:767px){.cuadro-datos td{display:block;width:auto!important}.cuadro-datos td:first-child{padding-bottom:var(--ttk-espacio-4);border-bottom:0}.cuadro-datos td+td{padding-top:var(--ttk-espacio-4)}}
+
+/* Volver al índice: pastilla con flecha arriba, a la derecha al final de cada apartado; al pasar se vuelve noche. «volver» > a (svg · span). */
+.volver{display:flex;justify-content:flex-end;margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-8);width:100%}
+.volver a{display:inline-flex;align-items:center;gap:var(--ttk-espacio-8);box-sizing:border-box;min-height:var(--ttk-chip-alto);padding:0 var(--ttk-chip-relleno);border:var(--ttk-borde) solid var(--ttk-paleta-noche-400);border-radius:var(--ttk-radio-pildora);background:var(--ttk-paleta-crema-00);color:var(--ttk-paleta-noche-800);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);text-decoration:none;transition:background var(--ttk-tiempo-rapido)}
+.volver a svg{width:14px;height:14px;flex:none;transition:transform var(--ttk-tiempo-rapido)}
+.volver a:hover,.volver a:focus-visible{background:var(--ttk-paleta-noche-600);border-color:var(--ttk-paleta-noche-600);color:var(--ttk-paleta-crema-00);box-shadow:var(--ttk-sombra-tarjeta)}
+.volver a:hover svg{transform:translateY(-2px)}

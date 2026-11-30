@@ -70,3 +70,5 @@ body{margin:0;font-family:var(--ttk-font-textos);color:var(--ttk-texto-titular);
 @media (max-width:599px){.m-escala-cab{display:none}.m-escala-fila{grid-template-columns:1fr;gap:var(--ttk-espacio-8)}.m-escala-m{white-space:normal}.m-ejemplo-letra{padding:var(--ttk-espacio-24)}.m-letra{flex-direction:column}}
 /* Modo «solo»: sin cabecera ni índice (25-11-2026) */
 .m-solo .m-cab,.m-solo .m-menu{display:none}.m-solo .m-cuerpo{grid-template-columns:1fr;min-height:0}.m-solo .m-pagina{padding:0 0 var(--ttk-espacio-24)}.m-solo .m-pagina>h1{display:none}
+/* 30-11-2026: las piezas anchas (cabecera, portada, pie…) no desbordan el lienzo en el móvil. */
+.m-pagina,.m-lienzo{min-width:0;max-width:100%}.m-lienzo>*{min-width:0}
