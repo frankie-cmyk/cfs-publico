@@ -489,13 +489,18 @@
     var n = {}, total = 0; INV.forEach(function (g) { g[1].forEach(function (r) { n[r[4]] = (n[r[4]] || 0) + 1; total++; }); });
     var cuenta = function (ks) { return ks.reduce(function (a, k) { return a + (n[k] || 0); }, 0); };
     var h = '<h1 class="acento-lima">Inventario</h1><p class="m-entradilla">Todas las piezas, bloques y plantillas de Madre y de Tatanka (nexoTTK), puestas junto a las del manual por la función que cumplen. Sirve para saber cuáles ya son comunes, cuáles hay que unificar y cuáles son de un solo entorno. «fr.» es el número del fragmento de Madre.</p>' +
-      '<div class="m-inv-resumen">' + [['comun', 'Comunes', cuenta(['comun'])], ['unificar', 'A unificar', cuenta(['unificar'])], ['madre', 'Cada web la suya', cuenta(['propia', 'propia-falta'])], ['falta', 'Faltan en el manual (de las dos)', cuenta(['falta'])], ['madre', 'Solo de Madre', cuenta(['madre', 'madre-falta'])], ['tatanka', 'Solo de Tatanka', cuenta(['tatanka', 'tatanka-falta'])]].map(function (x) { return '<div class="m-inv-cifra m-inv-' + x[0] + '"><b>' + x[2] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>' +
-      '<p>' + total + ' funciones en total. Faltan en el manual: ' + cuenta(['propia-falta']) + ' de las ' + cuenta(['propia', 'propia-falta']) + ' de «Cada web la suya» y ' + cuenta(['madre-falta', 'tatanka-falta']) + ' de las ' + cuenta(['madre', 'madre-falta', 'tatanka', 'tatanka-falta']) + ' de un solo entorno.</p><p>Lo decidido el 30-11-2026 está en el manual, pero todavía no está aplicado en Madre ni en nexoTTK.</p>';
+      '<div class="m-inv-resumen">' + [['comun', 'Comunes', cuenta(['comun'])], ['unificar', 'A unificar', cuenta(['unificar'])], ['madre', 'Cada web la suya', cuenta(['propia', 'propia-falta'])], ['falta', 'Faltan en el manual (de las dos)', cuenta(['falta'])], ['madre', 'Solo de Madre', cuenta(['madre', 'madre-falta'])], ['tatanka', 'Solo de Tatanka', cuenta(['tatanka', 'tatanka-falta'])]].filter(function (x) { return x[2] > 0; }).map(function (x) { return '<div class="m-inv-cifra m-inv-' + x[0] + '"><b>' + x[2] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>' +
+      '<p>' + total + ' funciones en total.' + (function () { var f1 = cuenta(['propia-falta']), f2 = cuenta(['madre-falta', 'tatanka-falta']), f0 = cuenta(['falta']), t = []; if (f0) { t.push(f0 + ' que tienen las dos webs'); } if (f1) { t.push(f1 + ' de las ' + cuenta(['propia', 'propia-falta']) + ' de «Cada web la suya»'); } if (f2) { t.push(f2 + ' de las ' + cuenta(['madre', 'madre-falta', 'tatanka', 'tatanka-falta']) + ' de un solo entorno'); } return t.length ? ' Faltan en el manual: ' + t.join(' y ') + '.' : ' No falta nada en el manual.'; })() + '</p><p>Lo decidido el 30-11-2026 está en el manual, pero todavía no está aplicado en Madre ni en nexoTTK.</p>';
+    /* 30-11-2026 (Frankie: «necesita un sistema de filtros y links a sus páginas»): filtro de chips por estado, «Solo lo que falta en el manual», buscador, y cada pieza del manual enlaza a su página. */
+    var porTitulo = {}; Object.keys(P).forEach(function (k) { porTitulo[P[k].titulo.toLowerCase()] = k; });
+    var enlaces = function (t) { return t.split(' · ').map(function (parte) { var base = parte.replace(/\s*\(.*\)\s*$/, '').trim().toLowerCase(), k = porTitulo[base]; return k ? '<a href="#' + k + '">' + esc(parte) + '</a>' : esc(parte); }).join(' · '); };
+    var chip = function (f, t, c) { if (!c) { return ''; } return '<button type="button" class="chip' + (f === 'todas' ? ' chip-elegida' : '') + '" data-inv-f="' + f + '"' + (f === 'todas' ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' + t + ' <span class="chip-valor">' + c + '</span></button>'; };
+    h += '<div class="m-inv-filtros"><div class="filtro-chips" role="group" aria-label="Estado">' + chip('todas', 'Todas', total) + chip('comun', 'Comunes', cuenta(['comun'])) + chip('propia', 'Cada web la suya', cuenta(['propia', 'propia-falta'])) + chip('madre', 'Solo de Madre', cuenta(['madre', 'madre-falta'])) + chip('tatanka', 'Solo de Tatanka', cuenta(['tatanka', 'tatanka-falta'])) + '</div><label class="casilla-linea"><input type="checkbox" class="casilla" id="m-inv-falta">Solo lo que falta en el manual</label><input class="campo" type="search" id="m-inv-buscar" placeholder="Buscar una función…" aria-label="Buscar una función"><p class="m-inv-cuantas" aria-live="polite">' + total + ' funciones</p></div>';
     INV.forEach(function (g) {
-      h += '<h2>' + esc(g[0]) + '</h2><div class="tabla-marco" style="width:100%"><table class="tabla m-inv"><thead><tr><th>Función</th><th>En el manual</th><th>En Madre</th><th>En Tatanka (nexoTTK)</th><th>Estado</th></tr></thead><tbody>' +
-        g[1].map(function (r) { var e = ESTADO[r[4]]; return '<tr><td><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td>' + esc(r[3]) + '</td><td><span class="m-inv-estado m-inv-' + r[4].split('-')[0] + '">' + esc(e[0]) + '</span><br><small>' + esc(e[1]) + '</small></td></tr>'; }).join('') + '</tbody></table></div>';
+      h += '<div class="m-inv-grupo"><h2>' + esc(g[0]) + '</h2><div class="tabla-marco" style="width:100%"><table class="tabla m-inv"><thead><tr><th>Función</th><th>En el manual</th><th>En Madre</th><th>En Tatanka (nexoTTK)</th><th>Estado</th></tr></thead><tbody>' +
+        g[1].map(function (r) { var e = ESTADO[r[4]], f = /falta$/.test(r[4]); return '<tr data-estado="' + r[4].split('-')[0] + '" data-falta="' + (f ? 1 : 0) + '"><td><b>' + esc(r[0]) + '</b></td><td>' + enlaces(r[1]) + '</td><td>' + esc(r[2]) + '</td><td>' + esc(r[3]) + '</td><td><span class="m-inv-estado m-inv-' + r[4].split('-')[0] + '">' + esc(e[0]) + '</span><br><small>' + esc(e[1]) + '</small></td></tr>'; }).join('') + '</tbody></table></div></div>';
     });
-    return h + '<h2>Lo siguiente</h2><ol><li>Hecho el 30-11-2026: comparadas y decididas una a una las 14 piezas (Frankie). Las que quedan «cada web la suya» (portada, título de apartado y cabecera de ficha) van como propias de cada entorno.</li><li>Definir la versión común de cada una, con sus opciones y estados.</li><li>Marcar qué pieza actual sustituye cada una y cuáles faltan.</li><li>Ponerlo en el manual y en GitHub con ejemplos completos que permitan comprobar que todo queda igual.</li></ol>';
+    return h + '<h2>Lo siguiente</h2><ol><li>Hecho el 30-11-2026: decididas una a una todas las piezas «a unificar» y las 7 que faltaban (Frankie), y puestas en el manual.</li><li>Pasar al manual lo que aún falta: las versiones de «Cada web la suya» que no están y las piezas de un solo entorno.</li><li>Aplicar lo decidido en Madre y en nexoTTK.</li><li>Reflejarlo en el Sketch de cada entorno, al final.</li></ol>';
   } };
 
   completo('ejtexto', 'Una página de texto', 'La página de texto común, la de Tatanka (Frankie, 30-11-2026), también para las normas e instrucciones de Madre: la ruta arriba, el menú de las páginas a la izquierda en tres columnas y el texto en una caja de nueve con su título. En el móvil, el menú pasa arriba.',
@@ -542,6 +547,24 @@
     if (CAMBIOS) { pinta(); return; }
     fetch('https://api.github.com/repos/frankie-cmyk/cfs-publico/commits?path=manual&per_page=20').then(function (r) { return r.ok ? r.json() : []; }).then(function (d) { CAMBIOS = Array.isArray(d) ? d : []; pinta(); }).catch(function () { CAMBIOS = []; pinta(); });
   }
+  /* Filtros del inventario. */
+  function filtraInv() {
+    var c = document.querySelector('[data-inv-f][aria-pressed="true"]'); if (!c) { return; }
+    var f = c.getAttribute('data-inv-f'), falta = document.getElementById('m-inv-falta').checked, q = document.getElementById('m-inv-buscar').value.trim().toLowerCase(), n = 0;
+    document.querySelectorAll('.m-inv-grupo').forEach(function (g) {
+      var v = 0;
+      g.querySelectorAll('tbody tr').forEach(function (tr) { var ok = (f === 'todas' || tr.getAttribute('data-estado') === f) && (!falta || tr.getAttribute('data-falta') === '1') && (!q || tr.textContent.toLowerCase().indexOf(q) >= 0); tr.hidden = !ok; if (ok) { v++; } });
+      g.hidden = !v; n += v;
+    });
+    document.querySelector('.m-inv-cuantas').textContent = n ? n + (n === 1 ? ' función' : ' funciones') : 'Ninguna función con este filtro';
+  }
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('[data-inv-f]'); if (!c) { return; }
+    document.querySelectorAll('[data-inv-f]').forEach(function (b) { var si = b === c; b.classList.toggle('chip-elegida', si); b.setAttribute('aria-pressed', si ? 'true' : 'false'); });
+    filtraInv();
+  });
+  document.addEventListener('input', function (e) { if (e.target.id === 'm-inv-buscar') { filtraInv(); } });
+  document.addEventListener('change', function (e) { if (e.target.id === 'm-inv-falta') { filtraInv(); } });
   document.addEventListener('click', function (e) {
     var cp = e.target.closest('.m-copiar');
     if (cp) { var pre = cp.parentNode.querySelector('pre'); var hecho = function () { cp.textContent = 'Copiado'; setTimeout(function () { cp.textContent = 'Copiar el código'; }, 1500); }; if (navigator.clipboard) { navigator.clipboard.writeText(pre.textContent).then(hecho, function () {}); } return; }

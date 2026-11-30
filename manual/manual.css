@@ -108,3 +108,10 @@ body{margin:0;font-family:var(--ttk-font-textos);color:var(--ttk-texto-titular);
 .m-inv-madre,.m-inv-tatanka{background:var(--ttk-fondo-crema-menu);color:var(--ttk-paleta-noche-600)}
 .m-inv td{vertical-align:top!important}.m-inv td small{color:var(--ttk-texto-gris);font-size:var(--ttk-letra-minima)}
 @media (max-width:767px){.m-inv thead{display:none}.m-inv tr{display:block;border-bottom:var(--ttk-borde) solid var(--ttk-linea-clara)}.m-inv td{display:block;border:0!important;padding:var(--ttk-espacio-4) var(--ttk-espacio-12)!important;white-space:normal!important;width:auto!important}}
+/* Filtros del inventario (30-11-2026) */
+.m-inv-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-12) var(--ttk-espacio-24);margin:var(--ttk-espacio-32) 0 0;padding:var(--ttk-espacio-16);background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-grande);position:sticky;top:var(--m-cab-alto,64px);z-index:2}
+.m-inv-filtros .campo{flex:1 1 220px;max-width:316px}
+.m-inv-filtros .m-inv-cuantas{margin:0 0 0 auto;font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400)}
+.m-inv-grupo[hidden],.m-inv tr[hidden]{display:none}
+.m-inv td a{color:var(--ttk-paleta-noche-800);text-decoration:underline;text-underline-offset:3px}
+@media (max-width:767px){.m-inv-filtros{position:static}.m-inv-filtros .campo{max-width:none}.m-inv-filtros .m-inv-cuantas{margin:0}}
