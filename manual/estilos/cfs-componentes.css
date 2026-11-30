@@ -480,3 +480,139 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .texto-menu a[aria-current]{color:var(--ttk-paleta-noche-800);font-weight:var(--ttk-peso-negrita);text-decoration:underline;text-underline-offset:3px}
 .texto-caja{padding:var(--ttk-espacio-32);background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos)}
 .texto-caja p{max-width:var(--ttk-ret-texto-ancho,664px);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto);color:var(--ttk-paleta-noche-600)}
+
+/* 30-11-2026, 21:33-21:53 · Las 7 piezas que faltaban (decisiones de Frankie; ver el registro). Copia de antes en «una/cfs-componentes-antes-7piezas.css». */
+/* Banda de llamada: tres piezas distintas. «Únete» (Madre, fr. 403), banda con foto de Verify (texto a la derecha, dos botones) y de API (texto a la izquierda, un botón) (Tatanka). */
+.banda-unete{display:flex;align-items:center;gap:var(--ttk-espacio-24);box-sizing:border-box;width:100%;padding:var(--ttk-espacio-24);background:var(--ttk-paleta-noche-800);border-radius:var(--ttk-radio-grande);color:var(--ttk-paleta-crema-00)!important;text-decoration:none!important;font-family:var(--ttk-font-textos);transition:transform var(--ttk-tiempo-rapido) ease,box-shadow var(--ttk-tiempo-rapido) ease}
+.banda-unete:hover{transform:translateY(-2px);box-shadow:var(--ttk-sombra-flotante)}
+.banda-unete-icono{flex:none;width:56px;height:56px;border-radius:50%;background:var(--ttk-paleta-crema-00);color:var(--ttk-paleta-noche-800);display:flex;align-items:center;justify-content:center}
+.banda-unete-icono svg{width:24px;height:24px}
+.banda-unete-texto{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);flex:1}
+.banda-unete-antes{font-size:var(--ttk-letra-minima);font-weight:var(--ttk-peso-negrita);color:var(--ttk-acento-color)}
+.banda-unete-texto strong{font-size:var(--ttk-letra-h5,18px);font-weight:var(--ttk-peso-negrita)}
+.banda-unete-texto span:last-child{color:var(--ttk-paleta-noche-00);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
+.banda-unete-flecha{color:var(--ttk-acento-color);font-size:24px}
+.banda-foto{position:relative;display:flex;align-items:center;box-sizing:border-box;width:100%;min-height:425px;padding:var(--ttk-espacio-48);border-radius:var(--ttk-radio-grande);overflow:hidden;background:var(--ttk-paleta-noche-800);color:var(--ttk-paleta-crema-00);font-family:var(--ttk-font-textos)}
+.banda-foto-fondo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.banda-foto::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--ttk-paleta-noche-800) 85%,transparent),color-mix(in srgb,var(--ttk-paleta-noche-800) 10%,transparent))}
+.banda-foto-derecha{justify-content:flex-end;text-align:right}
+.banda-foto-derecha::after{background:color-mix(in srgb,var(--ttk-paleta-noche-800) 70%,transparent)}
+.banda-foto-contenido{position:relative;z-index:1;max-width:560px;display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}
+.banda-foto-derecha .banda-foto-contenido{align-items:flex-end}
+.banda-foto-derecha .banda-foto-botones{justify-content:flex-end}
+.banda-foto-logo{height:56px;width:auto}
+.banda-foto .banda-foto-contenido .banda-foto-antes{margin:0;font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-paleta-rojo-600)}
+.banda-foto .banda-foto-contenido h2{margin:0;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-h2-alto);color:var(--ttk-paleta-crema-00)}
+.banda-foto .banda-foto-contenido p{margin:0;color:var(--ttk-paleta-crema-00)}
+.banda-foto-botones{display:flex;gap:var(--ttk-espacio-8);flex-wrap:wrap;margin-top:var(--ttk-espacio-16)}
+@media (max-width:767px){.banda-foto{padding:var(--ttk-espacio-24);min-height:0}.banda-foto .banda-foto-contenido h2{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto)}.banda-unete{gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16)}}
+
+/* Cifra destacada: dos piezas. Cifra en tarjeta con raya de estado (Madre, En datos, fr. 492) y cifra grande que gira, sin caja (Tatanka, portada). */
+.cifras-tarjeta{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--ttk-espacio-16);width:100%}
+.cifra-tarjeta{box-sizing:border-box;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-left:3px solid var(--ttk-paleta-verde-600);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos)}
+.cifra-tarjeta-etiqueta{display:block;font-size:var(--ttk-letra-minima);color:var(--ttk-paleta-noche-400)}
+.cifra-tarjeta-valor{display:block;margin:var(--ttk-espacio-4) 0;font-size:var(--ttk-letra-h4);line-height:var(--ttk-letra-h4-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.cifra-tarjeta-valor small{margin-left:var(--ttk-espacio-8);font-size:var(--ttk-letra-minima);color:var(--ttk-paleta-verde-600)}
+.cifra-tarjeta-texto{display:block;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-paleta-noche-400)}
+.cifra-tarjeta.cifra-medias{border-left-color:var(--ttk-paleta-lima-800)}
+.cifra-tarjeta.cifra-atender{border-left-color:var(--ttk-paleta-naranja-600)}
+.cifra-tarjeta.cifra-atender .cifra-tarjeta-valor{color:var(--ttk-paleta-naranja-600)}
+.cifras-giro{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--ttk-espacio-32);width:100%;text-align:center;font-family:var(--ttk-font-textos)}
+.cifra-giro-numero{display:inline-flex;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-cifra);line-height:1;height:1em;overflow:hidden;color:var(--ttk-paleta-noche-400)}
+.cifra-giro-numero>i{font-style:normal}
+.cifra-giro-numero>b{display:flex;flex-direction:column;font-weight:inherit;animation:cifra-gira var(--ttk-tiempo-giro-lento) cubic-bezier(.2,.7,.2,1) both;transform:translateY(calc(var(--d) * -1em))}
+@keyframes cifra-gira{from{transform:translateY(0)}to{transform:translateY(calc(var(--d) * -1em))}}
+.cifra-giro-texto{display:block;margin-top:var(--ttk-espacio-16);font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400)}
+.cifras-giro-pie{grid-column:1/-1;margin:var(--ttk-espacio-16) 0 0;font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-paleta-noche-400)}
+@media (prefers-reduced-motion:reduce){.cifra-giro-numero>b{animation:none}}
+@media (max-width:767px){.cifras-tarjeta,.cifras-giro{grid-template-columns:1fr 1fr}.cifra-giro-numero{font-size:var(--ttk-letra-cifra-movil)}}
+
+/* Filtros y orden: dos piezas. Fila de chips encima de lo que filtra, se elige uno (Madre, fr. 53) y filtros laterales con «Ordenar por», filtros activos y «Limpiar» (Tatanka: «filtros», arriba). */
+.filtro-chips{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4)}
+.filtro-chips .chip{cursor:pointer}
+.filtro-chips .chip i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--ttk-paleta-noche-800))}
+.filtros-cabeza{display:flex;justify-content:space-between;align-items:baseline}
+.filtros-cabeza a,.filtros-limpiar{font-size:var(--ttk-letra-minima);color:var(--ttk-paleta-noche-400);text-decoration:none}
+.filtros-activos{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-8)}
+.filtros-activos .chip button{border:0;background:none;padding:0;font:inherit;cursor:pointer;color:inherit}
+.filtros-activos .filtros-limpiar{margin-left:auto}
+
+/* Esqueleto de carga, común (Frankie, 30-11-2026): el gris de Tatanka (noche-00) con el brillo de lado de Madre; copia la forma de lo que va a aparecer. */
+.esqueleto{display:block;border-radius:var(--ttk-radio-pequeno);background:linear-gradient(90deg,var(--ttk-paleta-noche-00) 0%,var(--ttk-paleta-crema-00) 50%,var(--ttk-paleta-noche-00) 100%);background-size:200% 100%;animation:esqueleto-brillo 1.4s ease-in-out infinite}
+@keyframes esqueleto-brillo{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.esqueleto{animation:none}}
+.esqueleto-linea{height:12px;width:86%}
+.esqueleto-corta{width:58%}
+.esqueleto-titulo{height:22px;width:42%}
+.esqueleto-bloque{height:180px;width:100%}
+.esqueleto-imagen{aspect-ratio:1;width:100%;border-radius:0}
+.esqueleto-circulo{aspect-ratio:1;border-radius:50%}
+.esqueleto-boton{height:40px;width:112px}
+.esqueleto-tarjeta{display:flex;flex-direction:column;gap:var(--ttk-espacio-8);background:var(--ttk-paleta-crema-00);border-radius:var(--ttk-radio-pequeno);box-shadow:var(--ttk-sombra-tarjeta);overflow:hidden;padding-bottom:var(--ttk-espacio-12)}
+.esqueleto-tarjeta>.esqueleto:not(.esqueleto-imagen){margin:0 var(--ttk-espacio-12)}
+.esqueleto-tarjeta-pie{display:flex;justify-content:space-between;align-items:center;margin:var(--ttk-espacio-16) var(--ttk-espacio-12) 0}
+.esqueleto-caja{display:flex;flex-direction:column;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-24);background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-grande)}
+.esqueleto-fila{display:flex;align-items:center;gap:var(--ttk-espacio-16)}
+.esqueleto-texto{font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400)}
+
+/* Visor de documento: dos piezas. Documento incrustado con lector (Madre, fr. 165) y vista previa del modelo (Tatanka, ficha de plantilla). */
+.documento{width:100%;background:var(--ttk-paleta-crema-00);border-left:3px solid var(--ttk-acento-color);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos);overflow:hidden}
+.documento-tarjeta{display:flex;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16)}
+.documento-mini{flex:none;width:86px;height:114px;box-sizing:border-box;background:var(--ttk-paleta-crema-600);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-grande);overflow:hidden}
+.documento-mini img{width:100%;height:100%;object-fit:cover}
+.documento-titulo{display:block;font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.documento-datos{display:block;margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400)}
+.documento-botones{display:flex;gap:var(--ttk-espacio-8);flex-wrap:wrap}
+.documento-barra{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);border-top:var(--ttk-borde) solid var(--ttk-paleta-crema-600);font-size:var(--ttk-letra-pequena)}
+.documento-barra .boton-icono{width:28px;height:28px;min-height:0}
+.documento-barra .documento-cerrar{margin-left:auto}
+.documento-lector{padding:var(--ttk-espacio-16);background:var(--ttk-paleta-crema-600);max-height:520px;overflow:auto}
+.documento-pagina{max-width:640px;margin:0 auto;padding:var(--ttk-espacio-48);background:var(--ttk-fondo-blanco,#fff);box-shadow:var(--ttk-sombra-tarjeta);font-family:var(--ttk-font-acento);color:var(--ttk-paleta-noche-800)}
+.vista-modelo{width:100%;background:var(--ttk-paleta-noche-00);overflow:hidden}
+.vista-modelo img{display:block;width:100%;height:auto}
+
+/* Visor de fotos, común: el de Tatanka (Frankie, 30-11-2026). Fondo noche velado, cabecera con título y cerrar, flechas redondas y tira de miniaturas con la elegida en verde. */
+.visor-fotos-velo{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:var(--ttk-espacio-16);background:color-mix(in srgb,var(--ttk-paleta-noche-800) 78%,transparent);backdrop-filter:blur(4px)}
+.visor-fotos-velo[hidden]{display:none}
+.visor-fotos{display:flex;flex-direction:column;gap:var(--ttk-espacio-16);width:100%;max-width:78rem;max-height:calc(100vh - 2rem);overflow:hidden;background:var(--ttk-paleta-noche-800);box-shadow:var(--ttk-sombra-flotante);font-family:var(--ttk-font-textos)}
+.visor-fotos-cabeza{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16) var(--ttk-espacio-16) 0;color:var(--ttk-paleta-crema-00)}
+.visor-fotos .visor-fotos-cabeza h2{margin:0;font-family:var(--ttk-font-textos);font-size:18px;font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-crema-00)}
+.visor-fotos-cabeza p{margin:var(--ttk-espacio-4) 0 0;font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-00)}
+.visor-fotos-cerrar,.visor-fotos-flecha{border:0;border-radius:var(--ttk-radio-pildora,999px);background:color-mix(in srgb,var(--ttk-paleta-crema-00) 14%,transparent);color:var(--ttk-paleta-crema-00);cursor:pointer;font-size:20px}
+.visor-fotos-cerrar{width:40px;height:40px;flex:none}
+.visor-fotos-cuerpo{position:relative;display:flex;justify-content:center;min-height:0;padding:0 var(--ttk-espacio-16)}
+.visor-fotos-marco{width:100%;max-height:calc(100vh - 11rem);overflow:auto;background:color-mix(in srgb,var(--ttk-paleta-crema-00) 4%,transparent)}
+.visor-fotos-marco img{display:block;width:100%;height:auto;object-fit:contain}
+.visor-fotos-flecha{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;z-index:2}
+.visor-fotos-flecha:hover,.visor-fotos-cerrar:hover{background:color-mix(in srgb,var(--ttk-paleta-crema-00) 24%,transparent)}
+.visor-fotos-anterior{left:28px}.visor-fotos-siguiente{right:28px}
+.visor-fotos-tira{display:grid;grid-template-columns:repeat(auto-fit,minmax(4rem,5rem));gap:var(--ttk-espacio-12);padding:0 var(--ttk-espacio-16) var(--ttk-espacio-16)}
+.visor-fotos-tira button{aspect-ratio:1;padding:0;border:2px solid transparent;background:color-mix(in srgb,var(--ttk-paleta-crema-00) 8%,transparent);cursor:pointer;overflow:hidden}
+.visor-fotos-tira button[aria-current]{border-color:var(--ttk-paleta-verde-800)}
+.visor-fotos-tira img{width:100%;height:100%;object-fit:cover;display:block}
+@media (max-width:767px){.visor-fotos-cuerpo{padding:0 var(--ttk-espacio-8)}.visor-fotos-anterior{left:12px}.visor-fotos-siguiente{right:12px}}
+
+/* Menú del móvil, común: el de Tatanka (Frankie, 30-11-2026). Barra lima «MENÚ» con las tres rayas que se vuelven aspa, y su panel lima claro con las secciones y, dentro, sus apartados. */
+.menu-movil{position:relative;font-family:var(--ttk-font-textos)}
+.menu-movil-boton{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:50px;margin:0;padding-inline:14px;border:0;border-top:var(--ttk-borde) solid var(--ttk-paleta-lima-600);background:var(--ttk-paleta-lima-800);color:var(--ttk-paleta-noche-800);font:inherit;font-size:15px;font-weight:var(--ttk-peso-negrita);cursor:pointer}
+.menu-movil-rayas{position:relative;display:block;width:24px;height:18px}
+.menu-movil-rayas span{position:absolute;left:0;width:24px;height:2px;border-radius:2px;background:currentColor;transition:top .18s,transform .18s,opacity .18s}
+.menu-movil-rayas span:nth-child(1){top:0}.menu-movil-rayas span:nth-child(2){top:8px}.menu-movil-rayas span:nth-child(3){top:16px}
+.menu-movil-boton[aria-expanded="true"] .menu-movil-rayas span:nth-child(1){top:8px;transform:rotate(45deg)}
+.menu-movil-boton[aria-expanded="true"] .menu-movil-rayas span:nth-child(2){opacity:0}
+.menu-movil-boton[aria-expanded="true"] .menu-movil-rayas span:nth-child(3){top:8px;transform:rotate(-45deg)}
+.menu-movil-panel{width:100%;border-top:var(--ttk-borde) solid var(--ttk-paleta-lima-600);background:var(--ttk-paleta-lima-00);box-shadow:var(--ttk-sombra-flotante)}
+.menu-movil-panel[hidden]{display:none}
+.menu-movil-panel ul{margin:0;padding:0;list-style:none}
+.menu-movil-fila{display:flex;align-items:stretch;min-height:50px;margin-inline:14px;border-bottom:var(--ttk-borde) solid var(--ttk-paleta-lima-600)}
+.menu-movil-fila>a{flex:1;display:flex;align-items:center;padding:12px 14px;font-size:16px;color:var(--ttk-paleta-noche-800);text-decoration:none}
+.menu-movil-fila>a[aria-current]{font-weight:var(--ttk-peso-negrita)}
+.menu-movil-fila.menu-movil-activa{background:var(--ttk-paleta-lima-800);box-shadow:inset 4px 0 0 var(--ttk-paleta-noche-800)}
+.menu-movil-fila:not(.menu-movil-activa):hover{background:var(--ttk-paleta-lima-200)}
+.menu-movil-abre{flex:0 0 50px;display:grid;place-items:center;border:0;border-left:var(--ttk-borde) solid var(--ttk-paleta-lima-600);background:none;color:var(--ttk-paleta-noche-800);cursor:pointer}
+.menu-movil-abre svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.menu-movil-sub{padding:4px 14px 8px!important;background:var(--ttk-paleta-crema-00);border-bottom:var(--ttk-borde) solid var(--ttk-paleta-lima-600)}
+.menu-movil-sub a{display:flex;align-items:center;min-height:46px;padding:10px 14px;border-bottom:var(--ttk-borde) solid var(--ttk-paleta-lima-200);font-size:14px;color:var(--ttk-paleta-noche-600);text-decoration:none}
+.menu-movil-sub li:last-child a{border-bottom:0}
+.menu-movil-sub a[aria-current]{background:var(--ttk-paleta-lima-00);color:var(--ttk-paleta-noche-800);box-shadow:inset 3px 0 0 var(--ttk-paleta-lima-800);font-weight:var(--ttk-peso-negrita)}
+@media (prefers-reduced-motion:reduce){.menu-movil-rayas span{transition:none}}
