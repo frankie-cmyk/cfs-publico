@@ -446,7 +446,7 @@
       ['Panel de las pestañas', '—', 'Paneles de Eat, Panic, Help, Show y Chat (fr. 559)', 'No tiene', 'madre-falta'],
       ['Lo último actualizado', 'Lo último actualizado', 'Portada (fr. 36)', 'No tiene', 'madre'],
       ['Índice de la ficha', 'Índice', 'Índice de las fichas (fr. 532, 77)', 'No tiene', 'madre'],
-      ['Título de apartado', 'Título de apartado', 'Apartados numerados de las fichas', 'Párrafo informativo (título y texto)', 'propia'],
+      ['Título de apartado', 'Título de apartado (solo el de Madre)', 'Apartados numerados de las fichas', 'Párrafo informativo (título y texto)', 'propia-falta'],
       ['Volver al índice', 'Volver al índice', 'Al final de cada apartado (fr. 33)', 'No tiene', 'madre'],
       ['Cuadro de datos', 'Cuadro de datos', 'Familia «Cuadro de datos» (fr. 87) e iconos de cada fila (fr. 41)', 'Datos de la plantilla (etiquetas por grupos)', 'comun'],
       ['Gráfica', 'Colores de las gráficas (solo la muestra)', 'Patrón único (fr. 52), cumplimiento (fr. 418), facturación (fr. 262)', 'No tiene', 'madre-falta'],
@@ -464,33 +464,33 @@
     ['Estructuras', [
       ['Cabecera', 'Cabecera (la de Madre)', 'Logo, usuario, menú y bandas (fr. 28, 443)', 'Cabecera y barra de canales', 'comun'],
       ['Menú del móvil', 'Menú del móvil', 'Menú lateral del teléfono (fr. 441)', 'Botón MENÚ y su panel', 'comun'],
-      ['Pie', 'Pie (el de Madre)', 'Pie de la plantilla', 'Pie que se descubre al bajar', 'comun'],
-      ['Portada', 'Portada (la de Madre)', 'Fotos del equipo y saludo (fr. 37, 250)', 'Portada de Inicio y de cada canal', 'propia'],
+      ['Pie', 'Pie (el de Tatanka)', 'Pie de la plantilla', 'Pie que se descubre al bajar', 'comun'],
+      ['Portada', 'Portada de Madre · Portada de Tatanka', 'Fotos del equipo y saludo (fr. 37, 250)', 'Portada de Inicio y de cada canal', 'propia'],
       ['Título de página', 'Título de página', 'Título con raya lima', 'Título con raya lima', 'comun'],
-      ['Cabecera de ficha', 'Cabecera de ficha', 'Ruta, etiqueta de estado, título con icono y plegables', 'Cabecera de la ficha de plantilla', 'propia'],
+      ['Cabecera de ficha', 'Cabecera de ficha (solo la de Madre)', 'Ruta, etiqueta de estado, título con icono y plegables', 'Cabecera de la ficha de plantilla', 'propia-falta'],
       ['Pantalla de entrada', '—', 'Pantalla de acceso (fr. 5)', 'No tiene (Iniciar sesión de Tatanka)', 'madre-falta']
     ]],
     ['Plantillas de página', [
-      ['Inicio', '—', 'Portada de Madre', 'Inicio de Tatanka', 'propia'],
-      ['Portada de sección', '—', 'Portada de cada sección (fr. 289)', 'Página de canal', 'propia'],
+      ['Inicio', '— (ninguna de las dos)', 'Portada de Madre', 'Inicio de Tatanka', 'propia-falta'],
+      ['Portada de sección', '— (ninguna de las dos)', 'Portada de cada sección (fr. 289)', 'Página de canal', 'propia-falta'],
       ['Listado', 'Un listado', 'Listado de una sección', 'Catálogo de plantillas y buscador', 'comun'],
-      ['Ficha', 'Una ficha', 'Ficha de Madre; de empresa (fr. 502); de persona (fr. 20); de manual (fr. 31)', 'Ficha de plantilla', 'propia'],
+      ['Ficha', 'Una ficha (solo la de Madre)', 'Ficha de Madre; de empresa (fr. 502); de persona (fr. 20); de manual (fr. 31)', 'Ficha de plantilla', 'propia-falta'],
       ['Formulario', 'Un formulario', 'Help, vacaciones y permisos', 'Edición de la ficha y registro', 'comun'],
-      ['Página de texto', '—', 'Normas e instrucciones (fr. 260, 420)', 'Páginas legales, Sobre nosotros, Únete', 'comun'],
+      ['Página de texto', 'Una página de texto', 'Normas e instrucciones (fr. 260, 420)', 'Páginas legales, Sobre nosotros, Únete', 'comun'],
       ['Preguntas frecuentes', '—', 'No tiene', 'Preguntas frecuentes', 'tatanka-falta'],
       ['Ayuda', '—', 'No tiene', 'Centro de ayuda (Herramientas)', 'tatanka-falta'],
-      ['Área de usuario', '—', 'Escritorio y accesos (fr. 371, 373)', 'Mis plantillas', 'propia'],
+      ['Área de usuario', '— (ninguna de las dos)', 'Escritorio y accesos (fr. 371, 373)', 'Mis plantillas', 'propia-falta'],
       ['Correos y PDF', '—', 'Plantilla única de correos (fr. 227) y PDF', 'No tiene', 'madre-falta'],
       ['Cuadro de mando', '—', 'En datos, cuadro financiero y salud (fr. 492, 278, 555)', 'No tiene', 'madre-falta']
     ]]
   ];
-  var ESTADO = { comun: ['Común', 'Ya es una sola pieza en todos'], propia: ['Cada web la suya', 'Decidido: una en Madre y otra en Tatanka'], unificar: ['A unificar', 'Misma función con versiones distintas'], falta: ['Falta en el manual', 'Las dos webs la tienen y el manual no'], madre: ['Solo de Madre', 'Está en el manual'], 'madre-falta': ['Solo de Madre', 'Falta en el manual'], tatanka: ['Solo de Tatanka', 'Está en el manual'], 'tatanka-falta': ['Solo de Tatanka', 'Falta en el manual'] };
+  var ESTADO = { comun: ['Común', 'Una sola pieza en el manual'], propia: ['Cada web la suya', 'Las dos están en el manual'], 'propia-falta': ['Cada web la suya', 'Falta en el manual una o las dos'], unificar: ['A unificar', 'Misma función con versiones distintas'], falta: ['Falta en el manual', 'Las dos webs la tienen y el manual no'], madre: ['Solo de Madre', 'Está en el manual'], 'madre-falta': ['Solo de Madre', 'Falta en el manual'], tatanka: ['Solo de Tatanka', 'Está en el manual'], 'tatanka-falta': ['Solo de Tatanka', 'Falta en el manual'] };
   P.inventario = { grupo: 'Introducción', titulo: 'Inventario', html: function () {
     var n = {}, total = 0; INV.forEach(function (g) { g[1].forEach(function (r) { n[r[4]] = (n[r[4]] || 0) + 1; total++; }); });
     var cuenta = function (ks) { return ks.reduce(function (a, k) { return a + (n[k] || 0); }, 0); };
     var h = '<h1 class="acento-lima">Inventario</h1><p class="m-entradilla">Todas las piezas, bloques y plantillas de Madre y de Tatanka (nexoTTK), puestas junto a las del manual por la función que cumplen. Sirve para saber cuáles ya son comunes, cuáles hay que unificar y cuáles son de un solo entorno. «fr.» es el número del fragmento de Madre.</p>' +
-      '<div class="m-inv-resumen">' + [['comun', 'Comunes', cuenta(['comun'])], ['unificar', 'A unificar', cuenta(['unificar'])], ['madre', 'Cada web la suya', cuenta(['propia'])], ['falta', 'Faltan en el manual (de las dos)', cuenta(['falta'])], ['madre', 'Solo de Madre', cuenta(['madre', 'madre-falta'])], ['tatanka', 'Solo de Tatanka', cuenta(['tatanka', 'tatanka-falta'])]].map(function (x) { return '<div class="m-inv-cifra m-inv-' + x[0] + '"><b>' + x[2] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>' +
-      '<p>' + total + ' funciones en total. De las de un solo entorno, ' + cuenta(['madre-falta', 'tatanka-falta']) + ' todavía no están en el manual.</p>';
+      '<div class="m-inv-resumen">' + [['comun', 'Comunes', cuenta(['comun'])], ['unificar', 'A unificar', cuenta(['unificar'])], ['madre', 'Cada web la suya', cuenta(['propia', 'propia-falta'])], ['falta', 'Faltan en el manual (de las dos)', cuenta(['falta'])], ['madre', 'Solo de Madre', cuenta(['madre', 'madre-falta'])], ['tatanka', 'Solo de Tatanka', cuenta(['tatanka', 'tatanka-falta'])]].map(function (x) { return '<div class="m-inv-cifra m-inv-' + x[0] + '"><b>' + x[2] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>' +
+      '<p>' + total + ' funciones en total. Faltan en el manual: ' + cuenta(['propia-falta']) + ' de las ' + cuenta(['propia', 'propia-falta']) + ' de «Cada web la suya» y ' + cuenta(['madre-falta', 'tatanka-falta']) + ' de las ' + cuenta(['madre', 'madre-falta', 'tatanka', 'tatanka-falta']) + ' de un solo entorno.</p><p>Lo decidido el 30-11-2026 está en el manual, pero todavía no está aplicado en Madre ni en nexoTTK.</p>';
     INV.forEach(function (g) {
       h += '<h2>' + esc(g[0]) + '</h2><div class="tabla-marco" style="width:100%"><table class="tabla m-inv"><thead><tr><th>Función</th><th>En el manual</th><th>En Madre</th><th>En Tatanka (nexoTTK)</th><th>Estado</th></tr></thead><tbody>' +
         g[1].map(function (r) { var e = ESTADO[r[4]]; return '<tr><td><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td>' + esc(r[3]) + '</td><td><span class="m-inv-estado m-inv-' + r[4].split('-')[0] + '">' + esc(e[0]) + '</span><br><small>' + esc(e[1]) + '</small></td></tr>'; }).join('') + '</tbody></table></div>';
