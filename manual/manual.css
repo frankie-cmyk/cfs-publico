@@ -96,3 +96,15 @@ body{margin:0;font-family:var(--ttk-font-textos);color:var(--ttk-texto-titular);
 @media (max-width:767px){.m-lienzo-pantalla{padding:var(--ttk-espacio-16)!important}}
 .m-buscar+h2{margin-top:0}
 [data-pantalla][hidden]{display:none!important}
+/* Inventario (30-11-2026) */
+.m-inv-resumen{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:var(--ttk-espacio-12);margin:0 0 var(--ttk-espacio-16)}
+.m-inv-cifra{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);padding:var(--ttk-espacio-16);border-radius:var(--ttk-radio-grande)}
+.m-inv-cifra b{font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h1);line-height:1}
+.m-inv-cifra span{font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
+.m-inv-estado{display:inline-block;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);font-size:var(--ttk-letra-minima);line-height:1.2;font-weight:var(--ttk-peso-negrita);white-space:nowrap}
+.m-inv-comun{background:var(--ttk-paleta-verde-00);color:var(--ttk-paleta-verde-800)}
+.m-inv-unificar{background:var(--ttk-paleta-lima-200);color:var(--ttk-paleta-noche-800)}
+.m-inv-falta{background:var(--ttk-paleta-rojo-00);color:var(--ttk-paleta-rojo-800)}
+.m-inv-madre,.m-inv-tatanka{background:var(--ttk-fondo-crema-menu);color:var(--ttk-paleta-noche-600)}
+.m-inv td{vertical-align:top!important}.m-inv td small{color:var(--ttk-texto-gris);font-size:var(--ttk-letra-minima)}
+@media (max-width:767px){.m-inv thead{display:none}.m-inv tr{display:block;border-bottom:var(--ttk-borde) solid var(--ttk-linea-clara)}.m-inv td{display:block;border:0!important;padding:var(--ttk-espacio-4) var(--ttk-espacio-12)!important;white-space:normal!important;width:auto!important}}
