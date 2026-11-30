@@ -72,3 +72,27 @@ body{margin:0;font-family:var(--ttk-font-textos);color:var(--ttk-texto-titular);
 .m-solo .m-cab,.m-solo .m-menu{display:none}.m-solo .m-cuerpo{grid-template-columns:1fr;min-height:0}.m-solo .m-pagina{padding:0 0 var(--ttk-espacio-24)}.m-solo .m-pagina>h1{display:none}
 /* 30-11-2026: las piezas anchas (cabecera, portada, pie…) no desbordan el lienzo en el móvil. */
 .m-pagina,.m-lienzo{min-width:0;max-width:100%}.m-lienzo>*{min-width:0}
+/* 30-11-2026 (auditoría externa): copiar el código, mapa de la portada, versión y cambios, buscador, origen de las estructuras y ejemplos completos. */
+.m-codigo-caja{position:relative}
+.m-copiar{position:absolute;top:var(--ttk-espacio-8);right:var(--ttk-espacio-8);z-index:1}
+.m-codigo-caja .m-codigo{padding-top:var(--ttk-espacio-48)}
+.m-mapa{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:var(--ttk-espacio-16);margin:0 0 var(--ttk-espacio-16)}
+.m-mapa-caja{display:flex;flex-direction:column;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-16) var(--ttk-espacio-24);border:var(--ttk-borde) solid var(--ttk-linea-clara);border-left:var(--ttk-acento-fino) solid var(--ttk-paleta-lima-800);border-radius:var(--ttk-radio-grande);background:var(--ttk-fondo-blanco);color:var(--ttk-texto-oscuro);text-decoration:none;transition:box-shadow var(--ttk-tiempo-rapido)}
+.m-mapa-caja:hover{box-shadow:var(--ttk-sombra-tarjeta)}
+.m-mapa-caja b{font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto)}
+.m-mapa-caja span{font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-texto-gris)}
+.m-version{margin:var(--ttk-espacio-32) 0 0;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border-radius:var(--ttk-radio-grande);background:var(--ttk-fondo-crema-menu);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-texto-oscuro);overflow-wrap:anywhere}
+.m-origen{display:inline-block;margin:0 0 var(--ttk-espacio-12);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);border-radius:var(--ttk-radio-pildora);background:var(--ttk-fondo-crema-menu);font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-texto-oscuro)}
+.m-buscar{width:100%;margin:0 0 var(--ttk-espacio-16)}
+.m-menu [hidden]{display:none!important}
+.m-vista{display:flex;gap:var(--ttk-espacio-8);margin:0 0 var(--ttk-espacio-12)}
+.m-vista .chip{cursor:pointer;font-family:inherit}
+.m-lienzo-pantalla{display:block!important;padding:var(--ttk-espacio-40)!important}
+.m-lienzo-movil{display:flex!important;justify-content:center;background:var(--ttk-fondo-crema-menu)!important}
+.m-lienzo-movil[hidden]{display:none!important}
+.m-lienzo-movil iframe{width:390px;max-width:100%;height:760px;border:var(--ttk-borde) solid var(--ttk-linea-clara);border-radius:var(--ttk-radio-grande);background:var(--ttk-fondo-blanco)}
+.m-pantalla{width:100%;font-family:var(--ttk-font-textos)}
+.m-solo .m-pantalla{padding:var(--ttk-espacio-16)}
+@media (max-width:767px){.m-lienzo-pantalla{padding:var(--ttk-espacio-16)!important}}
+.m-buscar+h2{margin-top:0}
+[data-pantalla][hidden]{display:none!important}

@@ -106,7 +106,7 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 }
 /* Ventana (25-11-2026, Frankie: «modo nexottk», CAMBIALO). Una sola para Madre y nexoTTK, la del nexo: velo noche al 70 %, caja papel con radio y sombra de tarjeta, título en Syne 21 centrado (sin franja), texto pequeño gris, botones de 160 en fila y centrados, equis noche arriba a la derecha.
    «ventana-velo» > «ventana» (480; «ventana ventana-ancha», 560, para formularios) > «ventana-cerrar», «ventana-titulo», «ventana-texto», «ventana-botones». */
-.ventana-velo{position:fixed;inset:0;z-index:var(--ttk-capa-ventana);display:flex;align-items:center;justify-content:center;padding:var(--ttk-espacio-16);background:color-mix(in srgb,var(--ttk-paleta-noche-800) var(--ttk-velo),transparent)}
+.ventana-velo{position:fixed;inset:0;z-index:var(--ttk-capa-ventana);display:flex;align-items:center;justify-content:center;padding:var(--ttk-espacio-16);background:color-mix(in srgb,var(--ttk-paleta-noche-800) var(--ttk-velo),transparent)}.ventana-velo[hidden]{display:none}
 .ventana{position:relative;box-sizing:border-box;width:var(--ttk-ventana-ancho);max-width:100%;padding:var(--ttk-espacio-40) var(--ttk-espacio-40) var(--ttk-espacio-32);background:var(--ttk-paleta-crema-00);color:var(--ttk-paleta-noche-800);border-radius:var(--ttk-radio-pequeno,4px);box-shadow:var(--ttk-sombra-tarjeta);text-align:center}
 .ventana-ancha{width:var(--ttk-ventana-ancho-grande)}
 .ventana-titulo{margin:0 0 var(--ttk-espacio-12);font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-h2-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
@@ -336,3 +336,43 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 .volver a svg{width:14px;height:14px;flex:none;transition:transform var(--ttk-tiempo-rapido)}
 .volver a:hover,.volver a:focus-visible{background:var(--ttk-paleta-noche-600);border-color:var(--ttk-paleta-noche-600);color:var(--ttk-paleta-crema-00);box-shadow:var(--ttk-sombra-tarjeta)}
 .volver a:hover svg{transform:translateY(-2px)}
+
+/* ===== 30-11-2026 (auditoría externa del manual; Frankie: «con todo»). Piezas para que los ejemplos se puedan copiar enteros. ===== */
+
+/* Campo completo: etiqueta, campo, ayuda y error. «campo-grupo» > «campo-etiqueta» (con «campo-obligatorio» si hace falta) · campo o selector · «campo-ayuda» · «campo-error» (solo cuando hay error; el campo lleva aria-invalid="true" y aria-describedby apuntando al error). Etiqueta y campo a 8; entre grupos, 16. */
+.campo-grupo{display:flex;flex-direction:column;gap:var(--ttk-espacio-8);font-family:var(--ttk-font-textos);width:100%;max-width:var(--ttk-ventana-ancho)}
+.campo-grupo+.campo-grupo{margin-top:var(--ttk-espacio-16)}
+.campo-etiqueta{font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-texto-oscuro,var(--ttk-paleta-noche-800))}
+.campo-obligatorio{color:var(--ttk-paleta-rojo-800);font-weight:var(--ttk-peso-negrita);margin-left:var(--ttk-espacio-4)}
+.campo-ayuda{margin:0;font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-campo-ayuda,var(--ttk-paleta-noche-400))}
+.campo-error{margin:0;display:flex;align-items:center;gap:var(--ttk-espacio-4);font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-rojo-800)}
+.campo-error::before{content:"!";display:inline-flex;align-items:center;justify-content:center;width:var(--ttk-icono);height:var(--ttk-icono);border-radius:50%;background:var(--ttk-paleta-rojo-800);color:var(--ttk-paleta-crema-00);font-size:var(--ttk-letra-minima);line-height:1;flex:none}
+.campo[aria-invalid="true"],.selector[aria-invalid="true"]{border-color:var(--ttk-paleta-rojo-800);box-shadow:0 0 0 var(--ttk-borde) var(--ttk-paleta-rojo-800)}
+.campo-grupo .campo,.campo-grupo .selector{width:100%}
+
+/* Opciones de verdad: botones de opción con aspecto de Chip. Funcionan con el teclado (flechas para moverse, espacio para elegir) y avisan de la elegida. «opciones» (fieldset) > «opciones-titulo» (legend) · «opcion» (label) > input type="radio" + texto. */
+fieldset.opciones{border:0;margin:0;padding:0;min-width:0;font-family:var(--ttk-font-textos)}
+.opciones-titulo{width:100%;margin:0 0 var(--ttk-espacio-8);padding:0;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-texto-oscuro,var(--ttk-paleta-noche-800))}
+.opcion{display:inline-flex;align-items:center;box-sizing:border-box;min-height:var(--ttk-chip-alto);padding:0 var(--ttk-chip-relleno);border:var(--ttk-borde) solid var(--ttk-campo-borde,var(--ttk-paleta-noche-400));border-radius:var(--ttk-radio-pildora);background:var(--ttk-campo-fondo,var(--ttk-paleta-crema-00));color:var(--ttk-campo-texto,var(--ttk-paleta-noche-800));font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);cursor:pointer;position:relative}
+.opcion input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.opcion:hover{border-color:var(--ttk-campo-borde-pasar,var(--ttk-paleta-noche-800))}
+.opcion:has(input:checked){background:var(--ttk-paleta-noche-800);border-color:var(--ttk-paleta-noche-800);color:var(--ttk-paleta-crema-00)}
+.opcion:has(input:focus-visible){outline:var(--ttk-foco) solid var(--ttk-paleta-noche-800);outline-offset:var(--ttk-foco)}
+.opcion:has(input:disabled){opacity:var(--ttk-campo-desactivado,.4);cursor:not-allowed}
+
+/* Subir archivo de verdad: el campo del navegador va escondido dentro de la caja y el botón lo abre; el nombre elegido aparece al lado; se puede soltar un archivo encima. «archivo» (label) > input type="file" «archivo-input» · «archivo-boton» · «archivo-nombre»; debajo, «campo-ayuda» con los tipos y el tamaño. */
+label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
+.archivo-input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.archivo-boton{flex:none}
+.archivo-nombre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.archivo:has(.archivo-input:focus-visible){outline:var(--ttk-foco) solid var(--ttk-paleta-noche-800);outline-offset:var(--ttk-foco)}
+.archivo.archivo-encima,.archivo:hover{border-color:var(--ttk-campo-borde-pasar,var(--ttk-paleta-noche-800))}
+.archivo.archivo-elegido .archivo-nombre{color:var(--ttk-campo-texto,var(--ttk-paleta-noche-800))}
+/* Formulario: ancho de 560 como mucho; los botones al final, a 32 del último campo y a 16 entre ellos; en el móvil, uno debajo de otro y a todo lo ancho. «formulario» > campos > «formulario-botones». «casilla-linea»: casilla con su texto al lado, a 16 del campo anterior. */
+.formulario{max-width:var(--ttk-ventana-ancho-grande);font-family:var(--ttk-font-textos)}
+.formulario-botones{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-16);margin-top:var(--ttk-espacio-32)}
+.casilla-linea{display:flex;align-items:center;gap:var(--ttk-espacio-8);margin-top:var(--ttk-espacio-16);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-texto-oscuro,var(--ttk-paleta-noche-800));cursor:pointer}
+/* Rejilla de tarjetas: tres por fila en ordenador, dos en tableta, una en el móvil, con 24 de hueco. */
+.rejilla-tarjetas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ttk-espacio-24)}
+@media (max-width:1023px){.rejilla-tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:767px){.rejilla-tarjetas{grid-template-columns:1fr}.formulario-botones{flex-direction:column}.formulario-botones .boton{width:100%}}
