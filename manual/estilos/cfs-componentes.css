@@ -447,8 +447,8 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .buscador .boton{flex:0 0 316px}
 @media (max-width:767px){.buscador .boton{flex:0 0 auto}}
 
-/* 14 · Retícula (Frankie, 30-11-2026: «respeta el grid ya definido; ambas opciones son posibles»): se usa la de siempre, «reticula» con «col-3», «col-4» y «col-9» (arriba). Tres tarjetas por fila = col-4; cuatro = col-3; filtros col-3 y tarjetas col-3; ficha col-9 + col-3; información col-3 + col-9. Las filas van completas. «col-alto» deja una pieza (los filtros) a lo alto de varias filas. */
-.col-alto{grid-row:span 9}
+/* 14 · Retícula (Frankie, 30-11-2026: «respeta el grid ya definido; ambas opciones son posibles»): se usa la de siempre, «reticula» con «col-3», «col-4» y «col-9» (arriba). Tres tarjetas por fila = col-4; cuatro = col-3; filtros col-3 y tarjetas col-3; ficha col-9 + col-3; información col-3 + col-9. Las filas van completas. «col-alto» deja una pieza (los filtros) a lo alto de varias filas; «--filas» dice cuántas (sin él, 9). */
+.col-alto{grid-row:span var(--filas,9)}
 @media (max-width:1024px){.col-alto{grid-row:auto}}
 /* Pie en la retícula: los enlaces en tres columnas de 3 (316) y el logo en la cuarta, a la derecha. */
 .pie-arriba{display:grid;grid-template-columns:repeat(var(--ttk-ret-escritorio-columnas,12),minmax(0,1fr));column-gap:var(--ttk-ret-escritorio-hueco,32px)}
@@ -457,3 +457,26 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .pie-logo{grid-column:span 3;justify-self:end}
 @media (max-width:1024px){.pie-arriba{grid-template-columns:1fr;row-gap:var(--ttk-espacio-32)}.pie-arriba nav,.pie-logo{grid-column:1/-1;justify-self:start}}
 @media (max-width:599px){.pie-arriba nav{grid-template-columns:1fr}}
+
+/* ===== 30-11-2026, 21:15-21:22: las últimas decisiones de Frankie. ===== */
+/* Etiqueta de estado («2»): la de Tatanka. Rectangular con el radio pequeño y sin punto; la normal en lima; «etiqueta-ok» en verde claro y «etiqueta-no» en rojo claro. */
+.etiqueta-estado{border-radius:var(--ttk-radio-pequeno);background:var(--ttk-paleta-lima-800);color:var(--ttk-paleta-noche-800);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
+.etiqueta-estado>span{display:none}
+.etiqueta-ok{background:var(--ttk-paleta-verde-00);color:var(--ttk-paleta-verde-800)}
+.etiqueta-no{background:var(--ttk-paleta-rojo-00);color:var(--ttk-paleta-rojo-800)}
+/* Filtros del listado («2», el de Tatanka): a la izquierda, en tres columnas de la retícula; cada grupo con su título, sus casillas y una línea debajo. «filtros» > «filtros-grupo» (h3 + casillas). Arriba de las tarjetas, «resultados» (número y «Ordenar por»). */
+.filtros{font-family:var(--ttk-font-textos)}
+.filtros>h2{margin:0 0 var(--ttk-espacio-16);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-parrafo);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.filtros-grupo{padding:0 0 var(--ttk-espacio-16);margin:0 0 var(--ttk-espacio-16);border-bottom:var(--ttk-borde) solid var(--ttk-paleta-noche-00)}
+.filtros-grupo h3{margin:0 0 var(--ttk-espacio-8);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.filtros-grupo .casilla-linea{margin-top:var(--ttk-espacio-8)}
+.resultados{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-16);margin:0 0 var(--ttk-espacio-16);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-600)}
+.resultados .selector{width:auto;min-width:200px}
+/* Página de texto («2», la de Tatanka): menú de las páginas a la izquierda en tres columnas y el texto en una caja de nueve con su título y la ruta encima. «texto-menu» (h2 de grupo + enlaces; la página actual, subrayada) y «texto-caja». */
+.texto-menu{font-family:var(--ttk-font-textos);padding:var(--ttk-espacio-24);background:var(--ttk-paleta-crema-00);border-radius:var(--ttk-radio-grande);box-shadow:var(--ttk-sombra-tarjeta)}
+.texto-menu h2{margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-8);font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.texto-menu h2:first-child{margin-top:0}
+.texto-menu a{display:block;padding:var(--ttk-espacio-4) 0;font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400);text-decoration:none}
+.texto-menu a[aria-current]{color:var(--ttk-paleta-noche-800);font-weight:var(--ttk-peso-negrita);text-decoration:underline;text-underline-offset:3px}
+.texto-caja{padding:var(--ttk-espacio-32);background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos)}
+.texto-caja p{max-width:var(--ttk-ret-texto-ancho,664px);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto);color:var(--ttk-paleta-noche-600)}
