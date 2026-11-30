@@ -150,3 +150,26 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 
 /* 26-11-2026 (Frankie, CAMBIALO 23:43; «ya no debería existir» nada escrito a mano: 23:49): la primera columna, cuando es cabecera de fila, va como una celda en negrita. */
 .tabla tbody th{background:var(--ttk-fondo-blanco,var(--ttk-paleta-crema-00))!important;padding:var(--ttk-espacio-12) var(--ttk-espacio-16)!important;font-size:var(--ttk-letra-pequena)!important;line-height:var(--ttk-letra-pequena-alto)!important;font-weight:var(--ttk-peso-negrita)!important;text-transform:none!important;letter-spacing:0!important;color:var(--ttk-texto-oscuro,var(--ttk-paleta-noche-800))!important}
+
+/* Cabecera (30-11-2026, la de Madre llevada al manual). «cabecera» > «cabecera-arriba» (logo «cabecera-logo» y «cabecera-usuario») > «cabecera-menu» (opciones «cabecera-opcion», la de la página con aria-current; a la derecha «cabecera-derecha» y «cabecera-buscar») > «cabecera-banda» (segundo nivel, «cabecera-banda-opcion»). Fondo noche, banda crema-600; la marca de la opción elegida es un triángulo del color de la banda. */
+.cabecera{--cabecera-logo-alto:94px;--cabecera-fila-alto:51px;--cabecera-marca-ancho:24px;--cabecera-marca-alto:14px;--cabecera-usuario-alto:42px;--cabecera-avatar:32px;background:var(--ttk-paleta-noche-800);color:var(--ttk-paleta-crema-00);font-family:var(--ttk-font-textos,Poppins,sans-serif);padding-top:var(--ttk-espacio-12);width:100%;box-sizing:border-box}
+.cabecera a{color:inherit;text-decoration:none}
+.cabecera-arriba{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-16);padding:0 var(--ttk-espacio-40)}
+.cabecera-logo{display:block;line-height:0}.cabecera-logo img{height:var(--cabecera-logo-alto);width:auto;display:block}
+.cabecera-usuario{display:inline-flex;align-items:center;gap:var(--ttk-espacio-8);height:var(--cabecera-usuario-alto);padding:var(--ttk-espacio-4) var(--ttk-espacio-12) var(--ttk-espacio-4) var(--ttk-espacio-4);box-sizing:border-box;border:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-paleta-crema-00) 40%,transparent);border-radius:var(--ttk-radio-pildora,999px);background:color-mix(in srgb,var(--ttk-paleta-crema-00) 8%,transparent);color:var(--ttk-paleta-crema-00);font:inherit;font-size:var(--ttk-letra-pequena);cursor:pointer}
+.cabecera-usuario img,.cabecera-usuario .cabecera-avatar{width:var(--cabecera-avatar);height:var(--cabecera-avatar);border-radius:50%;background:var(--ttk-paleta-noche-400);flex:none}
+.cabecera-usuario::after{content:"▾";font-size:var(--ttk-letra-nota)}
+.cabecera-menu{display:flex;align-items:center;gap:var(--ttk-espacio-32);height:var(--cabecera-fila-alto);padding:0 var(--ttk-espacio-40);margin:0;list-style:none;font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
+.cabecera-opcion{position:relative;white-space:nowrap;font-weight:var(--ttk-peso-normal)}
+.cabecera-opcion:hover{text-decoration:underline;text-underline-offset:var(--ttk-espacio-4)}
+.cabecera-opcion[aria-current]{font-weight:var(--ttk-peso-negrita)}
+.cabecera-opcion[aria-current]::after{content:"";position:absolute;left:50%;bottom:calc(-1 * (var(--cabecera-fila-alto) - var(--ttk-letra-parrafo-alto)) / 2);width:var(--cabecera-marca-ancho);height:var(--cabecera-marca-alto);transform:translateX(-50%);background:var(--ttk-paleta-crema-600);clip-path:polygon(50% 0,0 100%,100% 100%)}
+.cabecera-derecha{margin-left:auto}
+.cabecera-buscar{width:var(--ttk-boton-icono);height:var(--ttk-boton-icono);padding:0;border:0;background:transparent;color:var(--ttk-paleta-crema-00);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.cabecera-buscar svg{width:var(--ttk-icono);height:var(--ttk-icono)}
+.cabecera-banda{display:flex;align-items:center;gap:var(--ttk-espacio-32);height:var(--cabecera-fila-alto);padding:0 var(--ttk-espacio-40);background:var(--ttk-paleta-crema-600);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
+.cabecera-banda-opcion{color:var(--ttk-paleta-noche-400)!important;white-space:nowrap}
+.cabecera-banda-opcion:hover,.cabecera-banda-opcion[aria-current]{color:var(--ttk-paleta-noche-800)!important}
+.cabecera-banda .cabecera-derecha{margin-left:auto}
+@media (max-width:1023px){.cabecera{--cabecera-logo-alto:56px;padding-top:var(--ttk-espacio-8)}.cabecera-arriba,.cabecera-menu,.cabecera-banda{padding:0 var(--ttk-espacio-16)}.cabecera-menu,.cabecera-banda{overflow-x:auto;gap:var(--ttk-espacio-24)}.cabecera-opcion[aria-current]::after{display:none}.cabecera-opcion[aria-current]{text-decoration:underline;text-underline-offset:var(--ttk-espacio-8)}}
+@media (max-width:600px){.cabecera{--cabecera-logo-alto:40px;--cabecera-fila-alto:44px}.cabecera-usuario span{display:none}}
