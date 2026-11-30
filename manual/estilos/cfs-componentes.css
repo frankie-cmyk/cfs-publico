@@ -486,37 +486,41 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .banda-unete{display:flex;align-items:center;gap:var(--ttk-espacio-24);box-sizing:border-box;width:100%;padding:var(--ttk-espacio-24);background:var(--ttk-paleta-noche-800);border-radius:var(--ttk-radio-grande);color:var(--ttk-paleta-crema-00)!important;text-decoration:none!important;font-family:var(--ttk-font-textos);transition:transform var(--ttk-tiempo-rapido) ease,box-shadow var(--ttk-tiempo-rapido) ease}
 .banda-unete:hover{transform:translateY(-2px);box-shadow:var(--ttk-sombra-flotante)}
 .banda-unete-icono{flex:none;width:56px;height:56px;border-radius:50%;background:var(--ttk-paleta-crema-00);color:var(--ttk-paleta-noche-800);display:flex;align-items:center;justify-content:center}
-.banda-unete-icono svg{width:24px;height:24px}
+.banda-unete-icono svg{width:30px;height:30px}
 .banda-unete-texto{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);flex:1}
-.banda-unete-antes{font-size:var(--ttk-letra-minima);font-weight:var(--ttk-peso-negrita);color:var(--ttk-acento-color)}
-.banda-unete-texto strong{font-size:var(--ttk-letra-h5,18px);font-weight:var(--ttk-peso-negrita)}
-.banda-unete-texto span:last-child{color:var(--ttk-paleta-noche-00);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
-.banda-unete-flecha{color:var(--ttk-acento-color);font-size:24px}
-.banda-foto{position:relative;display:flex;align-items:center;box-sizing:border-box;width:100%;min-height:425px;padding:var(--ttk-espacio-48);border-radius:var(--ttk-radio-grande);overflow:hidden;background:var(--ttk-paleta-noche-800);color:var(--ttk-paleta-crema-00);font-family:var(--ttk-font-textos)}
-.banda-foto-fondo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.banda-foto::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--ttk-paleta-noche-800) 85%,transparent),color-mix(in srgb,var(--ttk-paleta-noche-800) 10%,transparent))}
-.banda-foto-derecha{justify-content:flex-end;text-align:right}
-.banda-foto-derecha::after{background:color-mix(in srgb,var(--ttk-paleta-noche-800) 70%,transparent)}
-.banda-foto-contenido{position:relative;z-index:1;max-width:560px;display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}
-.banda-foto-derecha .banda-foto-contenido{align-items:flex-end}
+.banda-unete-antes{font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-acento-color)}
+.banda-unete-texto strong{font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto);font-weight:var(--ttk-peso-negrita)}
+.banda-unete-texto span:last-child{color:color-mix(in srgb,var(--ttk-paleta-crema-00) 78%,transparent);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
+.banda-unete-flecha{color:var(--ttk-acento-color);font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto)}
+.banda-foto{position:relative;display:flex;align-items:center;box-sizing:border-box;width:100%;padding:var(--ttk-espacio-64);border-radius:var(--ttk-radio-grande);overflow:hidden;background:var(--ttk-paleta-noche-800);color:var(--ttk-paleta-crema-00);font-family:var(--ttk-font-textos)}
+.banda-foto-fondo{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:center;transition:transform .3s ease-in-out}
+.banda-foto:hover .banda-foto-fondo{transform:scale(1.08)}
+.banda-foto-derecha{justify-content:flex-end;text-align:right;padding:var(--ttk-espacio-48) var(--ttk-espacio-64)}
+.banda-foto-contenido{position:relative;z-index:1;width:min(100%,664px);display:flex;flex-direction:column}
+.banda-foto-derecha .banda-foto-contenido{width:min(100%,616px);align-items:flex-end}
 .banda-foto-derecha .banda-foto-botones{justify-content:flex-end}
-.banda-foto-logo{height:56px;width:auto}
-.banda-foto .banda-foto-contenido .banda-foto-antes{margin:0;font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-paleta-rojo-600)}
-.banda-foto .banda-foto-contenido h2{margin:0;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-h2-alto);color:var(--ttk-paleta-crema-00)}
-.banda-foto .banda-foto-contenido p{margin:0;color:var(--ttk-paleta-crema-00)}
-.banda-foto-botones{display:flex;gap:var(--ttk-espacio-8);flex-wrap:wrap;margin-top:var(--ttk-espacio-16)}
-@media (max-width:767px){.banda-foto{padding:var(--ttk-espacio-24);min-height:0}.banda-foto .banda-foto-contenido h2{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto)}.banda-unete{gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16)}}
+.banda-foto-logo{width:min(34%,219px);height:auto;margin:0 0 var(--ttk-espacio-24)}
+.banda-foto .banda-foto-contenido .banda-foto-antes{margin:0 0 var(--ttk-espacio-8);font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;color:var(--ttk-paleta-rojo-800)}
+.banda-foto .banda-foto-contenido h2{margin:0 0 var(--ttk-espacio-16);font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h1);line-height:var(--ttk-letra-h1-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-crema-00)}
+.banda-foto-derecha .banda-foto-contenido h2{font-size:var(--ttk-letra-portada);line-height:var(--ttk-letra-portada-alto)}
+.banda-foto .banda-foto-contenido p{margin:0;font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto);color:var(--ttk-paleta-crema-00)}
+.banda-foto-derecha .banda-foto-contenido p{font-weight:var(--ttk-peso-negrita)}
+.banda-foto-botones{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-12);margin-top:var(--ttk-espacio-24)}
+.banda-foto-botones .boton{min-width:185px}
+@media (max-width:767px){.banda-foto,.banda-foto-derecha{padding:var(--ttk-espacio-40) 28px}.banda-foto .banda-foto-contenido h2,.banda-foto-derecha .banda-foto-contenido h2{font-size:26px;line-height:30px}.banda-foto .banda-foto-contenido p{font-size:var(--ttk-letra-parrafo);line-height:22px}.banda-unete{gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16)}}
 
 /* Cifra destacada: dos piezas. Cifra en tarjeta con raya de estado (Madre, En datos, fr. 492) y cifra grande que gira, sin caja (Tatanka, portada). */
-.cifras-tarjeta{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--ttk-espacio-16);width:100%}
-.cifra-tarjeta{box-sizing:border-box;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-left:3px solid var(--ttk-paleta-verde-600);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos)}
-.cifra-tarjeta-etiqueta{display:block;font-size:var(--ttk-letra-minima);color:var(--ttk-paleta-noche-400)}
-.cifra-tarjeta-valor{display:block;margin:var(--ttk-espacio-4) 0;font-size:var(--ttk-letra-h4);line-height:var(--ttk-letra-h4-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
-.cifra-tarjeta-valor small{margin-left:var(--ttk-espacio-8);font-size:var(--ttk-letra-minima);color:var(--ttk-paleta-verde-600)}
-.cifra-tarjeta-texto{display:block;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-paleta-noche-400)}
-.cifra-tarjeta.cifra-medias{border-left-color:var(--ttk-paleta-lima-800)}
+/* Cifra en tarjeta: medida en Madre, En datos (30-11-2026). Raya de 4 a la izquierda según el estado: verde bien, naranja atender (la cifra también naranja), rojo mal, gris sin estado. */
+.cifras-tarjeta{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--ttk-espacio-12);width:100%}
+.cifra-tarjeta{box-sizing:border-box;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-left:4px solid var(--ttk-paleta-verde-800);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos)}
+.cifra-tarjeta-etiqueta{display:block;font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-paleta-noche-400)}
+.cifra-tarjeta-valor{display:block;margin:var(--ttk-espacio-4) 0;font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
+.cifra-tarjeta-valor small{margin-left:6px;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-verde-800)}
+.cifra-tarjeta-texto{display:block;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-style:normal;color:var(--ttk-paleta-noche-400)}
 .cifra-tarjeta.cifra-atender{border-left-color:var(--ttk-paleta-naranja-600)}
 .cifra-tarjeta.cifra-atender .cifra-tarjeta-valor{color:var(--ttk-paleta-naranja-600)}
+.cifra-tarjeta.cifra-mal{border-left-color:var(--ttk-paleta-rojo-600)}
+.cifra-tarjeta.cifra-neutra{border-left-color:var(--ttk-paleta-noche-00)}
 /* Cifra que gira: igual que la portada de Tatanka en nexoTTK (Syne 56 negrita, noche-400; cada cifra da dos vueltas y para en su valor en 1,8 s). */
 .cifras-giro{display:grid;grid-template-columns:repeat(4,auto);justify-content:center;gap:var(--ttk-espacio-32);width:100%;text-align:center;font-family:var(--ttk-font-textos);color:var(--ttk-paleta-noche-400)}
 .cifras-giro>div{display:flex;flex-direction:column;justify-content:flex-start;align-items:center}
@@ -534,21 +538,26 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 /* Filtros y orden: dos piezas. Fila de chips encima de lo que filtra, se elige uno (Madre, fr. 53) y filtros laterales con «Ordenar por», filtros activos y «Limpiar» (Tatanka: «filtros», arriba). */
 .filtro-chips{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4)}
 .filtro-chips .chip{cursor:pointer}
-.filtro-chips .chip i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--ttk-paleta-noche-800))}
+.filtro-chips .chip i{width:9px;height:9px;border-radius:50%;background:var(--c,var(--ttk-paleta-noche-800))}
 .filtros-cabeza{display:flex;justify-content:space-between;align-items:baseline}
 .filtros-cabeza a,.filtros-limpiar{font-size:var(--ttk-letra-minima);color:var(--ttk-paleta-noche-400);text-decoration:none}
 .filtros-activos{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-8)}
 .filtros-activos .chip button{border:0;background:none;padding:0;font:inherit;cursor:pointer;color:inherit}
 .filtros-activos .filtros-limpiar{margin-left:auto}
 
-/* Esqueleto de carga, común (Frankie, 30-11-2026): el gris de Tatanka (noche-00) con el brillo de lado de Madre; copia la forma de lo que va a aparecer. */
+/* Esqueleto de carga, común (Frankie, 30-11-2026): el gris de Tatanka (noche-00) con el brillo de lado de Madre; copia la forma de lo que va a aparecer. Las formas son las de las dos webs: la tarjeta de Tatanka (imagen cuadrada, dos líneas de 9 al 86 y 62 %, autor, precio y botón) y la caja de actividad de Madre (título al 42 %, subtítulo al 68 %, gráfica de 240 y tres círculos). */
 .esqueleto{display:block;border-radius:var(--ttk-radio-pequeno);background:linear-gradient(90deg,var(--ttk-paleta-noche-00) 0%,var(--ttk-paleta-crema-00) 50%,var(--ttk-paleta-noche-00) 100%);background-size:200% 100%;animation:esqueleto-brillo 1.4s ease-in-out infinite}
 @keyframes esqueleto-brillo{0%{background-position:200% 0}100%{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.esqueleto{animation:none}}
-.esqueleto-linea{height:12px;width:86%}
-.esqueleto-corta{width:58%}
+.esqueleto-linea{height:9px;width:86%}
+.esqueleto-corta{width:62%}
 .esqueleto-titulo{height:22px;width:42%}
-.esqueleto-bloque{height:180px;width:100%}
+.esqueleto-subtitulo{height:14px;width:68%}
+.esqueleto-bloque{height:240px;width:100%}
+.esqueleto-autor{height:16px;width:48%}
+.esqueleto-precio{width:58px;height:24px}
+.esqueleto-donas{display:flex;justify-content:space-between;gap:var(--ttk-espacio-24)}
+.esqueleto-donas .esqueleto-circulo{width:30%;max-width:180px}
 .esqueleto-imagen{aspect-ratio:1;width:100%;border-radius:0}
 .esqueleto-circulo{aspect-ratio:1;border-radius:50%}
 .esqueleto-boton{height:40px;width:112px}
@@ -560,41 +569,63 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .esqueleto-texto{font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400)}
 
 /* Visor de documento: dos piezas. Documento incrustado con lector (Madre, fr. 165) y vista previa del modelo (Tatanka, ficha de plantilla). */
-.documento{width:100%;background:var(--ttk-paleta-crema-00);border-left:3px solid var(--ttk-acento-color);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos);overflow:hidden}
+/* Documento incrustado: medido en Madre, ficha de NIS2 (30-11-2026). */
+.documento{width:100%;background:var(--ttk-paleta-crema-00);border:var(--ttk-borde) solid var(--ttk-paleta-crema-600);border-left:3px solid var(--ttk-acento-color);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos);color:var(--ttk-paleta-noche-600);overflow:hidden}
 .documento-tarjeta{display:flex;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16)}
 .documento-mini{flex:none;width:86px;height:114px;box-sizing:border-box;background:var(--ttk-paleta-crema-600);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-grande);overflow:hidden}
 .documento-mini img{width:100%;height:100%;object-fit:cover}
-.documento-titulo{display:block;font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)}
-.documento-datos{display:block;margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-400)}
-.documento-botones{display:flex;gap:var(--ttk-espacio-8);flex-wrap:wrap}
-.documento-barra{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);border-top:var(--ttk-borde) solid var(--ttk-paleta-crema-600);font-size:var(--ttk-letra-pequena)}
-.documento-barra .boton-icono{width:28px;height:28px;min-height:0}
-.documento-barra .documento-cerrar{margin-left:auto}
-.documento-lector{padding:var(--ttk-espacio-16);background:var(--ttk-paleta-crema-600);max-height:520px;overflow:auto}
-.documento-pagina{max-width:640px;margin:0 auto;padding:var(--ttk-espacio-48);background:var(--ttk-fondo-blanco,#fff);box-shadow:var(--ttk-sombra-tarjeta);font-family:var(--ttk-font-acento);color:var(--ttk-paleta-noche-800)}
+.documento-info{display:flex;flex-direction:column;gap:var(--ttk-espacio-4)}
+.documento-titulo{display:block;font-weight:var(--ttk-peso-negrita);line-height:var(--ttk-letra-parrafo-alto);color:var(--ttk-paleta-noche-800)}
+.documento-datos{display:block;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-paleta-noche-400)}
+.documento-botones{display:flex;gap:var(--ttk-espacio-8);flex-wrap:wrap;margin:0}
+.documento-lector{border-top:var(--ttk-borde) solid var(--ttk-paleta-crema-600)}
+.documento-barra{display:flex;align-items:center;gap:var(--ttk-espacio-4);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);background:var(--ttk-paleta-crema-00);font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-800)}
+.documento-barra span{padding:0 var(--ttk-espacio-8)}
+.documento-b{min-width:30px;height:30px;padding:0 var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-radius:var(--ttk-radio-pildora);background:var(--ttk-paleta-crema-00);color:var(--ttk-paleta-noche-600);font:inherit;font-size:var(--ttk-letra-parrafo);line-height:1;cursor:pointer}
+.documento-b.documento-cerrar{margin-left:auto;font-size:var(--ttk-letra-pequena)}
+.documento-paginas{display:flex;flex-direction:column;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-16);background:var(--ttk-paleta-crema-600);max-height:520px;overflow:auto}
+.documento-pagina{padding:var(--ttk-espacio-48);background:var(--ttk-paleta-crema-00);font-family:var(--ttk-font-acento);color:var(--ttk-paleta-noche-800)}
 .vista-modelo{width:100%;background:var(--ttk-paleta-noche-00);overflow:hidden}
-.vista-modelo img{display:block;width:100%;height:auto}
+.vista-modelo img{display:block;width:100%;height:auto;object-fit:cover;background:var(--ttk-paleta-noche-00)}
 
-/* Visor de fotos, común: el de Tatanka (Frankie, 30-11-2026). Fondo noche velado, cabecera con título y cerrar, flechas redondas y tira de miniaturas con la elegida en verde. */
-.visor-fotos-velo{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:var(--ttk-espacio-16);background:color-mix(in srgb,var(--ttk-paleta-noche-800) 78%,transparent);backdrop-filter:blur(4px)}
-.visor-fotos-velo[hidden]{display:none}
-.visor-fotos{display:flex;flex-direction:column;gap:var(--ttk-espacio-16);width:100%;max-width:78rem;max-height:calc(100vh - 2rem);overflow:hidden;background:var(--ttk-paleta-noche-800);box-shadow:var(--ttk-sombra-flotante);font-family:var(--ttk-font-textos)}
-.visor-fotos-cabeza{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16) var(--ttk-espacio-16) 0;color:var(--ttk-paleta-crema-00)}
-.visor-fotos .visor-fotos-cabeza h2{margin:0;font-family:var(--ttk-font-textos);font-size:18px;font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-crema-00)}
-.visor-fotos-cabeza p{margin:var(--ttk-espacio-4) 0 0;font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-00)}
-.visor-fotos-cerrar,.visor-fotos-flecha{border:0;border-radius:var(--ttk-radio-pildora,999px);background:color-mix(in srgb,var(--ttk-paleta-crema-00) 14%,transparent);color:var(--ttk-paleta-crema-00);cursor:pointer;font-size:20px}
-.visor-fotos-cerrar{width:40px;height:40px;flex:none}
-.visor-fotos-cuerpo{position:relative;display:flex;justify-content:center;min-height:0;padding:0 var(--ttk-espacio-16)}
-.visor-fotos-marco{width:100%;max-height:calc(100vh - 11rem);overflow:auto;background:color-mix(in srgb,var(--ttk-paleta-crema-00) 4%,transparent)}
-.visor-fotos-marco img{display:block;width:100%;height:auto;object-fit:contain}
-.visor-fotos-flecha{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;z-index:2}
-.visor-fotos-flecha:hover,.visor-fotos-cerrar:hover{background:color-mix(in srgb,var(--ttk-paleta-crema-00) 24%,transparent)}
-.visor-fotos-anterior{left:28px}.visor-fotos-siguiente{right:28px}
-.visor-fotos-tira{display:grid;grid-template-columns:repeat(auto-fit,minmax(4rem,5rem));gap:var(--ttk-espacio-12);padding:0 var(--ttk-espacio-16) var(--ttk-espacio-16)}
-.visor-fotos-tira button{aspect-ratio:1;padding:0;border:2px solid transparent;background:color-mix(in srgb,var(--ttk-paleta-crema-00) 8%,transparent);cursor:pointer;overflow:hidden}
-.visor-fotos-tira button[aria-current]{border-color:var(--ttk-paleta-verde-800)}
-.visor-fotos-tira img{width:100%;height:100%;object-fit:cover;display:block}
-@media (max-width:767px){.visor-fotos-cuerpo{padding:0 var(--ttk-espacio-8)}.visor-fotos-anterior{left:12px}.visor-fotos-siguiente{right:12px}}
+/* Visor de fotos, común: el de Tatanka (Frankie, 30-11-2026). Copiado tal cual de nexoTTK (estilos/nexo-fotos.css, 30-11-2026), solo con los nombres del manual: velo noche al 96 %, cabecera con título Syne, texto y cuenta, cerrar con borde (lima al pasar), pestañas laterales para pasar y tira de miniaturas con la activa en lima. La foto de la ficha («galeria-fotos») se amplía al pulsarla. */
+:root{--vf-pestana-ancho:56px;--vf-pestana-desenfoque:blur(6px);--vf-pestana-ancho-2:28px;--vf-pestana-alto:28px;--vf-miniatura-ancho:96px;--vf-miniatura-alto:64px;--vf-visor-cerrar-ancho:40px;--vf-visor-cerrar-alto:40px;--vf-visor-cerrar-ancho-2:24px;--vf-visor-cerrar-alto-2:24px;--vf-pestana-visor-alto:316px;--vf-pestana-visor-alto-2:120px;--vf-pestana-visor-ancho:44px}
+/* Nexo · fotos de la ficha (Claude, 17-11-2026): ampliar foto y carrusel de fotos si hay más de una. Mismas pestañas que el carrusel crema (Picons Thin 402 y 403), colores y radios de los tokens. */
+.visor-fotos-pestana{position:absolute;top:0;bottom:0;width:var(--vf-pestana-ancho);border:0;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ttk-paleta-crema-00) 35%,transparent);-webkit-backdrop-filter:var(--vf-pestana-desenfoque);backdrop-filter:var(--vf-pestana-desenfoque);color:var(--ttk-paleta-noche-800);transition:background-color var(--ttk-tiempo-rapido),color var(--ttk-tiempo-rapido),opacity var(--ttk-tiempo-rapido);z-index:2}
+.visor-fotos-pestana::before{content:"";width:var(--vf-pestana-ancho-2);height:var(--vf-pestana-alto);background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2056.693%2056.693%22%3E%3Cg%3E%3Cpath%20d%3D%22M9.809%2C35.237l18.772%2C1.979l0.003%2C6.521c0%2C0.259%2C0.035%2C0.524%2C0.093%2C0.744c0.016%2C0.074%2C0.037%2C0.146%2C0.075%2C0.258c0.065%2C0.19%2C0.146%2C0.376%2C0.255%2C0.572l0.077%2C0.135c0.121%2C0.189%2C0.246%2C0.352%2C0.381%2C0.494l0.172%2C0.16c0.211%2C0.189%2C0.439%2C0.349%2C0.681%2C0.472c1.048%2C0.539%2C2.339%2C0.455%2C3.358-0.29l17.979-14.564c0.821-0.6%2C1.311-1.562%2C1.311-2.576c0-1.021-0.492-1.984-1.271-2.545l-18.06-14.633c-0.53-0.384-1.171-0.587-1.854-0.587l-0.157%2C0.003c-0.183%2C0.009-0.403%2C0.026-0.574%2C0.075c-0.262%2C0.05-0.512%2C0.137-0.724%2C0.248c-1.061%2C0.531-1.746%2C1.646-1.746%2C2.84l0.003%2C6.521L9.809%2C23.041c-3.336%2C0.029-6.041%2C2.755-6.041%2C6.1C3.769%2C32.484%2C6.473%2C35.207%2C9.809%2C35.237z%20M9.864%2C25.041l20.721-2.178l-0.004-8.322c0-0.443%2C0.251-0.855%2C0.658-1.059c0.058-0.03%2C0.118-0.051%2C0.261-0.081c0.057-0.016%2C0.146-0.021%2C0.216-0.024l0.065-0.001c0.263%2C0%2C0.491%2C0.069%2C0.638%2C0.174l18.062%2C14.634c0.304%2C0.22%2C0.486%2C0.577%2C0.486%2C0.957c0%2C0.378-0.183%2C0.737-0.53%2C0.991L32.458%2C44.697c-0.201%2C0.147-0.439%2C0.225-0.689%2C0.225c-0.186%2C0-0.371-0.045-0.536-0.129c-0.093-0.048-0.184-0.112-0.325-0.239c-0.043-0.048-0.093-0.116-0.166-0.239c-0.039-0.07-0.071-0.146-0.118-0.291c-0.026-0.103-0.04-0.196-0.04-0.286l-0.005-8.322L9.969%2C33.243l-0.105-0.006c-2.258%2C0-4.095-1.837-4.095-4.096C5.769%2C26.88%2C7.606%2C25.041%2C9.864%2C25.041z%22/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2056.693%2056.693%22%3E%3Cg%3E%3Cpath%20d%3D%22M9.809%2C35.237l18.772%2C1.979l0.003%2C6.521c0%2C0.259%2C0.035%2C0.524%2C0.093%2C0.744c0.016%2C0.074%2C0.037%2C0.146%2C0.075%2C0.258c0.065%2C0.19%2C0.146%2C0.376%2C0.255%2C0.572l0.077%2C0.135c0.121%2C0.189%2C0.246%2C0.352%2C0.381%2C0.494l0.172%2C0.16c0.211%2C0.189%2C0.439%2C0.349%2C0.681%2C0.472c1.048%2C0.539%2C2.339%2C0.455%2C3.358-0.29l17.979-14.564c0.821-0.6%2C1.311-1.562%2C1.311-2.576c0-1.021-0.492-1.984-1.271-2.545l-18.06-14.633c-0.53-0.384-1.171-0.587-1.854-0.587l-0.157%2C0.003c-0.183%2C0.009-0.403%2C0.026-0.574%2C0.075c-0.262%2C0.05-0.512%2C0.137-0.724%2C0.248c-1.061%2C0.531-1.746%2C1.646-1.746%2C2.84l0.003%2C6.521L9.809%2C23.041c-3.336%2C0.029-6.041%2C2.755-6.041%2C6.1C3.769%2C32.484%2C6.473%2C35.207%2C9.809%2C35.237z%20M9.864%2C25.041l20.721-2.178l-0.004-8.322c0-0.443%2C0.251-0.855%2C0.658-1.059c0.058-0.03%2C0.118-0.051%2C0.261-0.081c0.057-0.016%2C0.146-0.021%2C0.216-0.024l0.065-0.001c0.263%2C0%2C0.491%2C0.069%2C0.638%2C0.174l18.062%2C14.634c0.304%2C0.22%2C0.486%2C0.577%2C0.486%2C0.957c0%2C0.378-0.183%2C0.737-0.53%2C0.991L32.458%2C44.697c-0.201%2C0.147-0.439%2C0.225-0.689%2C0.225c-0.186%2C0-0.371-0.045-0.536-0.129c-0.093-0.048-0.184-0.112-0.325-0.239c-0.043-0.048-0.093-0.116-0.166-0.239c-0.039-0.07-0.071-0.146-0.118-0.291c-0.026-0.103-0.04-0.196-0.04-0.286l-0.005-8.322L9.969%2C33.243l-0.105-0.006c-2.258%2C0-4.095-1.837-4.095-4.096C5.769%2C26.88%2C7.606%2C25.041%2C9.864%2C25.041z%22/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+.visor-fotos-pestana-ant::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2056.693%2056.693%22%3E%3Cg%20transform%3D%22translate%2856.693%200%29%20scale%28-1%201%29%22%3E%3Cpath%20d%3D%22M9.809%2C35.237l18.772%2C1.979l0.003%2C6.521c0%2C0.259%2C0.035%2C0.524%2C0.093%2C0.744c0.016%2C0.074%2C0.037%2C0.146%2C0.075%2C0.258c0.065%2C0.19%2C0.146%2C0.376%2C0.255%2C0.572l0.077%2C0.135c0.121%2C0.189%2C0.246%2C0.352%2C0.381%2C0.494l0.172%2C0.16c0.211%2C0.189%2C0.439%2C0.349%2C0.681%2C0.472c1.048%2C0.539%2C2.339%2C0.455%2C3.358-0.29l17.979-14.564c0.821-0.6%2C1.311-1.562%2C1.311-2.576c0-1.021-0.492-1.984-1.271-2.545l-18.06-14.633c-0.53-0.384-1.171-0.587-1.854-0.587l-0.157%2C0.003c-0.183%2C0.009-0.403%2C0.026-0.574%2C0.075c-0.262%2C0.05-0.512%2C0.137-0.724%2C0.248c-1.061%2C0.531-1.746%2C1.646-1.746%2C2.84l0.003%2C6.521L9.809%2C23.041c-3.336%2C0.029-6.041%2C2.755-6.041%2C6.1C3.769%2C32.484%2C6.473%2C35.207%2C9.809%2C35.237z%20M9.864%2C25.041l20.721-2.178l-0.004-8.322c0-0.443%2C0.251-0.855%2C0.658-1.059c0.058-0.03%2C0.118-0.051%2C0.261-0.081c0.057-0.016%2C0.146-0.021%2C0.216-0.024l0.065-0.001c0.263%2C0%2C0.491%2C0.069%2C0.638%2C0.174l18.062%2C14.634c0.304%2C0.22%2C0.486%2C0.577%2C0.486%2C0.957c0%2C0.378-0.183%2C0.737-0.53%2C0.991L32.458%2C44.697c-0.201%2C0.147-0.439%2C0.225-0.689%2C0.225c-0.186%2C0-0.371-0.045-0.536-0.129c-0.093-0.048-0.184-0.112-0.325-0.239c-0.043-0.048-0.093-0.116-0.166-0.239c-0.039-0.07-0.071-0.146-0.118-0.291c-0.026-0.103-0.04-0.196-0.04-0.286l-0.005-8.322L9.969%2C33.243l-0.105-0.006c-2.258%2C0-4.095-1.837-4.095-4.096C5.769%2C26.88%2C7.606%2C25.041%2C9.864%2C25.041z%22/%3E%3C/g%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2056.693%2056.693%22%3E%3Cg%20transform%3D%22translate%2856.693%200%29%20scale%28-1%201%29%22%3E%3Cpath%20d%3D%22M9.809%2C35.237l18.772%2C1.979l0.003%2C6.521c0%2C0.259%2C0.035%2C0.524%2C0.093%2C0.744c0.016%2C0.074%2C0.037%2C0.146%2C0.075%2C0.258c0.065%2C0.19%2C0.146%2C0.376%2C0.255%2C0.572l0.077%2C0.135c0.121%2C0.189%2C0.246%2C0.352%2C0.381%2C0.494l0.172%2C0.16c0.211%2C0.189%2C0.439%2C0.349%2C0.681%2C0.472c1.048%2C0.539%2C2.339%2C0.455%2C3.358-0.29l17.979-14.564c0.821-0.6%2C1.311-1.562%2C1.311-2.576c0-1.021-0.492-1.984-1.271-2.545l-18.06-14.633c-0.53-0.384-1.171-0.587-1.854-0.587l-0.157%2C0.003c-0.183%2C0.009-0.403%2C0.026-0.574%2C0.075c-0.262%2C0.05-0.512%2C0.137-0.724%2C0.248c-1.061%2C0.531-1.746%2C1.646-1.746%2C2.84l0.003%2C6.521L9.809%2C23.041c-3.336%2C0.029-6.041%2C2.755-6.041%2C6.1C3.769%2C32.484%2C6.473%2C35.207%2C9.809%2C35.237z%20M9.864%2C25.041l20.721-2.178l-0.004-8.322c0-0.443%2C0.251-0.855%2C0.658-1.059c0.058-0.03%2C0.118-0.051%2C0.261-0.081c0.057-0.016%2C0.146-0.021%2C0.216-0.024l0.065-0.001c0.263%2C0%2C0.491%2C0.069%2C0.638%2C0.174l18.062%2C14.634c0.304%2C0.22%2C0.486%2C0.577%2C0.486%2C0.957c0%2C0.378-0.183%2C0.737-0.53%2C0.991L32.458%2C44.697c-0.201%2C0.147-0.439%2C0.225-0.689%2C0.225c-0.186%2C0-0.371-0.045-0.536-0.129c-0.093-0.048-0.184-0.112-0.325-0.239c-0.043-0.048-0.093-0.116-0.166-0.239c-0.039-0.07-0.071-0.146-0.118-0.291c-0.026-0.103-0.04-0.196-0.04-0.286l-0.005-8.322L9.969%2C33.243l-0.105-0.006c-2.258%2C0-4.095-1.837-4.095-4.096C5.769%2C26.88%2C7.606%2C25.041%2C9.864%2C25.041z%22/%3E%3C/g%3E%3C/svg%3E")}
+.visor-fotos-pestana-ant{left:0;border-radius:0 var(--ttk-radio-pequeno) var(--ttk-radio-pequeno) 0}
+.visor-fotos-pestana-sig{right:0;border-radius:var(--ttk-radio-pequeno) 0 0 var(--ttk-radio-pequeno)}
+.visor-fotos-pestana:hover{background:var(--ttk-paleta-noche-800);color:var(--ttk-paleta-crema-00)}
+.visor-fotos-pestana:focus-visible{outline:var(--ttk-foco) solid var(--ttk-paleta-lima-800);outline-offset:calc(-1 * var(--ttk-foco))}
+.galeria-fotos{position:relative}
+.galeria-fotos-boton{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.galeria-fotos-boton:focus-visible{outline:var(--ttk-foco) solid var(--ttk-paleta-verde-800);outline-offset:var(--ttk-foco)}
+.visor-fotos-pestana-foto{opacity:0}
+.galeria-fotos:hover .visor-fotos-pestana-foto,.visor-fotos-pestana-foto:focus-visible{opacity:1}
+@media (hover:none){.visor-fotos-pestana-foto{opacity:1}}
+.visor-fotos-miniaturas{display:flex;gap:var(--ttk-espacio-8);margin-top:var(--ttk-espacio-16);overflow-x:auto;scrollbar-width:none}
+.visor-fotos-miniatura{flex:0 0 auto;width:var(--vf-miniatura-ancho);height:var(--vf-miniatura-alto);padding:0;border:var(--ttk-foco) solid transparent;border-radius:var(--ttk-radio-pequeno);background:var(--ttk-paleta-crema-600);cursor:pointer;overflow:hidden;opacity:.7;transition:opacity var(--ttk-tiempo-rapido),border-color var(--ttk-tiempo-rapido)}
+.visor-fotos-miniatura img{width:100%;height:100%;object-fit:cover;display:block}
+.visor-fotos-miniatura:hover{opacity:1}
+.visor-fotos-miniatura.activa{opacity:1;border-color:var(--ttk-paleta-verde-800)}
+.visor-fotos{position:fixed;inset:0;z-index:10000;background:color-mix(in srgb,var(--ttk-paleta-noche-800) 96%,transparent);display:flex;flex-direction:column;color:var(--ttk-paleta-crema-00)}
+.visor-fotos[hidden]{display:none!important}
+.visor-fotos-cab{display:flex;align-items:center;gap:var(--ttk-espacio-24);padding:var(--ttk-espacio-24) max(var(--ttk-espacio-24),calc((100% - var(--ttk-ret-escritorio-contenedor))/2)) var(--ttk-espacio-16)}
+.visor-fotos-txt{flex:1;min-width:0}
+.visor-fotos-titulo{margin:0;font-family:var(--ttk-font-titulos);font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-entradilla-alto);color:var(--ttk-paleta-crema-00)}
+.visor-fotos-alt{margin:var(--ttk-espacio-4) 0 0;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:color-mix(in srgb,var(--ttk-paleta-crema-00) 70%,transparent)}
+.visor-fotos-cuenta{font-size:var(--ttk-letra-pequena);color:color-mix(in srgb,var(--ttk-paleta-crema-00) 70%,transparent);font-variant-numeric:tabular-nums}
+.visor-fotos-cerrar{flex:none;width:var(--vf-visor-cerrar-ancho);height:var(--vf-visor-cerrar-alto);border:var(--ttk-borde) solid var(--ttk-paleta-crema-00);border-radius:var(--ttk-radio-pequeno);background:transparent;color:var(--ttk-paleta-crema-00);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.visor-fotos-cerrar::before{content:"";width:var(--vf-visor-cerrar-ancho-2);height:var(--vf-visor-cerrar-alto-2);background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2056.693%2056.693%22%3E%3Cg%3E%3Cpath%20d%3D%22M39.111%2C18.827c-0.386-0.386-1.013-0.386-1.399%2C0l-8.825%2C8.825l-8.825-8.825c-0.386-0.386-1.013-0.386-1.399%2C0c-0.386%2C0.386-0.386%2C1.013%2C0%2C1.399l8.825%2C8.825l-8.825%2C8.825c-0.386%2C0.386-0.386%2C1.013%2C0%2C1.399c0.193%2C0.193%2C0.446%2C0.29%2C0.7%2C0.29s0.506-0.097%2C0.7-0.29l8.825-8.825l8.825%2C8.825c0.193%2C0.193%2C0.446%2C0.29%2C0.7%2C0.29s0.506-0.097%2C0.7-0.29c0.386-0.386%2C0.386-1.013%2C0-1.399l-8.825-8.825l8.825-8.825C39.498%2C19.839%2C39.498%2C19.213%2C39.111%2C18.827z%22/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2056.693%2056.693%22%3E%3Cg%3E%3Cpath%20d%3D%22M39.111%2C18.827c-0.386-0.386-1.013-0.386-1.399%2C0l-8.825%2C8.825l-8.825-8.825c-0.386-0.386-1.013-0.386-1.399%2C0c-0.386%2C0.386-0.386%2C1.013%2C0%2C1.399l8.825%2C8.825l-8.825%2C8.825c-0.386%2C0.386-0.386%2C1.013%2C0%2C1.399c0.193%2C0.193%2C0.446%2C0.29%2C0.7%2C0.29s0.506-0.097%2C0.7-0.29l8.825-8.825l8.825%2C8.825c0.193%2C0.193%2C0.446%2C0.29%2C0.7%2C0.29s0.506-0.097%2C0.7-0.29c0.386-0.386%2C0.386-1.013%2C0-1.399l-8.825-8.825l8.825-8.825C39.498%2C19.839%2C39.498%2C19.213%2C39.111%2C18.827z%22/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+.visor-fotos-cerrar:hover{background:var(--ttk-paleta-lima-800);border-color:var(--ttk-paleta-lima-800);color:var(--ttk-paleta-noche-800)}
+.visor-fotos-cuerpo{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 var(--ttk-espacio-80)}
+.visor-fotos-img{max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:var(--ttk-radio-pequeno)}
+.visor-fotos-pestana-visor{top:50%;bottom:auto;height:var(--vf-pestana-visor-alto);transform:translateY(-50%)}
+.visor-fotos-tira{display:flex;justify-content:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-16) var(--ttk-espacio-24) var(--ttk-espacio-24);overflow-x:auto}
+.visor-fotos-tira .visor-fotos-miniatura{background:color-mix(in srgb,var(--ttk-paleta-crema-00) 10%,transparent)}
+.visor-fotos-tira .visor-fotos-miniatura.activa{border-color:var(--ttk-paleta-lima-800)}
+@media (max-width:767px){.visor-fotos-cuerpo{padding:0 var(--ttk-espacio-16)}.visor-fotos-pestana-visor{height:var(--vf-pestana-visor-alto-2);width:var(--vf-pestana-visor-ancho)}.visor-fotos-cab{padding:var(--ttk-espacio-16)}}
 
 /* Menú del móvil, común: el de Tatanka (Frankie, 30-11-2026). Barra lima «MENÚ» con las tres rayas que se vuelven aspa, y su panel lima claro con las secciones y, dentro, sus apartados. */
 .menu-movil{position:relative;font-family:var(--ttk-font-textos)}
