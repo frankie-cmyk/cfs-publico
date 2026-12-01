@@ -1,0 +1,10 @@
+# Archivos propios de nexoTTK que la web toma de aquí (uno por línea).
+nexo.css
+nexo.js
+nexo-ficha.css
+nexo-ficha.js
+nexo-fotos.css
+nexo-fotos.js
+nexo-arbol-etiquetas.json
+tatanka-tokens.css
+logo-confirmsign-linea-blanco.png

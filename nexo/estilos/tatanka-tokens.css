@@ -1,0 +1,4 @@
+/* Los valores (colores, letras, medidas, radios y sombras) vienen del manual común de Confirmsign, en GitHub (frankie-cmyk/cfs-publico, manual/estilos/cfs-tokens.css), servido en m-cfs.us/manual. No se definen aquí: se cambian allí y llegan solos al nexo y a Madre (Frankie, CAMBIALO 25-11-2026, tanda 7). La copia anterior está en Nexo_/zz_Versiones anteriores. */
+@import url('/manual/estilos/cfs-tokens.css');
+/* Piezas comunes (botones y demás) del mismo manual (Frankie, CAMBIALO 25-11-2026, tanda 8). */
+@import url('/manual/estilos/cfs-componentes.css');
