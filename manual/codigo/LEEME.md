@@ -47,3 +47,9 @@ La norma (Frankie): se unifica en las webs y en GitHub y en los Sketch queda el 
 Cuando cambia una de esas piezas en la web, se vuelve a copiar aquí.
 
 - Papeles de color en Madre (01-12-2026, Frankie: CAMBIALO 19:29): 79 fragmentos de Madre usan papeles (--ttk-color-…) en lugar de colores de la paleta. Su copia, uno por archivo con el número del fragmento, está en `madre-fragmentos/`. Los reflejos de arriba (1127, 1128, 1129, 245, 670, 471, 87, 68 y 1257) están al día con ese cambio. `madre-piezas-en-fragmentos-antiguos.css.txt` es un extracto antiguo: lo vigente de 165, 205, 61 y 33 está en `madre-fragmentos/`.
+
+## Madre sale de GitHub (01-12-2026, Frankie: CAMBIALO 20:13 y «2» 20:21)
+
+- Desde hoy `madre-fragmentos/` es la copia buena de los fragmentos de Madre que están en su `LISTA.txt` (los 79 de los papeles). Se cambian aquí, no en Madre.
+- Al subir, Claude pide a Madre que los recoja (fragmento 1343, «[M0 Desde GitHub]»): Madre mira qué archivos han cambiado, guarda antes una copia inactiva de cada fragmento («zz copia N antes de GitHub») y le pone el código nuevo. Si el código nuevo tiene un error, el fragmento se queda como estaba.
+- Los reflejos sueltos de esta carpeta (madre-hoja-de-la-casa, madre-tarjeta…) quedan como explicación; lo que manda es `madre-fragmentos/`.
