@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 152 de Madre («[M14 Consulta] Claude - Ficha de origen, consulta y actualización: fechas de registros reales y enlace desde cada caja de gráficas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 152 de Madre («[M14 Consulta] Claude - Ficha de origen, consulta y actualización: fechas de registros reales y enlace desde cada caja de gráficas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M14 Consulta] Claude 20-10-2026 · Componente «Ficha de origen, consulta y actualización» (pedido por Frankie el 20-10-2026:

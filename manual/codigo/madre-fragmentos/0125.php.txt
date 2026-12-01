@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 125 de Madre («[M13 Guía rápida de competidor] Claude - guía rápida en la ficha de cada competidor»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 125 de Madre («[M13 Guía rápida de competidor] Claude - guía rápida en la ficha de cada competidor»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M13 Guía rápida de competidor] Claude 19-10-2026 · componente de todas las fichas de Competidores (antes, prueba en Aruba) (pedido por Frankie: «en las fichas de competidor hay que crear un componente que sea

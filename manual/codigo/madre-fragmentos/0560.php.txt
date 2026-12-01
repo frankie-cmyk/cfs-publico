@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 560 de Madre («[M58 Timbres de la nube] Claude - llaves y timbre para despertar los turnos de la nube al momento»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 560 de Madre («[M58 Timbres de la nube] Claude - llaves y timbre para despertar los turnos de la nube al momento»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M47 Timbres de la nube] Claude, 11-11-2026. La web despierta al momento los turnos de la nube cuando pasa algo («timbre»),
  * en vez de esperar a su hora (Frankie: «analízalo en detalle para instalar este modelo», «vamos»).

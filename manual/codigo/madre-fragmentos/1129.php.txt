@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 1129 de Madre («[M00 Componentes] Claude - opciones, archivo y casillas de Madre con los del manual»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 1129 de Madre («[M00 Componentes] Claude - opciones, archivo y casillas de Madre con los del manual»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M00 Componentes] Opciones, archivo y casillas de Madre con las del manual (Claude, 26-11-2026; Frankie: «ok cambialo»): elegir una opción = Chip, subir archivo = caja de campo con botón secundario pequeño, casilla = Casilla del manual. Todo sale de cfs-tokens.css. Para volver: desactivar este fragmento. */
 $cfs_opciones_manual = function () { echo '<style id="cfs-opciones-manual">' . <<<'CSS'

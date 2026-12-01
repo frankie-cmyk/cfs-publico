@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 205 de Madre («[M7 Vacaciones] Claude - permisos: los pide cada persona, tipos de la ley y del convenio, justificante a Dropbox, aviso de dos meses»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 205 de Madre («[M7 Vacaciones] Claude - permisos: los pide cada persona, tipos de la ley y del convenio, justificante a Dropbox, aviso de dos meses»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* ---------- Permisos: los pide cada persona, con los tipos de la ley y del convenio y su justificante ----------
  * Frankie, 20-10-2026 («hazlo»): cada persona pide su permiso eligiendo el tipo (Estatuto de los Trabajadores, artículos 37, 48 y 48 bis;

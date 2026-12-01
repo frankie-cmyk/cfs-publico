@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 403 de Madre («[M8 Bienvenida] Claude - primera entrada a la Carta de bienvenida, carta centrada y banda «Únete»»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 403 de Madre («[M8 Bienvenida] Claude - primera entrada a la Carta de bienvenida, carta centrada y banda «Únete»»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M8 Bienvenida] Claude 23-10-2026, pedido por Frankie:
  * 1. La primera vez que entra una persona (no Master) va a la Carta de bienvenida; cuando la ha visto, las siguientes veces entra como siempre.

@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 1257 de Madre («[M3 Listado] Claude - buscador, filtros y orden de los listados (el de Tatanka)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 1257 de Madre («[M3 Listado] Claude - buscador, filtros y orden de los listados (el de Tatanka)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M3 Listado] Claude 01-12-2026 · Buscador, filtros y orden de los listados, como el listado del manual (el de Tatanka).
  * Frankie: CAMBIALO 13:18 (aplicar en Madre lo decidido el 30-11) y «2» (16:49): buscador, número de fichas con

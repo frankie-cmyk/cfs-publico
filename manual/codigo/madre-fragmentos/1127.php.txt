@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 1127 de Madre («[M00 Componentes] Claude - piezas de Madre con las piezas del manual»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 1127 de Madre («[M00 Componentes] Claude - piezas de Madre con las piezas del manual»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M00 Componentes] Piezas de Madre con las piezas del manual (Claude, 26-11-2026; Frankie: «el resto ok»): «Volver al índice» es un Chip; el menú de usuario y «Ver como» son el Menú; la lupa y las equis son Botón de icono; Eat, Panic, Help, Show y Chat son Pestaña lateral, con su icono. Solo medidas y colores del manual (variables de cfs-tokens.css). Para volver: desactivar este fragmento. */
 add_action( 'wp_head', function () { echo '<style id="cfs-piezas-manual">' . <<<'CSS'

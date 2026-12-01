@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 409 de Madre («[M32 Matriz editable] Claude - matriz de filas por capas y columnas por canal, editable solo por Master y Director técnico»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 409 de Madre («[M32 Matriz editable] Claude - matriz de filas por capas y columnas por canal, editable solo por Master y Director técnico»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M32 Matriz editable] Claude, 29-10-2026, pedido por Frankie («conviértela en componente», «solo puede editarlo un master y un dir técnico»).
  * Matriz de filas por capas y columnas (canales): estado por celda (OK, Condicional, KO, No aplica, Pendiente), estado por línea y por canal

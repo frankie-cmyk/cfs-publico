@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 444 de Madre («[M41 Piezas comunes] Claude - Etiqueta de estado (fuente única) y registro de las piezas que faltaban en el inventario»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 444 de Madre («[M41 Piezas comunes] Claude - Etiqueta de estado (fuente única) y registro de las piezas que faltaban en el inventario»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M41 Piezas comunes] Claude 10-11-2026 · Auditoría de componentes (Frankie: «puedes auditar la lógica de componentes?»; «haz tu plan y luego lo depuramos»).

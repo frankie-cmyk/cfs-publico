@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 56 de Madre («[M7 Manual] Claude - comentarios: componente general (Manuales, Certificaciones y puntos de anclaje; atención desde la nube)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 56 de Madre («[M7 Manual] Claude - comentarios: componente general (Manuales, Certificaciones y puntos de anclaje; atención desde la nube)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* Claude 15-10-2026 (pedido por Frankie): aportaciones de los manuales como comentarios por apartado.
    1. Dropbox: los enlaces que crea el complemento quedan solo para el equipo de ConfirmSign, no se guarda copia en el servidor

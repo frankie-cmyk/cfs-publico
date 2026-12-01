@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 559 de Madre («[M48 Ventanas · piezas comunes] Claude - un solo estilo de botones, cajas y foco en Eat, Panic, Help, Show y Chat»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 559 de Madre («[M48 Ventanas · piezas comunes] Claude - un solo estilo de botones, cajas y foco en Eat, Panic, Help, Show y Chat»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M48 Ventanas · piezas comunes] Claude 11-11-2026 (Frankie: «unifica los estilos de los chat de las pestañas laterales»):
  * una sola receta para las ventanas de Eat, Panic, Help, Show y Chat: botón principal píldora azul marino que pasa a lima,

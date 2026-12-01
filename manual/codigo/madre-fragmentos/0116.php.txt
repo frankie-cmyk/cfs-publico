@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 116 de Madre («[M0 Gestor web] Claude - botón «Actualizar esta ficha» (solo Master): recarga de Dropbox y petición de revisión a Claude»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 116 de Madre («[M0 Gestor web] Claude - botón «Actualizar esta ficha» (solo Master): recarga de Dropbox y petición de revisión a Claude»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M0 Gestor web] Claude 18-10-2026 · Botón «Actualizar esta ficha» (solo Master).
  * Pedido por Frankie el 18-10-2026: «en cada ficha de competidor o cualquier otra, un botón "Actualizar esta ficha" que solo ve Master».

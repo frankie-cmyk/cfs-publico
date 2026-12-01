@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 27 de Madre («[M6 Persona] Claude - número de empleado y capa de socio (delante del nombre y orden)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 27 de Madre («[M6 Persona] Claude - número de empleado y capa de socio (delante del nombre y orden)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* Claude 15-10-2026 (pedido por Frankie): número de empleado o de capa de socio.
    Cada ficha puede llevar el dato «cfs_num» (por ejemplo 3.14 o 0.1*). Se ve delante del nombre,

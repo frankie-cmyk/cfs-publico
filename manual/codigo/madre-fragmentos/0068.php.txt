@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 68 de Madre («[M3 Tarjeta] Claude - familia «Tarjeta de listado, subsección y portada»: datos y cinco presentaciones en una sola fuente»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 68 de Madre («[M3 Tarjeta] Claude - familia «Tarjeta de listado, subsección y portada»: datos y cinco presentaciones en una sola fuente»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M3 Tarjeta] Familia «Tarjeta de listado, subsección y portada» — una sola fuente para sus cinco presentaciones (Claude, 17-10-2026, pedido por Frankie).
  * Presentaciones (se conservan tal cual):

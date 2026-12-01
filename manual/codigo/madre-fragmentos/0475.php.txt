@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 475 de Madre («[M44 Actualizar] Claude - botón «Actualizar» de Master: fuerza la propagación de Dropbox, Eat y las cifras en el momento»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 475 de Madre («[M44 Actualizar] Claude - botón «Actualizar» de Master: fuerza la propagación de Dropbox, Eat y las cifras en el momento»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M44 Actualizar] Claude 10-11-2026 (v2): bloque de usuario en la cabecera de la web, fuera del CMS.
    Donde estaba el boton «Salir» ahora va un solo bloque con el avatar, el nombre y un menu con

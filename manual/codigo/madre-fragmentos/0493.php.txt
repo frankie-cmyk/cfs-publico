@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 493 de Madre («[M0 Respuesta] Claude - componente «Respuesta a una acción»: barra con porcentaje al pulsar y aviso con el resultado al acabar»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 493 de Madre («[M0 Respuesta] Claude - componente «Respuesta a una acción»: barra con porcentaje al pulsar y aviso con el resultado al acabar»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M0 Respuesta] Claude 10-11-2026 · Componente «Respuesta a una acción» (Frankie: «si doy a actualizar, debería salir algo que me diga que pasa algo»;
  * «esto es un problema general en el que activar un click a una acción no muestra nada y tampoco muestra el resultado al acabar»; «hazlo»).

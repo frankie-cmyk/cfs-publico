@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 506 de Madre («[M3 Tarjeta] Claude - tarjetas de personas «Con quién tratamos»: nuestro equipo y contactos de la otra empresa»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 506 de Madre («[M3 Tarjeta] Claude - tarjetas de personas «Con quién tratamos»: nuestro equipo y contactos de la otra empresa»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M3 Tarjeta] Claude 10-11-2026 · Tarjetas de personas: «Con quién tratamos».

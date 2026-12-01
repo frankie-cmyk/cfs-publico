@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 223 de Madre («[M18 Panic] Claude - pestaña «Panic»: ayuda amable para encontrar archivos del Dropbox (Master y Administración)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 223 de Madre («[M18 Panic] Claude - pestaña «Panic»: ayuda amable para encontrar archivos del Dropbox (Master y Administración)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M18 Panic] Claude, 21-10-2026, pedido por Frankie: «un panic button para que Administración pueda consultar por un archivo del Dropbox y se le guíe hasta él».
  * Pestaña fija en el borde derecho (Master y Administración). Se escribe lo que se busca con palabras normales; Claude (API de Anthropic, clave en Ajustes › Panic)

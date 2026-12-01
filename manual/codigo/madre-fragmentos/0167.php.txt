@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 167 de Madre («[M7 Cumplimiento] Claude - familia «Evaluación de cumplimiento»: cifra, barra, filtros y filas desde la tabla»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 167 de Madre («[M7 Cumplimiento] Claude - familia «Evaluación de cumplimiento»: cifra, barra, filtros y filas desde la tabla»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M7 Cumplimiento] Claude 20-10-2026 · Familia «Evaluación de cumplimiento» (registro central, fragmento 64). Versión 2 (14:50).
  * Pedido por Frankie: «"Cuánto cumplimos": este cuadro también tiene que tener su componente y mejorar el estilo»; y después:

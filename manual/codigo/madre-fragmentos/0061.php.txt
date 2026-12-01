@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 61 de Madre («[M1 Página] Claude - capas de usuarios: solo Master entra en el escritorio»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 61 de Madre («[M1 Página] Claude - capas de usuarios: solo Master entra en el escritorio»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M1 Página] Claude, 17-10-2026, pedido por Frankie: capas de usuarios de m-cfs.us.
  * Master (el administrador de WordPress) entra en el escritorio y lo gestiona todo.

@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 37 de Madre («[M8 Portada] Claude - portada: cabecera con fotos de actos del equipo»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 37 de Madre («[M8 Portada] Claude - portada: cabecera con fotos de actos del equipo»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 add_action('wp_head', function(){ if (!is_front_page()) return;
   // Fotos de la cabecera: lista curada segun la norma 16 de la instruccion de la web. Para anadir una, se anade su nombre aqui.

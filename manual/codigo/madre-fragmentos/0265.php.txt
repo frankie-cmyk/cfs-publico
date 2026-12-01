@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 265 de Madre («[M26 Show] Claude - pestaña «Show»: descargar los informes de Madre (Master y Administración)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 265 de Madre («[M26 Show] Claude - pestaña «Show»: descargar los informes de Madre (Master y Administración)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M26 Show] Claude 21-10-2026 · Pestaña «Show»: descargar los informes de Madre.
  * Pedido por Frankie: «crea una nueva pestaña similar a Eat, Panic y Help que sea Show para descargar informes» (mientras en otra conversación

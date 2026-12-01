@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 373 de Madre («[M0 Accesos] Claude - panel de accesos en el Escritorio (gráficas, solo Master)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 373 de Madre («[M0 Accesos] Claude - panel de accesos en el Escritorio (gráficas, solo Master)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* Claude 22-10-2026 (Frankie: «quiero que en escritorio con estos datos me crees un dashboard… pero más visual»).
  * Panel de accesos arriba del todo en el Escritorio de WordPress, solo para Master: cifras con la comparación con el periodo anterior,

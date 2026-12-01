@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 65 de Madre («[M4 Ficha] Claude - familia «Botón de enlace»: fuente única (iconos, aspecto y migración)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 65 de Madre («[M4 Ficha] Claude - familia «Botón de enlace»: fuente única (iconos, aspecto y migración)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M4 Ficha] Familia «Botón de enlace» — fuente única (Claude, 17-10-2026, pedido por Frankie: «si un mismo elemento se utiliza en varias páginas, debemos mantenerlo desde un único lugar»).
  * Qué es: los botones de enlace de las fichas (web, LinkedIn, X, YouTube, Instagram, Facebook, GitHub y enlaces a otra ficha).

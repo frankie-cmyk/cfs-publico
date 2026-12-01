@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 285 de Madre («[M28 Brunch] Claude - apartado «Brunch» dentro de Eat: documentos cubiertos por Madre»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 285 de Madre («[M28 Brunch] Claude - apartado «Brunch» dentro de Eat: documentos cubiertos por Madre»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M28 Brunch] Claude 21-10-2026 · Apartado «Brunch» dentro de la ventana de Eat: das un documento (un cuestionario, un formulario, un pliego)
  * y Madre te lo devuelve cubierto.

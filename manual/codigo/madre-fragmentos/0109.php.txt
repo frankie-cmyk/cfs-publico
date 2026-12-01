@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 109 de Madre («[M11b] Valoración de competidores · metodología 1.2»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 109 de Madre («[M11b] Valoración de competidores · metodología 1.2»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M11b Valoración de competidores · metodología 1.0] Claude 18-10-2026, a petición de Frankie («vamos a integrar este modelo» y sus ocho reglas:

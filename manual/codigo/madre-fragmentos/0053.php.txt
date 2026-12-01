@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 53 de Madre («[M10 Gráficas] Claude - En datos: histórico de envíos desde 2014»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 53 de Madre («[M10 Gráficas] Claude - En datos: histórico de envíos desde 2014»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M10 Gráficas] Claude 17-10-2026 · Bienvenida › En datos: histórico de envíos desde 2014 (pedido por Frankie).

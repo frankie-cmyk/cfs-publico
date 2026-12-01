@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 523 de Madre («[M5b] Origen en todas las páginas (Claude, 11-11-2026)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 523 de Madre («[M5b] Origen en todas las páginas (Claude, 11-11-2026)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M5b] Origen en todas las páginas · Claude 11-11-2026, pedido por Frankie: «este componente debe ser único a todas las páginas».
  * Cada página de Madre lleva al final el mismo cuadro «Origen» (Fuentes, Redactado, Pendiente), pintado por el fragmento [M5] Cuadro de datos,

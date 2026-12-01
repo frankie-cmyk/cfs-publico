@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 617 de Madre («[M50 Accesibilidad] Claude - salto al contenido, región principal, título de nivel 1 en fichas y buscador con teclado»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 617 de Madre («[M50 Accesibilidad] Claude - salto al contenido, región principal, título de nivel 1 en fichas y buscador con teclado»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M50] Accesibilidad básica en toda la web (lo señaló la auditoría externa del 11-11-2026; Frankie: «hay muchas más»).
  * 1) Enlace «Saltar al contenido» donde el tema no lo pone. 2) Región principal (role=main) en las plantillas sin <main> (las de BetterDocs).

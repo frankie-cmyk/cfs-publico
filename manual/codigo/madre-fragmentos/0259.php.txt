@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 259 de Madre («[M25 Eat] Claude - pestaña «Eat»: dar documentos a Madre y que Claude los digiera en el momento (Master y Administración)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 259 de Madre («[M25 Eat] Claude - pestaña «Eat»: dar documentos a Madre y que Claude los digiera en el momento (Master y Administración)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M25 Eat] Claude 21-10-2026 · Pestaña «Eat»: dar a Madre documentos nuevos y que Claude los digiera en ese momento.
  * Pedido por Frankie: «una nueva pestaña como las de Panic y Help que sea Eat, donde se pueden adjuntar documentaciones nuevas y deben ser digeridas»;

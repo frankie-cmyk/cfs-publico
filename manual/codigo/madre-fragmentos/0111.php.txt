@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 111 de Madre («[M12] Fichas de competidores · piezas de lectura»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 111 de Madre («[M12] Fichas de competidores · piezas de lectura»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M12 Fichas de competidores · piezas de lectura] Claude 18-10-2026, a petición de Frankie («hay que crear un componente para exponer esto;

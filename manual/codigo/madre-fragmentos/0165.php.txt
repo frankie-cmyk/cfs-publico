@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 165 de Madre («[M7 Documento] Claude - familia «Documento incrustado»: visor y descarga de archivos en las fichas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 165 de Madre («[M7 Documento] Claude - familia «Documento incrustado»: visor y descarga de archivos en las fichas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M7 Documento] Claude 20-10-2026 · Familia «Documento incrustado» (registro central, fragmento 64).
  * Pedido por Frankie: «crea el componente para embeber los archivos»; versión 2 (14:30): «¿y este es el mejor diseño?».

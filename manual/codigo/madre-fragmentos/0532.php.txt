@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 532 de Madre («[M7 Índice] Claude - el índice de las fichas con el mismo aspecto en toda la web (11-11-2026)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 532 de Madre («[M7 Índice] Claude - el índice de las fichas con el mismo aspecto en toda la web (11-11-2026)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M7 Índice] Claude 11-11-2026 (Frankie: «¿qué pasa con los índices?»): el cuadro «Índice» de las fichas
    (div class cfs-indice) se ve igual en TODAS las fichas, no solo en las que cargan la plantilla de Manual:

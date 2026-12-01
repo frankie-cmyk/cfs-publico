@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 64 de Madre («[M0 Componentes] Claude - registro central: familias, permisos por persona, comprobación al guardar e inventario»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 64 de Madre («[M0 Componentes] Claude - registro central: familias, permisos por persona, comprobación al guardar e inventario»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M0 Componentes] Registro central de componentes: familias, permisos por persona, comprobación al guardar, inventario y pruebas de permisos.
  * Claude, 17-10-2026, pedido por Frankie («una fuente de mantenimiento por componente o familia»; «define por separado los permisos de lectura, contenido, diseño y administración»;

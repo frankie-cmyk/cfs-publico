@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 467 de Madre («[M0 Salud] Claude - parte de salud de Madre: latido, tareas, copias, Dropbox y avisos a Master»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 467 de Madre («[M0 Salud] Claude - parte de salud de Madre: latido, tareas, copias, Dropbox y avisos a Master»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M0 Salud] Claude 10-11-2026 · Parte de salud de Madre (fase 1 de la auditoría; Frankie: «ok, vamos»).
  * Cada diez minutos Madre deja un latido y se mira a sí misma: tareas programadas atrasadas o que empezaron y no terminaron,

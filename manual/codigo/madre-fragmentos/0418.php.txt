@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 418 de Madre («[M35 Certificaciones] Claude - Evolución del cumplimiento: gráfica en la cabecera y antes → ahora en cada tarjeta»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 418 de Madre («[M35 Certificaciones] Claude - Evolución del cumplimiento: gráfica en la cabecera y antes → ahora en cada tarjeta»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M35 Certificaciones] Claude 05-11-2026 · Evolución del cumplimiento: gráfica en la cabecera de Certificaciones y «antes → ahora» en cada tarjeta.

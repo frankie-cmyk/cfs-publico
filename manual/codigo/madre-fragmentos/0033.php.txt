@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 33 de Madre («[M7 Índice] Claude - componente «Volver al índice»: botón al final de cada apartado y botón flotante»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 33 de Madre («[M7 Índice] Claude - componente «Volver al índice»: botón al final de cada apartado y botón flotante»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 add_action('wp_footer', function(){ if(!is_singular('docs') && !is_tax('doc_category', 50)) return; /* 50 = En datos (17-10-2026) */ ?>
 <style>:root{--m33-volver-ancho:14px;--m33-volver-alto:14px;--m33-volver-mueve:translateY(-2px);--m33-volver-foco-aire:3px;--m33-volver-flot-mueve:translateY(6px);--m33-volver-flot-foco-aire:3px;--m33-volver-flot-ancho:16px;--m33-volver-flot-alto:16px}

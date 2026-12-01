@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 31 de Madre («[M7 Manual] Claude - Manuales: plantilla de manual (capturas, indice, notas y lista de la seccion)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 31 de Madre («[M7 Manual] Claude - Manuales: plantilla de manual (capturas, indice, notas y lista de la seccion)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 // Claude (15-10-2026), pedido por Frankie: aspecto de la seccion Manuales.
 // Manuales lleva la misma plantilla que las fichas (titulos numerados, colores y tipografia de la web)

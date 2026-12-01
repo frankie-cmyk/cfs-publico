@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 1128 de Madre («[M00 Componentes] Claude - campos y desplegables de Madre con los del manual»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 1128 de Madre («[M00 Componentes] Claude - campos y desplegables de Madre con los del manual»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M00 Componentes] Campos y desplegables de Madre con el Campo y el Selector del manual (Claude, 26-11-2026; Frankie: «ok a todos»): alto, relleno, radio, borde, letra y flecha salen de cfs-tokens.css; sin sombra. «Pregunta a Madre» solo cambia la letra. Para volver: desactivar este fragmento. */
 $cfs_campos_manual = function () { echo '<style id="cfs-campos-manual">' . <<<'CSS'

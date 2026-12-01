@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 36 de Madre («[M8 Portada] Claude - portada: secciones, empieza aqui y lo ultimo»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 36 de Madre («[M8 Portada] Claude - portada: secciones, empieza aqui y lo ultimo»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M8 Portada] Portada: «Empieza aquí», secciones y lo último. Las tarjetas de sección (datos, forma, aspecto e imágenes) salen enteras de la familia «Tarjeta» (fragmento 68, desde el 19-10-2026); qué secciones salen, sus iconos y el orden de sus subsecciones, de su configuración. Copia anterior: fragmento 71. */
 add_shortcode('cfs_home', function(){

@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 248 de Madre («[M20 Help] Claude - pestaña «Help»: formulario para pedir cualquier cosa a Administración (todos)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 248 de Madre («[M20 Help] Claude - pestaña «Help»: formulario para pedir cualquier cosa a Administración (todos)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M20 Help] Claude 21-10-2026 · Pestaña «Help» para cualquier solicitud.
  * Pedido por Frankie: «del mismo modo que hay el selector Panic a la derecha, tengamos un formulario de contacto para cualquier solicitud»;

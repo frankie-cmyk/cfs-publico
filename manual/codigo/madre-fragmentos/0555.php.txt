@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 555 de Madre («[M46 Centro de mando] Claude - página «Salud de Madre»: estado, reloj del vigía, plan de actualizaciones y actividad en vivo»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 555 de Madre («[M46 Centro de mando] Claude - página «Salud de Madre»: estado, reloj del vigía, plan de actualizaciones y actividad en vivo»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M46 Centro de mando] Claude 11-11-2026 · «Salud de Madre»: página solo para Master (/salud-de-madre/, página 4851) con el estado
  * general, el reloj del vigía, el plan de actualizaciones y la actividad en tiempo real, en tarjetas visuales al estilo del Desk

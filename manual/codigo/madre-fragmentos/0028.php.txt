@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 28 de Madre («[M1 Página] Claude - menu superior: seccion activa en subsecciones y fichas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 28 de Madre («[M1 Página] Claude - menu superior: seccion activa en subsecciones y fichas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 // Claude (15-10-2026): en el menu superior queda marcada la seccion principal tambien dentro de sus subsecciones y de sus fichas.
 // Revertir: desactivar este fragmento (y quitar el bloque CSS «menu: seccion activa (Claude)»).

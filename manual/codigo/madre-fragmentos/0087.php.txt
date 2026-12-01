@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 87 de Madre («[M5 Cuadro de datos] Claude - familia «Cuadro de datos»: datos en campos protegidos, marca de posición, empresas y datos comunes»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 87 de Madre («[M5 Cuadro de datos] Claude - familia «Cuadro de datos»: datos en campos protegidos, marca de posición, empresas y datos comunes»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M5 Cuadro de datos] Claude 18-10-2026 · Familia «Cuadro de datos»: fuente única (pedido por Frankie: «vamos caso a caso», caso 1).
  * Los cuadros grises («Ficha», «Datos de la empresa», «Origen») dejan de estar escritos en el texto de la ficha: sus datos van a un campo protegido

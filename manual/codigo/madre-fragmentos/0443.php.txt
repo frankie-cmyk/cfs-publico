@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 443 de Madre («[M40 Menú] Claude - Menú de seis secciones principales: portadas de Plataforma, Mercado y Finanzas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 443 de Madre («[M40 Menú] Claude - Menú de seis secciones principales: portadas de Plataforma, Mercado y Finanzas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M40 Menú] Claude 10-11-2026 · Menú de seis secciones principales: Bienvenida, Plataforma, Mercado, Finanzas, Certificaciones y Recursos.

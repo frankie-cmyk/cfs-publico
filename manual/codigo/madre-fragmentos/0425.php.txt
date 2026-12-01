@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 425 de Madre («[M38 Pruebas] Claude - Sección Pruebas: datos de Jira (TEST) y Confluence, portada y fichas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 425 de Madre («[M38 Pruebas] Claude - Sección Pruebas: datos de Jira (TEST) y Confluence, portada y fichas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M38 Pruebas] Claude 05-11-2026 · Sección «Pruebas»: lo que se prueba de la plataforma, leído de Jira (proyecto TEST) y de Confluence.

@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 670 de Madre («[M00 Estilos de la casa] Madre - hoja única de estilos (pastillas, sellos, barras, combos)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 670 de Madre («[M00 Estilos de la casa] Madre - hoja única de estilos (pastillas, sellos, barras, combos)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M00 Estilos de la casa] Madre - hoja única de estilos: colores y piezas (pastilla, sello, combo, resaltado) definidos UNA vez.
  * Pedido por Frankie el 12-11-2026 («no podemos estar haciendo estilos de estas cosas en cada aplicación; hay que unificarlos»).

@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 333 de Madre («[M2 Portada de sección] Claude - borradores visibles para Master en el listado de su subsección (22-10-2026)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 333 de Madre («[M2 Portada de sección] Claude - borradores visibles para Master en el listado de su subsección (22-10-2026)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M2 Portada de sección] Claude 22-10-2026 · Master ve los borradores en el listado de su subsección (Frankie: «no veo dónde las has puesto»). Lo no confirmado queda en borrador y solo lo ve Master (instrucción de Madre, norma 3); así puede revisarlo en su sitio. Cada borrador lleva la etiqueta «Borrador». Revertir: desactivar este fragmento. */
 function cfs_tq_tiene_term( $tq, $tid ) {

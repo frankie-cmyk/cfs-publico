@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 41 de Madre («[M5 Cuadro de datos] Claude - iconos de cada fila»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 41 de Madre («[M5 Cuadro de datos] Claude - iconos de cada fila»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 // [M5 Cuadro de datos] iconos de cada fila (Claude, 15-10-2026). Etiqueta -> icono de Hugeicons. Fila nueva: anadirla aqui y su icono en el estilo.
 add_filter('the_content', function($c){

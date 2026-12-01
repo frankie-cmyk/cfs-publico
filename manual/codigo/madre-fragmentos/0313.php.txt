@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 313 de Madre («[M1 Página] Claude - barra de carga al cambiar de página»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 313 de Madre («[M1 Página] Claude - barra de carga al cambiar de página»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* Claude 22-10-2026 (Frankie: «si sigo viendo la anterior lo lógico es volver a dar al link… una barra de carga está bien»).
  * Barra fina, que dice «cargando» desde el clic hasta que la página nueva ha llegado entera:

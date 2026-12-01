@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 245 de Madre («[M17 Pendientes · Centro] Claude - centro de control de pendientes (página Pendientes): cifras, por persona, listas y reglas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 245 de Madre («[M17 Pendientes · Centro] Claude - centro de control de pendientes (página Pendientes): cifras, por persona, listas y reglas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M17 Pendientes · Centro] Claude 21-10-2026 · Centro de control de pendientes (página «Pendientes» de la banda de Inicio).
  * Pedido por Frankie: «un entorno que recoja a modo de dashboard todos los pendientes», «un centro de control de todo lo que está definido como pendiente»,

@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 304 de Madre («[M30 Chat] Claude - pestaña «Chat»: conversación de Master con Madre; contesta al momento y propone cambios con «Ok, hazlo»»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 304 de Madre («[M30 Chat] Claude - pestaña «Chat»: conversación de Master con Madre; contesta al momento y propone cambios con «Ok, hazlo»»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M30 Chat] Claude, 22-10-2026 · Pestaña «Chat»: conversación de Frankie (solo Master) con Madre dentro de la web.
  * Pedido por Frankie: «¿podemos poner un chat de Claude en Madre para hacer estas peticiones desde allí?»; plan aprobado («vamos a probar»).

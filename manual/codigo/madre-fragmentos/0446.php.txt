@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 446 de Madre («[M55 Corpus] Claude - la base del corpus en la nube»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 446 de Madre («[M55 Corpus] Claude - la base del corpus en la nube»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M35 Corpus] Claude 10-11-2026 · La base del corpus en la nube.
  * Pedido por Frankie: «creo que debe estar en la nube y tener una copia de respaldo en drop».

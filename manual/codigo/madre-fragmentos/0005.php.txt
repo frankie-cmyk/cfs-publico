@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 5 de Madre («[M1 Página] Pantalla de acceso con estilo Confirmsign (creado por Claude)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 5 de Madre («[M1 Página] Pantalla de acceso con estilo Confirmsign (creado por Claude)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M1 Página] Pantalla de acceso con el aspecto de m-cfs.us (Claude; rediseñada el 17-10-2026, Frankie: «esto apesta a que es una intro de WordPress»).

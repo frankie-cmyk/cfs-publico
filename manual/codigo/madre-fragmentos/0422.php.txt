@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 422 de Madre («[M37 Árbol] Claude - Árbol de las instrucciones: rastreo, copias de Consultas y portada de Recursos»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 422 de Madre («[M37 Árbol] Claude - Árbol de las instrucciones: rastreo, copias de Consultas y portada de Recursos»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M37 Árbol] Claude 05-11-2026 · Árbol de las instrucciones: rastreo, copias y portada de Recursos.

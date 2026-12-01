@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 171 de Madre («[M7 Tabla legible] Claude - tablas sin palabras partidas y en tarjetas en el móvil»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 171 de Madre («[M7 Tabla legible] Claude - tablas sin palabras partidas y en tarjetas en el móvil»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M7 Tabla legible] Claude 20-10-2026 (pedido por Frankie: «crea un componente para las tablas que sea útil y legible»).

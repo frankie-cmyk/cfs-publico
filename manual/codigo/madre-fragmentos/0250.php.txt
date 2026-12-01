@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 250 de Madre («[M8 Portada] Claude - saludo de la portada: hola, última visita y frase o efeméride del día»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 250 de Madre («[M8 Portada] Claude - saludo de la portada: hola, última visita y frase o efeméride del día»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M8 Portada] Claude 21-10-2026 · Saludo de la portada: «Hola, nombre», cuándo vino por última vez y una frase o efeméride del día.
  * Pedido por Frankie: «quiero que cada día se aplique una frase diferente… debe decir hola:nombre, dar la bienvenida si es tu primera visita,

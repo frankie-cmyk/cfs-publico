@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 401 de Madre («[M31 Mantenimiento] Claude - modo mantenimiento: Master lo enciende y los demás quedan fuera»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 401 de Madre («[M31 Mantenimiento] Claude - modo mantenimiento: Master lo enciende y los demás quedan fuera»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M31 Mantenimiento] Claude - modo mantenimiento: Master lo enciende y los demás quedan fuera (23-10-2026).

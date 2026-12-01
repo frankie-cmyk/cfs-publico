@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 139 de Madre («[M7 Índice] Claude - componente «Copiar enlace del apartado»: icono en lugar de la #»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 139 de Madre («[M7 Índice] Claude - componente «Copiar enlace del apartado»: icono en lugar de la #»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /*
  * [M7 Índice] Claude 19-10-2026 · Componente «Copiar enlace del apartado» (Frankie: «esa almohadilla para compartir link, ¿puede ser un icono?»).

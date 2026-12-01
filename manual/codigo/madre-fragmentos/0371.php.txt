@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 371 de Madre («[M0 Accesos] Claude - página «Accesos» del escritorio: quién entra, qué páginas y cuánto tiempo (datos de Matomo, solo Master)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 371 de Madre («[M0 Accesos] Claude - página «Accesos» del escritorio: quién entra, qué páginas y cuánto tiempo (datos de Matomo, solo Master)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* Claude 22-10-2026 (Frankie: «quiero un log de accesos por usuario y tiempo en página… solo se debe ver en el CMS de WP y dar gráficas»;
  * eligió Matomo y luego pidió verlo dentro del escritorio, sin la pantalla propia de Matomo).

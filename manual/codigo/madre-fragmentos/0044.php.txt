@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 44 de Madre («[M9 Glosario] Claude - glosario global: palabras con ventanita en todas las fichas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 44 de Madre («[M9 Glosario] Claude - glosario global: palabras con ventanita en todas las fichas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 // [M9 Glosario] Claude - glosario global con ventanita (Frankie, 16-10-2026: «un glosario transversal y global; links con popups para cada palabra»).
 // Los términos son las fichas de la sección «Glosario» (menú superior). Definición corta = extracto. Palabras que se marcan = título y alias (campo cfs_glo_alias, separados por comas).

@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 471 de Madre («[M0 Frescura] Claude - registro de datos vivos: de cuándo es cada dato y su sello»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 471 de Madre («[M0 Frescura] Claude - registro de datos vivos: de cuándo es cada dato y su sello»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M0 Frescura] Claude 10-11-2026 · Registro de datos vivos: de cuándo es cada dato y si está al día (fase 2 de la auditoría; Frankie: «venga»).
  * Cada fuente de datos de Madre dice aquí dónde apunta su última lectura buena y cada cuánto debería renovarse.

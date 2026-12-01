@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 85 de Madre («[M0 Componentes] Claude - motor de presentación, versión 2: las cinco configuraciones (sustituye al 83)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 85 de Madre («[M0 Componentes] Claude - motor de presentación, versión 2: las cinco configuraciones (sustituye al 83)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M0 Componentes] Claude 18-10-2026 · Motor de presentación: una sola decisión para cada tarjeta y cada dato,
  * según qué es, dónde sale y quién mira (pedido por Frankie: «tipo de contenido + lugar donde aparece + perfil del usuario → presentación y datos autorizados»).

@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 278 de Madre («[M27 Cuadro financiero] Claude - cuadro de mando financiero en Facturación (Master y Administración)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 278 de Madre («[M27 Cuadro financiero] Claude - cuadro de mando financiero en Facturación (Master y Administración)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* [M27 Cuadro financiero] Claude 21-10-2026 · Cuadro de mando financiero de Confirmsign, dentro de Facturación (solo Master y Administración).
  * Pedido por Frankie: «necesito esto en estilos Madre e integrado como un deckboard solo de financiero» (encargo de cuadro de mando financiero para una

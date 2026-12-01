@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento 216 de Madre («[M7 Claves] Claude - plan de claves de cada persona, norma de claves y control de Master y Administración (sin guardar ninguna clave)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+/* Reflejo en GitHub del fragmento 216 de Madre («[M7 Claves] Claude - plan de claves de cada persona, norma de claves y control de Master y Administración (sin guardar ninguna clave)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
 
 /* ---------- [M7 Claves] Plan de claves de cada persona, norma de claves y control de Master y Administración ----------
  * Frankie, 20-10-2026 («crea la página de claves y las normas»; «para no mezclar el aparato con quien lo usa y su plan de claves»;
