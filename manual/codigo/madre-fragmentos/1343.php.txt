@@ -9,19 +9,39 @@
  * Revertir: desactivar este fragmento (los fragmentos se quedan con lo último que trajo) y, si hace falta, copiar a cada
  * uno el código de su copia «zz copia … antes de GitHub». */
 function cfs_madre_gh_leer( $ruta ) {
-	$r = wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/manual/codigo/madre-fragmentos/' . $ruta . '?ref=main', array( 'timeout' => 20, 'headers' => array( 'Accept' => 'application/vnd.github.raw', 'User-Agent' => 'm-cfs.us' ) ) );
+	if ( isset( $GLOBALS['cfs_gh_cache'][ $ruta ] ) ) { return $GLOBALS['cfs_gh_cache'][ $ruta ]; }
+	/* Con una versión concreta (la que acaba de subir Claude) se lee de raw.githubusercontent.com, que no tiene límite de
+	 * lecturas y no guarda copias viejas de esa versión (01-12-2026). */
+	if ( ! empty( $GLOBALS['cfs_gh_version'] ) ) {
+		$r = wp_remote_get( 'https://raw.githubusercontent.com/frankie-cmyk/cfs-publico/' . $GLOBALS['cfs_gh_version'] . '/manual/codigo/madre-fragmentos/' . $ruta, array( 'timeout' => 20 ) );
+	} else {
+		$r = wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/manual/codigo/madre-fragmentos/' . $ruta . '?ref=main', array( 'timeout' => 20, 'headers' => array( 'Accept' => 'application/vnd.github.raw', 'User-Agent' => 'm-cfs.us' ) ) );
+	}
 	if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return false; }
 	return (string) wp_remote_retrieve_body( $r );
 }
 /* GitHub deja 60 lecturas por hora sin cuenta: primero se pide una sola vez la lista de archivos con su huella y solo
  * se leen los que han cambiado desde la última vez. Con $inicio solo se apuntan las huellas (cuando ya son iguales). */
-function cfs_madre_gh( $inicio = false ) {
-	$r = wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/git/trees/main?recursive=1', array( 'timeout' => 20, 'headers' => array( 'Accept' => 'application/vnd.github+json', 'User-Agent' => 'm-cfs.us' ) ) );
-	if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return array( 'error' => 'GitHub no responde' ); }
-	$arbol = json_decode( (string) wp_remote_retrieve_body( $r ), true );
+function cfs_madre_gh( $inicio = false, $version = '', $solo = array() ) {
 	$huella = array();
-	foreach ( (array) ( isset( $arbol['tree'] ) ? $arbol['tree'] : array() ) as $e ) {
-		if ( 0 === strpos( $e['path'], 'manual/codigo/madre-fragmentos/' ) ) { $huella[ substr( $e['path'], 31 ) ] = $e['sha']; }
+	if ( $version && preg_match( '/^[0-9a-f]{7,40}$/', $version ) && $solo ) {
+		/* Camino sin límite: Claude dice qué versión ha subido y qué fragmentos cambian; la huella se calcula aquí. */
+		$GLOBALS['cfs_gh_version'] = $version;
+		$lista = '';
+		foreach ( (array) $solo as $i ) {
+			$i = (int) $i; if ( $i <= 0 ) { continue; }
+			$a = sprintf( '%04d', $i ) . '.php.txt'; $t = cfs_madre_gh_leer( $a );
+			if ( false === $t ) { continue; }
+			$huella[ $a ] = sha1( 'blob ' . strlen( $t ) . "\0" . $t ); $GLOBALS['cfs_gh_cache'][ $a ] = $t; $lista .= $i . "\n";
+		}
+		$huella['LISTA.txt'] = 'x'; $GLOBALS['cfs_gh_cache']['LISTA.txt'] = $lista;
+	} else {
+		$r = wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/git/trees/main?recursive=1', array( 'timeout' => 20, 'headers' => array( 'Accept' => 'application/vnd.github+json', 'User-Agent' => 'm-cfs.us' ) ) );
+		if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return array( 'error' => 'GitHub no responde (si es el límite de lecturas, pedirlo con la versión y los fragmentos)' ); }
+		$arbol = json_decode( (string) wp_remote_retrieve_body( $r ), true );
+		foreach ( (array) ( isset( $arbol['tree'] ) ? $arbol['tree'] : array() ) as $e ) {
+			if ( 0 === strpos( $e['path'], 'manual/codigo/madre-fragmentos/' ) ) { $huella[ substr( $e['path'], 31 ) ] = $e['sha']; }
+		}
 	}
 	$visto = (array) get_option( 'cfs_madre_gh_huellas', array() );
 	if ( ! isset( $huella['LISTA.txt'] ) ) { return array( 'error' => 'No está la lista' ); }
@@ -82,6 +102,6 @@ add_action( 'rest_api_init', function () {
 	register_rest_route( 'cfs-madre/v1', '/github', array(
 		'methods' => 'POST',
 		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
-		'callback' => function ( $q ) { return cfs_madre_gh( (bool) $q->get_param( 'inicio' ) ); },
+		'callback' => function ( $q ) { return cfs_madre_gh( (bool) $q->get_param( 'inicio' ), (string) $q->get_param( 'version' ), (array) $q->get_param( 'solo' ) ); },
 	) );
 } );
