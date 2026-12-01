@@ -44,7 +44,9 @@ add_action( 'init', function () {
 		$t = $fresco ? false : get_option( $clave . '_ult', false ); if ( '' === $t ) { $t = false; }
 	$c = false !== $t ? base64_decode( $t ) : false;
 	if ( false === $c ) {
-		$r = $fresco ? wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/manual/' . $rel . '?ref=main', array( 'timeout' => 15, 'headers' => array( 'Accept' => 'application/vnd.github.raw', 'User-Agent' => 'm-cfs.us' ) ) ) : wp_remote_get( 'https://raw.githubusercontent.com/frankie-cmyk/cfs-publico/main/manual/' . $rel, array( 'timeout' => 15 ) );
+		/* 01-12-2026 Claude (Frankie, CAMBIALO 21:27): con ?version=<la recién subida> se lee esa versión exacta de raw.githubusercontent.com, sin el límite de 60 lecturas por hora. */
+		$ver = ( $fresco && isset( $_GET['version'] ) && preg_match( '/^[0-9a-f]{7,40}$/', (string) $_GET['version'] ) ) ? (string) $_GET['version'] : '';
+		$r = $ver ? wp_remote_get( 'https://raw.githubusercontent.com/frankie-cmyk/cfs-publico/' . $ver . '/manual/' . $rel, array( 'timeout' => 15 ) ) : ( $fresco ? wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/manual/' . $rel . '?ref=main', array( 'timeout' => 15, 'headers' => array( 'Accept' => 'application/vnd.github.raw', 'User-Agent' => 'm-cfs.us' ) ) ) : wp_remote_get( 'https://raw.githubusercontent.com/frankie-cmyk/cfs-publico/main/manual/' . $rel, array( 'timeout' => 15 ) ) );
 		if ( ! is_wp_error( $r ) && 200 === (int) wp_remote_retrieve_response_code( $r ) ) {
 			$c = (string) wp_remote_retrieve_body( $r );
 			if ( 'estilos/cfs-tokens.css' === $rel ) { $c = cfs_manual_mezclas( $c ); }

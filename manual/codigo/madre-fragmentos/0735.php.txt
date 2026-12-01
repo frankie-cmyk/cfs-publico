@@ -422,7 +422,7 @@ add_action( 'rest_api_init', function () {
 	register_rest_route( 'cfs-nexo/v1', '/copia', array(
 		'methods' => 'POST',
 		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
-		'callback' => function ( $req ) { delete_transient( 'cfs_nexo_lock' ); if ( $req->get_param( 'todo' ) ) { delete_option( 'cfs_nexo_revs' ); } $res = cfs_nexo_copia(); if ( function_exists( 'cfs_nexo_github' ) ) { $res['github'] = cfs_nexo_github(); } return $res; },
+		'callback' => function ( $req ) { delete_transient( 'cfs_nexo_lock' ); if ( $req->get_param( 'todo' ) ) { delete_option( 'cfs_nexo_revs' ); } $res = cfs_nexo_copia(); if ( function_exists( 'cfs_nexo_github' ) ) { $res['github'] = cfs_nexo_github( (string) $req->get_param( 'version' ) ); } return $res; },
 	) );
 	register_rest_route( 'cfs-nexo/v1', '/estado', array(
 		'methods' => 'GET',
@@ -464,11 +464,13 @@ add_action( 'rest_api_init', function () {
  * si han cambiado, al pedir la copia del motor (desde las 18:49 ya no hay mirada cada 5 minutos). Esos mismos nombres ya no se copian desde el Dropbox,
  * que sigue mandando en lo demás (páginas de Tatanka, imágenes, fuentes). Si GitHub no responde, se queda lo que hay.
  * Volver atrás: copiar en este fragmento el código de su copia de antes. */
-function cfs_nexo_github() {
+function cfs_nexo_github( $ver = '' ) {
 	/* Se leen de raw.githubusercontent.com (sin límite de consultas); la lista de archivos es nexo/estilos/LISTA.txt. */
 	/* 01-12-2026 (Frankie, CAMBIALO 18:48): se lee de GitHub al momento (sin la espera de su servidor de archivos) y solo cuando se pide: al subir un cambio Claude pide la copia; no hay mirada cada 5 minutos. Copia de antes: fragmento 1263. */
-	$api = 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/nexo/estilos/'; $cab = array( 'timeout' => 20, 'headers' => array( 'User-Agent' => 'm-cfs.us', 'Accept' => 'application/vnd.github.raw' ) );
-	$r = wp_remote_get( $api . 'LISTA.txt?ref=main', $cab );
+	$api = 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/nexo/estilos/'; $cab = array( 'timeout' => 20, 'headers' => array( 'User-Agent' => 'm-cfs.us', 'Accept' => 'application/vnd.github.raw' ) ); $ref = '?ref=main';
+	/* 01-12-2026 (Frankie, CAMBIALO 21:27): con la versión recién subida se lee esa versión exacta de raw.githubusercontent.com, sin el límite de 60 lecturas por hora. */
+	if ( $ver && preg_match( '/^[0-9a-f]{7,40}$/', $ver ) ) { $api = 'https://raw.githubusercontent.com/frankie-cmyk/cfs-publico/' . $ver . '/nexo/estilos/'; $cab = array( 'timeout' => 20 ); $ref = ''; }
+	$r = wp_remote_get( $api . 'LISTA.txt' . $ref, $cab );
 	if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return array( 'error' => 'GitHub no responde' ); }
 	$dir = cfs_nexo_preparar() . 'estilos/';
 	if ( ! is_dir( $dir ) ) { wp_mkdir_p( $dir ); }
@@ -480,7 +482,7 @@ function cfs_nexo_github() {
 		$ext = strtolower( pathinfo( $n, PATHINFO_EXTENSION ) );
 		if ( ! in_array( $ext, cfs_nexo_tipos(), true ) || in_array( $ext, array( 'html', 'htm' ), true ) ) { continue; }
 		$nombres[] = $n;
-		$b = wp_remote_get( $api . rawurlencode( $n ) . '?ref=main', $cab );
+		$b = wp_remote_get( $api . rawurlencode( $n ) . $ref, $cab );
 		if ( is_wp_error( $b ) || 200 !== (int) wp_remote_retrieve_response_code( $b ) ) { $fallos[] = $n; continue; }
 		$cuerpo = (string) wp_remote_retrieve_body( $b );
 		if ( '' === $cuerpo ) { $fallos[] = $n; continue; }
@@ -500,6 +502,6 @@ add_action( 'rest_api_init', function () {
 	register_rest_route( 'cfs-nexo/v1', '/github', array(
 		'methods' => 'POST',
 		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
-		'callback' => function () { return cfs_nexo_github(); },
+		'callback' => function ( $q ) { return cfs_nexo_github( (string) $q->get_param( 'version' ) ); },
 	) );
 } );
