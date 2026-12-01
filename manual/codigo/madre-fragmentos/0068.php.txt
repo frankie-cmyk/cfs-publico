@@ -15,6 +15,7 @@
  * de la sección (configuración «naturaleza», según la norma 15.4 de la instrucción): persona = foto redonda recortada; logo = entero, sin fondo; icono = dibujo de línea, sin fondo.
  * Aquí está solo la forma de partida; el diseño de cada naturaleza (tamaño, esquinas, borde, sombra) se cambia en Gestor web › Componentes › Tarjeta (20-10-2026).
  * Revertir: copiar en 9, 12 y 36 el código de sus copias inactivas del 17-10-2026 y desactivar este fragmento.
+ * Desde el 01-12-2026 este fragmento sale de GitHub (manual/codigo/madre-fragmentos/0068.php.txt): se cambia allí.
  */
 function cfs_tarjeta_conf() {
 	$c = wp_parse_args( (array) get_option( 'cfs_tarjeta_conf', array() ), array(
