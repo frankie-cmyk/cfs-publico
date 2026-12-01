@@ -53,3 +53,8 @@ Cuando cambia una de esas piezas en la web, se vuelve a copiar aquí.
 - Desde hoy `madre-fragmentos/` es la copia buena de los fragmentos de Madre que están en su `LISTA.txt` (los 79 de los papeles). Se cambian aquí, no en Madre.
 - Al subir, Claude pide a Madre que los recoja (fragmento 1343, «[M0 Desde GitHub]»): Madre mira qué archivos han cambiado, guarda antes una copia inactiva de cada fragmento («zz copia N antes de GitHub») y le pone el código nuevo. Si el código nuevo tiene un error, el fragmento se queda como estaba.
 - Los reflejos sueltos de esta carpeta (madre-hoja-de-la-casa, madre-tarjeta…) quedan como explicación; lo que manda es `madre-fragmentos/`.
+
+## Paleta: un color por familia (01-12-2026, Frankie: CAMBIALO 21:07)
+
+- En `manual/estilos/cfs-tokens.css` cada familia (noche, verde, lima, rojo y naranja) tiene un solo color, su 800. Sus tonos 600, 400, 200 y 00 son ese color mezclado con blanco al 20, 40, 60 y 80 %. Si cambia el 800, cambia toda la escala. La crema va aparte (dos tonos).
+- Madre (fragmento 978) calcula los tonos al guardar el archivo y lo sirve en m-cfs.us/manual con cada color ya escrito, para que lo lean igual los navegadores, nexoTTK, los correos, las gráficas y los correctores. Por eso el manual se mira siempre en m-cfs.us/manual.
