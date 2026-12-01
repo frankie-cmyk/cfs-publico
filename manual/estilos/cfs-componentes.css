@@ -520,18 +520,21 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .cifra-tarjeta.cifra-atender .cifra-tarjeta-valor{color:var(--ttk-paleta-naranja-600)}
 .cifra-tarjeta.cifra-mal{border-left-color:var(--ttk-paleta-rojo-600)}
 .cifra-tarjeta.cifra-neutra{border-left-color:var(--ttk-paleta-noche-00)}
-/* Cifra que gira: igual que la portada de Tatanka en nexoTTK (Syne 56 negrita, noche-400; cada cifra da dos vueltas y para en su valor en 1,8 s). */
+/* Cifra que gira: igual que la portada de Tatanka en nexoTTK (nexo.css, «Cifras de evidencias», aprobado por Frankie el 17-11-2026): Syne 56 negrita, noche-400; cada cifra da dos vueltas y para en su valor en 1,8 s, desenfocada al girar y con una ventana más alta que deja ver las cifras de arriba y abajo desvaneciéndose, que se cierra al pararse. Texto en 15 a 16 de la cifra; la frase final en 21, negrita, mayúsculas espaciadas. */
 .cifras-giro{display:grid;grid-template-columns:repeat(4,auto);justify-content:center;gap:var(--ttk-espacio-32);width:100%;text-align:center;font-family:var(--ttk-font-textos);color:var(--ttk-paleta-noche-400)}
 .cifras-giro>div{display:flex;flex-direction:column;justify-content:flex-start;align-items:center}
-.cifra-giro-numero{display:inline-flex;align-items:flex-start;height:1em;overflow:hidden;justify-content:center;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-cifra);font-weight:var(--ttk-peso-negrita);line-height:1;font-variant-numeric:tabular-nums;color:var(--ttk-paleta-noche-400)}
+.cifra-giro-numero{display:inline-flex;align-items:flex-start;height:1em;justify-content:center;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-cifra);font-weight:var(--ttk-peso-negrita);line-height:1;font-variant-numeric:tabular-nums;color:var(--ttk-paleta-noche-400)}
 .cifra-giro-numero i{font-style:normal;display:block;height:1em;line-height:1}
-.cifra-giro-numero>b{display:inline-block;width:1ch;height:1em;overflow:hidden;font-weight:inherit}
-.cifra-giro-numero>b>span{display:block;transform:translateY(calc(var(--pasos) * -1em));animation:cifra-gira 1.8s cubic-bezier(.16,1,.3,1) both}
+.cifra-giro-numero>b{display:inline-block;width:1ch;height:1em;overflow:hidden;font-weight:inherit;box-sizing:content-box;padding-block:.6em;margin-block:-.6em;-webkit-mask-image:linear-gradient(transparent var(--cg-t),var(--ttk-paleta-noche-800) 27.3%,var(--ttk-paleta-noche-800) 72.7%,transparent calc(100% - var(--cg-t)));mask-image:linear-gradient(transparent var(--cg-t),var(--ttk-paleta-noche-800) 27.3%,var(--ttk-paleta-noche-800) 72.7%,transparent calc(100% - var(--cg-t)));animation:cifra-ventana 1.8s ease-in-out both}
+@property --cg-t{syntax:'<percentage>';inherits:false;initial-value:27.2%}
+@keyframes cifra-ventana{0%{--cg-t:27.2%}8%,45%{--cg-t:0%}96%,100%{--cg-t:27.2%}}
+@keyframes cifra-borron{0%{filter:blur(0)}7%{filter:blur(4px)}40%{filter:blur(2.5px)}75%{filter:blur(1.2px)}96%,100%{filter:blur(0)}}
+.cifra-giro-numero>b>span{display:block;transform:translateY(calc(var(--pasos) * -1em));animation:cifra-gira 1.8s cubic-bezier(.33,1,.68,1) both,cifra-borron 1.8s ease-out both}
 .cifra-giro-numero>b>span>i{display:block;height:1em;line-height:1;text-align:center}
 @keyframes cifra-gira{from{transform:translateY(0)}}
-.cifra-giro-texto{display:block;margin-top:var(--ttk-espacio-8);font-size:var(--ttk-letra-parrafo);color:var(--ttk-paleta-noche-400)}
-.cifras-giro-pie{grid-column:1/-1;margin:var(--ttk-espacio-16) 0 0;font-size:18px;font-weight:var(--ttk-peso-negrita);text-transform:uppercase;color:var(--ttk-paleta-noche-400)}
-@media (prefers-reduced-motion:reduce){.cifra-giro-numero>b>span{animation:none}}
+.cifra-giro-texto{display:block;margin-top:var(--ttk-espacio-16);font-size:var(--ttk-letra-campo);line-height:var(--ttk-letra-parrafo-alto);color:var(--ttk-paleta-noche-400)}
+.cifras-giro-pie{grid-column:1/-1;margin:var(--ttk-espacio-16) 0 0;font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-entradilla-alto);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-paleta-noche-400)}
+@media (prefers-reduced-motion:reduce){.cifra-giro-numero>b>span,.cifra-giro-numero>b{animation:none}}
 @media (max-width:767px){.cifras-tarjeta{grid-template-columns:1fr 1fr}.cifras-giro{display:grid;grid-template-columns:1fr 1fr}.cifra-giro-numero{font-size:var(--ttk-letra-cifra-movil)}.cifras-giro-pie{grid-column:1/-1;font-size:var(--ttk-letra-pequena)}}
 
 /* Filtros y orden: dos piezas. Fila de chips encima de lo que filtra, se elige uno (Madre, fr. 53) y filtros laterales con «Ordenar por», filtros activos y «Limpiar» (Tatanka: «filtros», arriba). */
