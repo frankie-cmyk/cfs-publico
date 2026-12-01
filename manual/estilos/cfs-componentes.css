@@ -390,17 +390,16 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .aviso-info .aviso-fila+.aviso-fila{border-top-color:color-mix(in srgb,var(--ttk-paleta-noche-800) 12%,transparent)}
 .aviso-info .aviso-quien a{color:var(--ttk-paleta-noche-800)}
 
-/* 3 · Plegable (CAMBIALO 2): el de Tatanka. Sin caja: líneas entre filas, la pregunta en negrita gris y «+» / «×» a la derecha. «plegable-pequeno» (14) para los de la ficha de Madre (Actualizar y Resumen). */
+/* 3 · Plegable (CAMBIALO 2): el de Tatanka (medido en las preguntas de una ficha de nexoTTK, 01-12-2026). Sin caja: una línea debajo de cada fila (noche-200), la respuesta en 14, la pregunta en negrita gris y «+» / «×» a la derecha. «plegable-pequeno» (14) para los de la ficha de Madre (Actualizar y Resumen). */
 .plegables{gap:0}
-.plegable{background:transparent;border:0;border-radius:0;border-top:var(--ttk-borde) solid var(--ttk-paleta-noche-00);color:var(--ttk-paleta-noche-600)}
-.plegable:last-child{border-bottom:var(--ttk-borde) solid var(--ttk-paleta-noche-00)}
+.plegable{background:transparent;border:0;border-radius:0;border-bottom:var(--ttk-borde) solid var(--ttk-paleta-noche-200);color:var(--ttk-paleta-noche-400)}
 .plegable>summary{padding:var(--ttk-espacio-16) 0;font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-400)}
 .plegable>summary::before{display:none}
-.plegable>summary::after{content:"+";margin-left:auto;flex:none;font-size:var(--ttk-letra-h3);line-height:1;font-weight:var(--ttk-peso-normal);color:var(--ttk-paleta-noche-400)}
+.plegable>summary::after{content:"+";margin-left:auto;flex:none;font-size:var(--ttk-letra-h2);line-height:1;font-weight:var(--ttk-peso-normal);color:var(--ttk-paleta-noche-400)}
 .plegable[open]>summary::after{content:"×"}
 .plegable-nombre{opacity:1}
 .plegable-quien{margin-left:0}
-.plegable-cuerpo{padding:0 0 var(--ttk-espacio-16);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
+.plegable-cuerpo{padding:0 0 var(--ttk-espacio-16);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-paleta-noche-400)}
 .plegable-pequeno>summary{padding:var(--ttk-espacio-8) 0;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
 .plegable-pequeno>summary::after{font-size:var(--ttk-letra-parrafo)}
 .plegable-pequeno .plegable-cuerpo{font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
