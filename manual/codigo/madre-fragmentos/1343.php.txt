@@ -1,0 +1,86 @@
+/* Reflejo en GitHub del fragmento 1343 de Madre («[M0 Desde GitHub] Claude - los fragmentos de Madre salen de GitHub (madre-fragmentos y su LISTA)»): la copia buena. No está en LISTA.txt: este se cambia a mano. */
+
+/* [M0 Desde GitHub] Claude 01-12-2026 · Los fragmentos de Madre salen de GitHub (Frankie: CAMBIALO 20:13, «2» 20:21).
+ * La copia buena de cada fragmento está en el repositorio público frankie-cmyk/cfs-publico, carpeta
+ * manual/codigo/madre-fragmentos/ (un archivo por fragmento, con su número: 0068.php.txt…). La lista de los que mandan
+ * desde allí es LISTA.txt de esa carpeta (un número por línea). Al pedirlo (Claude lo pide justo después de cada subida),
+ * Madre lee cada uno y, si ha cambiado, guarda antes una copia inactiva del fragmento y le pone el código de GitHub.
+ * Si GitHub no responde o el código nuevo tiene un error, el fragmento se queda como estaba.
+ * Revertir: desactivar este fragmento (los fragmentos se quedan con lo último que trajo) y, si hace falta, copiar a cada
+ * uno el código de su copia «zz copia … antes de GitHub». */
+function cfs_madre_gh_leer( $ruta ) {
+	$r = wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/manual/codigo/madre-fragmentos/' . $ruta . '?ref=main', array( 'timeout' => 20, 'headers' => array( 'Accept' => 'application/vnd.github.raw', 'User-Agent' => 'm-cfs.us' ) ) );
+	if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return false; }
+	return (string) wp_remote_retrieve_body( $r );
+}
+/* GitHub deja 60 lecturas por hora sin cuenta: primero se pide una sola vez la lista de archivos con su huella y solo
+ * se leen los que han cambiado desde la última vez. Con $inicio solo se apuntan las huellas (cuando ya son iguales). */
+function cfs_madre_gh( $inicio = false ) {
+	$r = wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/git/trees/main?recursive=1', array( 'timeout' => 20, 'headers' => array( 'Accept' => 'application/vnd.github+json', 'User-Agent' => 'm-cfs.us' ) ) );
+	if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return array( 'error' => 'GitHub no responde' ); }
+	$arbol = json_decode( (string) wp_remote_retrieve_body( $r ), true );
+	$huella = array();
+	foreach ( (array) ( isset( $arbol['tree'] ) ? $arbol['tree'] : array() ) as $e ) {
+		if ( 0 === strpos( $e['path'], 'manual/codigo/madre-fragmentos/' ) ) { $huella[ substr( $e['path'], 31 ) ] = $e['sha']; }
+	}
+	$visto = (array) get_option( 'cfs_madre_gh_huellas', array() );
+	if ( ! isset( $huella['LISTA.txt'] ) ) { return array( 'error' => 'No está la lista' ); }
+	$lista = cfs_madre_gh_leer( 'LISTA.txt' );
+	if ( false === $lista ) { return array( 'error' => 'GitHub no responde' ); }
+	$iguales = array(); $cambiados = array(); $fallos = array();
+	foreach ( preg_split( '/\R/', $lista ) as $l ) {
+		$l = trim( $l );
+		if ( '' === $l || '#' === $l[0] || ! ctype_digit( $l ) ) { continue; }
+		$id = (int) $l;
+		$arch = sprintf( '%04d', $id ) . '.php.txt';
+		if ( ! isset( $huella[ $arch ] ) ) { $fallos[] = $id . ' (no está en GitHub)'; continue; }
+		if ( $inicio || ( isset( $visto[ $arch ] ) && $visto[ $arch ] === $huella[ $arch ] ) ) { $visto[ $arch ] = $huella[ $arch ]; $iguales[] = $id; continue; }
+		$t = cfs_madre_gh_leer( $arch );
+		if ( false === $t || '' === trim( $t ) ) { $fallos[] = $id . ' (no se lee)'; continue; }
+		/* Fuera la primera línea de aviso («Reflejo en GitHub del fragmento…»), que no es del fragmento. */
+		$t = preg_replace( '#\A/\* Reflejo en GitHub del fragmento \d+ [^\n]*\*/\R\R?#', '', $t, 1 );
+		$g = rest_do_request( new WP_REST_Request( 'GET', '/code-snippets/v1/snippets/' . $id ) );
+		if ( $g->is_error() ) { $fallos[] = $id . ' (no está en Madre)'; continue; }
+		$s = $g->get_data();
+		if ( rtrim( (string) $s['code'] ) === rtrim( $t ) ) { $visto[ $arch ] = $huella[ $arch ]; $iguales[] = $id; continue; }
+		if ( 'php' === substr( (string) $s['scope'], 0, 3 ) || in_array( $s['scope'], array( 'global', 'admin', 'front-end', 'single-use' ), true ) ) {
+			try { token_get_all( "<?php\n" . $t, TOKEN_PARSE ); } catch ( \Throwable $e ) { $fallos[] = $id . ' (error en el código nuevo, no se toca)'; continue; }
+		}
+		$c = new WP_REST_Request( 'POST', '/code-snippets/v1/snippets' );
+		$c->set_body_params( array( 'name' => 'zz copia ' . $id . ' antes de GitHub (' . current_time( 'd-m-Y H:i' ) . ')', 'code' => $s['code'], 'scope' => $s['scope'], 'active' => false, 'priority' => $s['priority'], 'desc' => isset( $s['desc'] ) ? $s['desc'] : '' ) );
+		$cr = rest_do_request( $c );
+		if ( $cr->is_error() ) { $fallos[] = $id . ' (sin copia, no se toca)'; continue; }
+		$u = new WP_REST_Request( 'POST', '/code-snippets/v1/snippets/' . $id );
+		$u->set_header( 'content-type', 'application/json' );
+		$u->set_body( wp_json_encode( array( 'code' => rtrim( $t ) . "\n" ) ) );
+		$ur = rest_do_request( $u );
+		$ahora = rest_do_request( new WP_REST_Request( 'GET', '/code-snippets/v1/snippets/' . $id ) )->get_data();
+		$bien = ! $ur->is_error() && isset( $ahora['code'] ) && rtrim( $ahora['code'] ) === rtrim( $t ) && empty( $ahora['code_error'] );
+		if ( ! $bien ) {
+			$v = new WP_REST_Request( 'POST', '/code-snippets/v1/snippets/' . $id );
+			$v->set_header( 'content-type', 'application/json' );
+			$v->set_body( wp_json_encode( array( 'code' => $s['code'] ) ) );
+			rest_do_request( $v );
+			$motivo = $ur->is_error() ? $ur->as_error()->get_error_message() : ( ! empty( $ahora['code_error'] ) ? wp_json_encode( $ahora['code_error'] ) : 'no se guardó' );
+			$fallos[] = $id . ' (no se pudo poner el código nuevo: ' . $motivo . '; se queda como estaba)';
+		}
+		/* Si estaba encendido y se ha apagado, se vuelve a encender. */
+		$fin = rest_do_request( new WP_REST_Request( 'GET', '/code-snippets/v1/snippets/' . $id ) )->get_data();
+		if ( ! empty( $s['active'] ) && empty( $fin['active'] ) ) { rest_do_request( new WP_REST_Request( 'POST', '/code-snippets/v1/snippets/' . $id . '/activate' ) ); }
+		if ( ! $bien ) { continue; }
+		$visto[ $arch ] = $huella[ $arch ];
+		$cd = $cr->get_data();
+		$cambiados[] = $id . ' (copia ' . ( isset( $cd['id'] ) ? $cd['id'] : '?' ) . ')';
+	}
+	update_option( 'cfs_madre_gh_huellas', $visto, false );
+	update_option( 'cfs_madre_gh_ult', current_time( 'mysql' ), false );
+	if ( ( $cambiados || $fallos ) && function_exists( 'cfs_cdm_apunta' ) ) { cfs_cdm_apunta( 'Madre desde GitHub: ' . count( $cambiados ) . ' cambiados' . ( $fallos ? ' · ' . count( $fallos ) . ' fallos' : '' ) ); }
+	return array( 'iguales' => count( $iguales ), 'cambiados' => $cambiados, 'fallos' => $fallos );
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-madre/v1', '/github', array(
+		'methods' => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function ( $q ) { return cfs_madre_gh( (bool) $q->get_param( 'inicio' ) ); },
+	) );
+} );
