@@ -229,7 +229,7 @@ main h1{border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-acento-color,va
 .DraftDetailFAQSection-module__R3IxoG__cfs-answer.DraftDetailFAQSection-module__R3IxoG__cfs-answer{font-family:Poppins,sans-serif;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-paleta-noche-400,var(--ttk-paleta-noche-400))}
 @media (max-width:1439px){.ChannelFeatures-module__pICaPG__container.ChannelFeatures-module__pICaPG__container{grid-template-columns:var(--nx-channel-features-container-columnas-2)}.ChannelInfo-module__aOekZa__content.ChannelInfo-module__aOekZa__content{grid-template-columns:var(--nx-channel-info-content-columnas-2)}.DraftDetailFAQSection-module__R3IxoG__cfs-grid.DraftDetailFAQSection-module__R3IxoG__cfs-grid-channel{grid-template-columns:var(--nx-draft-detail-faqsection-cfs-grid-channel-columnas-2)}}
 @media (max-width:767px){.ChannelFeatures-module__pICaPG__container.ChannelFeatures-module__pICaPG__container,.ChannelInfo-module__aOekZa__content.ChannelInfo-module__aOekZa__content,.DraftDetailFAQSection-module__R3IxoG__cfs-grid.DraftDetailFAQSection-module__R3IxoG__cfs-grid-channel{grid-template-columns:minmax(0,1fr)}}
-.ChannelInfo-module__aOekZa__divider.ChannelInfo-module__aOekZa__divider{max-width:var(--nx-channel-info-divider-ancho-max);margin-left:auto;margin-right:auto;background:var(--ttk-paleta-azul-00,#ccd0d3)}
+.ChannelInfo-module__aOekZa__divider.ChannelInfo-module__aOekZa__divider{max-width:var(--nx-channel-info-divider-ancho-max);margin-left:auto;margin-right:auto;background:var(--ttk-paleta-noche-00,#ccd0d3)}
 /* Cinta de logotipos de Inicio (17-11-2026, Frankie: «aplica la norma y audita por qué se ven pequeños»). Se veían pequeños a veces porque la lista de tamaños de la imagen apunta siempre al mismo archivo y el navegador calculaba mal su tamaño (a veces 24 × 8). Ahora cada logo ocupa siempre su caja de 189 × 63, sin deformarse. Y 64 por arriba (de la portada al rótulo) y 64 por abajo (de los logos a la banda crema). */
 .PaymentLogosSlider-module__p_G92G__logoItem.PaymentLogosSlider-module__p_G92G__logoItem{height:var(--nx-payment-logos-slider-module__p_g92g__logo-item-alto)}
 .PaymentLogosSlider-module__p_G92G__logoItem.PaymentLogosSlider-module__p_G92G__logoItem img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain}
@@ -253,7 +253,7 @@ main h1{border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-acento-color,va
 .nx-faq-pagina .DraftDetailFAQSection-module__R3IxoG__cfs-answer p:last-child{margin-bottom:0}
 @media (max-width:767px){.nx-faq-pagina .DraftDetailFAQSection-module__R3IxoG__cfs-grid{grid-template-columns:minmax(0,1fr)}}
 /* Fondo de las cifras de evidencias (17-11-2026, Frankie: «míralo»): Tatanka usa #f9efe3, que no es de la paleta; pasa a Crema 200 de la paleta, como en el Sketch. */
-.page-module___8aEwW__homeEvidenceData.page-module___8aEwW__homeEvidenceData{background-color:var(--ttk-paleta-crema-200,var(--ttk-paleta-crema-600))}
+.page-module___8aEwW__homeEvidenceData.page-module___8aEwW__homeEvidenceData{background-color:var(--ttk-paleta-crema-00,var(--ttk-paleta-crema-600))}
 /* Banners de verificación y de API con los estilos de la casa (17-11-2026, Frankie: «vamos con los banner»). Verificación: «Verificación en línea» en Etiqueta grande (Poppins negrita 21/28, mayúsculas espaciadas) en Rojo 800; título en Título portada (Syne negrita 45/52); texto en Entradilla negrita (Poppins negrita 18/28) sin los saltos de línea a mano; botones a la derecha, bajo el texto, como en el Sketch; el banner crece con su contenido (64 a los lados, 48 arriba y abajo). API: título en Título 1 (Syne negrita 34/40) en 664 de ancho, como el Sketch; texto en Entradilla (Poppins 18/28); 64 de margen. */
 .RegistrationBannerContent-module__4fgp5G__verifyTitleMarkdown.RegistrationBannerContent-module__4fgp5G__verifyTitleMarkdown h2{font-family:Poppins,sans-serif;font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-entradilla-alto);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-paleta-rojo-800,var(--ttk-paleta-rojo-800));margin:0 0 var(--ttk-espacio-8)}
 .RegistrationBannerContent-module__4fgp5G__verifyContentMarkdown.RegistrationBannerContent-module__4fgp5G__verifyContentMarkdown h2{font-family:var(--ttk-font-titulos,Syne,sans-serif);font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-portada);line-height:var(--ttk-letra-portada-alto);color:var(--ttk-paleta-crema-00);margin:0 0 var(--ttk-espacio-16)}
@@ -360,11 +360,11 @@ html.nx-buscador [class*="DraftPagination-module__"][class*="__pageSize"] select
 
 /* Parte de usuario (Claude 18-11-2026, Frankie: «CAMBIAR»). Todo con las piezas del sistema: retícula de 1360, tarjeta de plantilla (aquí en horizontal: foto de 200, centro y lado de 248, separados 32), letras de la casa (titular en Syne, Pequeño, Mínimo), chips en píldora, botones de la casa (40 de alto, a lo ancho del lado) y, en la edición, una barra fija en noche con los botones sobre oscuro. Volver atrás: borrar este bloque. */
 .nx-cuenta{display:inline-flex;align-items:center;gap:var(--ttk-espacio-8)}
-.nx-cuenta-inicial{display:inline-block;width:var(--nx-cuenta-inicial-ancho);height:var(--nx-cuenta-inicial-alto);border-radius:50%;background:var(--ttk-paleta-crema-200,var(--ttk-paleta-crema-600));color:var(--ttk-paleta-noche-800,var(--ttk-paleta-noche-800));font:var(--ttk-peso-negrita) var(--ttk-letra-nota)/var(--ttk-letra-nota-alto) var(--ttk-font-textos);text-align:center}
+.nx-cuenta-inicial{display:inline-block;width:var(--nx-cuenta-inicial-ancho);height:var(--nx-cuenta-inicial-alto);border-radius:50%;background:var(--ttk-paleta-crema-00,var(--ttk-paleta-crema-600));color:var(--ttk-paleta-noche-800,var(--ttk-paleta-noche-800));font:var(--ttk-peso-negrita) var(--ttk-letra-nota)/var(--ttk-letra-nota-alto) var(--ttk-font-textos);text-align:center}
 .nx-mis-plantillas-caja{display:flex;flex-direction:column;gap:var(--ttk-espacio-24);margin-top:var(--ttk-espacio-40)}
 .nx-mis-plantillas-titulo{margin:0 0 var(--ttk-espacio-8);font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h1);font-weight:var(--ttk-peso-negrita);line-height:var(--ttk-letra-h1-alto);color:var(--ttk-paleta-noche-800,var(--ttk-paleta-noche-800));border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-acento-color,var(--ttk-paleta-lima-800));padding-left:var(--ttk-acento-aire,var(--ttk-espacio-16))}
 .nx-fila-plantilla{display:grid;grid-template-columns:var(--nx-fila-plantilla-columnas);gap:var(--ttk-espacio-32);background:var(--ttk-fondo-blanco,var(--ttk-paleta-crema-00));border-radius:var(--ttk-radio-pequeno,var(--ttk-radio-pequeno));box-shadow:var(--ttk-sombra-tarjeta,0 2px 8px rgba(0,21,36,.12));overflow:hidden}
-.nx-fila-foto{position:relative;display:block;min-height:var(--nx-fila-foto-alto-min);background:var(--ttk-paleta-crema-200,var(--ttk-paleta-crema-600))}
+.nx-fila-foto{position:relative;display:block;min-height:var(--nx-fila-foto-alto-min);background:var(--ttk-paleta-crema-00,var(--ttk-paleta-crema-600))}
 .nx-fila-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .nx-fila-centro{display:flex;flex-direction:column;gap:var(--ttk-espacio-12);min-width:0;padding:var(--ttk-espacio-24) 0}
 .nx-fila-titulo{margin:0;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h2);font-weight:var(--ttk-peso-negrita);line-height:var(--ttk-letra-campo-alto);color:var(--ttk-paleta-noche-800,var(--ttk-paleta-noche-800))}
@@ -496,7 +496,7 @@ html:not(.nx-ed-vista) .nx-ed:hover,html:not(.nx-ed-vista) .nx-ed:focus-within,h
 .nx-ed-formato.nx-ed-formato-ver{display:flex}
 .nx-ed-formato button{width:var(--nx-ed-formato-ancho);height:var(--nx-ed-formato-alto);border:0;border-radius:var(--ttk-radio-pequeno,var(--ttk-radio-pequeno));background:transparent;color:var(--ttk-paleta-noche-800,var(--ttk-paleta-noche-800));font:var(--ttk-peso-normal) var(--ttk-letra-campo)/1 Georgia,serif;cursor:pointer}
 .nx-ed-formato button b,.nx-ed-formato button u{font-family:var(--ttk-font-textos)}
-.nx-ed-formato button:hover{background:var(--ttk-paleta-crema-200,var(--ttk-paleta-crema-600))}
+.nx-ed-formato button:hover{background:var(--ttk-paleta-crema-00,var(--ttk-paleta-crema-600))}
 .nx-ed-formato button.nx-on{background:var(--ttk-paleta-lima-800,var(--ttk-paleta-lima-800))}
 /* Selector de ventajas en editar (18-11-2026): tarjeta blanca con sombra flotante; cada ventaja con su icono del gestor; las ya puestas, atenuadas con «ya puesta»; la elegida en lima. */
 .nx-ed-elige{cursor:pointer}
@@ -506,7 +506,7 @@ html:not(.nx-ed-vista) .nx-ed:hover,html:not(.nx-ed-vista) .nx-ed:focus-within,h
 .nx-ed-menu.nx-ed-menu-ver{display:flex}
 .nx-ed-menu-tit{margin:var(--ttk-espacio-4) var(--ttk-espacio-8) var(--ttk-espacio-4);font:var(--ttk-peso-negrita) var(--ttk-letra-minima)/var(--ttk-letra-minima-alto) var(--ttk-font-textos);color:var(--ttk-paleta-noche-400,var(--ttk-paleta-noche-400));text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas)}
 .nx-ed-menu button{display:flex;align-items:center;gap:var(--ttk-espacio-12);width:100%;padding:var(--ttk-espacio-8) var(--ttk-espacio-8);border:0;border-radius:var(--ttk-radio-pequeno,var(--ttk-radio-pequeno));background:transparent;text-align:left;font:var(--ttk-peso-normal) var(--ttk-letra-pequena)/var(--ttk-letra-pequena-alto) var(--ttk-font-textos);color:var(--ttk-paleta-noche-800,var(--ttk-paleta-noche-800));cursor:pointer}
-.nx-ed-menu button:hover{background:var(--ttk-paleta-crema-200,var(--ttk-paleta-crema-600))}
+.nx-ed-menu button:hover{background:var(--ttk-paleta-crema-00,var(--ttk-paleta-crema-600))}
 .nx-ed-menu button.nx-on{background:var(--ttk-paleta-lima-800,var(--ttk-paleta-lima-800))}
 .nx-ed-menu button[disabled]{opacity:.4;cursor:not-allowed;background:transparent}
 .nx-ed-menu button em{margin-left:auto;font-size:var(--ttk-letra-minima);color:var(--ttk-paleta-noche-400,var(--ttk-paleta-noche-400))}
@@ -644,7 +644,7 @@ html.nx-ed-meta-ver .nx-ed-gc{display:flex!important}
 /* Cajas de metadatos: siempre con el fondo del «al pasar» de las secciones (18-11-2026) */
 .nx-ed-gc,.nx-ed-gc:hover,.nx-ed-gc:focus-within{background-color:color-mix(in srgb,var(--ttk-paleta-lima-800) 18%,transparent)}
 /* Metadatos en el azul más bajo de la casa, Azul 00 (Frankie, 18-11-2026) */
-.nx-ed-gc,.nx-ed-gc:hover,.nx-ed-gc:focus-within{background-color:var(--ttk-paleta-azul-00,#ccd0d3)}
+.nx-ed-gc,.nx-ed-gc:hover,.nx-ed-gc:focus-within{background-color:var(--ttk-paleta-noche-00,#ccd0d3)}
 /* Lo que se elige de una lista (ventajas y grupos de pasos) lleva siempre de fondo el lima flojo, Lima 00 (Frankie, 18-11-2026) */
 html:not(.nx-ed-vista) .nx-ed-elige,html:not(.nx-ed-vista) .nx-ed-elige:hover,html:not(.nx-ed-vista) .nx-ed-elige:focus-within{background-color:var(--ttk-paleta-lima-00,var(--ttk-paleta-lima-00))!important}
 
