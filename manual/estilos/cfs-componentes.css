@@ -141,6 +141,7 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 .pestana-lateral{display:inline-flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8);box-sizing:border-box;border:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);background:var(--ttk-paleta-crema-00);color:var(--ttk-paleta-noche-800);box-shadow:var(--ttk-sombra-tarjeta);font-family:Poppins,sans-serif;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);cursor:pointer}
 .pestana-lateral span{writing-mode:vertical-rl;transform:rotate(180deg)}
 .pestana-lateral svg{width:var(--ttk-icono);height:var(--ttk-icono)}
+.pestana-lateral:not(.pestana-lima):not(.pestana-noche){border:var(--ttk-borde) solid var(--ttk-paleta-noche-00);border-right:0}
 .pestana-lateral.pestana-lima{background:var(--ttk-paleta-lima-800)}
 .pestana-lateral.pestana-noche{background:var(--ttk-paleta-noche-800);color:var(--ttk-paleta-crema-00)}
 
