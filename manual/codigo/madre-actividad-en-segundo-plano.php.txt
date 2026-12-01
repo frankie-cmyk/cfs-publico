@@ -1,0 +1,45 @@
+/* Reflejo en GitHub del fragmento 80 de Madre («[M8 Portada] Claude - portada: actividad en segundo plano con esqueleto de carga»), al día el 01-12-2026: el esqueleto de carga de la portada, el del manual. Lo que manda es lo que está en Madre; esta copia es para tenerlo guardado y a la vista. */
+/* [M8 Portada] Claude 18-10-2026 · Portada: «Actividad de la plataforma» en segundo plano, con esqueleto de carga
+   (pedido por Frankie: «crear un skeleton de carga para que no parezca que está fallando algo»).
+   La portada ya no dibuja las gráficas al abrirse (tardaban unos 8 segundos): enseña un esqueleto y las carga aparte,
+   en un marco, desde /?cfs_actividad=1. Lo llama el fragmento 48 (filtro de [cfs_home]) si este fragmento está activo.
+   Revertir: desactivar este fragmento (el 48 vuelve solo a dibujar el bloque como antes).
+   01-12-2026 Claude (Frankie, CAMBIALO 13:18): el esqueleto es el del manual («esqueleto-caja»: gris con brillo de lado). Copia de antes: fragmento 1251. */
+
+function cfs_act_diferida() {
+	if ( ! function_exists( 'cfs_actividad_html' ) ) { return ''; }
+	$d = get_option( 'cfs_rhino_stats' );
+	if ( empty( $d['serie'] ) ) { return ''; }
+	$src = esc_url( add_query_arg( 'cfs_actividad', '1', home_url( '/' ) ) );
+	ob_start(); ?>
+<div class="cfs-act-diferida" id="actividad-portada">
+	<div class="cfs-act-esq esqueleto-caja" role="status" aria-live="polite"><span class="esqueleto esqueleto-titulo"></span><span class="esqueleto esqueleto-subtitulo"></span><span class="esqueleto esqueleto-bloque"></span><div class="esqueleto-donas"><span class="esqueleto esqueleto-circulo"></span><span class="esqueleto esqueleto-circulo"></span><span class="esqueleto esqueleto-circulo"></span></div><span class="esqueleto-texto cfs-esq-txt">Cargando la actividad de la plataforma…</span></div>
+	<iframe class="cfs-act-marco" src="<?php echo $src; ?>" title="Actividad de la plataforma" loading="eager" scrolling="no" hidden></iframe>
+</div>
+<style>:root{--m80-act-marco-alto:600px}
+.cfs-act-diferida{margin:0 0 var(--ttk-espacio-48);position:relative}
+.cfs-act-marco{display:block;width:100%;border:0;overflow:hidden}
+.cfs-act-marco[hidden]{display:block;position:absolute;top:0;left:0;height:var(--m80-act-marco-alto);visibility:hidden;pointer-events:none}
+</style>
+<script>(function(){var w=document.getElementById('actividad-portada');if(!w)return;var f=w.querySelector('.cfs-act-marco'),e=w.querySelector('.cfs-act-esq');
+window.addEventListener('message',function(m){if(m.origin!==location.origin||!m.data||!m.data.cfsActAlto)return;f.style.height=m.data.cfsActAlto+'px';if(f.hidden){f.hidden=false;if(e&&e.parentNode)e.parentNode.removeChild(e);}});
+setTimeout(function(){if(f.hidden&&e&&e.parentNode){var t=e.querySelector('.cfs-esq-txt');if(t)t.textContent='La actividad está tardando más de lo normal; sigue cargando…';}},25000);})();</script>
+<?php
+	return ob_get_clean();
+}
+
+/* El marco: solo el bloque de actividad, con los estilos y los scripts de la web (wpDataTables incluido). Solo con sesión iniciada. */
+add_action( 'template_redirect', function () {
+	if ( empty( $_GET['cfs_actividad'] ) || ! is_user_logged_in() || ! function_exists( 'cfs_actividad_html' ) ) { return; }
+	show_admin_bar( false );
+	$html = cfs_actividad_html();
+	?><!doctype html>
+<html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo( 'charset' ); ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_parent"><?php wp_head(); ?>
+<style>html,body{margin:0!important;padding:0!important;background:transparent!important}html{margin-top:0!important}body{overflow:hidden}
+/* 21-10-2026 (Frankie): dentro del marco no se repiten los botones flotantes de la web (Panic, Ver como, Ver capas); ya están en la portada. */
+.cfs-act-solo .cfs-pn-tab,.cfs-act-solo .cfs-pn,.cfs-act-solo .cfs-vercomo,.cfs-act-solo .cfs-ac-toggle{display:none!important}</style></head>
+<body <?php body_class( 'cfs-act-solo' ); ?>><?php echo $html; ?><?php wp_footer(); ?>
+<script>(function(){function a(){var h=Math.ceil(document.documentElement.scrollHeight);parent.postMessage({cfsActAlto:h},location.origin);}window.addEventListener('load',function(){a();setTimeout(a,400);setTimeout(a,1500);});if(window.ResizeObserver){new ResizeObserver(a).observe(document.body);}})();</script>
+</body></html><?php
+	exit;
+}, 0 );

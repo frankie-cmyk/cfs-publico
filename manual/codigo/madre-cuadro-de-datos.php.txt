@@ -1,0 +1,306 @@
+/* Reflejo en GitHub del fragmento 87 de Madre («[M5 Cuadro de datos] Claude - familia «Cuadro de datos»: datos en campos protegidos, marca de posición, empresas y datos comunes»), al día el 01-12-2026: los plegables de la ficha con el plegable común. Lo que manda es lo que está en Madre; esta copia es para tenerlo guardado y a la vista. */
+/* [M5 Cuadro de datos] Claude 18-10-2026 · Familia «Cuadro de datos»: fuente única (pedido por Frankie: «vamos caso a caso», caso 1).
+ * Los cuadros grises («Ficha», «Datos de la empresa», «Origen») dejan de estar escritos en el texto de la ficha: sus datos van a un campo protegido
+ * de la ficha (_cfs_cuadros) y en el texto queda solo su marca de posición: [cfs_cuadro k="ficha"]. Se pintan en el mismo sitio y con el mismo aspecto.
+ * Empresas repetidas: un solo registro (opción cfs_empresas) que usan todas sus fichas; se cambia una vez. Datos repetidos (la fecha del libro de socios):
+ * un dato común (opción cfs_datos_comunes) que se escribe una vez.
+ * Qué filas y cuadros recibe cada perfil lo decide el motor de presentación (fragmento [M0] motor): lo que no le toca no se envía.
+ * El panel «Administrar» del final de cada ficha (fragmento 23) sigue igual para Master: si la ficha ya tiene sus cuadros en el campo protegido, guarda ahí.
+ * Quien no es Master no puede quitar ni mover una marca al guardar. Antes de pasar una ficha se guarda su texto original (_cfs_texto_antes_cuadros).
+ * Revertir: POST cfs-comp/v1/cuadros/deshacer (devuelve el texto original a cada ficha) y desactivar este fragmento.
+ */
+
+/* ---------- Datos ---------- */
+function cfs_cuadros( $post ) { $c = get_post_meta( (int) ( is_object( $post ) ? $post->ID : $post ), '_cfs_cuadros', true ); return is_array( $c ) ? $c : array(); }
+function cfs_cuadros_empresas() { $e = get_option( 'cfs_empresas', array() ); return is_array( $e ) ? $e : array(); }
+function cfs_cuadros_comunes() { $d = get_option( 'cfs_datos_comunes', array() ); return is_array( $d ) ? $d : array(); }
+/* Filas de un cuadro ya resueltas (registro de empresa y datos comunes). Cada fila: array( etiqueta, valor en HTML ). */
+function cfs_cuadro_filas( $q ) {
+	if ( ! empty( $q['ref'] ) ) { $e = cfs_cuadros_empresas(); $filas = isset( $e[ $q['ref'] ]['filas'] ) ? $e[ $q['ref'] ]['filas'] : array(); }
+	else { $filas = isset( $q['filas'] ) ? (array) $q['filas'] : array(); }
+	$com = cfs_cuadros_comunes(); $out = array();
+	foreach ( $filas as $f ) {
+		$v = (string) $f[1];
+		if ( preg_match( '/^\{\{([a-z0-9_]+)\}\}$/', $v, $m ) ) { $v = isset( $com[ $m[1] ]['v'] ) ? (string) $com[ $m[1] ]['v'] : ''; }
+		$out[] = array( (string) $f[0], $v );
+	}
+	return $out;
+}
+/* Todas las filas de los cuadros de una ficha, como texto (para el motor: tarjetas y condiciones). */
+function cfs_cuadros_filas( $post ) {
+	$o = array();
+	foreach ( cfs_cuadros( $post ) as $q ) { foreach ( cfs_cuadro_filas( $q ) as $f ) { $k = trim( wp_strip_all_tags( $f[0] ) ); if ( ! isset( $o[ $k ] ) ) { $o[ $k ] = trim( wp_strip_all_tags( strip_shortcodes( $f[1] ) ) ); } } }
+	return $o;
+}
+function cfs_cuadros_tiene_fila( $post, $l ) { return array_key_exists( $l, cfs_cuadros_filas( $post ) ); }
+
+/* ---------- Pintar un cuadro en su marca (mismo HTML que tenía escrito) ---------- */
+function cfs_cuadro_html( $post, $k ) {
+	$post = get_post( $post ); if ( ! $post ) { return ''; }
+	$q = null; foreach ( cfs_cuadros( $post ) as $x ) { if ( isset( $x['k'] ) && $x['k'] === $k ) { $q = $x; break; } }
+	if ( ! $q ) { return ''; }
+	/* Qué recibe este perfil (motor de presentación). */
+	$oc_t = array(); $oc_l = array();
+	if ( function_exists( 'cfs_mot_config_de' ) && ( $cid = cfs_mot_config_de( $post ) ) ) {
+		$r = cfs_mot_resolver( $post, 'ficha' );
+		if ( ! $r['visible'] ) { return ''; }
+		foreach ( cfs_mot_conf()['configs'][ $cid ]['campos'] as $f => $campo ) {
+			if ( in_array( $f, $r['campos'], true ) ) { continue; }
+			if ( 'cuadro' === $campo['tipo'] ) { $oc_t[] = $campo['t']; }
+			if ( 'fila' === $campo['tipo'] ) { foreach ( (array) $campo['l'] as $l ) { $oc_l[] = $l; } }
+		}
+	}
+	foreach ( $oc_t as $t ) { if ( 0 === strpos( (string) $q['t'], $t ) ) { return ''; } }
+	$filas = '';
+	foreach ( cfs_cuadro_filas( $q ) as $f ) {
+		if ( in_array( trim( wp_strip_all_tags( $f[0] ) ), $oc_l, true ) ) { continue; }
+		$filas .= '<tr><td><span class="lbl">' . $f[0] . '</span></td><td>' . $f[1] . "</td></tr>\n";
+	}
+	if ( '' === $filas ) { return ''; }
+	return '<div class="app-card app-admin"><p class="app-admin-t">' . $q['t'] . "</p><table><tbody>\n" . $filas . '</tbody></table></div>';
+}
+add_action( 'init', function () {
+	add_shortcode( 'cfs_cuadro', function ( $a ) {
+		$a = shortcode_atts( array( 'k' => '' ), $a );
+		$p = get_post(); if ( ! $p || '' === $a['k'] ) { return ''; }
+		return do_shortcode( cfs_cuadro_html( $p, sanitize_key( $a['k'] ) ) );
+	} );
+} );
+/* En la ficha, cada marca se cambia por su cuadro antes de que WordPress dé formato al texto, igual que cuando estaba escrito: así no salen párrafos vacíos entre dos cuadros seguidos. */
+add_filter( 'the_content', function ( $c ) {
+	if ( false === strpos( $c, '[cfs_cuadro ' ) ) { return $c; }
+	$p = get_post(); if ( ! $p ) { return $c; }
+	return preg_replace_callback( '#\[cfs_cuadro k="([a-z0-9_-]+)"\]#', function ( $m ) use ( $p ) { return cfs_cuadro_html( $p, $m[1] ); }, $c );
+}, 8 );
+/* Solo Master pone marcas; quien no es Master tampoco puede quitarlas ni moverlas al guardar. */
+add_filter( 'cfs_atajos_admin', function ( $l ) { $l[] = 'cfs_cuadro'; return $l; } );
+function cfs_cuadros_marcas( $html ) { preg_match_all( '#\[cfs_cuadro k="([a-z0-9_-]+)"\]#', (string) $html, $m ); return $m[1]; }
+function cfs_cuadros_guardar_ok( $nuevo, $viejo ) {
+	if ( ! is_user_logged_in() || current_user_can( 'manage_options' ) ) { return true; }
+	return cfs_cuadros_marcas( $viejo ) === cfs_cuadros_marcas( $nuevo );
+}
+add_filter( 'rest_pre_insert_docs', function ( $prep, $req ) {
+	if ( isset( $prep->post_content ) && ! empty( $prep->ID ) && ! cfs_cuadros_guardar_ok( $prep->post_content, get_post_field( 'post_content', (int) $prep->ID ) ) ) {
+		if ( function_exists( 'cfs_registra_rechazo' ) ) { cfs_registra_rechazo( 'ruta de datos', (int) $prep->ID, array( 'quitar o mover un cuadro de datos' ) ); }
+		return new WP_Error( 'cfs_no_permitido', 'Tu permiso no deja quitar ni mover los cuadros de datos.', array( 'status' => 403 ) );
+	}
+	return $prep;
+}, 10, 2 );
+add_filter( 'wp_insert_post_data', function ( $data, $postarr ) {
+	if ( 'docs' !== $data['post_type'] || empty( $postarr['ID'] ) ) { return $data; }
+	if ( ! cfs_cuadros_guardar_ok( wp_unslash( $data['post_content'] ), get_post_field( 'post_content', (int) $postarr['ID'] ) ) ) {
+		if ( function_exists( 'cfs_registra_rechazo' ) ) { cfs_registra_rechazo( 'editor', (int) $postarr['ID'], array( 'quitar o mover un cuadro de datos' ) ); }
+		wp_die( 'Tu permiso no deja quitar ni mover los cuadros de datos.', 'No permitido', array( 'response' => 403, 'back_link' => true ) );
+	}
+	return $data;
+}, 2, 2 );
+
+/* ---------- Panel «Administrar» (fragmento 23): en las fichas ya pasadas, enseña y guarda los datos del campo protegido ---------- */
+function cfs_cuadros_primero( $id ) { foreach ( cfs_cuadros( $id ) as $i => $q ) { return $i; } return null; }
+add_filter( 'the_content', function ( $html ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || ! current_user_can( 'manage_options' ) || false === strpos( $html, 'cfs-adm-filas' ) ) { return $html; }
+	$id = (int) get_queried_object_id(); $cs = cfs_cuadros( $id ); if ( ! $cs ) { return $html; }
+	$i0 = cfs_cuadros_primero( $id ); $q = $cs[ $i0 ]; $o = ''; $i = 0;
+	foreach ( cfs_cuadro_filas( $q ) as $f ) {
+		$txt = html_entity_decode( wp_strip_all_tags( $f[1] ) );
+		$o .= '<input type="text" class="cfs-k" name="lbl[' . $i . ']" value="' . esc_attr( wp_strip_all_tags( $f[0] ) ) . '"><input type="text" name="val[' . $i . ']" value="' . esc_attr( $txt ) . '"><input type="hidden" name="orig[' . $i . ']" value="' . esc_attr( base64_encode( $f[1] ) ) . '">'; $i++;
+	}
+	for ( $k = 0; $k < 2; $k++ ) { $o .= '<input type="text" class="cfs-k" name="lbl[' . $i . ']" placeholder="Nuevo dato"><input type="text" name="val[' . $i . ']" placeholder="Valor">'; $i++; }
+	$aviso = '';
+	if ( ! empty( $q['ref'] ) ) { $n = 0; foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => '_cfs_cuadros' ) ) as $pid ) { foreach ( cfs_cuadros( $pid ) as $x ) { if ( isset( $x['ref'] ) && $x['ref'] === $q['ref'] ) { $n++; } } } $aviso = ' <em>Datos comunes a ' . $n . ' fichas: lo que cambies aquí cambia en todas</em>'; }
+	$html = preg_replace( '#(<p class="cfs-adm-h">Datos del cuadro)( <em>.*?</em>)?(</p><div class="cfs-adm-filas">).*?(</div></div><div class="cfs-adm-pie">)#s', '$1 «' . esc_html( wp_strip_all_tags( $q['t'] ) ) . '»$2' . $aviso . '$3' . str_replace( '$', '\$', $o ) . '$4', $html, 1 );
+	return $html;
+}, 100 );
+add_action( 'admin_post_cfs_panel', function () {
+	$id = (int) ( $_POST['id'] ?? 0 );
+	if ( ! $id || ! cfs_cuadros( $id ) ) { return; } /* fichas sin pasar: lo hace el fragmento 23 como siempre */
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'No permitido' ); }
+	check_admin_referer( 'cfs_panel_' . $id, '_cfsn' );
+	$cat = (int) ( $_POST['cat'] ?? 0 ); if ( $cat && term_exists( $cat, 'doc_category' ) ) { wp_set_object_terms( $id, array( $cat ), 'doc_category' ); }
+	wp_set_object_terms( $id, array_map( 'intval', (array) ( $_POST['tags'] ?? array() ) ), 'doc_tag' );
+	$est = ( $_POST['estado'] ?? '' ) === 'draft' ? 'draft' : 'publish';
+	$res = sanitize_text_field( wp_unslash( $_POST['resumen'] ?? '' ) );
+	$lbl = (array) ( $_POST['lbl'] ?? array() ); $val = (array) ( $_POST['val'] ?? array() ); $orig = (array) ( $_POST['orig'] ?? array() );
+	$cs = cfs_cuadros( $id ); $i0 = cfs_cuadros_primero( $id ); $q = $cs[ $i0 ]; $antes = cfs_cuadro_filas( $q ); $filas = array();
+	foreach ( $lbl as $i => $l ) {
+		$l = sanitize_text_field( wp_unslash( $l ) ); if ( '' === $l ) { continue; }
+		$v = sanitize_text_field( wp_unslash( $val[ $i ] ?? '' ) ); $o = isset( $orig[ $i ] ) ? base64_decode( $orig[ $i ] ) : null;
+		if ( null !== $o && html_entity_decode( wp_strip_all_tags( $o ) ) === $v ) { $h = $o; } elseif ( is_email( $v ) ) { $h = '<a href="mailto:' . esc_attr( $v ) . '">' . esc_html( $v ) . '</a>'; } else { $h = esc_html( $v ); }
+		/* Un dato común que no cambia se queda como dato común. */
+		if ( empty( $q['ref'] ) && isset( $q['filas'][ $i ] ) && preg_match( '/^\{\{[a-z0-9_]+\}\}$/', (string) $q['filas'][ $i ][1] ) && isset( $antes[ $i ] ) && $antes[ $i ][1] === $h ) { $h = $q['filas'][ $i ][1]; }
+		$filas[] = array( esc_html( $l ), $h );
+	}
+	if ( ! empty( $q['ref'] ) ) { $e = cfs_cuadros_empresas(); $e[ $q['ref'] ]['filas'] = $filas; update_option( 'cfs_empresas', $e, false ); }
+	else { $cs[ $i0 ]['filas'] = $filas; update_post_meta( $id, '_cfs_cuadros', $cs ); }
+	wp_update_post( array( 'ID' => $id, 'post_excerpt' => $res, 'post_status' => $est ) );
+	wp_safe_redirect( get_permalink( $id ) ); exit;
+}, 5 );
+add_action( 'admin_post_cfs_mover', function () {
+	$id = (int) ( $_POST['id'] ?? 0 ); $dir = sanitize_key( $_POST['dir'] ?? '' );
+	if ( ! $id || ! cfs_cuadros( $id ) || 'revisado' === $dir ) { return; }
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'No permitido' ); }
+	check_admin_referer( 'cfs_panel_' . $id, '_cfsn' );
+	$p = get_post( $id ); $ex = $p->post_excerpt; $cs = cfs_cuadros( $id ); $lab = '/^(En Confirmsign|Con nosotros)$/u';
+	if ( 'antiguo' === $dir ) {
+		$fecha = ''; $fm = (int) ( $_POST['fmes'] ?? 0 ); $fa = (int) ( $_POST['fano'] ?? 0 );
+		if ( $fm >= 1 && $fm <= 12 && $fa >= 2000 && $fa <= 2100 ) { $mm = array( 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' ); $fecha = $mm[ $fm - 1 ] . ' de ' . $fa; }
+		if ( '' === $fecha && function_exists( 'cfs_mov_mes' ) ) { $fecha = cfs_mov_mes(); }
+		$col = has_term( 'colaborador-externo', 'doc_tag', $id );
+		wp_set_object_terms( $id, array( $col ? 35 : 33 ), 'doc_category' ); if ( $col ) { wp_remove_object_terms( $id, 'colaborador-externo', 'doc_tag' ); }
+		update_post_meta( $id, '_cfs_era_colaborador', $col ? 1 : 0 );
+		$hecho = false;
+		foreach ( $cs as $qi => $q ) { if ( ! empty( $q['ref'] ) || $hecho ) { continue; } foreach ( (array) $q['filas'] as $fi => $f ) { if ( preg_match( $lab, wp_strip_all_tags( $f[0] ) ) ) { $v = trim( $f[1] ); $cs[ $qi ]['filas'][ $fi ][1] = preg_match( '/^desde\s+(.*)$/iu', $v, $d ) ? 'De ' . $d[1] . ' a ' . $fecha : $v . ' (hasta ' . $fecha . ')'; $hecho = true; break; } } }
+		if ( ! $hecho ) { $i0 = cfs_cuadros_primero( $id ); if ( empty( $cs[ $i0 ]['ref'] ) ) { $cs[ $i0 ]['filas'][] = array( $col ? 'Con nosotros' : 'En Confirmsign', 'Hasta ' . esc_html( $fecha ) ); } }
+		$ex = trim( $ex ) . ' · hasta ' . $fecha; update_post_meta( $id, '_cfs_revisar', 1 );
+	} elseif ( 'equipo' === $dir ) {
+		$col = (int) get_post_meta( $id, '_cfs_era_colaborador', true ) || has_term( 35, 'doc_category', $id );
+		wp_set_object_terms( $id, array( 32 ), 'doc_category' ); if ( $col ) { wp_set_object_terms( $id, array( 'colaborador-externo' ), 'doc_tag', true ); }
+		foreach ( $cs as $qi => $q ) { if ( ! empty( $q['ref'] ) ) { continue; } foreach ( (array) $q['filas'] as $fi => $f ) { if ( preg_match( $lab, wp_strip_all_tags( $f[0] ) ) ) { $v = preg_replace( '/^De (.*?) a .*$/u', 'Desde $1', $f[1] ); $cs[ $qi ]['filas'][ $fi ][1] = preg_replace( '/ \(hasta [^)]*\)$/u', '', $v ); } } }
+		$ex = preg_replace( '/ · hasta .*$/u', '', $ex ); update_post_meta( $id, '_cfs_revisar', 1 );
+	} else { return; }
+	update_post_meta( $id, '_cfs_cuadros', $cs );
+	wp_update_post( array( 'ID' => $id, 'post_excerpt' => $ex ) );
+	wp_safe_redirect( get_permalink( $id ) ); exit;
+}, 5 );
+
+/* ---------- Inventario (registro central, fragmento 64): los cuadros pasados cuentan como migrados ---------- */
+add_filter( 'cfs_familias', function ( $f ) {
+	if ( ! isset( $f['cuadro-datos'] ) ) { return $f; }
+	$antes = $f['cuadro-datos']['apariciones'];
+	$f['cuadro-datos']['apariciones'] = function ( $html, $p = null ) use ( $antes ) {
+		$o = is_callable( $antes ) ? (array) call_user_func( $antes, $html, $p ) : array();
+		if ( $p ) { foreach ( cfs_cuadros( $p ) as $q ) { if ( false === strpos( (string) $html, '[cfs_cuadro k="' . $q['k'] . '"]' ) ) { continue; } $o[] = array( 'variante' => 'gris · ' . wp_strip_all_tags( $q['t'] ), 'local' => ! empty( $q['ref'] ) ? 'datos comunes: ' . $q['ref'] : 'filas: ' . implode( ', ', array_map( function ( $x ) { return wp_strip_all_tags( $x[0] ); }, (array) $q['filas'] ) ), 'texto' => wp_strip_all_tags( $q['t'] ), 'estado' => 'migrado' ); } }
+		return $o;
+	};
+	return $f;
+}, 30 );
+
+/* ---------- Paso de las fichas (solo Master) ---------- */
+function cfs_cuadros_re() { return '#<div class="app-card app-admin"><p class="app-admin-t">(.*?)</p><table><tbody>\s*(.*?)</tbody></table></div>#s'; }
+function cfs_cuadros_sacar( $html ) {
+	$out = array();
+	if ( preg_match_all( cfs_cuadros_re(), $html, $mm, PREG_SET_ORDER ) ) {
+		foreach ( $mm as $m ) {
+			preg_match_all( '#<tr><td><span class="lbl">(.*?)</span></td><td>(.*?)</td></tr>#s', $m[2], $rr, PREG_SET_ORDER );
+			$out[] = array( 'html' => $m[0], 't' => $m[1], 'filas' => array_map( function ( $r ) { return array( $r[1], $r[2] ); }, $rr ) );
+		}
+	}
+	return $out;
+}
+function cfs_cuadros_clave( $t, $usadas ) {
+	$b = 0 === strpos( $t, 'Datos de la empresa' ) ? 'empresa' : sanitize_key( remove_accents( strtolower( wp_strip_all_tags( $t ) ) ) );
+	$b = $b ? $b : 'cuadro'; $k = $b; $n = 2; while ( in_array( $k, $usadas, true ) ) { $k = $b . '-' . $n++; }
+	return $k;
+}
+/* Empresas repetidas y datos repetidos: se detectan solos (mismo contenido en dos fichas o más). */
+function cfs_cuadros_preparar_registros() {
+	$grupos = array(); $datos = array();
+	foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1 ) ) as $p ) {
+		foreach ( cfs_cuadros_sacar( $p->post_content ) as $q ) {
+			if ( 0 === strpos( $q['t'], 'Datos de la empresa' ) ) { $grupos[ md5( wp_json_encode( $q['filas'] ) ) ][] = array( $p->ID, $q ); }
+			foreach ( $q['filas'] as $f ) { if ( 'Datos a' === wp_strip_all_tags( $f[0] ) ) { $datos[ $f[1] ][] = $p->ID; } }
+		}
+	}
+	/* Solo empresas con datos reales: «Pendiente de confirmar» no es una empresa, son fichas distintas a las que les falta el dato. */
+	$emp = array_filter( cfs_cuadros_empresas(), function ( $e ) { return '' !== $e['n'] && 'Pendiente de confirmar' !== $e['n']; } );
+	foreach ( $grupos as $sig => $l ) {
+		if ( count( $l ) < 2 ) { continue; }
+		$nombre = ''; foreach ( $l[0][1]['filas'] as $f ) { if ( 'Empresa' === wp_strip_all_tags( $f[0] ) ) { $nombre = wp_strip_all_tags( $f[1] ); } }
+		if ( '' === $nombre || 'Pendiente de confirmar' === $nombre ) { continue; }
+		$slug = sanitize_title( $nombre );
+		if ( ! isset( $emp[ $slug ] ) ) { $emp[ $slug ] = array( 'n' => $nombre, 'filas' => $l[0][1]['filas'], 'sig' => $sig ); }
+	}
+	update_option( 'cfs_empresas', $emp, false );
+	$com = cfs_cuadros_comunes();
+	foreach ( $datos as $v => $ids ) { if ( count( array_unique( $ids ) ) >= 2 && false !== strpos( wp_strip_all_tags( $v ), 'libro registro de socios' ) && ! isset( $com['libro_socios'] ) ) { $com['libro_socios'] = array( 'n' => 'Fecha del libro registro de socios', 'v' => $v ); } }
+	update_option( 'cfs_datos_comunes', $com, false );
+	return array( 'empresas' => array_map( function ( $e ) { return $e['n']; }, $emp ), 'comunes' => $com );
+}
+function cfs_cuadros_pasar( $id ) {
+	global $wpdb;
+	$p = get_post( $id ); if ( ! $p || 'docs' !== $p->post_type ) { return array( 'id' => $id, 'error' => 'no existe' ); }
+	if ( cfs_cuadros( $id ) ) { return array( 'id' => $id, 'ya' => true ); }
+	$qs = cfs_cuadros_sacar( $p->post_content ); if ( ! $qs ) { return array( 'id' => $id, 'sin_cuadros' => true ); }
+	$emp = cfs_cuadros_empresas(); $porsig = array(); foreach ( $emp as $s => $e ) { if ( ! empty( $e['sig'] ) ) { $porsig[ $e['sig'] ] = $s; } }
+	$com = cfs_cuadros_comunes(); $c = $p->post_content; $guardar = array(); $usadas = array();
+	foreach ( $qs as $q ) {
+		$k = cfs_cuadros_clave( $q['t'], $usadas ); $usadas[] = $k;
+		$x = array( 'k' => $k, 'tipo' => 'gris', 't' => $q['t'] );
+		$sig = md5( wp_json_encode( $q['filas'] ) );
+		if ( 0 === strpos( $q['t'], 'Datos de la empresa' ) && isset( $porsig[ $sig ] ) ) { $x['ref'] = $porsig[ $sig ]; }
+		else { $x['filas'] = array_map( function ( $f ) use ( $com ) { foreach ( $com as $ck => $cv ) { if ( $f[1] === $cv['v'] ) { return array( $f[0], '{{' . $ck . '}}' ); } } return $f; }, $q['filas'] ); }
+		$guardar[] = $x;
+		$pos = strpos( $c, $q['html'] ); if ( false !== $pos ) { $c = substr_replace( $c, '[cfs_cuadro k="' . $k . '"]', $pos, strlen( $q['html'] ) ); }
+	}
+	update_post_meta( $id, '_cfs_texto_antes_cuadros', wp_slash( $p->post_content ) );
+	update_post_meta( $id, '_cfs_cuadros', $guardar );
+	$wpdb->update( $wpdb->posts, array( 'post_content' => $c ), array( 'ID' => $id ) ); /* sin cambiar la fecha de actualización de la ficha */
+	clean_post_cache( $id );
+	return array( 'id' => $id, 'cuadros' => wp_list_pluck( $guardar, 'k' ) );
+}
+function cfs_cuadros_deshacer( $id ) {
+	global $wpdb;
+	$t = get_post_meta( $id, '_cfs_texto_antes_cuadros', true ); if ( '' === $t ) { return array( 'id' => $id, 'nada' => true ); }
+	$wpdb->update( $wpdb->posts, array( 'post_content' => $t ), array( 'ID' => $id ) );
+	delete_post_meta( $id, '_cfs_cuadros' ); delete_post_meta( $id, '_cfs_texto_antes_cuadros' ); clean_post_cache( $id );
+	return array( 'id' => $id, 'devuelto' => true );
+}
+add_action( 'rest_api_init', function () {
+	$m = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-comp/v1', '/cuadros/registros', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function () { return cfs_cuadros_preparar_registros(); } ) );
+	register_rest_route( 'cfs-comp/v1', '/cuadros/pasar', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function ( $r ) { return array_map( 'cfs_cuadros_pasar', array_map( 'intval', (array) $r['ids'] ) ); } ) );
+	register_rest_route( 'cfs-comp/v1', '/cuadros/deshacer', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function ( $r ) {
+		$ids = $r['ids'] ? array_map( 'intval', (array) $r['ids'] ) : get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => '_cfs_texto_antes_cuadros' ) );
+		return array_map( 'cfs_cuadros_deshacer', $ids );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/cuadros/ver', array( 'methods' => 'GET', 'permission_callback' => $m, 'callback' => function ( $r ) {
+		return array( 'cuadros' => cfs_cuadros( (int) $r['id'] ), 'empresas' => cfs_cuadros_empresas(), 'comunes' => cfs_cuadros_comunes() );
+	} ) );
+} );
+
+
+/* Cuadro blanco de resumen, plegado en una línea (Frankie, 10-11-2026: «aplica la misma lógica a este»; «sí»).
+ * Solo el primer cuadro blanco de la ficha (el resumen de arriba). Plegado: «Resumen» y la primera fila. Al pulsar la línea se abren todas las filas, en letra más pequeña. El texto de las fichas no cambia:
+ * se pliega al pintar la página. Al imprimir sale abierto. Revertir: quitar este bloque. */
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || is_feed() || false === strpos( $c, '<div class="app-card">' ) ) { return $c; }
+	return preg_replace_callback( '#<div class="app-card">(\s*<table>.*?</table>)\s*</div>#su', function ( $m ) { /* solo el primero: el resumen de arriba; los demás cuadros blancos son contenido */
+		$prev = '';
+		if ( preg_match( '#<tr[^>]*>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>#su', $m[1], $r ) ) {
+			$l = trim( wp_strip_all_tags( $r[1] ) ); $v = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $r[2] ) ) );
+			if ( mb_strlen( $v ) > 110 ) { $v = rtrim( mb_substr( $v, 0, 108 ) ) . '…'; }
+			$prev = '<span class="cfs-res-prev"><b>' . esc_html( $l ) . '</b> · ' . esc_html( $v ) . '</span>';
+		}
+		return '<details class="app-card cfs-resumen"><summary><span class="cfs-res-t">Resumen</span>' . $prev . '</summary>' . $m[1] . '</details>';
+	}, $c, 1 );
+}, 30 );
+add_action( 'wp_head', function () {
+	echo '<style id="cfs-resumen-css">:root{--m87-resumen-ancho:7px;--m87-resumen-alto:7px}.cfs-resumen{display:block}.cfs-resumen>summary{display:flex;align-items:baseline;gap:var(--ttk-espacio-12);list-style:none;cursor:pointer;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font-size:var(--cfs-letra-peque,14px);outline:none}.cfs-resumen>summary::-webkit-details-marker{display:none}.cfs-resumen>summary:focus{outline:none}.cfs-resumen>summary,.cfs-resumen>summary:focus,.cfs-resumen>summary:focus-visible{outline:none!important;box-shadow:none!important;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}.cfs-resumen>summary::before{content:"";flex:0 0 auto;width:var(--m87-resumen-ancho);height:var(--m87-resumen-alto);border-right:var(--ttk-foco) solid currentColor;border-bottom:var(--ttk-foco) solid currentColor;transform:rotate(-45deg);opacity:.6;transition:transform var(--ttk-tiempo-rapido);align-self:center}.cfs-resumen[open]>summary::before{transform:rotate(45deg)}.cfs-resumen .cfs-res-t{font-weight:var(--cfs-peso-negrita,700);opacity:.6;white-space:nowrap}.cfs-resumen .cfs-res-prev{opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.cfs-resumen .cfs-res-prev b{font-weight:var(--cfs-peso-negrita,700)}.cfs-resumen[open] .cfs-res-prev{display:none}.cfs-resumen table td{font-size:var(--cfs-letra-peque,14px)}@media print{.cfs-resumen::details-content{content-visibility:visible}}</style>';
+	echo '<script>addEventListener("beforeprint",function(){document.querySelectorAll("details.cfs-resumen,details.cfs-fa-linea").forEach(function(d){d.open=true})});</script>';
+}, 42 );
+
+
+/* Cuadros de apoyo agrupados después del índice (Frankie, 10-11-2026: «estos elementos deben estar agrupados después del índice»).
+ * La línea «Actualizar esta ficha» (solo Master) y la línea «Resumen» van juntas, justo debajo del índice. Si la ficha no tiene índice,
+ * van juntas antes del primer apartado; si tampoco tiene apartados, donde estaba el resumen. Revertir: quitar este bloque. */
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || is_feed() || ! is_singular( 'docs' ) ) { return $c; }
+	$fa = ''; $res = '';
+	if ( preg_match( '#<details class="app-card app-admin cfs-fa cfs-fa-linea">.*?</details>#su', $c, $m ) ) { $fa = $m[0]; }
+	if ( preg_match( '#<details class="app-card cfs-resumen">.*?</details>#su', $c, $m ) ) { $res = $m[0]; }
+	if ( '' === $fa && '' === $res ) { return $c; }
+	$sitio = '' !== $res ? strpos( $c, $res ) : strpos( $c, $fa );
+	if ( '' !== $fa ) { $c = str_replace( $fa, '', $c ); }
+	if ( '' !== $res ) { $c = str_replace( $res, '<!--cfs-apoyo-->', $c ); } else { $c = substr( $c, 0, (int) $sitio ) . '<!--cfs-apoyo-->' . substr( $c, (int) $sitio ); }
+	$grupo = '<div class="cfs-apoyo">' . $fa . $res . '</div>';
+	if ( preg_match( '#<div class="cfs-indice"[^>]*>\s*</div>#u', $c, $m, PREG_OFFSET_CAPTURE ) ) {
+		$c = str_replace( '<!--cfs-apoyo-->', '', $c ); $p = strpos( $c, $m[0][0] ) + strlen( $m[0][0] );
+		return substr( $c, 0, $p ) . $grupo . substr( $c, $p );
+	}
+	if ( preg_match( '#<h2[\s>]#u', $c, $m, PREG_OFFSET_CAPTURE ) && $m[0][1] > strpos( $c, '<!--cfs-apoyo-->' ) ) {
+		$c = str_replace( '<!--cfs-apoyo-->', '', $c ); $p = strpos( $c, $m[0][0] );
+		return substr( $c, 0, $p ) . $grupo . substr( $c, $p );
+	}
+	return str_replace( '<!--cfs-apoyo-->', $grupo, $c );
+}, 60 );
+add_action( 'wp_head', function () { echo '<style id="cfs-apoyo-css">.cfs-apoyo{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-24)}.cfs-apoyo>details{margin:0!important}/* 01-12-2026 Claude (Frankie, CAMBIALO 13:18): los plegables de la ficha (Actualizar, Resumen, Origen y Administrar) con el plegable común, el de Tatanka en pequeño (manual, «plegable-pequeno»): sin caja, una línea debajo de cada uno, sin flecha delante y «+» / «×» a la derecha. Copia de antes: fragmento 1245. */.cfs-apoyo{gap:0}details.app-card.cfs-resumen,details.app-card.cfs-fa{background:transparent!important;border:0!important;border-bottom:var(--ttk-borde) solid var(--ttk-paleta-noche-200)!important;border-radius:0!important;box-shadow:none!important}details.app-card.cfs-resumen>summary,details.app-card.cfs-fa>summary{padding-left:0!important;padding-right:0!important}details.app-card.cfs-resumen>summary::before,details.app-card.cfs-fa>summary::before{display:none!important}details.app-card.cfs-resumen>summary::after,details.app-card.cfs-fa>summary::after{content:"+";margin-left:auto;padding-left:var(--ttk-espacio-8);flex:none;font-size:var(--ttk-letra-h2);line-height:1;font-weight:var(--ttk-peso-normal);color:var(--ttk-paleta-noche-400)}details.app-card.cfs-resumen[open]>summary::after,details.app-card.cfs-fa[open]>summary::after{content:"\00d7"}</style>'; }, 43 );

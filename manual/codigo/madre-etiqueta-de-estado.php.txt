@@ -1,0 +1,131 @@
+/* Reflejo en GitHub del fragmento 471 de Madre («[M0 Frescura] Claude - registro de datos vivos: de cuándo es cada dato y su sello»), al día el 01-12-2026: la etiqueta de estado de las fichas, sin estilos escritos a mano. Lo que manda es lo que está en Madre; esta copia es para tenerlo guardado y a la vista. */
+/* [M0 Frescura] Claude 10-11-2026 · Registro de datos vivos: de cuándo es cada dato y si está al día (fase 2 de la auditoría; Frankie: «venga»).
+ * Cada fuente de datos de Madre dice aquí dónde apunta su última lectura buena y cada cuánto debería renovarse.
+ * Con eso, cualquier cifra puede llevar su sello («Al día · 10-11-2026 17:04», «Atrasado: de hace 2 días» o «Falló la última lectura»),
+ * y el parte de Salud de Madre avisa de los datos que se han quedado viejos. Una fuente nueva se añade con el filtro cfs_frescura_fuentes.
+ * Sello en una ficha: [cfs_sello fuente="rhino"]. Revertir: desactivar este fragmento (las cifras se quedan como estaban, sin sello). */
+function cfs_frescura_fuentes() {
+	$H = 3600;
+	$f = array(
+		'rhino'          => array( 'n' => 'Actividad de la plataforma (Rhino)', 'o' => 'cfs_rhino_estado', 't' => array( 't' ), 'ok' => array( 'ok' ), 'plazo' => 45 * 60 ),
+		'rhino_hist'     => array( 'n' => 'Histórico de envíos', 'o' => 'cfs_rhino_historico_estado', 't' => array( 't' ), 'ok' => array( 'ok' ), 'plazo' => 30 * $H ),
+		'facturacion'    => array( 'n' => 'Facturación', 'o' => 'cfs_fact_estado', 't' => array( 't' ), 'ok' => array( 'ok' ), 'plazo' => 30 * $H ),
+		'consumo_fact'   => array( 'n' => 'Consumo de cada factura', 'o' => 'cfs_fact_consumo_estado', 't' => array( 't' ), 'ok' => array( 'ok' ), 'plazo' => 30 * $H ),
+		'cuadro_fin'     => array( 'n' => 'Cuadro financiero (tesorería)', 'o' => 'cfs_cf_datos', 't' => array( 't' ), 'plazo' => 30 * $H ),
+		'en_datos_tick'  => array( 'n' => 'En datos: tickets', 'o' => 'cfs_ed_estado', 't' => array( 'tickets', 'bien' ), 'ok' => array( 'tickets', 'ok' ), 'plazo' => 30 * $H ),
+		'en_datos_uso'   => array( 'n' => 'En datos: uso de la plataforma', 'o' => 'cfs_ed_estado', 't' => array( 'uso', 'bien' ), 'ok' => array( 'uso', 'ok' ), 'plazo' => 30 * $H ),
+		'jira_cambios'   => array( 'n' => 'Cambios de Jira y Confluence', 'o' => 'cfs_atlx_estado', 't' => array( 't' ), 'ok' => array( 'ok' ), 'plazo' => 30 * $H ),
+		'sgsi'           => array( 'n' => 'Registro del SGSI', 'o' => 'cfs_sgsi_estado', 't' => array( 't' ), 'ok' => array( 'ok' ), 'plazo' => 30 * $H ),
+		'pruebas'        => array( 'n' => 'Pruebas (Jira)', 'o' => 'cfs_pru_estado', 't' => array( 't' ), 'ok' => array( 'ok' ), 'plazo' => 30 * $H ),
+		'competidores_f' => array( 'n' => 'Finanzas de competidores', 'o' => 'cfs_compfin_estado', 't' => array( 't' ), 'plazo' => 30 * $H ),
+		'pruebas_ok'     => null,
+		'competidores'   => array( 'n' => 'Competidores: base y cuadrante', 'o' => 'cfs_comp_datos', 't' => array( 'ts' ), 'plazo' => 30 * $H ),
+	);
+	unset( $f['pruebas_ok'] );
+	foreach ( array( 'proteccion-de-datos' => 'Protección de datos', 'iso-27001' => 'ISO 27001', 'iso-22301' => 'ISO 22301', 'ens' => 'Esquema Nacional de Seguridad', 'eidas-ley-6-2020' => 'eIDAS y Ley 6/2020', 'nis2' => 'NIS2' ) as $cl => $nom ) {
+		$f[ 'cert_' . $cl ] = array( 'n' => 'Certificaciones: tabla de ' . $nom, 'o' => 'cfs_cum_' . $cl, 't' => array( 'leido' ), 'plazo' => 3 * $H ); /* mide la relectura horaria del Dropbox; el barrido nocturno corre en la nube y los días sin cambios no deja rastro, así que medirlo desde aquí daba falsos «Atrasado» (Frankie, 11-11-2026) */
+	}
+	return (array) apply_filters( 'cfs_frescura_fuentes', $f );
+}
+function cfs_frescura_saca( $v, $ruta ) { foreach ( (array) $ruta as $k ) { if ( ! is_array( $v ) || ! array_key_exists( $k, $v ) ) { return null; } $v = $v[ $k ]; } return $v; }
+/* Cuándo, dicho como lo diría una persona (Frankie, 10-11-2026): Hoy 19:37 · Ayer 08:12 · Hace dos días… · Hace una semana · la fecha. */
+function cfs_sello_cuando( $t, $con_hora = true ) {
+	$hoy = new DateTime( wp_date( 'Y-m-d' ) ); $d = new DateTime( wp_date( 'Y-m-d', $t ) ); $dias = (int) $d->diff( $hoy )->format( '%r%a' );
+	$num = array( 2 => 'dos', 3 => 'tres', 4 => 'cuatro', 5 => 'cinco', 6 => 'seis' );
+	if ( $dias <= 0 ) { return 'Hoy' . ( $con_hora ? ' ' . wp_date( 'H:i', $t ) : '' ); }
+	if ( 1 === $dias ) { return 'Ayer' . ( $con_hora ? ' ' . wp_date( 'H:i', $t ) : '' ); }
+	if ( $dias <= 6 ) { return 'Hace ' . $num[ $dias ] . ' días'; }
+	if ( $dias <= 13 ) { return 'Hace una semana'; }
+	return wp_date( 'd-m-Y', $t );
+}
+/* Cuándo cambió el dato por última vez (no cuándo se leyó): huella del dato sin sus fechas de lectura. Se apunta desde el 10-11-2026. */
+function cfs_frescura_huella( $v ) {
+	if ( is_array( $v ) ) { foreach ( array( 't', 'ts', 'leido', 'bien', 'ok', 'msg', 'intento', 'ultimo_intento' ) as $q ) { unset( $v[ $q ] ); } foreach ( $v as $k => $x ) { if ( is_array( $x ) ) { foreach ( array( 't', 'ts', 'leido', 'bien', 'ok', 'msg' ) as $q ) { unset( $v[ $k ][ $q ] ); } } } }
+	return md5( maybe_serialize( $v ) );
+}
+function cfs_frescura_cambio( $k, $v ) {
+	$reg = get_option( 'cfs_frescura_cambios', array() ); $reg = is_array( $reg ) ? $reg : array(); $h = cfs_frescura_huella( $v );
+	if ( empty( $reg[ $k ] ) || $reg[ $k ]['h'] !== $h ) { $reg[ $k ] = array( 'h' => $h, 'desde' => time() ); update_option( 'cfs_frescura_cambios', $reg, false ); }
+	return (int) $reg[ $k ]['desde'];
+}
+/* Estado de una fuente: e = al_dia | atrasado | fallo | sin_dato. */
+function cfs_frescura( $k ) {
+	$F = cfs_frescura_fuentes(); if ( empty( $F[ $k ] ) ) { return array( 'e' => 'sin_dato', 'n' => $k, 't' => 0, 'texto' => 'Fuente desconocida' ); }
+	$f = $F[ $k ]; $v = get_option( $f['o'] );
+	$t = cfs_frescura_saca( $v, $f['t'] ); $solo_dia = is_string( $t ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $t );
+	$t = is_numeric( $t ) ? (int) $t : ( is_string( $t ) && $t ? (int) strtotime( get_gmt_from_date( $t ) ) : 0 );
+	$ok = isset( $f['ok'] ) ? cfs_frescura_saca( $v, $f['ok'] ) : true;
+	$r = array( 'n' => $f['n'], 't' => $t, 'plazo' => (int) $f['plazo'] );
+	if ( ! $t ) { return $r + array( 'e' => 'sin_dato', 'texto' => 'Sin fecha de lectura: no se sabe de cuándo es' ); }
+	$cuando = cfs_sello_cuando( $t, ! $solo_dia ); $hace = time() - $t;
+	if ( false === $ok || 0 === $ok ) { return $r + array( 'e' => 'fallo', 'texto' => 'Falló la última lectura · ' . $cuando ); }
+	if ( $hace > (int) $f['plazo'] ) { return $r + array( 'e' => 'atrasado', 'texto' => 'Atrasado · ' . $cuando ); }
+	$desde = cfs_frescura_cambio( $k, $v ); $txt = 'Al día · ' . $cuando;
+	if ( $desde && wp_date( 'Y-m-d', $desde ) !== wp_date( 'Y-m-d', $t ) ) { $dd = cfs_sello_cuando( $desde, false ); $txt .= ' · Sin cambios desde ' . ( preg_match( '/^\d/', $dd ) ? 'el ' . $dd : mb_strtolower( $dd ) ); }
+	return $r + array( 'e' => 'al_dia', 'texto' => $txt, 'desde' => $desde );
+}
+function cfs_frescura_todas() { $o = array(); foreach ( array_keys( cfs_frescura_fuentes() ) as $k ) { $o[ $k ] = cfs_frescura( $k ); } return $o; }
+
+/* El sello. Con varias fuentes, enseña la peor y, al pasar el ratón, todas. */
+function cfs_sello_html( $ks ) {
+	$ks = array_values( array_unique( (array) $ks ) ); if ( ! $ks ) { return ''; }
+	$peso = array( 'fallo' => 3, 'atrasado' => 2, 'sin_dato' => 1, 'al_dia' => 0 ); $todas = array(); $peor = null;
+	foreach ( $ks as $k ) { $s = cfs_frescura( $k ); $todas[] = $s['n'] . ': ' . $s['texto']; if ( ! $peor || $peso[ $s['e'] ] > $peso[ $peor['e'] ] ) { $peor = $s; } }
+	
+	/* 01-12-2026 Claude (Frankie, CAMBIALO 13:18): la etiqueta ya no lleva estilos escritos a mano; su aspecto y el color de cada estado están en la hoja de Madre (fragmento 670), con colores de la paleta. Copia de antes: fragmento 1244. */
+	return '<span class="cfs-sello cfs-sello-' . esc_attr( $peor['e'] ) . '" title="' . esc_attr( implode( "\n", $todas ) ) . '"><span aria-hidden="true"></span>' . esc_html( $peor['texto'] ) . '</span>';
+}
+add_shortcode( 'cfs_sello', function ( $a ) { $a = shortcode_atts( array( 'fuente' => '' ), $a ); return cfs_sello_html( sanitize_key( $a['fuente'] ) ); } );
+
+/* En el catálogo de componentes. */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['sello_datos'] = array( 'nombre' => 'Sello de datos: de cuándo es la cifra y si está al día (verde al día, naranja atrasado, rojo si falló la lectura)', 'actual' => 'Fragmento «[M0 Frescura]»', 'destino' => 'Una sola pieza', 'global' => true, 'funcion' => true );
+	return $f;
+}, 100 );
+
+/* Para Master: el estado de todas las fuentes. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-salud/v1', '/frescura', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { return cfs_frescura_todas(); } ) );
+} );
+
+function cfs_sello_para_tag( $tag ) {
+	$m = array( '/^cfs_cuadro_fin$/' => 'cuadro_fin', '/^cfs_fact/' => 'facturacion', '/^cfs_(en_datos|ed_)/' => 'en_datos_uso', '/^cfs_actividad$/' => 'rhino', '/^cfs_pruebas$/' => 'pruebas', '/^cfs_comp_(cuadrante|estado)$/' => 'competidores' );
+	foreach ( $m as $re => $k ) { if ( preg_match( $re, (string) $tag ) ) { return $k; } }
+	return '';
+}
+
+/* Páginas sin cifras (Frankie, 10-11-2026: «esto debe afectar a todas»): el sello dice cuándo se cambió la ficha por última vez
+ * (su última edición o la última vez que se pulsó «Actualizar esta ficha»); en una sección, su ficha cambiada más reciente. En gris: no hay plazo. */
+function cfs_sello_ficha_html() {
+	$t = 0; $que = 'Ficha actualizada';
+	if ( is_singular() ) { $p = get_queried_object(); if ( $p instanceof WP_Post ) { $t = (int) strtotime( $p->post_modified_gmt . ' UTC' ); $e = get_post_meta( $p->ID, '_cfs_fa', true ); if ( is_array( $e ) && ! empty( $e['t'] ) ) { $t = max( $t, (int) $e['t'] ); } } }
+	elseif ( is_tax() || is_category() ) { $o = get_queried_object(); if ( $o instanceof WP_Term ) { $que = 'Sección actualizada'; $ps = get_posts( array( 'post_type' => 'any', 'post_status' => 'publish', 'numberposts' => 1, 'orderby' => 'modified', 'order' => 'DESC', 'tax_query' => array( array( 'taxonomy' => $o->taxonomy, 'field' => 'term_id', 'terms' => $o->term_id, 'include_children' => true ) ) ) ); if ( $ps ) { $t = (int) strtotime( $ps[0]->post_modified_gmt . ' UTC' ); } } }
+	if ( ! $t ) { return ''; }
+	return '<span class="cfs-sello cfs-sello-ficha" title="' . esc_attr( $que . ' el ' . wp_date( 'd-m-Y H:i', $t ) ) . '"><span aria-hidden="true"></span>' . esc_html( $que . ' · ' . cfs_sello_cuando( $t ) ) . '</span>';
+}
+/* Dónde sale (Frankie, 10-11-2026: «esto debe quedar en la línea de las migas de pan»): las piezas apuntan su fuente y dejan una marca;
+ * al terminar la página, el sello va a la derecha de las migas de pan. Si la página no tiene migas, va donde está la marca, encima de la primera cifra. */
+$GLOBALS['cfs_sello_claves'] = array();
+add_filter( 'do_shortcode_tag', function ( $out, $tag, $attr = array() ) {
+	static $marca = false;
+	if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ! is_string( $out ) || '' === trim( $out ) ) { return $out; }
+	$k = cfs_sello_para_tag( $tag ); if ( 'cfs_cumplimiento' === $tag ) { $attr = (array) $attr; $k = ( empty( $attr['clave'] ) || ( isset( $attr['parte'] ) && 'resumen' === $attr['parte'] ) ) ? '' : 'cert_' . sanitize_key( $attr['clave'] ); }
+	if ( ! $k ) { return $out; }
+	$GLOBALS['cfs_sello_claves'][] = $k;
+	if ( $marca ) { return $out; } $marca = true;
+	return '<!--cfs-sello-aqui-->' . $out;
+}, 20, 3 );
+add_action( 'template_redirect', function () {
+	if ( is_admin() || is_feed() || wp_doing_ajax() ) { return; }
+	ob_start( function ( $html ) {
+		/* En la portada y en las portadas de sección no sale (Frankie, 10-11-2026: «menos las home o subhome»). */
+		if ( is_front_page() || is_home() || is_tax() || is_category() || is_post_type_archive() ) { return str_replace( '<!--cfs-sello-aqui-->', '', $html ); }
+		$s = ! empty( $GLOBALS['cfs_sello_claves'] ) ? cfs_sello_html( $GLOBALS['cfs_sello_claves'] ) : cfs_sello_ficha_html();
+		if ( '' === $s ) { return str_replace( '<!--cfs-sello-aqui-->', '', $html ); }
+		$i = strpos( $html, 'id="betterdocs-breadcrumb"' );
+		if ( false !== $i ) { $j = strpos( $html, '</nav>', $i ); if ( false !== $j ) { $html = substr( $html, 0, $j ) . '<span class="cfs-sello-miga">' . $s . '</span>' . substr( $html, $j ); return str_replace( '<!--cfs-sello-aqui-->', '', $html ); } }
+		if ( false === strpos( $html, '<!--cfs-sello-aqui-->' ) ) { return $html; }
+		return str_replace( '<!--cfs-sello-aqui-->', '<div class="cfs-sello-fila" style="margin:0 0 var(--ttk-espacio-8)">' . $s . '</div>', $html );
+	} );
+}, 1 );
+add_action( 'wp_head', function () { echo '<style id="cfs-sello-css">#betterdocs-breadcrumb{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-12);flex-wrap:wrap}.cfs-sello-miga{margin-left:auto}#betterdocs-breadcrumb .cfs-sello>span{background:currentColor!important;color:inherit!important}#betterdocs-breadcrumb .cfs-sello-al_dia{color:var(--ttk-paleta-verde-800)!important}#betterdocs-breadcrumb .cfs-sello-atrasado{color:var(--ttk-paleta-naranja-600)!important}#betterdocs-breadcrumb .cfs-sello-fallo{color:var(--ttk-paleta-rojo-400)!important}#betterdocs-breadcrumb .cfs-sello-sin_dato,#betterdocs-breadcrumb .cfs-sello-ficha{color:var(--ttk-paleta-noche-600)!important}@media print{.cfs-sello-fila,.cfs-sello-miga{display:none}}</style>'; }, 41 );

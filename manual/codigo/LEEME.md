@@ -32,4 +32,16 @@ La norma (Frankie): se unifica en las webs y en GitHub y en los Sketch queda el 
 - Al día el 30-11-2026: 1124, 1125, 1127, 1128, 1129 y 1225 iguales a lo que funciona en Madre.
 - Correos (27-11-2026): la plantilla de correos de Madre (fragmento 227) se escribe con los nombres del manual; al enviar, el fragmento 1125 los cambia por su valor. Muestra y explicación en Dropbox: 99_cfs.us/Correos y PDF (Claude).
 
+- Aplicado en Madre el 01-12-2026 (Frankie: CAMBIALO 13:18), lo decidido el 30-11 en el manual:
+  - `madre-hoja-de-la-casa.php.txt` — fragmento 670, la hoja de Madre: etiqueta de estado, pie (títulos en mayúsculas, enlaces crema), Recursos con raya lima, visor de fotos por encima de todo y formularios sin caja, con etiquetas en negrita y asterisco en los obligatorios.
+  - `madre-etiqueta-de-estado.php.txt` — fragmento 471: la etiqueta de estado sin estilos escritos a mano.
+  - `madre-cuadro-de-datos.php.txt` — fragmento 87: los plegables de la ficha con el plegable común (pequeño).
+  - `madre-tarjeta.php.txt` — fragmento 68: tarjeta de sección sin borde, con sombra y botón secundario pequeño «Ver la sección».
+  - `madre-pie.html.txt` — la plantilla del pie (Editor del sitio): el pie del manual.
+  - `madre-actividad-en-segundo-plano.php.txt` — fragmento 80: el esqueleto de carga del manual.
+  - `madre-figuras-y-visor.php.txt` — fragmento 75: las figuras de los manuales se abren en el visor de fotos del manual.
+  - `madre-menu-del-movil.php.txt` — fragmento 441: el menú del móvil del manual.
+  - `madre-listados.php.txt` — fragmento 1257 (nuevo): buscador, filtros por etiquetas y orden en los listados.
+  - `madre-pagina-de-texto.php.txt` — fragmento 1258 (nuevo): normas e instrucciones con la página de texto del manual.
+
 Cuando cambia una de esas piezas en la web, se vuelve a copiar aquí.
