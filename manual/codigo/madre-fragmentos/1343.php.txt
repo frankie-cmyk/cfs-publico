@@ -27,7 +27,7 @@ function cfs_madre_gh( $inicio = false ) {
 	if ( ! isset( $huella['LISTA.txt'] ) ) { return array( 'error' => 'No está la lista' ); }
 	$lista = cfs_madre_gh_leer( 'LISTA.txt' );
 	if ( false === $lista ) { return array( 'error' => 'GitHub no responde' ); }
-	$iguales = array(); $cambiados = array(); $fallos = array();
+	$iguales = array(); $cambiados = array(); $fallos = array(); $encender = array();
 	foreach ( preg_split( '/\R/', $lista ) as $l ) {
 		$l = trim( $l );
 		if ( '' === $l || '#' === $l[0] || ! ctype_digit( $l ) ) { continue; }
@@ -64,9 +64,10 @@ function cfs_madre_gh( $inicio = false ) {
 			$motivo = $ur->is_error() ? $ur->as_error()->get_error_message() : ( ! empty( $ahora['code_error'] ) ? wp_json_encode( $ahora['code_error'] ) : 'no se guardó' );
 			$fallos[] = $id . ' (no se pudo poner el código nuevo: ' . $motivo . '; se queda como estaba)';
 		}
-		/* Si estaba encendido y se ha apagado, se vuelve a encender. */
+		/* Si estaba encendido y se ha apagado (pasa con los fragmentos que declaran funciones: dentro de esta misma
+		 * petición ya están cargadas), se devuelve en «encender» para encenderlo en una petición aparte, justo después. */
 		$fin = rest_do_request( new WP_REST_Request( 'GET', '/code-snippets/v1/snippets/' . $id ) )->get_data();
-		if ( ! empty( $s['active'] ) && empty( $fin['active'] ) ) { rest_do_request( new WP_REST_Request( 'POST', '/code-snippets/v1/snippets/' . $id . '/activate' ) ); }
+		if ( ! empty( $s['active'] ) && empty( $fin['active'] ) ) { $encender[] = $id; }
 		if ( ! $bien ) { continue; }
 		$visto[ $arch ] = $huella[ $arch ];
 		$cd = $cr->get_data();
@@ -75,7 +76,7 @@ function cfs_madre_gh( $inicio = false ) {
 	update_option( 'cfs_madre_gh_huellas', $visto, false );
 	update_option( 'cfs_madre_gh_ult', current_time( 'mysql' ), false );
 	if ( ( $cambiados || $fallos ) && function_exists( 'cfs_cdm_apunta' ) ) { cfs_cdm_apunta( 'Madre desde GitHub: ' . count( $cambiados ) . ' cambiados' . ( $fallos ? ' · ' . count( $fallos ) . ' fallos' : '' ) ); }
-	return array( 'iguales' => count( $iguales ), 'cambiados' => $cambiados, 'fallos' => $fallos );
+	return array( 'iguales' => count( $iguales ), 'cambiados' => $cambiados, 'fallos' => $fallos, 'encender' => $encender );
 }
 add_action( 'rest_api_init', function () {
 	register_rest_route( 'cfs-madre/v1', '/github', array(
