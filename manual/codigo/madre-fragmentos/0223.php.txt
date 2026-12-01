@@ -19,7 +19,7 @@ function cfs_panic_puede() {
 	return cfs_panic_master() || in_array( 'cfs_administracion', (array) $u->roles, true );
 }
 function cfs_panic_ve_todo() { if ( cfs_panic_master() && ( ! function_exists( 'cfs_ver_como' ) || in_array( cfs_ver_como(), array( '', 'cfs_administracion' ), true ) ) ) { return true; } $u = wp_get_current_user(); return $u && $u->ID && in_array( 'cfs_administracion', (array) $u->roles, true ); } /* Administración administra: lo ve todo igual que Master (Frankie, 21-10-2026). La lista de carpetas excluidas queda para otras capas. */ /* Master «viendo como» otra capa ve lo que vería Administración, también al preguntar. */
-function cfs_panic_fuera_def() { return "/ADM_Drop/10_Societario\n/ADM_Drop/50_RRHH\n/ADM_Drop/99_Galpons\n/ADM_Drop/00_Escrituras_CFS"; }
+/* La lista de carpetas que Panic no mira (cfs_panic_fuera_def) está en el fragmento privado «[M0 Datos privados]». */
 function cfs_panic_fuera() {
 	$o = cfs_panic_opt(); $t = isset( $o['fuera'] ) ? (string) $o['fuera'] : cfs_panic_fuera_def();
 	return array_values( array_filter( array_map( function ( $l ) { return rtrim( trim( $l ), '/' ); }, explode( "\n", $t ) ) ) );

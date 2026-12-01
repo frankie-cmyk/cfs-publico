@@ -1,0 +1,202 @@
+/* Reflejo en GitHub del fragmento 231 de Madre («[M19 Slack] Claude - Madre en Slack: mensajes privados de Madre y avisos de los lunes»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M19 Slack] Claude 21-10-2026 · Madre en Slack: la web manda los mensajes de Slack como «Madre», no desde la cuenta de nadie.
+ * Pedido por Frankie: «en Slack está mandando los mensajes en mi nombre… podemos crear un user y que los mande Madre» («hazlo»).
+ * Usa la aplicación «Madre» del Slack de la empresa. Su clave se pega en Ajustes › Madre en Slack (solo Master); la web nunca la enseña.
+ * Qué hace cada lunes a las 7:00, junto al correo (acción cfs_pend_lunes):
+ *   a Administración, un mensaje con todos los pendientes de todas las listas y las respuestas que la gente haya dado a Madre durante la semana;
+ *   a cada responsable, solo lo suyo. Quien no tiene acceso a Madre contesta al mensaje y su respuesta le llega a Administración el lunes siguiente.
+ *   Deja constancia en Dropbox (zz_Pendientes de Madre/Avisos de Slack). Si un lunes no lo manda, la tarea en la nube de las 7:40 despierta la web y, si sigue sin salir, avisa a Frankie.
+ * Para otras secciones: cfs_slack_dm( correo, texto ) manda un mensaje privado como Madre; cfs_slack_menciona( correo ) da la mención con @ de esa persona.
+ * Desde el 21-10-2026 todos los mensajes de Slack de la web salen de Madre: los avisos de los formularios (solicitud de vacaciones a Administración, comentarios de los manuales en #cfs_us)
+ *   y las decisiones de vacaciones (fragmento de Vacaciones). Si Madre no puede mandar uno, sale por la conexión antigua para no perderlo.
+ * Revertir: desactivar este fragmento (no se manda nada por Slack desde la web).
+ */
+if ( ! defined( 'CFS_SLACK_CONST' ) ) { define( 'CFS_SLACK_CONST', '/MKT_Drop/99_cfs.us/zz_Pendientes de Madre/Avisos de Slack/' ); }
+function cfs_slack_token() { return (string) get_option( 'cfs_slack_token', '' ); }
+function cfs_slack_api( $metodo, $args = array() ) {
+	$t = cfs_slack_token(); if ( '' === $t ) { return array( 'ok' => false, 'error' => 'sin_clave' ); }
+	$r = wp_remote_post( 'https://slack.com/api/' . $metodo, array( 'timeout' => 20, 'headers' => array( 'Authorization' => 'Bearer ' . $t, 'Content-Type' => 'application/json; charset=utf-8' ), 'body' => wp_json_encode( $args ) ) );
+	if ( is_wp_error( $r ) ) { return array( 'ok' => false, 'error' => $r->get_error_message() ); }
+	$j = json_decode( wp_remote_retrieve_body( $r ), true ); return is_array( $j ) ? $j : array( 'ok' => false, 'error' => 'respuesta' );
+}
+function cfs_slack_api_get( $metodo, $args = array() ) {
+	$t = cfs_slack_token(); if ( '' === $t ) { return array( 'ok' => false, 'error' => 'sin_clave' ); }
+	$r = wp_remote_get( add_query_arg( $args, 'https://slack.com/api/' . $metodo ), array( 'timeout' => 20, 'headers' => array( 'Authorization' => 'Bearer ' . $t ) ) );
+	if ( is_wp_error( $r ) ) { return array( 'ok' => false, 'error' => $r->get_error_message() ); }
+	$j = json_decode( wp_remote_retrieve_body( $r ), true ); return is_array( $j ) ? $j : array( 'ok' => false, 'error' => 'respuesta' );
+}
+/* Canal privado de Madre con esa persona (se guarda para no buscarlo cada vez). */
+function cfs_slack_canal( $correo ) {
+	$correo = strtolower( trim( (string) $correo ) ); if ( ! is_email( $correo ) ) { return ''; }
+	$m = (array) get_option( 'cfs_slack_canales', array() ); if ( ! empty( $m[ $correo ] ) ) { return $m[ $correo ]; }
+	$uid = cfs_slack_uid( $correo ); if ( '' === $uid ) { return ''; }
+	$c = cfs_slack_api( 'conversations.open', array( 'users' => $uid ) ); if ( empty( $c['ok'] ) ) { return ''; }
+	$m[ $correo ] = $c['channel']['id']; update_option( 'cfs_slack_canales', $m, false ); return $m[ $correo ];
+}
+/* Usuario de Slack de cada correo, para mencionarlo con @ (Frankie, 21-10-2026: «en Slack debería mencionar con @»). */
+function cfs_slack_uid( $correo ) {
+	$correo = strtolower( trim( (string) $correo ) ); if ( ! is_email( $correo ) ) { return ''; }
+	$m = (array) get_option( 'cfs_slack_uids', array() ); if ( ! empty( $m[ $correo ] ) ) { return $m[ $correo ]; }
+	$u = cfs_slack_api_get( 'users.lookupByEmail', array( 'email' => $correo ) ); if ( empty( $u['ok'] ) ) { return ''; }
+	$m[ $correo ] = $u['user']['id']; update_option( 'cfs_slack_uids', $m, false ); return $m[ $correo ];
+}
+function cfs_slack_menciona( $correo, $si_no = '' ) { $id = cfs_slack_uid( $correo ); return '' !== $id ? '<@' . $id . '>' : $si_no; }
+function cfs_slack_dm( $correo, $texto ) {
+	$c = cfs_slack_canal( $correo ); if ( '' === $c ) { return false; }
+	$r = cfs_slack_api( 'chat.postMessage', array( 'channel' => $c, 'text' => (string) $texto, 'unfurl_links' => false, 'unfurl_media' => false ) );
+	return ! empty( $r['ok'] );
+}
+/* Lo que una persona ha contestado a Madre desde el último aviso. */
+function cfs_slack_respuestas( $correo ) {
+	$c = cfs_slack_canal( $correo ); if ( '' === $c ) { return array(); }
+	$ult = (array) get_option( 'cfs_slack_leido', array() ); $desde = $ult[ $correo ] ?? (string) ( time() - 8 * DAY_IN_SECONDS );
+	$h = cfs_slack_api_get( 'conversations.history', array( 'channel' => $c, 'oldest' => $desde, 'limit' => 50 ) ); if ( empty( $h['ok'] ) ) { return array(); }
+	$o = array(); foreach ( array_reverse( (array) $h['messages'] ) as $m ) { if ( empty( $m['bot_id'] ) && 'message' === ( $m['type'] ?? '' ) && empty( $m['subtype'] ) && '' !== trim( (string) ( $m['text'] ?? '' ) ) ) { $o[] = trim( $m['text'] ); } }
+	return $o;
+}
+function cfs_slack_marca_leido( $correo ) { $u = (array) get_option( 'cfs_slack_leido', array() ); $u[ strtolower( $correo ) ] = (string) time(); update_option( 'cfs_slack_leido', $u, false ); }
+
+/* Los mensajes de los lunes. Devuelve array( correo => texto ). */
+function cfs_slack_nombre( $correo, $resp = '' ) {
+	$u = get_user_by( 'email', $correo ); if ( $u && $u->first_name ) { return $u->first_name; }
+	$r = trim( preg_replace( '/\s*\(.*$/', '', (string) $resp ) ); return '' !== $r ? strtok( $r, ' ' ) : strtok( $correo, '@' );
+}
+function cfs_slack_mensajes_lunes() {
+	$listas = function_exists( 'cfs_pend_listas' ) ? cfs_pend_listas() : array(); $admin = array(); $pers = array(); $total = 0; $bloques = array();
+	foreach ( $listas as $l => $L ) {
+		$f = cfs_pend_lee( $l, true ); if ( ! is_array( $f ) ) { continue; } $ab = cfs_pend_abiertos( $f ); if ( ! $ab ) { continue; }
+		foreach ( cfs_pend_destinatarios( $L ) as $d ) { $admin[ strtolower( $d ) ] = 1; }
+		usort( $ab, function ( $a, $b ) { return strnatcmp( (string) $a['paso'], (string) $b['paso'] ) ?: strcmp( (string) $a['id'], (string) $b['id'] ); } );
+		$t = '*' . $L['nombre'] . ' — quedan ' . count( $ab ) . '*' . "\n"; $paso = null;
+		foreach ( $ab as $x ) {
+			if ( $x['paso'] !== $paso ) { $paso = $x['paso']; $t .= '_' . $paso . '_' . "\n"; }
+			$s = cfs_pend_semanas( $x ); $cs = array_filter( array_map( 'trim', explode( ',', (string) $x['correo'] ) ) ); $t .= '• ' . $x['pendiente'] . ' — ' . ( $cs ? implode( ', ', array_map( function ( $c ) use ( $x ) { return cfs_slack_menciona( $c, $x['responsable'] ); }, $cs ) ) : $x['responsable'] ) . ( $s >= 2 ? ' · *lleva ' . $s . ' semanas*' : '' ) . "\n";
+			foreach ( array_filter( array_map( 'trim', explode( ',', (string) $x['correo'] ) ) ) as $c ) { $pers[ strtolower( $c ) ]['resp'] = $x['responsable']; $pers[ strtolower( $c ) ]['l'][ $L['nombre'] ][] = $x; $pers[ strtolower( $c ) ]['url'][ $L['nombre'] ] = home_url( $L['url'] ); }
+		}
+		$t .= '<' . home_url( $L['url'] ) . '|Resolver en Madre>' . "\n"; $bloques[] = $t; $total += count( $ab );
+	}
+	$out = array(); $resps = array();
+	foreach ( $pers as $c => $p ) {
+		if ( isset( $admin[ $c ] ) ) { continue; }
+		$acceso = (bool) get_user_by( 'email', $c ); $n = 0; $t = '';
+		foreach ( $p['l'] as $nom => $xs ) {
+			$t .= '*' . $nom . '*' . "\n";
+			foreach ( $xs as $x ) { $n++; $ops = 'pregunta' === $x['tipo'] && $x['opciones'] ? ' (' . implode( ' / ', array_filter( array_map( 'trim', explode( '|', $x['opciones'] ) ) ) ) . ')' : ''; $t .= '• ' . $x['pendiente'] . $ops . "\n"; }
+			if ( $acceso ) { $t .= '<' . $p['url'][ $nom ] . '|Resolver en Madre>' . "\n"; }
+		}
+		$out[ $c ] = 'Hola, ' . cfs_slack_menciona( $c, cfs_slack_nombre( $c, $p['resp'] ) ) . '. Esta semana tienes ' . $n . ( 1 === $n ? ' pendiente' : ' pendientes' ) . ' en Madre:' . "\n\n" . $t . ( $acceso ? '' : "\n" . 'Contesta a este mensaje con lo que sepas y lo apuntamos. ¡Gracias!' . "\n" ) . "\n" . '_Madre · aviso de los lunes_';
+		if ( ! $acceso ) { foreach ( cfs_slack_respuestas( $c ) as $r ) { $resps[] = '• ' . cfs_slack_menciona( $c, cfs_slack_nombre( $c, $p['resp'] ) ) . ': ' . $r; } }
+	}
+	foreach ( array_keys( $admin ) as $a ) {
+		$out = array( $a => ( $total ? 'Buenos días, ' . cfs_slack_menciona( $a, cfs_slack_nombre( $a ) ) . '. Quedan ' . $total . ' pendientes en Madre. El objetivo es dejarlo a cero:' . "\n\n" . implode( "\n", $bloques ) : 'Buenos días, ' . cfs_slack_menciona( $a, cfs_slack_nombre( $a ) ) . '. Esta semana no queda nada pendiente en Madre. ¡Bien!' ) . ( $resps ? "\n" . '*Respuestas recibidas esta semana para apuntar:*' . "\n" . implode( "\n", $resps ) . "\n" : '' ) . "\n" . '_Madre · aviso de los lunes_' ) + $out;
+	}
+	return $out;
+}
+function cfs_slack_lunes( $prueba = '' ) {
+	if ( '' === cfs_slack_token() ) { return 0; }
+	$hoy = current_time( 'Y-m-d' ); if ( ! $prueba && get_option( 'cfs_slack_lunes_hecho' ) === $hoy ) { return 0; }
+	$m = cfs_slack_mensajes_lunes(); $n = 0;
+	foreach ( $m as $c => $t ) {
+		if ( $prueba ) { $u = get_user_by( 'email', $c ); $quien = $u ? trim( $u->first_name . ' ' . $u->last_name ) : $c; $n += (int) cfs_slack_dm( $prueba, 'PRUEBA · así lo recibiría ' . $quien . "\n\n" . $t ); continue; }
+		if ( cfs_slack_dm( $c, $t ) ) { $n++; cfs_slack_marca_leido( $c ); }
+	}
+	if ( ! $prueba ) {
+		update_option( 'cfs_slack_lunes_hecho', $hoy, false );
+		if ( function_exists( 'cfs_ed_dbx_sube' ) ) { cfs_ed_dbx_sube( CFS_SLACK_CONST . $hoy . ' enviado por Madre.txt', 'Avisos de los lunes enviados por Madre en Slack a ' . $n . ' de ' . count( $m ) . ' personas el ' . current_time( 'Y-m-d H:i' ) . ".\n" ); }
+	}
+	return $n;
+}
+add_action( 'cfs_pend_lunes', function () { if ( 1 === (int) current_time( 'N' ) ) { cfs_slack_lunes(); } }, 20 );
+
+/* Ajustes › Madre en Slack (solo Master): pegar la clave, probar la conexión y mandarse una prueba. */
+add_action( 'admin_menu', function () { add_options_page( 'Madre en Slack', 'Madre en Slack', 'manage_options', 'cfs-slack', 'cfs_slack_pantalla' ); } );
+function cfs_slack_pantalla() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$msg = '';
+	if ( isset( $_POST['cfs_slack_n'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['cfs_slack_n'] ) ), 'cfs_slack' ) ) {
+		$acc = sanitize_key( wp_unslash( $_POST['acc'] ?? '' ) );
+		if ( 'guardar' === $acc ) { $t = trim( sanitize_text_field( wp_unslash( $_POST['clave'] ?? '' ) ) ); if ( 0 === strpos( $t, 'xoxb-' ) ) { update_option( 'cfs_slack_token', $t, false ); delete_option( 'cfs_slack_canales' ); $msg = 'Clave guardada.'; } else { $msg = 'Esa no es la clave correcta: tiene que empezar por «xoxb-».'; } }
+		if ( 'prueba' === $acc ) { $u = wp_get_current_user(); $n = cfs_slack_lunes( $u->user_email ); $msg = $n ? 'Te he mandado ' . $n . ' mensajes de prueba por Slack: así recibiría cada uno el aviso del lunes.' : 'No se ha podido mandar la prueba. Comprueba que la clave está guardada y que la aplicación Madre está instalada.'; }
+	}
+	$ok = cfs_slack_token() ? cfs_slack_api( 'auth.test' ) : array( 'ok' => false );
+	$estado = cfs_slack_token() ? ( ! empty( $ok['ok'] ) ? 'Conectada al Slack «' . esc_html( $ok['team'] ?? '' ) . '» como «' . esc_html( $ok['user'] ?? 'madre' ) . '».' : 'Hay una clave guardada, pero Slack no la acepta (' . esc_html( $ok['error'] ?? '' ) . ').' ) : 'Todavía no hay clave: Madre no puede mandar mensajes por Slack.';
+	echo '<div class="wrap"><h1>Madre en Slack</h1>' . ( $msg ? '<div class="notice notice-info"><p>' . esc_html( $msg ) . '</p></div>' : '' ) . '<p><strong>Estado:</strong> ' . $estado . '</p>';
+	echo '<form method="post"><input type="hidden" name="cfs_slack_n" value="' . esc_attr( wp_create_nonce( 'cfs_slack' ) ) . '"><input type="hidden" name="acc" value="guardar"><p><label for="cfs-slack-clave"><strong>Clave de la aplicación Madre</strong> (en Slack: «OAuth & Permissions», «Bot User OAuth Token»; empieza por xoxb-)</label><br><input id="cfs-slack-clave" type="password" name="clave" class="regular-text" autocomplete="off" placeholder="' . ( cfs_slack_token() ? 'Guardada. Pega otra para cambiarla' : 'Pega aquí la clave' ) . '"></p><p><button class="button button-primary">Guardar la clave</button></p></form>';
+	echo '<form method="post"><input type="hidden" name="cfs_slack_n" value="' . esc_attr( wp_create_nonce( 'cfs_slack' ) ) . '"><input type="hidden" name="acc" value="prueba"><p><button class="button"' . ( empty( $ok['ok'] ) ? ' disabled' : '' ) . '>Mandarme una prueba del aviso de los lunes</button></p></form>';
+	echo '<p class="description">' . ( function_exists( 'cfs_cuando_txt' ) ? ucfirst( cfs_cuando_txt( '', 'cfs_pend_lunes' ) ) : '' ) . ' Madre manda por Slack a Administración todos los pendientes y a cada responsable lo suyo. La clave solo la ven y la cambian los Master; la web no la enseña nunca.</p></div>';
+}
+/* Saludo de prueba: un correo y un Slack de Madre a quien lo pide (solo Master). */
+function cfs_madre_saludo( $correo, $nombre ) {
+	$s = cfs_slack_dm( $correo, 'Hola, ' . cfs_slack_menciona( $correo, $nombre ) . '. Soy Madre, la web interna de Confirmsign. Desde ahora te escribo yo por aquí: los avisos de los lunes y lo que tengas pendiente en Madre. Si me contestas, Administración lo verá.' . "\n\n" . '<' . home_url( '/' ) . '|Abrir Madre>' . "\n\n" . '_Madre · mensaje de prueba_' );
+	$c = wp_mail( $correo, '#madre Hola, soy Madre', 'Hola, ' . $nombre . ".\n\nSoy Madre, la web interna de Confirmsign. Desde ahora todos mis correos llegan con este diseño: avisos de los lunes, solicitudes, incidencias y lo que tengas pendiente.\n\nPor Slack te escribo yo misma, como «Madre», no desde la cuenta de nadie.\n\n" . home_url( '/' ), array( 'From: Madre <madre@confirmsign.com>' ) );
+	return array( 'slack' => (bool) $s, 'correo' => (bool) $c );
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-slack/v1', '/saludo', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $u = wp_get_current_user(); return cfs_madre_saludo( $u->user_email, $u->first_name ? $u->first_name : $u->display_name ); } ) );
+} );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-slack/v1', '/prueba', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $u = wp_get_current_user(); return array( 'ok' => true, 'enviados' => cfs_slack_lunes( $u->user_email ), 'conectada' => '' !== cfs_slack_token() ); } ) );
+} );
+/* Todos los mensajes de Slack de la web salen de Madre (Frankie, 21-10-2026: «hazlo»). Antes salían por la conexión de Slack de los formularios, en nombre de Frankie.
+ * Mensaje privado a un usuario de Slack ya conocido (U…), por ejemplo el que tiene guardado un aviso de formulario. */
+function cfs_slack_dm_uid( $uid, $texto ) {
+	$uid = trim( (string) $uid ); if ( ! preg_match( '/^[UW][A-Z0-9]+$/', $uid ) ) { return false; }
+	$c = cfs_slack_api( 'conversations.open', array( 'users' => $uid ) ); if ( empty( $c['ok'] ) ) { return false; }
+	$r = cfs_slack_api( 'chat.postMessage', array( 'channel' => $c['channel']['id'], 'text' => (string) $texto, 'unfurl_links' => false, 'unfurl_media' => false ) );
+	return ! empty( $r['ok'] );
+}
+/* Mensaje en un canal. Madre tiene que estar dentro del canal (en Slack: /invite @Madre). */
+function cfs_slack_publica( $canal, $texto ) {
+	$r = cfs_slack_api( 'chat.postMessage', array( 'channel' => (string) $canal, 'text' => (string) $texto, 'unfurl_links' => false, 'unfurl_media' => false ) );
+	if ( empty( $r['ok'] ) ) { update_option( 'cfs_slack_ultimo_error', array( 'canal' => (string) $canal, 'error' => (string) ( $r['error'] ?? '' ), 'fecha' => current_time( 'mysql' ) ), false ); }
+	return ! empty( $r['ok'] );
+}
+/* Texto de un aviso de formulario: el mensaje que está configurado en el formulario (Formularios › Ajustes › Slack sigue siendo la única fuente),
+ * con la persona mencionada con @ y los archivos adjuntos como enlaces. */
+function cfs_slack_texto_formulario( $meta, $entry, $form ) {
+	$t = GFCommon::replace_variables( (string) ( $meta['message'] ?? '' ), $form, $entry, false, false, false, 'text' );
+	$u = get_userdata( (int) rgar( $entry, 'created_by' ) );
+	if ( $u ) { $men = cfs_slack_menciona( $u->user_email ); if ( '' !== $men && '' !== $u->display_name ) { $t = preg_replace( '/\*' . preg_quote( $u->display_name, '/' ) . '\*/u', $men, $t, 1 ); } }
+	foreach ( array_keys( (array) ( $meta['attachments'] ?? array() ) ) as $fid ) {
+		$v = (string) rgar( $entry, (string) $fid ); if ( '' === $v ) { continue; }
+		$urls = json_decode( $v, true ); if ( ! is_array( $urls ) ) { $urls = array( $v ); }
+		foreach ( $urls as $url ) { if ( wp_http_validate_url( $url ) ) { $t .= "\n" . '<' . esc_url_raw( $url ) . '|' . rawurldecode( basename( wp_parse_url( $url, PHP_URL_PATH ) ) ) . '>'; } }
+	}
+	return trim( preg_replace( "/\n{3,}/", "\n\n", str_replace( "\r", '', $t ) ) );
+}
+/* Antes de que la conexión de Slack de los formularios mande nada, lo manda Madre. Si Madre no puede (sin clave o fuera del canal), el aviso sale por la conexión antigua para no perder ninguno. */
+add_filter( 'gform_gravityformsslack_pre_process_feeds', function ( $feeds, $entry, $form ) {
+	if ( '' === cfs_slack_token() || ! is_array( $feeds ) || ! class_exists( 'GFCommon' ) ) { return $feeds; }
+	$quedan = array();
+	foreach ( $feeds as $f ) {
+		$m = (array) ( $f['meta'] ?? array() );
+		if ( empty( $f['is_active'] ) || 'message' !== ( $m['action'] ?? '' ) ) { $quedan[] = $f; continue; }
+		if ( function_exists( 'gf_slack' ) && method_exists( gf_slack(), 'is_feed_condition_met' ) && ! gf_slack()->is_feed_condition_met( $f, $form, $entry ) ) { continue; }
+		$texto = cfs_slack_texto_formulario( $m, $entry, $form );
+		$a = (string) ( $m['send_to'] ?? '' );
+		$ok = 'channel' === $a ? cfs_slack_publica( $m['channel'] ?? '', $texto ) : ( 'user' === $a ? cfs_slack_dm_uid( $m['user'] ?? '', $texto ) : false );
+		if ( ! $ok ) { $quedan[] = $f; }
+	}
+	return $quedan;
+}, 10, 3 );
+/* Prueba (solo Master): manda a quien la pide, como Madre, cómo quedan los avisos de los formularios con su última entrada y el aviso de una decisión de vacaciones. No escribe a nadie más. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-slack/v1', '/formularios', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $req ) {
+		$u = wp_get_current_user(); $yo = cfs_slack_uid( $u->user_email ); $o = array( 'yo' => $yo, 'avisos' => array() ); $solo = (string) $req->get_param( 'solo' );
+		if ( '' === $yo || ! class_exists( 'GFAPI' ) || ! function_exists( 'gf_slack' ) ) { return $o; }
+		foreach ( 'vacaciones' === $solo ? array() : gf_slack()->get_feeds() as $f ) {
+			$form = GFAPI::get_form( (int) $f['form_id'] ); $e = GFAPI::get_entries( (int) $f['form_id'], array( 'status' => 'active' ), array( 'key' => 'id', 'direction' => 'DESC' ), array( 'offset' => 0, 'page_size' => 1 ) );
+			if ( ! $form || empty( $e ) ) { continue; }
+			$m = (array) $f['meta']; $dest = 'channel' === ( $m['send_to'] ?? '' ) ? 'canal <#' . ( $m['channel'] ?? '' ) . '>' : 'mensaje privado a <@' . ( $m['user'] ?? '' ) . '>';
+			$t = '_Prueba · así llegará el aviso de «' . $form['title'] . '» (va a ' . $dest . '):_' . "\n\n" . cfs_slack_texto_formulario( $m, $e[0], $form );
+			$o['avisos'][] = array( 'formulario' => $form['title'], 'enviado' => cfs_slack_dm_uid( $yo, $t ) );
+		}
+		if ( function_exists( 'cfs_vac_slack_dm' ) && function_exists( 'cfs_vac_quien' ) ) { $o['vacaciones'] = cfs_vac_slack_dm( cfs_vac_quien( $u->ID ), ( function_exists( 'cfs_privado' ) ? cfs_privado( 'vac_aprueba' ) : 'Administración' ) . ' ha aprobado tu solicitud: vacaciones del 1 al 5 de diciembre. _(Prueba: así llega el aviso cuando se decide una solicitud.)_' ); }
+		return $o;
+	} ) );
+} );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['slack_madre'] = array( 'nombre' => 'Madre en Slack: todos los mensajes de Slack de la web (avisos de los lunes, de cada sección y de los formularios)', 'actual' => 'Fragmento «[M19 Slack]»', 'destino' => 'Igual (fuente única desde el 21-10-2026)' );
+	return $f;
+}, 20 );

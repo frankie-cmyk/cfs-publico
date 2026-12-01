@@ -1,0 +1,229 @@
+/* Reflejo en GitHub del fragmento 45 de Madre («[M7 Vacaciones] Claude - páginas de uso común: banda de Inicio y Vacaciones»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Claude 16-10-2026 (pedido por Frankie): páginas de uso común y página de Vacaciones.
+   1. Banda clara de debajo del menú: en Inicio y en las páginas de uso común muestra los enlaces a esas páginas
+      (lista $cfs_comunes, por su dirección). En las secciones sigue mostrando sus subsecciones como hasta ahora (fragmento 6, sin tocar).
+   2. Vacaciones: formulario 2 «Solicitud de vacaciones». Comprueba que «Hasta» no sea anterior a «Desde».
+      El aviso por Slack a Administración lleva {cfs_gcal}: un enlace que abre el evento ya rellenado en el calendario «vacaciones» de Google.
+   3. [cfs_mis_vacaciones]: las solicitudes que ha enviado la persona que está viendo la página (solo las suyas).
+   4. [cfs_calendario_vacaciones]: calendario dibujado por la web con los datos del calendario «vacaciones» de Google (dirección secreta iCal en Ajustes › Calendario de vacaciones, la pega un administrador). Sin ella, el de Google incrustado.
+   Revertir: desactivar este fragmento (la banda vuelve a «Documentación interna · Equipo Confirmsign»). */
+
+if ( ! function_exists( 'cfs_comunes' ) ) { function cfs_comunes() {
+	return array( 'vacaciones', 'inventario', 'claves', 'pendientes' ); /* Pendientes (centro de control, fragmento 245) va a la derecha: Claude, 21-10-2026; copia previa 246. */ // Orden de la banda. Inventario añadido por Claude el 20-10-2026. Para añadir una página de uso común, añadir aquí su dirección.
+} }
+/* cfs_vac_cal_id() (el calendario de la empresa) está en el fragmento privado «[M0 Datos privados]», que no va a GitHub. */
+
+add_filter( 'do_shortcode_tag', function ( $out, $tag ) {
+	if ( 'cfs_subnav' !== $tag ) { return $out; }
+	$en_comun = is_page() && in_array( get_post_field( 'post_name', get_queried_object_id() ), cfs_comunes(), true );
+	if ( ! is_front_page() && ! $en_comun ) { return $out; }
+	$li = '';
+	foreach ( cfs_comunes() as $slug ) {
+		$p = get_page_by_path( $slug );
+		if ( ! $p || 'publish' !== $p->post_status ) { continue; }
+		if ( function_exists( 'cfs_ta_pagina_cerrada' ) && cfs_ta_pagina_cerrada( $p->ID ) ) { continue; } /* Página cerrada a su rol en la tabla de accesos: no se enseña el enlace. Claude, 22-10-2026; copia previa 388. */
+		$cls = ( $en_comun && (int) $p->ID === (int) get_queried_object_id() ) ? 'is-current' : ''; if ( 'pendientes' === $slug ) { $cls = trim( $cls . ' cfs-sub-der' ); }
+		$li .= '<li class="' . $cls . '"><a href="' . esc_url( get_permalink( $p ) ) . '">' . esc_html( get_the_title( $p ) ) . '</a></li>';
+	}
+	return '' === $li ? $out : '<ul class="cfs-subnav">' . $li . '</ul>';
+}, 10, 2 );
+
+add_filter( 'gform_validation_2', function ( $res ) {
+	$d = rgpost( 'input_2' ); $h = rgpost( 'input_3' );
+	$fd = DateTime::createFromFormat( 'd/m/Y', (string) $d ); $fh = DateTime::createFromFormat( 'd/m/Y', (string) $h );
+	if ( $fd && $fh && $fh < $fd ) {
+		$res['is_valid'] = false;
+		foreach ( $res['form']['fields'] as &$f ) { if ( 3 === (int) $f->id ) { $f->failed_validation = true; $f->validation_message = 'La fecha «Hasta» no puede ser anterior a «Desde».'; } }
+		unset( $f );
+	}
+	return $res;
+} );
+
+add_filter( 'gform_replace_merge_tags', function ( $text, $form, $entry ) {
+	if ( false === strpos( $text, '{cfs_gcal}' ) || 2 !== (int) rgar( $form, 'id' ) || empty( $entry ) ) { return $text; }
+	$d = (string) rgar( $entry, '2' ); $h = (string) rgar( $entry, '3' );
+	$link = '';
+	if ( $d && $h ) {
+		$fin = gmdate( 'Ymd', strtotime( $h . ' +1 day' ) );
+		$u = get_userdata( (int) rgar( $entry, 'created_by' ) );
+		$quien = $u ? trim( $u->first_name . ' ' . $u->last_name ) : '';
+		if ( '' === $quien && $u ) { $quien = $u->display_name; }
+		$titulo = rgar( $entry, '1' ) . ' ' . $quien;
+		$url = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' . rawurlencode( $titulo ) . '&dates=' . str_replace( '-', '', $d ) . '/' . $fin . '&src=' . rawurlencode( cfs_vac_cal_id() );
+		$link = '<' . $url . '|Apuntar en el calendario de vacaciones>';
+	}
+	return str_replace( '{cfs_gcal}', $link, $text );
+}, 10, 3 );
+
+add_shortcode( 'cfs_mis_vacaciones', function () {
+	if ( ! is_user_logged_in() || ! class_exists( 'GFAPI' ) ) { return ''; }
+	$e = GFAPI::get_entries( 2, array( 'status' => 'active', 'field_filters' => array( array( 'key' => 'created_by', 'value' => get_current_user_id() ) ) ), array( 'key' => 'id', 'direction' => 'DESC', 'is_numeric' => true ), array( 'offset' => 0, 'page_size' => 50 ) );
+	if ( is_wp_error( $e ) || empty( $e ) ) { return '<p class="cfs-vac-vacio">Todavía no has enviado ninguna solicitud.</p>'; }
+	$f = function ( $ymd ) { $t = strtotime( (string) $ymd ); return $t ? date_i18n( 'j M Y', $t ) : ''; };
+	$o = '<ul class="cfs-vac-mias">';
+	foreach ( $e as $x ) {
+		$o .= '<li><strong>' . esc_html( rgar( $x, '1' ) ) . '</strong> del ' . esc_html( $f( rgar( $x, '2' ) ) ) . ' al ' . esc_html( $f( rgar( $x, '3' ) ) ) . ' <span>· enviada el ' . esc_html( get_date_from_gmt( $x['date_created'], 'd-m-Y' ) ) . '</span></li>';
+	}
+	return $o . '</ul>';
+} );
+
+/* Calendario de vacaciones dibujado por la web a partir de la dirección secreta (iCal) del calendario «vacaciones» de Google.
+   La dirección la pega un administrador en Ajustes › Calendario de vacaciones (Claude no la copia). Sin ella, se muestra el calendario de Google incrustado. */
+add_action( 'admin_menu', function () {
+	add_options_page( 'Calendario de vacaciones', 'Calendario de vacaciones', 'manage_options', 'cfs-vacaciones', function () {
+		if ( ! current_user_can( 'manage_options' ) ) { return; }
+		if ( isset( $_POST['cfs_vac_ical'] ) && check_admin_referer( 'cfs_vac_ical' ) ) {
+			$v = trim( wp_unslash( (string) $_POST['cfs_vac_ical'] ) );
+			if ( '' === $v || 0 === strpos( $v, 'https://calendar.google.com/calendar/ical/' ) ) {
+				update_option( 'cfs_vac_ical', esc_url_raw( $v ), false );
+				delete_transient( 'cfs_vac_ics' );
+				echo '<div class="notice notice-success"><p>Guardado.</p></div>';
+			} else {
+				echo '<div class="notice notice-error"><p>Tiene que ser la «Dirección secreta en formato iCal» del calendario (empieza por https://calendar.google.com/calendar/ical/).</p></div>';
+			}
+		}
+		$tiene = '' !== (string) get_option( 'cfs_vac_ical', '' );
+		echo '<div class="wrap"><h1>Calendario de vacaciones</h1><p>Pega aquí la <strong>Dirección secreta en formato iCal</strong> del calendario «vacaciones» de Google (Configuración del calendario › Integrar el calendario). La web la usa para dibujar el calendario en la página Vacaciones; no se muestra a nadie.</p>';
+		echo '<form method="post">'; wp_nonce_field( 'cfs_vac_ical' );
+		echo '<p><input type="password" name="cfs_vac_ical" class="large-text" autocomplete="off" placeholder="' . ( $tiene ? 'Ya hay una dirección guardada. Pega otra para cambiarla, o deja vacío y guarda para quitarla.' : 'https://calendar.google.com/calendar/ical/…/private-…/basic.ics' ) . '"></p>';
+		echo '<p>Estado: ' . ( $tiene ? '<strong>dirección guardada</strong>.' : 'sin dirección (se ve el calendario de Google incrustado).' ) . '</p>';
+		submit_button( 'Guardar' ); echo '</form></div>';
+	} );
+} );
+
+/* Festivos laborales en A Coruña (nacionales, de Galicia y locales). Fuentes: calendario laboral 2026 de Galicia y festivos locales de A Coruña
+   (Martes de Carnaval y Rosario). Cada año hay que añadir el siguiente cuando se publiquen los oficiales (BOE, DOG y Concello). */
+if ( ! function_exists( 'cfs_festivos' ) ) { function cfs_festivos() {
+	return array(
+		'20260101' => 'Año Nuevo', '20260106' => 'Reyes', '20260217' => 'Martes de Carnaval (local)', '20260319' => 'San José',
+		'20260402' => 'Jueves Santo', '20260403' => 'Viernes Santo', '20260501' => 'Día del Trabajo', '20260624' => 'San Juan',
+		'20260725' => 'Día de Galicia', '20260815' => 'Asunción', '20261007' => 'Rosario (local)', '20261012' => 'Fiesta Nacional',
+		'20261208' => 'Inmaculada', '20261225' => 'Navidad',
+		/* Claude 20-10-2026: 2024 y 2025 para contar las vacaciones de esos años (Galicia, DOG; locales del Concello da Coruña). */
+		'20240101' => 'Año Nuevo', '20240213' => 'Martes de Carnaval (local)', '20240328' => 'Jueves Santo', '20240329' => 'Viernes Santo', '20240501' => 'Día del Trabajo', '20240517' => 'Letras Gallegas', '20240624' => 'San Juan (local)', '20240725' => 'Día de Galicia', '20240815' => 'Asunción', '20241101' => 'Todos los Santos', '20241206' => 'Constitución', '20241225' => 'Navidad',
+		'20250101' => 'Año Nuevo', '20250106' => 'Reyes', '20250304' => 'Martes de Carnaval (local)', '20250417' => 'Jueves Santo', '20250418' => 'Viernes Santo', '20250501' => 'Día del Trabajo', '20250624' => 'San Juan (local)', '20250725' => 'Día de Galicia', '20250815' => 'Asunción', '20251208' => 'Inmaculada', '20251225' => 'Navidad',
+	);
+} }
+
+if ( ! function_exists( 'cfs_vac_eventos' ) ) { function cfs_vac_eventos() {
+	$c = get_transient( 'cfs_vac_ics' );
+	if ( is_array( $c ) ) { return $c; }
+	$url = (string) get_option( 'cfs_vac_ical', '' );
+	if ( '' === $url ) { return null; }
+	$r = wp_remote_get( $url, array( 'timeout' => 20 ) );
+	if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return null; }
+	$txt = preg_replace( "/\r?\n[ \t]/", '', (string) wp_remote_retrieve_body( $r ) );
+	$ev  = array();
+	if ( preg_match_all( '/BEGIN:VEVENT(.*?)END:VEVENT/s', $txt, $m ) ) {
+		foreach ( $m[1] as $b ) {
+			if ( preg_match( '/^STATUS:CANCELLED/m', $b ) ) { continue; }
+			if ( ! preg_match( '/^DTSTART[^:]*:(\d{8})/m', $b, $d1 ) ) { continue; }
+			$ini = $d1[1];
+			$fin = preg_match( '/^DTEND;VALUE=DATE:(\d{8})/m', $b, $d2 ) ? gmdate( 'Ymd', strtotime( $d2[1] . ' -1 day' ) ) : ( preg_match( '/^DTEND[^:]*:(\d{8})/m', $b, $d3 ) ? $d3[1] : $ini );
+			if ( $fin < $ini ) { $fin = $ini; }
+			$t = preg_match( '/^SUMMARY[^:]*:(.*)$/m', $b, $s1 ) ? trim( str_replace( array( '\\,', '\;', '\\n', '\\\\' ), array( ',', ';', ' ', '\\' ), $s1[1] ) ) : 'Vacaciones';
+			$ev[] = array( 'ini' => $ini, 'fin' => $fin, 't' => $t );
+		}
+	}
+	usort( $ev, function ( $a, $b ) { return strcmp( $a['ini'], $b['ini'] ); } );
+	set_transient( 'cfs_vac_ics', $ev, 10 * MINUTE_IN_SECONDS );
+	return $ev;
+} }
+
+add_shortcode( 'cfs_calendario_vacaciones', function () {
+	if ( ! is_user_logged_in() ) { return ''; }
+	$ev = function_exists( 'cfs_vac_ev_madre' ) ? cfs_vac_ev_madre() : cfs_vac_eventos(); /* Claude 20-10-2026: el calendario lee las solicitudes aprobadas de Madre (que incluyen el histórico de Google). */
+	if ( null === $ev ) {
+		$src = add_query_arg( array( 'src' => cfs_vac_cal_id(), 'ctz' => 'Europe/Madrid', 'hl' => 'es', 'mode' => 'MONTH', 'showPrint' => '0', 'showCalendars' => '0', 'showTitle' => '0', 'showTz' => '0', 'wkst' => '2' ), 'https://calendar.google.com/calendar/embed' );
+		return '<div class="cfs-vac-cal"><iframe src="' . esc_url( $src ) . '" title="Calendario de vacaciones" loading="lazy"></iframe></div>';
+	}
+	$fest = cfs_festivos();
+	$mes = isset( $_GET['mes'] ) && preg_match( '/^\d{4}-\d{2}$/', (string) $_GET['mes'] ) ? (string) $_GET['mes'] : current_time( 'Y-m' );
+	$p1  = strtotime( $mes . '-01' );
+	$dias = (int) gmdate( 't', $p1 );
+	$hoy = current_time( 'Ymd' );
+	$nombres = array( 1 => 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' );
+	$tit = ucfirst( $nombres[ (int) gmdate( 'n', $p1 ) ] ) . ' de ' . gmdate( 'Y', $p1 );
+	$ant = gmdate( 'Y-m', strtotime( '-1 month', $p1 ) ); $sig = gmdate( 'Y-m', strtotime( '+1 month', $p1 ) );
+	$base = get_permalink();
+	$ini_mes = gmdate( 'Ymd', $p1 ); $fin_mes = gmdate( 'Ymd', strtotime( $mes . '-' . $dias ) );
+	$delmes = array_values( array_filter( $ev, function ( $e ) use ( $ini_mes, $fin_mes ) { return $e['fin'] >= $ini_mes && $e['ini'] <= $fin_mes; } ) );
+	$o  = '<div class="cfs-cal" id="cfs-cal"><div class="cfs-cal-h"><a href="' . esc_url( add_query_arg( 'mes', $ant, $base ) ) . '#calendario" aria-label="Mes anterior">‹</a><strong>' . esc_html( $tit ) . '</strong><a href="' . esc_url( add_query_arg( 'mes', $sig, $base ) ) . '#calendario" aria-label="Mes siguiente">›</a>';
+	if ( current_time( 'Y-m' ) !== $mes ) { $o .= '<a class="cfs-cal-hoy" href="' . esc_url( $base ) . '#calendario">Hoy</a>'; }
+	$o .= '</div><div class="cfs-cal-g">';
+	foreach ( array( 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom' ) as $d ) { $o .= '<div class="cfs-cal-dn">' . $d . '</div>'; }
+	$hueco = ( (int) gmdate( 'N', $p1 ) ) - 1;
+	for ( $i = 0; $i < $hueco; $i++ ) { $o .= '<div class="cfs-cal-d vacio"></div>'; }
+	for ( $d = 1; $d <= $dias; $d++ ) {
+		$ymd = gmdate( 'Ymd', strtotime( $mes . '-' . sprintf( '%02d', $d ) ) );
+		$fs  = (int) gmdate( 'N', strtotime( $ymd ) ) >= 6;
+		$fe  = isset( $fest[ $ymd ] );
+		$o  .= '<div class="cfs-cal-d' . ( $fs ? ' finde' : '' ) . ( $fe ? ' festivo' : '' ) . ( $ymd === $hoy ? ' hoy' : '' ) . '"><span class="n">' . $d . '</span>' . ( $fe ? '<span class="f" title="Festivo: ' . esc_attr( $fest[ $ymd ] ) . '">' . esc_html( $fest[ $ymd ] ) . '</span>' : '' );
+		foreach ( $delmes as $e ) { if ( $e['ini'] <= $ymd && $e['fin'] >= $ymd ) { $corto = trim( preg_replace( '/^vacaciones\s+/iu', '', $e['t'] ) ); $o .= '<span class="e' . ( isset( $e['k'] ) && 'v' !== $e['k'] ? ' ' . esc_attr( $e['k'] ) : '' ) . '" title="' . esc_attr( $e['t'] ) . '">' . esc_html( '' !== $corto ? $corto : $e['t'] ) . '</span>'; } }
+		$o .= '</div>';
+	}
+	/* Claude 20-10-2026: la lista de debajo del calendario se sustituye por el resumen anual [cfs_vacaciones_resumen]. */
+	$o .= '</div><p class="cfs-cal-ley"><span class="v">Vacaciones</span><span class="ap">Asuntos propios</span>' . ( function_exists( 'cfs_bajas_ve' ) && cfs_bajas_ve() ? '<span class="ba">Baja</span><span class="pm">Permiso</span><span class="pp">Permiso sin aprobar</span>' : '<span class="au">Ausente</span>' ) . '<span class="fe">Festivo en A Coruña y fin de semana</span></p>';
+	if ( (int) gmdate( 'Y', $p1 ) > 2026 && ! array_filter( array_keys( $fest ), function ( $k ) use ( $p1 ) { return 0 === strpos( (string) $k, gmdate( 'Y', $p1 ) ); } ) ) { $o .= '<p class="cfs-cal-aviso">Los festivos de ' . esc_html( gmdate( 'Y', $p1 ) ) . ' todavía no están cargados.</p>'; }
+	return $o . '</div>';
+} );
+
+add_action( 'wp_head', function () {
+	if ( ! is_page( cfs_comunes() ) ) { return; }
+	?>
+<style id="cfs-comunes-css">:root{--m45-vac-cal-alto-min:480px;--m45-cal-h-ancho-min:170px;--m45-cal-h-ancho:32px;--m45-cal-h-alto:32px;--m45-cal-d-alto-min:84px;--m45-n-ancho:22px;--m45-n-alto:22px;--m45-cal-d-alto-min-2:96px;--m45-cal-ley-ancho:12px;--m45-cal-ley-alto:12px;--m45-vac-cal-alto:520px}
+main .wp-block-post-title{font-size:var(--cfs-letra-enorme,40px) !important;font-weight:var(--cfs-peso-negrita,700) !important;color:var(--ttk-color-texto) !important;border-left:var(--ttk-acento-grueso) solid var(--ttk-color-acento);padding-left:var(--ttk-espacio-16);line-height:1.2;margin-top:0 !important}
+body main{background:var(--ttk-color-fondo);padding-top:var(--ttk-espacio-48)}
+main .entry-content h2,main .wp-block-post-content h2{font-size:var(--cfs-letra-titulo,28px) !important;font-weight:var(--cfs-peso-negrita,700) !important;color:var(--ttk-color-texto);margin-top:var(--ttk-espacio-40) !important;margin-bottom:var(--ttk-espacio-12) !important;line-height:1.25}
+main .entry-content h3,main .wp-block-post-content h3{font-size:var(--cfs-letra-grande,20px) !important;font-weight:var(--cfs-peso-negrita,700) !important;color:var(--ttk-color-texto);margin-top:var(--ttk-espacio-24) !important;margin-bottom:var(--ttk-espacio-8) !important}
+main .wp-block-post-content p,main .wp-block-post-content li{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-normal,16px);line-height:1.6}
+main .wp-block-post-content li{margin-bottom:var(--ttk-espacio-4)}
+main .wp-block-post-content strong{color:var(--ttk-color-texto-suave)}
+.cfs-vac-cal{position:relative;width:100%;aspect-ratio:4/3;min-height:var(--m45-vac-cal-alto-min);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);overflow:hidden;background:var(--ttk-color-fondo)}
+.cfs-vac-cal iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cfs-vac-mias{list-style:none;margin:0;padding:0;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave)}
+.cfs-vac-mias li{padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-vac-mias li:last-child{border-bottom:0}
+.cfs-vac-mias span{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-peque,14px)}
+.cfs-vac-vacio{color:var(--ttk-color-texto-secundario)}
+.cfs-cal{border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);padding:var(--ttk-espacio-12)}
+.cfs-cal-h{display:flex;align-items:center;gap:var(--ttk-espacio-12);margin:0 0 var(--ttk-espacio-8)}
+.cfs-cal-h strong{font-size:var(--cfs-letra-grande,20px);color:var(--ttk-color-texto);min-width:var(--m45-cal-h-ancho-min);text-align:center}
+.cfs-cal-h a{display:inline-flex;align-items:center;justify-content:center;width:var(--m45-cal-h-ancho);height:var(--m45-cal-h-alto);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);text-decoration:none;color:var(--ttk-color-texto);font-size:var(--cfs-letra-grande,20px)}
+.cfs-cal-h a.cfs-cal-hoy{width:auto;padding:0 var(--ttk-espacio-12);font-size:var(--cfs-letra-peque,14px);margin-left:auto}
+.cfs-cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-cal-dn{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);text-align:center;padding:var(--ttk-espacio-4) 0;border-right:var(--ttk-borde) solid var(--ttk-color-linea);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo-suave)}
+.cfs-cal-d{min-height:var(--m45-cal-d-alto-min);padding:var(--ttk-espacio-4);border-right:var(--ttk-borde) solid var(--ttk-color-linea);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);display:flex;flex-direction:column;gap:var(--ttk-espacio-4);min-width:0}
+.cfs-cal-d.finde{background:var(--ttk-color-fondo-suave)}
+.cfs-cal-d .n{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);align-self:flex-start;width:var(--m45-n-ancho);height:var(--m45-n-alto);display:flex;align-items:center;justify-content:center;border-radius:50%}
+.cfs-cal-d.hoy .n{background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-cal-d .e{font-size:var(--cfs-letra-mini,12px);line-height:1.3;background:var(--ttk-color-acento);color:var(--ttk-color-texto);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfs-cal-l{list-style:none;margin:var(--ttk-espacio-12) 0 0;padding:0;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario)}
+.cfs-cal-l li{padding:var(--ttk-espacio-4) 0;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-cal-l li.vacio{border:0;color:var(--ttk-color-texto-secundario)}
+/* Norma de diseño 15: una sola columna al ancho común de la web (como las fichas) */
+main .wp-block-post-title,main .wp-block-post-content > *{max-width:var(--cfs-ancho,1200px) !important;margin-left:auto !important;margin-right:auto !important;box-sizing:border-box}
+.cfs-accesos{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8);margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-8)}
+.cfs-accesos a{display:inline-block;padding:var(--ttk-espacio-4) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);text-decoration:none;color:var(--ttk-color-texto);font-size:var(--cfs-letra-peque,14px);background:var(--ttk-color-fondo)}
+.cfs-accesos a:hover{border-color:var(--ttk-color-control-borde-activo);background:var(--ttk-color-fondo-suave)}
+.cfs-vac-calbloque{margin-top:var(--ttk-espacio-8)}
+.cfs-vac-calbloque .cfs-cal-d{min-height:var(--m45-cal-d-alto-min-2)}
+html{scroll-behavior:smooth}
+main h2[id],main h3[id]{scroll-margin-top:var(--m45-ancla-1)}
+.cfs-ley{margin:var(--ttk-espacio-16) 0 0;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave);padding:0 var(--ttk-espacio-16)}
+.cfs-ley summary{cursor:pointer;padding:var(--ttk-espacio-12) 0;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}
+.cfs-ley ul{margin:0 0 var(--ttk-espacio-12)}
+.cfs-cal-d.festivo{background:var(--ttk-color-fondo-suave)}
+.cfs-cal-d .f{font-size:var(--cfs-letra-mini,12px);line-height:1.25;color:var(--ttk-color-texto-secundario);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfs-fe{display:inline-block;font-size:var(--cfs-letra-mini,12px);background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-secundario);border-radius:var(--ttk-radio-grande);padding:0 var(--ttk-espacio-4);margin-right:var(--ttk-espacio-4)}
+.cfs-cal-ley{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-16);margin:var(--ttk-espacio-8) 0 0;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario)}
+.cfs-cal-ley span{display:inline-flex;align-items:center;gap:var(--ttk-espacio-4)}
+.cfs-cal-ley span::before{content:'';width:var(--m45-cal-ley-ancho);height:var(--m45-cal-ley-alto);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-acento)}
+.cfs-cal-ley span.fe::before{background:var(--ttk-color-fondo-suave);border:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-cal-aviso{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);margin:var(--ttk-espacio-4) 0 0}
+@media (max-width:767px){.cfs-cal-g{display:none}.cfs-cal-h strong{min-width:0;flex:1}}
+@media (max-width:767px){.cfs-vac-cal{aspect-ratio:auto;height:var(--m45-vac-cal-alto);min-height:0}}
+</style>
+	<?php
+}, 99 );

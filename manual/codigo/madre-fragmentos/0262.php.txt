@@ -1,0 +1,895 @@
+/* Reflejo en GitHub del fragmento 262 de Madre («[M10 Gráficas] Claude - Facturación: un año por subsección y una ficha por mes, desde el libro de facturación de Dropbox (Master y Administración)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M10 Gráficas] Claude 21-10-2026 · Facturación: sección con un año por subsección y una ficha por mes (pedido por Frankie: «crea una sección
+ * Facturación antes de Certificaciones y muestra como fichas anidadas años y meses con los estilos de gráficas de En datos»).
+ * Versión 2 (21-10-2026, tarde; Frankie: «esto no cumple con la estructura de estilos de Madre casi en nada»): rehecha con los modelos por defecto
+ * (norma 27): introducción de sección con título e icono (M2), subsecciones con icono y en el menú lateral (M1), fichas con icono y frase de entrada (M4),
+ * cuadro gris de fuentes (M5), índice y apartados (M7), cajas de cifras y gráficas como En datos (M10), tablas de la web (M7 Tabla legible) y ficha de
+ * consulta CON-07 en Recursos › Consultas con su enlace desde la caja (M14). Sin estilos propios. Copia de la versión 1: fragmento de copia inactiva.
+ * Versión 3 (21-10-2026, noche; Frankie: «esto no está en estilo ni diseño con el resto de MADRE»): la portada de la sección y la de cada año llevan,
+ * como Competidores, solo su texto y una caja de cifras (cifras, gráfica, tabla y reparto juntos) con la línea «Solo Master…» debajo; las tablas usan la
+ * tabla de las gráficas (cfs-graf-tabla) con su fila de total; los meses salen en su orden también en las tarjetas. Copia de la versión 2: Dropbox, zz_Componentes.
+ * Versión 4 (21-10-2026, noche; Frankie: «usa las de En datos para facturación… muestra año anterior, en curso y posterior»): las gráficas de
+ * líneas y columnas son las mismas de En datos (wpDataTables, con sus botones y su estilo): cada una copia la configuración de su gemela de En datos
+ * (15 «Consumo mes a mes, últimos 5 años» y 22 «Tickets por envío, año a año») y solo cambia las cifras, como hacen las de Competidores.
+ * Versión 5 (21-10-2026, noche; Frankie: «ver las gráficas por factura y por consumo de usuario» y «con y sin IVA de forma global»): interruptor
+ * «Vista» con o sin IVA para toda la sección; cajas «Quién consume» (grupos, dominios y cuentas de envío) y «Clientes finales de MRW»; consulta CON-08.
+ * Datos: el libro «00 Facturacion global … (generado …).xlsx» de «ADM_Drop/21_Facturacion», hoja «Facturas», leído con la conexión de la web
+ * (fragmento 55) una vez al día y al cambiar el libro. Las cifras no se guardan en las fichas: salen al mostrarlas y solo para quien puede verlas.
+ * Quién lo ve: solo Master y Administración. Para el resto la sección no existe: ni menú, ni tarjetas, ni búsqueda, ni cifras.
+ * Revertir: desactivar este fragmento (las fichas se quedan sin cifras; Dropbox no se toca).
+ */
+
+if ( ! defined( 'CFS_FACT_RAIZ' ) ) { define( 'CFS_FACT_RAIZ', '/ADM_Drop/21_Facturacion' ); }
+if ( ! defined( 'CFS_FACT_V' ) ) { define( 'CFS_FACT_V', '14' ); }
+/* Claude, 23-10-2026 (normas 27.4 y 32): cada caja lleva desde el servidor su enlace «Cómo se obtienen estos datos» a la ficha de su consulta
+ * (CON-07 Facturación emitida o CON-08 Consumo por cuenta y dominio), en vez de añadirse después de cargar. Revertir: copia inactiva del 23-10-2026. */
+function cfs_fact_caja( $t, $act, $k, $cuerpo ) {
+	$m = preg_match( '/^(Consumo por cuenta|Quién consume|Clientes finales de MRW)/u', (string) $t ) ? 'consumo' : 'facturacion';
+	$M = function_exists( 'cfs_consulta_modelos' ) ? cfs_consulta_modelos() : array();
+	$u = ( function_exists( 'cfs_consulta_url' ) && ! empty( $M[ $m ] ) ) ? cfs_consulta_url( $m ) : '';
+	if ( $u ) { $cuerpo .= '<p class="cfs-consulta-enlace">Cómo se obtienen estos datos:<a href="' . esc_url( $u ) . '">' . esc_html( $M[ $m ]['n'] ) . '</a></p>'; }
+	return cfs_graf_caja( $t, $act, $k, $cuerpo );
+}
+function cfs_fact_iconos() { return array( 'seccion' => 3187, 'ano' => 3188, 'mes' => 3189, 'consulta' => 2624 ); }
+
+function cfs_fact_puede() {
+	if ( function_exists( 'cfs_ve_componente' ) ) { return cfs_ve_componente( 'facturacion_cifras' ); } /* Tabla de accesos › Componentes (22-10-2026); sin la tabla, sigue la comprobación de abajo. */
+	if ( function_exists( 'cfs_panic_puede' ) ) { return (bool) cfs_panic_puede(); }
+	return current_user_can( 'manage_options' );
+}
+function cfs_fact_meses() { return array( 1 => 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' ); }
+function cfs_fact_eur( $v ) { return number_format_i18n( (float) $v, 2 ) . ' €'; }
+function cfs_fact_corto( $v ) {
+	if ( function_exists( 'cfs_ed_eur' ) ) { return cfs_ed_eur( (float) $v ); }
+	$a = abs( $v ); if ( $a >= 1000000 ) { return number_format_i18n( $v / 1000000, 2 ) . ' M€'; } if ( $a >= 1000 ) { return number_format_i18n( round( $v / 1000 ) ) . ' mil €'; } return number_format_i18n( $v, 2 ) . ' €';
+}
+function cfs_fact_var( $a, $b, $txt ) { if ( ! $b ) { return ''; } $p = ( $a / $b - 1 ) * 100; return ( $p >= 0 ? '+' : '−' ) . number_format_i18n( abs( $p ), 1 ) . ' % ' . $txt; }
+function cfs_fact_num( $v ) {
+	$v = trim( (string) $v ); if ( '' === $v ) { return null; }
+	if ( is_numeric( $v ) ) { return (float) $v; }
+	if ( preg_match( '/^-?[\d.]+,\d+$/', $v ) ) { $v = str_replace( array( '.', ',' ), array( '', '.' ), $v ); } else { $v = str_replace( ',', '', $v ); }
+	return is_numeric( $v ) ? (float) $v : null;
+}
+
+/* ---------- Lectura del libro de Dropbox ---------- */
+function cfs_fact_estado( $ok, $msg ) { update_option( 'cfs_fact_estado', array( 't' => time(), 'ok' => (bool) $ok, 'msg' => (string) $msg ), false ); }
+function cfs_fact_libro() {
+	if ( ! function_exists( 'cfs_comp_lista' ) ) { return array( 'error' => 'falta la conexión de Dropbox de la web' ); }
+	$e = cfs_comp_lista( CFS_FACT_RAIZ ); if ( ! is_array( $e ) ) { return array( 'error' => 'Dropbox no ha respondido' ); }
+	$mejor = null;
+	foreach ( $e as $x ) {
+		if ( 'file' !== ( $x['.tag'] ?? '' ) || ! preg_match( '/^00 Facturaci[oó]n global.*\.xlsx$/iu', $x['name'] ?? '' ) ) { continue; }
+		if ( ! $mejor || strcmp( $x['server_modified'], $mejor['server_modified'] ) > 0 ) { $mejor = $x; }
+	}
+	if ( ! $mejor ) { return array( 'error' => 'no está el libro «00 Facturacion global» en 21_Facturacion' ); }
+	return $mejor;
+}
+function cfs_fact_xlsx( $bin ) {
+	if ( ! class_exists( 'ZipArchive' ) ) { return array( 'error' => 'el servidor no puede abrir libros de Excel' ); }
+	$tmp = wp_tempnam( 'cfs-fact' ); file_put_contents( $tmp, $bin );
+	$z = new ZipArchive(); if ( true !== $z->open( $tmp ) ) { @unlink( $tmp ); return array( 'error' => 'el libro no se puede abrir' ); }
+	$ss = array(); $x = $z->getFromName( 'xl/sharedStrings.xml' );
+	if ( $x ) { $d = simplexml_load_string( $x ); foreach ( $d->si as $si ) { $t = ''; if ( isset( $si->t ) ) { $t = (string) $si->t; } else { foreach ( $si->r as $r ) { $t .= (string) $r->t; } } $ss[] = $t; } }
+	$wb = simplexml_load_string( (string) $z->getFromName( 'xl/workbook.xml' ) ); $rels = simplexml_load_string( (string) $z->getFromName( 'xl/_rels/workbook.xml.rels' ) );
+	$rid = ''; $target = 'worksheets/sheet1.xml';
+	if ( $wb ) { foreach ( $wb->sheets->sheet as $s ) { if ( 'facturas' === mb_strtolower( (string) $s['name'] ) ) { $a = $s->attributes( 'http://schemas.openxmlformats.org/officeDocument/2006/relationships' ); $rid = (string) $a['id']; } } }
+	if ( $rels && $rid ) { foreach ( $rels->Relationship as $r ) { if ( (string) $r['Id'] === $rid ) { $target = (string) $r['Target']; } } }
+	$target = ltrim( preg_replace( '#^/?xl/#', '', $target ), '/' );
+	$sx = $z->getFromName( 'xl/' . $target ); $z->close(); @unlink( $tmp );
+	if ( ! $sx ) { return array( 'error' => 'no está la hoja Facturas' ); }
+	$sh = simplexml_load_string( $sx ); $filas = array();
+	foreach ( $sh->sheetData->row as $row ) {
+		$f = array();
+		foreach ( $row->c as $c ) {
+			$col = preg_replace( '/\d+/', '', (string) $c['r'] ); $t = (string) $c['t']; $v = isset( $c->v ) ? (string) $c->v : '';
+			if ( 's' === $t ) { $v = $ss[ (int) $v ] ?? ''; } elseif ( 'inlineStr' === $t ) { $v = (string) $c->is->t; }
+			$f[ $col ] = $v;
+		}
+		$filas[] = $f;
+	}
+	return $filas;
+}
+function cfs_fact_lee() {
+	$l = cfs_fact_libro(); if ( isset( $l['error'] ) ) { cfs_fact_estado( false, $l['error'] ); return $l; }
+	$bin = cfs_comp_descarga( $l['path_display'] ); if ( ! $bin ) { cfs_fact_estado( false, 'no se ha podido descargar el libro' ); return array( 'error' => 'no se ha podido descargar el libro' ); }
+	$filas = cfs_fact_xlsx( $bin ); if ( isset( $filas['error'] ) ) { cfs_fact_estado( false, $filas['error'] ); return $filas; }
+	$cab = null; $out = array();
+	foreach ( $filas as $f ) {
+		if ( null === $cab ) {
+			foreach ( $f as $col => $v ) { if ( preg_match( '/^n.\s*factura$/iu', trim( $v ) ) ) { $cab = array(); foreach ( $f as $c2 => $v2 ) { $cab[ mb_strtolower( trim( $v2 ) ) ] = $c2; } break; } }
+			continue;
+		}
+		$g = function ( $k ) use ( $f, $cab ) { return isset( $cab[ $k ], $f[ $cab[ $k ] ] ) ? trim( (string) $f[ $cab[ $k ] ] ) : ''; };
+		$y = (int) $g( 'año' ); $m = (int) $g( 'mes' ); if ( $y < 2000 || $m < 1 || $m > 12 ) { continue; }
+		$fe = $g( 'fecha' );
+		if ( is_numeric( $fe ) ) { $fe = gmdate( 'd/m/y', ( (int) $fe - 25569 ) * 86400 ); }
+		$out[] = array( $y, $m, $fe, $g( 'nº factura' ), $g( 'cliente' ), cfs_fact_num( $g( 'base' ) ), cfs_fact_num( $g( 'iva' ) ), cfs_fact_num( $g( 'total' ) ), $g( 'archivo' ) );
+	}
+	/* Claude 10-11-2026 (Frankie: «2», que la web lea los meses nuevos sin rehacer el libro): además del libro, las facturas que Madre deja
+	 * en «zz_Datos de Madre (Claude)/Facturas añadidas por Madre.csv» (año;mes;fecha;nº factura;cliente;base;iva;total;archivo;fuente).
+	 * Una factura que ya esté en el libro (mismo número) no se suma dos veces. Revertir: quitar este bloque. */
+	$ya = array(); foreach ( $out as $o ) { $k = mb_strtolower( trim( (string) $o[3] ) ); if ( '' !== $k ) { $ya[ $k ] = 1; } }
+	$nx = 0;
+	foreach ( (array) ( function_exists( 'cfs_fact_csv_lee' ) ? cfs_fact_csv_lee( 'Facturas añadidas por Madre.csv' ) : array() ) as $r ) {
+		if ( count( $r ) < 8 ) { continue; }
+		$y = (int) $r[0]; $m = (int) $r[1]; $k = mb_strtolower( trim( (string) $r[3] ) );
+		if ( $y < 2000 || $m < 1 || $m > 12 || '' === $k || isset( $ya[ $k ] ) ) { continue; }
+		$ya[ $k ] = 1; $nx++;
+		$out[] = array( $y, $m, trim( (string) $r[2] ), trim( (string) $r[3] ), trim( (string) $r[4] ), cfs_fact_num( $r[5] ), cfs_fact_num( $r[6] ), cfs_fact_num( $r[7] ), trim( (string) ( $r[8] ?? '' ) ) );
+	}
+	if ( ! $out ) { cfs_fact_estado( false, 'la hoja Facturas no tiene filas legibles' ); return array( 'error' => 'la hoja Facturas no tiene filas legibles' ); }
+	$d = array( 'filas' => $out, 'libro' => $l['name'], 'ruta' => $l['path_display'], 'modificado' => $l['server_modified'], 'leido' => time(), 'anadidas' => $nx, 'anadidas_mod' => cfs_fact_anadidas_mod() );
+	update_option( 'cfs_fact_datos', $d, false );
+	cfs_fact_estado( true, count( $out ) . ' facturas leídas' );
+	return $d;
+}
+function cfs_fact_datos() {
+	static $d = null; if ( null !== $d ) { return $d; }
+	$d = get_option( 'cfs_fact_datos' );
+	if ( ! is_array( $d ) || empty( $d['filas'] ) ) { $r = cfs_fact_lee(); $d = isset( $r['error'] ) ? array( 'filas' => array(), 'error' => $r['error'] ) : $r; }
+	return $d;
+}
+
+/* ---------- Cuentas ---------- */
+function cfs_fact_cliente_clave( $n ) {
+	$n = mb_strtolower( remove_accents( (string) $n ) ); $n = preg_replace( '/[^a-z0-9 ]+/', ' ', $n );
+	$fuera = array( 's', 'a', 'l', 'u', 'sa', 'sl', 'slu', 'sau', 'sociedad', 'limitada', 'anonima', 'ett', 'efc', 'sme', 'cb', 'de', 'del', 'la', 'el', 'los', 'las', 'y', 'e' );
+	$p = array_values( array_filter( explode( ' ', $n ), function ( $w ) use ( $fuera ) { return '' !== $w && ! in_array( $w, $fuera, true ); } ) );
+	return $p ? implode( ' ', array_slice( $p, 0, 2 ) ) : 'sin nombre';
+}
+function cfs_fact_clientes( $filas, $max = 6 ) {
+	$t = array(); $nom = array();
+	foreach ( $filas as $f ) {
+		$n = trim( $f[4] ); if ( '' === $n || preg_match( '/^direcci[oó]n:?$/iu', $n ) ) { $n = 'Sin nombre en la factura'; }
+		$k = cfs_fact_cliente_clave( $n ); $t[ $k ] = ( $t[ $k ] ?? 0 ) + (float) $f[ cfs_fact_i() ]; $nom[ $k ][ $n ] = ( $nom[ $k ][ $n ] ?? 0 ) + 1;
+	}
+	arsort( $t ); $o = array(); $resto = 0; $i = 0;
+	foreach ( $t as $k => $v ) { if ( $i++ < $max ) { arsort( $nom[ $k ] ); $o[] = array( key( $nom[ $k ] ), round( $v, 2 ) ); } else { $resto += $v; } }
+	if ( $resto > 0 ) { $o[] = array( 'Otros clientes', round( $resto, 2 ), '#ccd0d3' ); }
+	return array( 'top' => $o, 'n' => count( $t ) );
+}
+function cfs_fact_filtra( $y = 0, $m = 0 ) {
+	$d = cfs_fact_datos();
+	return array_values( array_filter( (array) $d['filas'], function ( $f ) use ( $y, $m ) { return ( ! $y || $f[0] === $y ) && ( ! $m || $f[1] === $m ); } ) );
+}
+function cfs_fact_suma( $filas, $i = null ) { if ( null === $i ) { $i = cfs_fact_i(); } $s = 0; foreach ( $filas as $f ) { $s += (float) $f[ $i ]; } return $s; }
+function cfs_fact_por_mes() { $o = array(); foreach ( (array) cfs_fact_datos()['filas'] as $f ) { $k = sprintf( '%04d-%02d', $f[0], $f[1] ); $o[ $k ] = ( $o[ $k ] ?? 0 ) + (float) $f[ cfs_fact_i() ]; } ksort( $o ); return $o; }
+function cfs_fact_por_ano() { $o = array(); foreach ( cfs_fact_por_mes() as $k => $v ) { $y = (int) substr( $k, 0, 4 ); $o[ $y ] = ( $o[ $y ] ?? 0 ) + $v; } ksort( $o ); return $o; }
+function cfs_fact_ultimo_mes() { $pm = cfs_fact_por_mes(); $k = array_key_last( $pm ); return array( (int) substr( $k, 0, 4 ), (int) substr( $k, 5 ) ); }
+function cfs_fact_actualizado() { $d = cfs_fact_datos(); return empty( $d['leido'] ) ? '' : 'Actualizado el ' . wp_date( 'j \d\e F, H:i', (int) $d['leido'] ); }
+function cfs_fact_url_mes( $y, $m ) { $p = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 1, 'name' => sprintf( 'facturacion-%04d-%02d', $y, $m ) ) ); return $p ? get_permalink( $p[0] ) : ''; }
+function cfs_fact_url_ano( $y ) { $t = get_term_by( 'slug', 'facturacion-' . $y, 'doc_category' ); if ( ! $t ) { return ''; } $u = get_term_link( $t ); return is_wp_error( $u ) ? '' : $u; }
+function cfs_fact_linea( $titulo, $sub, $serie, $prev = null ) {
+	$M = cfs_fact_meses(); $ts = array(); $h = array(); $v = array(); $vp = array(); $marcas = array(); $ultimo = 0;
+	foreach ( $serie as $k => $x ) {
+		list( $yy, $mm ) = array_map( 'intval', explode( '-', $k ) ); $t = gmmktime( 12, 0, 0, $mm, 1, $yy );
+		$ts[] = $t; $h[] = $M[ $mm ] . ' ' . $yy; $v[] = round( $x, 2 );
+		if ( is_array( $prev ) ) { $vp[] = round( (float) ( $prev[ sprintf( '%04d-%02d', $yy - 1, $mm ) ] ?? 0 ), 2 ); }
+		if ( count( $serie ) > 14 ) { if ( $yy !== $ultimo ) { $marcas[] = array( $t, (string) $yy ); $ultimo = $yy; } } else { $marcas[] = array( $t, mb_substr( $M[ $mm ], 0, 3 ) ); }
+	}
+	$series = array( array( 'n' => 'Total', 'v' => $v ) );
+	if ( is_array( $prev ) ) { $series[] = array( 'n' => 'Año anterior', 'v' => $vp, 'c' => '#ccd0d3' ); }
+	return function_exists( 'cfs_graf' ) ? cfs_graf( array( 'titulo' => $titulo, 'sub' => $sub, 'ts' => $ts, 'h' => $h, 'series' => $series, 'unidad' => '€', 'marcas' => $marcas, 'prep' => 'en' ) ) : '';
+}
+/* Gráfica de En datos (wpDataTables): copia la configuración de su gemela y cambia las cifras. $series: array( array( nombre, valores ) ).
+   Los colores van como en En datos: la serie más reciente toma el color de la última de la gemela. */
+function cfs_fact_tpl( $id ) {
+	static $c = array();
+	if ( array_key_exists( $id, $c ) ) { return $c[ $id ]; }
+	$c[ $id ] = null;
+	if ( ! shortcode_exists( 'wpdatachart' ) ) { return null; }
+	$h = do_shortcode( '[wpdatachart id=' . (int) $id . ']' );
+	if ( ! preg_match( '/render_data:\s*(\{.*\}),\s*engine:\s*"([^"]+)",\s*type:\s*"([^"]+)"/s', $h, $m ) ) { return null; }
+	$rd = json_decode( $m[1], true );
+	if ( ! is_array( $rd ) || empty( $rd['options']['data'] ) ) { return null; }
+	$alto = ! empty( $rd['configurations']['container']['height'] ) ? (int) $rd['configurations']['container']['height'] : 280;
+	return $c[ $id ] = array( 'rd' => $rd, 'engine' => $m[2], 'type' => $m[3], 'alto' => $alto );
+}
+function cfs_fact_wdt( $tpl, $titulo, $sub, $etiquetas, $series, $tipo = '' ) { /* Claude 10-11-2026: $tipo «barras» abre la gráfica en barras (norma: barras para los años) */
+	static $n = 0;
+	$t = cfs_fact_tpl( $tpl ); if ( ! $t || ! $series ) { return ''; }
+	$rd = $t['rd']; $base = array_values( (array) $rd['options']['data']['datasets'] ); $off = max( 0, count( $base ) - count( $series ) ); $ds = array();
+	foreach ( array_values( $series ) as $i => $x ) {
+		$b = isset( $base[ $off + $i ] ) ? $base[ $off + $i ] : ( $base ? $base[ count( $base ) - 1 ] : array() );
+		$b['label'] = (string) $x[0]; $b['orig_header'] = (string) $x[0]; $b['data'] = array_values( $x[1] ); $ds[] = $b;
+	}
+	$rd['options']['data'] = array( 'labels' => array_map( 'strval', array_values( $etiquetas ) ), 'datasets' => $ds );
+	$id = 980000 + ( ++$n ); if ( 'barras' === $tipo ) { $rd['configurations']['type'] = 'chartjs_column_chart'; }
+	$cfg = array( 'render_data' => $rd, 'engine' => $t['engine'], 'type' => ( 'barras' === $tipo ? 'chartjs_column_chart' : $t['type'] ), 'title' => $titulo, 'container' => 'wpDataChart_' . $id, 'follow_filtering' => 0, 'wpdatatable_id' => 0, 'group_chart' => 0 );
+	$GLOBALS['cfs_graf_usado'] = true; $GLOBALS['cfs_fact_wdt_usado'] = true;
+	$j = wp_json_encode( $cfg, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG );
+	return '<div class="cfs-graf cfs-wdt"><h3>' . esc_html( $titulo ) . '</h3>' . ( $sub ? '<p class="cfs-graf-sub">' . esc_html( $sub ) . '</p>' : '' )
+		. '<script>if(typeof wpDataCharts==="undefined"){wpDataCharts={};}wpDataCharts[' . $id . ']=' . $j . ';</script>'
+		. '<div id="chartJSContainer_' . $id . '" data-cfs-wdt="' . $id . '" data-cfg="' . esc_attr( $j ) . '" style="height: ' . (int) $t['alto'] . 'px;"><canvas id="chartJSCanvas_' . $id . '" aria-label="' . esc_attr( $titulo ) . '" role="img"></canvas></div></div>';
+}
+/* Las portadas de sección y de año se pintan dentro de la página después de cargarla, y ahí su <script> no se ejecuta:
+   este arranque dibuja esas gráficas igual que lo hace wpDataTables (y el estilo de la casa se les aplica igual). */
+add_action( 'wp_footer', function () {
+	if ( empty( $GLOBALS['cfs_fact_wdt_usado'] ) ) { return; }
+	echo '<script id="cfs-fact-wdt">(function(){function r(){if(typeof wpDataTablesChartJS==="undefined"){return;}document.querySelectorAll("[data-cfs-wdt]:not([data-hecho])").forEach(function(c){var id=c.getAttribute("data-cfs-wdt"),cv=document.getElementById("chartJSCanvas_"+id);if(!cv){return;}c.setAttribute("data-hecho","1");if(window.Chart&&Chart.getChart&&Chart.getChart(cv)){return;}var g;try{g=JSON.parse(c.getAttribute("data-cfg"));}catch(e){return;}window.wpDataCharts=window.wpDataCharts||{};wpDataCharts[id]=g;var w=new wpDataTablesChartJS();w.setData(g.render_data.options.data);w.setOptions(g.render_data.options.options);w.setGlobalOptions(g.render_data.options.globalOptions);w.setType(g.render_data.configurations.type);w.setColumnIndexes(g.render_data.column_indexes);w.setGrouping(g.group_chart);w.setContainer(c);w.setCanvas(cv);w.setContainerOptions(g.render_data.configurations);w.render();});}window.addEventListener("load",function(){setTimeout(function(){r();new MutationObserver(r).observe(document.body,{childList:true,subtree:true});},60);});})();</script>';
+}, 100 );
+/* Meses de varios años, un año por línea (null donde aún no hay dato). */
+function cfs_fact_lineas_anos( $titulo, $sub, $anos ) {
+	$pm = cfs_fact_por_mes(); $M = cfs_fact_meses(); $et = array(); $ser = array();
+	for ( $m = 1; $m <= 12; $m++ ) { $et[] = mb_substr( $M[ $m ], 0, 3 ); }
+	foreach ( $anos as $y ) { $v = array(); for ( $m = 1; $m <= 12; $m++ ) { $k = sprintf( '%04d-%02d', $y, $m ); $v[] = isset( $pm[ $k ] ) ? round( $pm[ $k ] ) : null; } $ser[] = array( 'Año ' . $y, $v ); }
+	return cfs_fact_wdt( 15, $titulo, $sub, $et, $ser );
+}
+function cfs_fact_tabla( $cab, $filas, $titulo = '', $total = null, $izq = array(), $plegada = false ) {
+	/* $plegada: la tabla va en un desplegable cerrado, con su título como botón (Frankie, 10-11-2026: «esto debe ser un desplegable, y por defecto debe salir plegado»). */
+	/* La tabla de datos de las gráficas (fragmento 52): primera columna como título de fila, cifras a la derecha y fila de total. */
+	$al = function ( $i ) use ( $izq ) { return in_array( $i, $izq, true ) ? ' style="text-align:left"' : ' style="white-space:nowrap"'; };
+	$o = ( $plegada ? '<details class="cfs-graf-tabla-c cfs-plegada"><summary class="cfs-graf-tabla-t">' . esc_html( $titulo ? $titulo : 'Ver la tabla' ) . '</summary>' : '<div class="cfs-graf-tabla-c">' . ( $titulo ? '<p class="cfs-graf-tabla-t">' . esc_html( $titulo ) . '</p>' : '' ) ) . '<table class="cfs-graf-tabla"><thead><tr>';
+	foreach ( $cab as $i => $c ) { $o .= '<th' . $al( $i ) . '>' . esc_html( $c ) . '</th>'; }
+	$o .= '</tr></thead><tbody>';
+	foreach ( $filas as $f ) { $o .= '<tr>'; foreach ( array_values( $f ) as $i => $c ) { $o .= ( 0 === $i ? '<th' . $al( 0 ) . '>' . $c . '</th>' : '<td' . $al( $i ) . '>' . $c . '</td>' ); } $o .= '</tr>'; }
+	$o .= '</tbody>';
+	if ( is_array( $total ) ) { $o .= '<tfoot><tr>'; foreach ( array_values( $total ) as $i => $c ) { $o .= ( 0 === $i ? '<th>' . $c . '</th>' : '<td' . $al( $i ) . '>' . $c . '</td>' ); } $o .= '</tr></tfoot>'; }
+	return $o . '</table>' . ( $plegada ? '</details>' : '</div>' );
+}
+/* Línea bajo la caja, como en Competidores: quién lo ve y cuándo se leyó el libro. */
+function cfs_fact_linea_admin() {
+	$d = cfs_fact_datos(); $e = get_option( 'cfs_fact_estado', array() );
+	$t = 'Solo Master y Administración · última lectura de Dropbox: ' . ( ! empty( $d['leido'] ) ? wp_date( 'd-m-Y H:i', (int) $d['leido'] ) : 'no registrada' );
+	if ( ! empty( $e ) && empty( $e['ok'] ) ) { $t .= ' · el último intento falló; se muestra el último dato bueno'; }
+	return '<p class="cfs-graf-fuente">' . esc_html( $t ) . '</p>';
+}
+function cfs_fact_pie( $txt ) { return '<p class="cfs-graf-fuente cfs-ed-pie">' . esc_html( $txt ) . '</p>'; }
+function cfs_fact_sin_importe() { $n = 0; foreach ( (array) cfs_fact_datos()['filas'] as $f ) { if ( null === $f[7] ) { $n++; } } return $n; }
+
+/* Cuadro gris «Fuentes (para administración)» (M5), como el de En datos. */
+function cfs_fact_fuentes() {
+	$d = cfs_fact_datos(); $e = get_option( 'cfs_fact_estado', array() ); $sin = cfs_fact_sin_importe();
+	$libro = esc_html( preg_replace( '/\.xlsx$/i', '', (string) ( $d['libro'] ?? '' ) ) );
+	$enl = ! empty( $d['ruta'] ) && function_exists( 'cfs_comp_dbx_url' ) ? '<a href="' . esc_url( cfs_comp_dbx_url( $d['ruta'] ) ) . '" target="_blank" rel="noopener">«' . $libro . '»</a>' : '«' . $libro . '»';
+	$al = ! empty( $d['leido'] ) ? 'Al día el ' . wp_date( 'j \d\e F, H:i', (int) $d['leido'] ) . '.' : 'No registrado.';
+	if ( ! empty( $e ) && empty( $e['ok'] ) ) { $al .= ' ÚLTIMO INTENTO FALLIDO (' . wp_date( 'j \d\e F, H:i', (int) $e['t'] ) . '): ' . esc_html( $e['msg'] ) . '. Se muestra el último dato válido.'; }
+	$filas = array(
+		array( 'Datos', $enl . ', hoja Facturas, en ADM_Drop › 21_Facturacion. Una fila por factura emitida, series Z y C, desde enero de 2018.' ),
+		array( 'Actualización', $al . ' La web vuelve a leer el libro cada día si ha cambiado, y crea sola la ficha de cada mes nuevo.' ),
+		array( 'Pendiente', ( $sin ? $sin . ( 1 === $sin ? ' factura no tiene' : ' facturas no tienen' ) . ' importe legible en el libro y no suman. ' : '' ) . 'Las facturas de la serie C (bonos) figuran en el libro sin IVA; está comprobado en enero de 2026 contra las propias facturas.' ),
+		array( 'Acceso', 'Solo Master y Administración. Para el resto del equipo la sección no aparece.' ),
+	);
+	$o = '<div class="app-card app-admin"><p class="app-admin-t">Fuentes (para administración)</p><table><tbody>';
+	foreach ( $filas as $f ) { $o .= '<tr><td><span class="lbl">' . esc_html( $f[0] ) . '</span></td><td>' . $f[1] . '</td></tr>'; }
+	return $o . '</tbody></table></div>';
+}
+
+/* ---------- Con o sin IVA (Frankie, 21-10-2026: «ver todas las gráficas con y sin IVA de forma global para que sean comparables») ----------
+ * Un solo interruptor para toda la sección: lo recuerda el navegador de cada persona y cambia a la vez todas las cifras, gráficas y repartos. */
+/* Frankie, 22-10-2026: «por defecto los datos de todas las cifras de negocio se muestran sin IVA». Con IVA solo si la persona lo pide con el interruptor. */
+function cfs_fact_con_iva() { if ( isset( $_GET['iva'] ) ) { return 'con' === $_GET['iva']; } return 'con' === ( $_COOKIE['cfs_fact_iva'] ?? '' ); }
+function cfs_fact_i() { return cfs_fact_con_iva() ? 7 : 5; }
+function cfs_fact_iva_txt() { return cfs_fact_con_iva() ? 'con IVA' : 'sin IVA'; }
+/* Junto al total, siempre su IVA (Frankie, 21-10-2026: «se muestra siempre el total y el IVA, pudiendo ocultar el IVA en total»). */
+/* Frankie, 21-10-2026: «o todo con IVA o todo sin IVA, pero no me des números mezclados; y si me das IVAs, me los separas».
+ * Con IVA: cada importe es el total con IVA y el IVA va en su propia columna o recuadro. Sin IVA: solo importes netos y ningún IVA. */
+function cfs_fact_cols() { return cfs_fact_con_iva() ? array( 'IVA' => 6, 'Total con IVA' => 7 ) : array( 'Total sin IVA' => 5 ); }
+function cfs_fact_dinero_fila( $x ) { $o = array(); foreach ( cfs_fact_cols() as $i ) { $o[] = null === $x[ $i ] ? 'Sin importe' : esc_html( cfs_fact_eur( $x[ $i ] ) ); } return $o; }
+function cfs_fact_dinero_suma( $filas ) { $o = array(); foreach ( cfs_fact_cols() as $i ) { $o[] = esc_html( cfs_fact_eur( cfs_fact_suma( $filas, $i ) ) ); } return $o; }
+function cfs_fact_k_iva( $filas, $txt ) { return cfs_fact_con_iva() ? array( array( 'IVA', cfs_fact_corto( cfs_fact_suma( $filas, 6 ) ), $txt ) ) : array(); }
+function cfs_fact_vista() {
+	$con = cfs_fact_con_iva();
+	$js = "document.cookie='cfs_fact_iva=" . ( $con ? 'sin' : 'con' ) . ";path=/;max-age=31536000;SameSite=Lax';location.reload();";
+	return '<div class="app-card"><table><tbody><tr><td><span class="lbl">Vista</span></td><td><span class="cfs-ed-estado">' . ( $con ? 'Todos los importes con IVA.' : 'Todos los importes sin IVA (base imponible).' ) . '</span><div class="cfs-vista"><button type="button" class="cfs-ed-limpia" onclick="' . esc_attr( $js ) . '">' . ( $con ? 'Ver sin IVA' : 'Ver con IVA' ) . '</button></div></td></tr></tbody></table></div>';
+}
+
+/* ---------- Consumo por cuenta de envío y dominio (Frankie, 21-10-2026: «ver las gráficas por factura y por consumo de usuario»;
+ * «perder a @abanca o @b100 no quiere decir que lo pierda todo») ----------
+ * Datos: ADM_Drop/21_Facturacion/zz_Datos de Madre (Claude): el detalle de consumo de cada factura (cuenta de envío y megas, sacado de las
+ * facturas) y los envíos de MRW por dominio del cliente final y por franquicia (de sus informes mensuales). Consulta CON-08.
+ * Importe de cada cuenta: la factura se reparte según los megas de cada cuenta. MRW: su factura se reparte según los envíos de cada
+ * dominio (estimación). Packs anuales y facturas sin detalle: al dominio del cliente si se conoce. */
+if ( ! defined( 'CFS_FACT_DATOS' ) ) { define( 'CFS_FACT_DATOS', CFS_FACT_RAIZ . '/zz_Datos de Madre (Claude)' ); }
+function cfs_fact_csv_lee( $nombre ) {
+	$t = (string) cfs_comp_descarga( CFS_FACT_DATOS . '/' . $nombre ); if ( '' === $t ) { return null; }
+	$t = preg_replace( '/^\xEF\xBB\xBF/', '', str_replace( "\r", '', $t ) ); $o = array();
+	foreach ( array_slice( explode( "\n", $t ), 1 ) as $l ) { if ( '' !== trim( $l ) ) { $o[] = explode( ';', $l ); } }
+	return $o;
+}
+function cfs_fact_consumo_lee() {
+	$a = cfs_fact_csv_lee( 'Consumo por cuenta de envío (detalle de las facturas).csv' );
+	$b = cfs_fact_csv_lee( 'MRW - envíos por dominio del cliente final.csv' );
+	$c = cfs_fact_csv_lee( 'MRW - envíos por franquicia.csv' );
+	if ( null === $a ) { update_option( 'cfs_fact_consumo_estado', array( 't' => time(), 'ok' => false, 'msg' => 'no se ha podido leer el detalle de consumo' ), false ); return array( 'error' => 'no se ha podido leer el detalle de consumo' ); }
+	$d = array( 'cuentas' => array(), 'mrw' => array(), 'fr' => array(), 'leido' => time() );
+	foreach ( $a as $r ) { if ( count( $r ) >= 3 ) { $d['cuentas'][ $r[0] ][] = array( strtolower( trim( $r[1] ) ), (float) $r[2] ); } }
+	foreach ( (array) $b as $r ) { if ( count( $r ) >= 3 ) { $d['mrw'][ $r[0] ][] = array( trim( $r[1] ), (int) $r[2] ); } }
+	foreach ( (array) $c as $r ) { if ( count( $r ) >= 3 ) { $d['fr'][ $r[0] ][] = array( trim( $r[1] ), (int) $r[2] ); } }
+	update_option( 'cfs_fact_consumo', $d, false );
+	update_option( 'cfs_fact_consumo_estado', array( 't' => time(), 'ok' => true, 'msg' => count( $d['cuentas'] ) . ' facturas con detalle' ), false );
+	return $d;
+}
+function cfs_fact_consumo() {
+	static $d = null; if ( null !== $d ) { return $d; }
+	$d = get_option( 'cfs_fact_consumo' );
+	if ( ! is_array( $d ) || empty( $d['cuentas'] ) ) { $r = cfs_fact_consumo_lee(); $d = isset( $r['error'] ) ? array( 'cuentas' => array(), 'mrw' => array(), 'fr' => array() ) : $r; }
+	return $d;
+}
+/* Grupos de empresas: lo que factura por separado pero es del mismo grupo. La lista (cfs_fact_grupos) está en el fragmento privado «[M0 Datos privados]», que no va a GitHub: un grupo nuevo se añade allí. */
+function cfs_fact_meses_consumo() {
+	static $m = null; if ( null !== $m ) { return $m; }
+	$m = array(); $c = cfs_fact_consumo();
+	foreach ( (array) cfs_fact_datos()['filas'] as $f ) { if ( isset( $c['cuentas'][ $f[3] ] ) ) { $m[ sprintf( '%04d-%02d', $f[0], $f[1] ) ] = true; } }
+	ksort( $m ); return $m;
+}
+/* Una fila por cuenta (o dominio) y factura: mes, grupo, cliente, dominio, cuenta, megas, envíos, importe, estimado. */
+function cfs_fact_reparto( $y = 0, $m = 0 ) {
+	$c = cfs_fact_consumo(); $G = cfs_fact_grupos(); $meses = cfs_fact_meses_consumo(); $i = cfs_fact_i(); $o = array();
+	$dom_de = array(); foreach ( $c['cuentas'] as $num => $ls ) { $p = explode( '.', $num ); if ( isset( $p[2] ) && $ls ) { $dom_de[ $p[2] ] = substr( strrchr( $ls[0][0], '@' ), 1 ); } }
+	foreach ( cfs_fact_filtra( $y, $m ) as $f ) {
+		$mes = sprintf( '%04d-%02d', $f[0], $f[1] ); if ( empty( $meses[ $mes ] ) ) { continue; }
+		$imp = (float) $f[ $i ]; $p = explode( '.', (string) $f[3] ); $id = $p[2] ?? '';
+		$cli = trim( (string) $f[4] ); $grp = function ( $dom ) use ( $G, $id, $cli ) { return $G['dominios'][ $dom ] ?? ( $G['clientes'][ $id ] ?? ( $cli ?: 'Sin nombre' ) ); };
+		if ( ! empty( $c['cuentas'][ $f[3] ] ) ) {
+			$ls = $c['cuentas'][ $f[3] ]; $tot = 0; foreach ( $ls as $l ) { $tot += $l[1]; }
+			foreach ( $ls as $l ) { $dom = substr( strrchr( $l[0], '@' ), 1 ); $o[] = array( $mes, $grp( $dom ), $cli, $dom, $l[0], $l[1], 0, $tot > 0 ? $imp * $l[1] / $tot : $imp / count( $ls ), false ); }
+		} elseif ( preg_match( '/fitman/i', $cli ) ) {
+			$ls = $c['mrw'][ $mes ] ?? array(); $tot = 0; foreach ( $ls as $l ) { $tot += $l[1]; }
+			if ( ! $ls || ! $tot ) { $o[] = array( $mes, 'MRW (Fitman)', $cli, '(sin informe de MRW ese mes)', '', 0, 0, $imp, true ); continue; }
+			foreach ( $ls as $l ) { $o[] = array( $mes, 'MRW (Fitman)', $cli, $l[0], '', 0, $l[1], $imp * $l[1] / $tot, true ); }
+		} else {
+			$dom = $dom_de[ $id ] ?? ''; $o[] = array( $mes, $dom ? $grp( $dom ) : ( $G['clientes'][ $id ] ?? ( $cli ?: 'Sin nombre' ) ), $cli, $dom ?: '(sin detalle)', '(pack anual o factura sin detalle)', 0, 0, $imp, false );
+		}
+	}
+	return $o;
+}
+function cfs_fact_suma_por( $rows, $k, $v = 7 ) { $o = array(); foreach ( $rows as $r ) { $o[ $r[ $k ] ] = ( $o[ $r[ $k ] ] ?? 0 ) + $r[ $v ]; } arsort( $o ); return $o; }
+function cfs_fact_top( $suma, $n, $otros = 'Resto' ) { $o = array(); $i = 0; $resto = 0; foreach ( $suma as $k => $v ) { if ( $i++ < $n ) { $o[] = array( (string) $k, round( $v, 2 ) ); } else { $resto += $v; } } if ( $resto > 0 ) { $o[] = array( $otros, round( $resto, 2 ), '#ccd0d3' ); } return $o; }
+function cfs_fact_periodo_consumo() { $m = array_keys( cfs_fact_meses_consumo() ); if ( ! $m ) { return ''; } $M = cfs_fact_meses(); $a = explode( '-', $m[0] ); $b = explode( '-', end( $m ) ); return 'de ' . $M[ (int) $a[1] ] . ' de ' . $a[0] . ' a ' . $M[ (int) $b[1] ] . ' de ' . $b[0]; }
+function cfs_fact_ver_consumo( $y, $m ) {
+	$rows = cfs_fact_reparto( $y, $m ); $M = cfs_fact_meses(); $act = cfs_fact_actualizado(); $iva = cfs_fact_iva_txt();
+	if ( ! $rows ) { return '<div class="cfs-nota"><p>Todavía no hay detalle de consumo para este periodo. De momento llega ' . esc_html( cfs_fact_periodo_consumo() ) . '.</p></div>'; }
+	$tot = 0; foreach ( $rows as $r ) { $tot += $r[7]; }
+	$pg = cfs_fact_suma_por( $rows, 1 ); $pd = cfs_fact_suma_por( $rows, 3 ); $hay_est = false; foreach ( $rows as $r ) { if ( $r[8] ) { $hay_est = true; break; } }
+	$per = $m ? $M[ $m ] . ' de ' . $y : ( $y ? $y . ' (' . count( array_filter( array_keys( cfs_fact_meses_consumo() ), function ( $x ) use ( $y ) { return 0 === strpos( $x, $y . '-' ); } ) ) . ' meses con detalle)' : cfs_fact_periodo_consumo() );
+	$pie = 'Uso: lo facturado ' . $iva . ', repartido según lo que consume cada cuenta de envío (megas de cada factura)' . ( $hay_est ? '; lo de MRW, según los envíos de cada cliente final, y es una estimación' : '' ) . '. Periodo: ' . $per . '.';
+	if ( $m ) {
+		usort( $rows, function ( $a, $b ) { return $b[7] <=> $a[7]; } ); $t = array();
+		foreach ( array_slice( $rows, 0, 60 ) as $r ) { $t[] = array( esc_html( $r[1] ), esc_html( $r[3] ), esc_html( $r[4] ?: '—' ), $r[5] ? esc_html( number_format_i18n( $r[5], 2 ) ) : ( $r[6] ? esc_html( number_format_i18n( $r[6] ) ) . ' envíos' : '—' ), esc_html( cfs_fact_eur( $r[7] ) ) . ( $r[8] ? ' (estimado)' : '' ) ); }
+		$cuerpo = ( function_exists( 'cfs_graf_dona' ) ? '<div class="cfs-graf-par">' . cfs_graf_dona( 'Por grupo', cfs_fact_top( $pg, 5 ), '€' ) . cfs_graf_dona( 'Por dominio', cfs_fact_top( $pd, 6 ), '€' ) . '</div>' : '' )
+			. cfs_fact_tabla( array( 'Grupo', 'Dominio', 'Cuenta de envío', 'Megas', 'Importe' ), $t ) . cfs_fact_pie( $pie . ( count( $rows ) > 60 ? ' Se muestran las 60 de más importe.' : '' ) );
+		return cfs_fact_caja( 'Consumo por cuenta en ' . $M[ $m ] . ' de ' . $y, $act, array(), $cuerpo );
+	}
+	$k = array( array( 'Grupos y clientes', number_format_i18n( count( $pg ) ) ), array( 'Dominios', number_format_i18n( count( $pd ) ) ), array( 'Grupo mayor', number_format_i18n( 100 * reset( $pg ) / max( 1, $tot ), 1 ) . ' %', (string) key( $pg ) ), array( 'Dominio mayor', number_format_i18n( 100 * reset( $pd ) / max( 1, $tot ), 1 ) . ' %', (string) key( $pd ) ) );
+	$ab = array_filter( $rows, function ( $r ) { return 'Grupo Abanca' === $r[1]; } );
+	$donas = '<div class="cfs-graf-trio">' . cfs_graf_dona( 'Por grupo', cfs_fact_top( $pg, 5 ), '€' ) . cfs_graf_dona( 'Por dominio', cfs_fact_top( $pd, 6 ), '€' ) . ( $ab ? cfs_graf_dona( 'Grupo Abanca por dominio', cfs_fact_top( cfs_fact_suma_por( $ab, 3 ), 4 ), '€' ) : '' ) . '</div>';
+	/* evolución mensual de los cuatro grupos mayores */
+	$evo = ''; if ( ! $y || ! $m ) {
+		$top = array_slice( array_keys( $pg ), 0, 4 ); $pm = array(); foreach ( $rows as $r ) { $g = in_array( $r[1], $top, true ) ? $r[1] : 'Resto'; $pm[ $r[0] ][ $g ] = ( $pm[ $r[0] ][ $g ] ?? 0 ) + $r[7]; }
+		ksort( $pm ); $ts = array(); $h = array(); $se = array(); foreach ( array_merge( $top, array( 'Resto' ) ) as $g ) { $se[ $g ] = array(); }
+		foreach ( $pm as $mes => $v ) { list( $yy, $mm ) = array_map( 'intval', explode( '-', $mes ) ); $ts[] = gmmktime( 12, 0, 0, $mm, 1, $yy ); $h[] = $M[ $mm ] . ' ' . $yy; foreach ( $se as $g => $x ) { $se[ $g ][] = round( $v[ $g ] ?? 0, 2 ); } }
+		$series = array(); foreach ( $se as $g => $v ) { $series[] = array( 'n' => $g, 'v' => $v, 'c' => 'Resto' === $g ? '#ccd0d3' : '' ); }
+		$marcas = array(); foreach ( $ts as $j => $t ) { $marcas[] = array( $t, mb_substr( $h[ $j ], 0, 3 ) ); }
+		$et = array_map( function ( $x ) { return mb_substr( $x, 0, 3 ) . ' ' . substr( $x, -2 ); }, $h ); $ws = array(); foreach ( $se as $g => $x ) { $ws[] = array( $g, $x ); }
+		$evo = count( $ts ) > 1 ? cfs_fact_wdt( 15, 'Mes a mes por grupo', 'Lo facturado ' . $iva . ' a cada grupo, mes a mes', $et, $ws ) : ''; /* v6: la gráfica de En datos (norma 27) */
+		if ( '' === $evo && count( $ts ) > 1 && function_exists( 'cfs_graf' ) ) { $evo = cfs_graf( array( 'titulo' => 'Mes a mes por grupo', 'sub' => 'Lo facturado ' . $iva . ' a cada grupo, apilado', 'ts' => $ts, 'h' => $h, 'series' => array_map( function ( $s ) { if ( '' === $s['c'] ) { unset( $s['c'] ); } return $s; }, $series ), 'apilado' => true, 'unidad' => '€', 'marcas' => $marcas, 'prep' => 'en' ) ); }
+	}
+	$t = array(); $pdg = array(); foreach ( $rows as $r ) { $pdg[ $r[3] ] = $r[1]; } $meg = cfs_fact_suma_por( $rows, 3, 5 );
+	foreach ( array_slice( $pd, 0, 25, true ) as $dom => $v ) { $t[] = array( esc_html( $pdg[ $dom ] ?? '' ), esc_html( $dom ), ! empty( $meg[ $dom ] ) ? esc_html( number_format_i18n( $meg[ $dom ], 0 ) ) : '—', esc_html( cfs_fact_eur( $v ) ), esc_html( number_format_i18n( 100 * $v / max( 1, $tot ), 1 ) ) . ' %' ); }
+	$cuerpo = $donas . $evo . cfs_fact_tabla( array( 'Grupo', 'Dominio', 'Megas', 'Importe', 'Peso' ), $t ) . cfs_fact_pie( $pie . ' La tabla enseña los 25 dominios de más importe.' );
+	return cfs_fact_caja( 'Quién consume' . ( $y ? ' en ' . $y : '' ), $act, $k, $cuerpo );
+}
+function cfs_fact_ver_mrw() {
+	$c = cfs_fact_consumo(); $M = cfs_fact_meses(); $act = cfs_fact_actualizado(); if ( empty( $c['mrw'] ) ) { return ''; }
+	$tm = array(); $dom = array(); foreach ( $c['mrw'] as $mes => $ls ) { foreach ( $ls as $l ) { $tm[ $mes ] = ( $tm[ $mes ] ?? 0 ) + $l[1]; if ( 0 !== strpos( $l[0], '(' ) ) { $dom[ $l[0] ] = ( $dom[ $l[0] ] ?? 0 ) + $l[1]; } } }
+	ksort( $tm ); arsort( $dom ); $tot = array_sum( $tm ); $fr = array(); foreach ( $c['fr'] as $mes => $ls ) { foreach ( $ls as $l ) { if ( 0 !== strpos( $l[0], '(' ) ) { $fr[ $l[0] ] = ( $fr[ $l[0] ] ?? 0 ) + $l[1]; } } } arsort( $fr );
+	$ts = array(); $h = array(); $v = array(); $marcas = array();
+	foreach ( $tm as $mes => $n ) { list( $yy, $mm ) = array_map( 'intval', explode( '-', $mes ) ); $t = gmmktime( 12, 0, 0, $mm, 1, $yy ); $ts[] = $t; $h[] = $M[ $mm ] . ' ' . $yy; $v[] = $n; $marcas[] = array( $t, mb_substr( $M[ $mm ], 0, 3 ) ); }
+	$k = array( array( 'Envíos de MRW', number_format_i18n( $tot ), count( $tm ) . ' meses con informe' ), array( 'Cliente final mayor', number_format_i18n( 100 * reset( $dom ) / max( 1, $tot ), 1 ) . ' %', (string) key( $dom ) ), array( 'Franquicia mayor', number_format_i18n( 100 * reset( $fr ) / max( 1, $tot ), 1 ) . ' %', (string) key( $fr ) ) );
+	$t = array(); foreach ( array_slice( $fr, 0, 12, true ) as $f => $n ) { $t[] = array( esc_html( $f ), esc_html( number_format_i18n( $n ) ), esc_html( number_format_i18n( 100 * $n / max( 1, $tot ), 1 ) ) . ' %' ); }
+	$gw = cfs_fact_wdt( 15, 'Envíos de MRW mes a mes', 'Burofaxes enviados por todos los clientes finales de MRW', array_map( function ( $x ) { return mb_substr( $x, 0, 3 ) . ' ' . substr( $x, -2 ); }, $h ), array( array( 'MRW Burofax', $v ) ) );
+	$cuerpo = ( '' !== $gw ? $gw : ( function_exists( 'cfs_graf' ) ? cfs_graf( array( 'titulo' => 'Envíos de MRW mes a mes', 'sub' => 'Burofaxes enviados por todos los clientes finales de MRW', 'ts' => $ts, 'h' => $h, 'series' => array( array( 'n' => 'MRW Burofax', 'v' => $v ) ), 'unidad' => 'envíos', 'marcas' => $marcas, 'prep' => 'en' ) ) : '' ) )
+		. ( function_exists( 'cfs_graf_dona' ) ? cfs_graf_dona( 'Clientes finales de MRW por dominio', cfs_fact_top( $dom, 8, 'Resto de clientes finales' ), 'envíos' ) : '' )
+		. cfs_fact_tabla( array( 'Franquicia', 'Envíos', 'Peso' ), $t ) . cfs_fact_pie( 'Uso: envíos de los informes mensuales de MRW (los 30 dominios y las 15 franquicias que más envían de cada mes; el resto va junto). Noviembre de 2025 no tiene informe.' );
+	return cfs_fact_caja( 'Clientes finales de MRW', $act, $k, $cuerpo );
+}
+
+/* ---------- Lo que se ve ---------- */
+function cfs_fact_ver( $at ) {
+	if ( ! cfs_fact_puede() ) { return ''; }
+	$at = shortcode_atts( array( 'anio' => '', 'mes' => '', 'parte' => 'resumen' ), $at );
+	$d = cfs_fact_datos(); if ( empty( $d['filas'] ) ) { return '<div class="cfs-nota"><p>No se han podido leer los datos de facturación' . ( ! empty( $d['error'] ) ? ': ' . esc_html( $d['error'] ) : '' ) . '.</p></div>'; }
+	if ( 'fuentes' === $at['parte'] ) { return cfs_fact_fuentes(); }
+	if ( 'linea' === $at['parte'] ) { return cfs_fact_linea_admin(); }
+	if ( 'vista' === $at['parte'] ) { return ''; } /* v7: la vista con o sin IVA es un botón flotante, como «Ver como» */
+	if ( 'mrw' === $at['parte'] ) { return cfs_fact_ver_mrw(); }
+	if ( 'consumo' === $at['parte'] ) { return cfs_fact_ver_consumo( $at['anio'] ? (int) $at['anio'] : ( $at['mes'] ? (int) substr( $at['mes'], 0, 4 ) : 0 ), $at['mes'] ? (int) substr( $at['mes'], 5, 2 ) : 0 ); }
+	$M = cfs_fact_meses(); $pm = cfs_fact_por_mes(); $pa = cfs_fact_por_ano(); list( $uy, $um ) = cfs_fact_ultimo_mes(); $act = cfs_fact_actualizado();
+	$uso = 'Uso: facturas emitidas por Confirmsign, ' . cfs_fact_iva_txt() . '. ';
+	/* --- Mes --- */
+	if ( preg_match( '/^(\d{4})-(\d{2})$/', $at['mes'], $mm ) ) {
+		$y = (int) $mm[1]; $m = (int) $mm[2]; $f = cfs_fact_filtra( $y, $m ); $nom = $M[ $m ] . ' de ' . $y;
+		if ( ! $f ) { return '<div class="cfs-nota"><p>No hay facturas de ' . esc_html( $nom ) . ' en el libro de facturación.</p></div>'; }
+		$tot = cfs_fact_suma( $f ); $ant = $pm[ sprintf( '%04d-%02d', $y - 1, $m ) ] ?? 0; $cl = cfs_fact_clientes( $f, 6 );
+		if ( 'facturas' === $at['parte'] ) {
+			usort( $f, function ( $a, $b ) { return (float) $b[7] <=> (float) $a[7]; } );
+			$rows = array();
+			foreach ( $f as $x ) {
+				$num = esc_html( $x[3] ?: basename( (string) $x[8] ) );
+				$arch = $x[8] && function_exists( 'cfs_comp_dbx_url' ) ? '<a href="' . esc_url( cfs_comp_dbx_url( CFS_FACT_RAIZ . '/' . $x[8] ) ) . '" target="_blank" rel="noopener">' . $num . '</a>' : $num;
+				$rows[] = array_merge( array( $arch, esc_html( $x[4] ?: 'Sin nombre en la factura' ), esc_html( $x[2] ) ), cfs_fact_dinero_fila( $x ) );
+			}
+			$tt = array_merge( array( 'Total', number_format_i18n( count( $f ) ) . ' facturas', '' ), cfs_fact_dinero_suma( $f ) );
+			return cfs_fact_caja( 'Facturas de ' . $nom, $act, array(), cfs_fact_tabla( array_merge( array( 'Factura', 'Cliente', 'Fecha' ), array_keys( cfs_fact_cols() ) ), $rows, '', $tt, array( 1 ) ) . cfs_fact_pie( $uso . 'Ordenadas de mayor a menor importe. Cada número abre su archivo en Dropbox.' ) );
+		}
+		$k = array_merge( array( array( 'Facturado', cfs_fact_corto( $tot ), cfs_fact_var( $tot, $ant, 'frente a ' . $M[ $m ] . ' de ' . ( $y - 1 ) ) ) ), cfs_fact_k_iva( $f, 'incluido en lo facturado' ), array( array( 'Facturas', number_format_i18n( count( $f ) ), $cl['n'] . ' clientes' ) ) );
+		$pa = cfs_fact_por_ano(); $la = array(); foreach ( array( $y - 1, $y ) as $yy ) { if ( array_key_exists( $yy, $pa ) ) { $la[] = $yy; } }
+		$gl = cfs_fact_lineas_anos( 'Facturación mes a mes', 'Total de cada mes, en euros ' . cfs_fact_iva_txt() . ', un año por línea: ' . implode( ' y ', $la ) . '.', $la ); /* v7: líneas por defecto también en las fichas */
+		$cuerpo = $gl . ( function_exists( 'cfs_graf_dona' ) ? cfs_graf_dona( 'Reparto por cliente', $cl['top'], '€' ) : '' ) . cfs_fact_pie( $uso . 'Comparación con el mismo mes del año anterior.' );
+		return cfs_fact_caja( 'Cifras clave de ' . $nom, $act, $k, $cuerpo );
+	}
+	/* --- Año --- */
+	if ( preg_match( '/^\d{4}$/', $at['anio'] ) ) {
+		$y = (int) $at['anio']; $f = cfs_fact_filtra( $y ); if ( ! $f ) { return '<div class="cfs-nota"><p>No hay facturas de ' . $y . ' en el libro de facturación.</p></div>'; }
+		$serie = array(); foreach ( $pm as $kk => $v ) { if ( 0 === strpos( $kk, $y . '-' ) ) { $serie[ $kk ] = $v; } }
+		$ult = (int) substr( array_key_last( $serie ), 5 ); $tot = cfs_fact_suma( $f ); $ant = 0;
+		foreach ( $pm as $kk => $v ) { if ( 0 === strpos( $kk, ( $y - 1 ) . '-' ) && (int) substr( $kk, 5 ) <= $ult ) { $ant += $v; } }
+		$tramo = $ult < 12 ? 'de enero a ' . $M[ $ult ] : 'año completo';
+		if ( in_array( $at['parte'], array( 'meses', 'clientes' ), true ) ) { return ''; } /* v3: van dentro de la caja de cifras */
+		$rows = array();
+		foreach ( $serie as $kk => $v ) {
+			$m = (int) substr( $kk, 5 ); $fm = cfs_fact_filtra( $y, $m ); $u = cfs_fact_url_mes( $y, $m ); $n = ucfirst( $M[ $m ] );
+			$rows[] = array_merge( array( $u ? '<a href="' . esc_url( $u ) . '">' . esc_html( $n ) . '</a>' : esc_html( $n ), number_format_i18n( count( $fm ) ) ), cfs_fact_dinero_suma( $fm ) );
+		}
+		$tt = array_merge( array( 'Total', number_format_i18n( count( $f ) ) ), cfs_fact_dinero_suma( $f ) );
+		$cl = cfs_fact_clientes( $f, 6 );
+		$k = array( array( 'Facturado', cfs_fact_corto( $tot ), $tramo ), array( 'Frente a ' . ( $y - 1 ), $ant ? cfs_fact_var( $tot, $ant, '' ) : '—', $ult < 12 ? 'mismos meses' : 'año completo' ), array( 'Media al mes', cfs_fact_corto( $tot / max( 1, count( $serie ) ) ) ), array( 'Facturas', number_format_i18n( count( $f ) ), $cl['n'] . ' clientes' ) );
+		$k = array_merge( array_slice( $k, 0, 1 ), cfs_fact_k_iva( $f, 'incluido arriba' ), array_slice( $k, 1 ) );
+		$anos = array(); $pa = cfs_fact_por_ano(); foreach ( array( $y - 1, $y, $y + 1 ) as $yy ) { if ( isset( $pa[ $yy ] ) ) { $anos[] = $yy; } }
+		$g = cfs_fact_lineas_anos( 'Facturación mes a mes', 'Total de cada mes, en euros ' . cfs_fact_iva_txt() . ', un año por línea: ' . implode( ', ', $anos ) . '.' . ( in_array( $uy, $anos, true ) && $um < 12 ? ' ' . $uy . ' llega hasta ' . $M[ $um ] . '.' : '' ), $anos );
+		$cuerpo = ( $g ? $g : cfs_fact_linea( 'Facturación por meses', 'Total de cada mes de ' . $y . ' y, en gris, el mismo mes de ' . ( $y - 1 ), $serie, $pm ) )
+			. cfs_fact_tabla( array_merge( array( 'Mes', 'Facturas' ), array_keys( cfs_fact_cols() ) ), $rows, 'Mes a mes', $tt )
+			. ( function_exists( 'cfs_graf_dona' ) ? '<div class="cfs-graf-tabla-c"><p class="cfs-graf-tabla-t">Clientes</p>' . cfs_graf_dona( 'Reparto por cliente', $cl['top'], '€' ) . '</div>' : '' )
+			. cfs_fact_pie( $uso . ( $ult < 12 ? $y . ' va ' . $tramo . '; la comparación es con los mismos meses de ' . ( $y - 1 ) . '. ' : 'Comparación con el año anterior completo. ' ) . 'Cada mes abre su ficha, con la lista de sus facturas.' );
+		return cfs_fact_caja( 'Cifras clave de ' . $y, $act, $k, $cuerpo );
+	}
+	/* --- Portada de la sección --- */
+	$y0 = min( array_keys( $pa ) ); $cerrado = $um < 12 ? $uy - 1 : $uy; $antc = $pa[ $cerrado - 1 ] ?? 0;
+	$encurso = $pa[ $uy ]; $antcurso = 0; foreach ( $pm as $kk => $v ) { if ( 0 === strpos( $kk, ( $uy - 1 ) . '-' ) && (int) substr( $kk, 5 ) <= $um ) { $antcurso += $v; } }
+	if ( in_array( $at['parte'], array( 'anos', 'meses', 'clientes' ), true ) ) { return ''; } /* v3: van dentro de la caja de cifras */
+	$puntos = array();
+	foreach ( $pa as $yy => $v ) { $puntos[] = array( $yy, round( $v ), $yy === $uy && $um < 12 ? 'empresa' : 'oficial' ); }
+	$k = array(
+		array( 'Facturado desde ' . $y0, cfs_fact_corto( array_sum( $pa ) ), number_format_i18n( count( $d['filas'] ) ) . ' facturas' ),
+		array( 'Año ' . $cerrado, cfs_fact_corto( $pa[ $cerrado ] ), cfs_fact_var( $pa[ $cerrado ], $antc, 'frente a ' . ( $cerrado - 1 ) ) ),
+		array( 'Año ' . $uy . ', de enero a ' . $M[ $um ], cfs_fact_corto( $encurso ), cfs_fact_var( $encurso, $antcurso, 'frente a los mismos meses de ' . ( $uy - 1 ) ) ),
+		array( 'Clientes en ' . $uy, number_format_i18n( cfs_fact_clientes( cfs_fact_filtra( $uy ) )['n'] ), 'con al menos una factura' ),
+	);
+	$k = array_merge( array_slice( $k, 0, 1 ), cfs_fact_k_iva( (array) $d['filas'], 'desde ' . $y0 . ', incluido arriba' ), array_slice( $k, 1 ) );
+	$a = cfs_fact_clientes( cfs_fact_filtra( $uy ), 5 ); $b = cfs_fact_clientes( cfs_fact_filtra( $cerrado ), 5 ); $c = cfs_fact_clientes( (array) $d['filas'], 5 );
+	$sa = array( array( cfs_fact_con_iva() ? 'Total con IVA' : 'Total sin IVA', array_map( 'round', array_values( $pa ) ) ) );
+	if ( cfs_fact_con_iva() ) { $ia = array(); foreach ( array_keys( $pa ) as $yy ) { $ia[] = round( cfs_fact_suma( cfs_fact_filtra( $yy ), 6 ) ); } $sa[] = array( 'IVA', $ia ); } /* v7: el IVA, aparte */
+	$g1 = cfs_fact_wdt( 15, 'Facturación por años', 'Total de cada año, en euros ' . cfs_fact_iva_txt() . ( cfs_fact_con_iva() ? ', y aparte su IVA' : '' ) . '. ' . $uy . ' va de enero a ' . $M[ $um ] . '. Cada año abre su página, con sus meses.', array_map( 'strval', array_keys( $pa ) ), $sa ); /* v7: líneas por defecto */
+	$cinco = array(); for ( $yy = max( $y0, $uy - 4 ); $yy <= $uy; $yy++ ) { $cinco[] = $yy; }
+	$g2 = cfs_fact_lineas_anos( 'Facturación mes a mes, últimos ' . count( $cinco ) . ' años', 'Total de cada mes, en euros ' . cfs_fact_iva_txt() . ', un año por línea. ' . $uy . ' llega hasta ' . $M[ $um ] . '.', $cinco );
+	$cuerpo = ( $g1 ? $g1 : ( function_exists( 'cfs_graf_anual' ) ? cfs_graf_anual( array( 'titulo' => 'Facturación por años', 'sub' => 'Total de cada año. ' . $uy . ' va de enero a ' . $M[ $um ] . ' y por eso va rayado. Cada año abre su página, con sus meses.', 'unidad' => '€', 'dinero' => true, 'puntos' => $puntos ) ) : '' ) ) . $g2
+		. ( function_exists( 'cfs_graf_dona' ) ? '<div class="cfs-graf-tabla-c"><p class="cfs-graf-tabla-t">Clientes principales</p><div class="cfs-graf-trio">' . cfs_graf_dona( $uy . ' (hasta ' . $M[ $um ] . ')', $a['top'], '€' ) . cfs_graf_dona( (string) $cerrado, $b['top'], '€' ) . cfs_graf_dona( 'Desde ' . $y0, $c['top'], '€' ) . '</div></div>' : '' )
+		. cfs_fact_pie( $uso . 'Desde enero de ' . $y0 . ' hasta ' . $M[ $um ] . ' de ' . $uy . ', último mes del libro. En los repartos, los cinco clientes que más facturan y el resto junto.' );
+	return cfs_fact_caja( 'Cifras clave', $act, $k, $cuerpo );
+}
+/* Rapidez (Frankie, 21-10-2026: «tarda mucho en leer»): cada caja se calcula una vez y se guarda hasta que cambian los datos o la vista
+ * (con o sin IVA). Al reutilizarla se renumeran sus gráficas para que no choquen en la misma página. */
+
+/* ---------- Lo facturado a un cliente, por año ----------
+ * Claude, 10-11-2026, norma 36 (las cifras vivas se pintan, no se escriben).
+ * Sale del mismo libro de facturación que el resto de la sección, así que no hay dos verdades.
+ * Un cliente puede facturarse a varias sociedades del grupo (Abanca Corporación Bancaria y
+ * Abanca Servicios Financieros): se suman todas las que empiecen por el nombre buscado.
+ */
+function cfs_fact_por_ano_cliente( $busca ) {
+	$clave = cfs_fact_cliente_clave( $busca );
+	$pr    = explode( ' ', $clave );
+	$pr    = $pr[0];
+	if ( '' === $pr ) { return array(); }
+	$o = array(); $om = array(); $iv = array(); $i = cfs_fact_i(); $soc = array();
+	foreach ( (array) cfs_fact_datos()['filas'] as $f ) {
+		$nombre = isset( $f[4] ) ? trim( (string) $f[4] ) : '';
+		if ( '' === $nombre ) { continue; }
+		if ( 0 !== strpos( cfs_fact_cliente_clave( $nombre ), $pr ) ) { continue; }
+		$y = (int) $f[0];
+		$o[ $y ] = ( $o[ $y ] ?? 0 ) + (float) $f[ $i ];
+		$iv[ $y ] = ( $iv[ $y ] ?? 0 ) + (float) ( $f[6] ?? 0 );
+		$km = sprintf( '%04d-%02d', $y, (int) $f[1] ); $om[ $km ] = ( $om[ $km ] ?? 0 ) + (float) $f[ $i ];
+		$soc[ $nombre ] = true;
+	}
+	ksort( $o );
+	ksort( $om );
+	return array( 'anos' => $o, 'meses' => $om, 'iva' => $iv, 'sociedades' => array_keys( $soc ) );
+}
+
+function cfs_fact_ver_cliente( $nombre ) {
+	/* Claude, 10-11-2026 (Frankie: «¿pone en la instrucción que estas tablas hay que ponerlas en gráficas?»; «dale»): las cifras de un cliente
+	 * van en la caja de cifras (M10): recuadros arriba, la gráfica de En datos (con Líneas, Barras y Tabla) y debajo la tabla con el importe exacto. */
+	$r = cfs_fact_por_ano_cliente( $nombre );
+	if ( empty( $r['anos'] ) ) {
+		return cfs_fact_pie( 'No hay facturas de ' . $nombre . ' en el libro de facturación.' );
+	}
+	$suyo  = $r['anos'];
+	ksort( $suyo );
+	$todo  = cfs_fact_por_ano();
+	$ult   = cfs_fact_ultimo_mes();
+	$meses = cfs_fact_meses();
+	$hasta = isset( $meses[ (int) $ult[1] ] ) ? mb_strtolower( $meses[ (int) $ult[1] ] ) : '';
+	$filas = array(); $ts = 0; $tt = 0; $tiv = 0; $et = array(); $vs = array(); $vt = array();
+	$pct = function ( $a, $b ) { return $b ? number_format_i18n( round( 100 * $a / $b ) ) . ' %' : '—'; };
+	foreach ( $suyo as $y => $v ) {
+		$t  = isset( $todo[ $y ] ) ? (float) $todo[ $y ] : 0;
+		$ts += $v; $tt += $t;
+		$e  = (string) $y;
+		if ( (int) $y === (int) $ult[0] && $hasta ) { $e .= ' (enero a ' . $hasta . ')'; }
+		$ivy = (float) ( $r['iva'][ $y ] ?? 0 ); $tiv += $ivy;
+		/* Con IVA, el IVA de cada año va en su propia columna (norma 10). */
+		$filas[] = cfs_fact_con_iva() ? array( $e, cfs_fact_eur( $ivy ), cfs_fact_eur( $v ), $t ? cfs_fact_eur( $t ) : '—', $pct( $v, $t ) ) : array( $e, cfs_fact_eur( $v ), $t ? cfs_fact_eur( $t ) : '—', $pct( $v, $t ) );
+		$et[] = ( (int) $y === (int) $ult[0] && $hasta ) ? $y . ' (hasta ' . mb_substr( $hasta, 0, 3 ) . ')' : (string) $y;
+		$vs[] = round( $v ); $vt[] = round( $t );
+	}
+	$total = cfs_fact_con_iva() ? array( 'Total', cfs_fact_eur( $tiv ), cfs_fact_eur( $ts ), $tt ? cfs_fact_eur( $tt ) : '—', $pct( $ts, $tt ) ) : array( 'Total', cfs_fact_eur( $ts ), $tt ? cfs_fact_eur( $tt ) : '—', $pct( $ts, $tt ) );
+	$ys    = array_keys( $suyo );
+	$prim  = reset( $ys );
+	$k     = array();
+	$ya    = (int) $ult[0];
+	$yp    = $ya - 1;
+	if ( isset( $suyo[ $yp ] ) ) {
+		$tp  = isset( $todo[ $yp ] ) ? (float) $todo[ $yp ] : 0;
+		$k[] = array( 'Facturado en ' . $yp, cfs_fact_corto( $suyo[ $yp ] ), $pct( $suyo[ $yp ], $tp ) . ' del total de Confirmsign' );
+	}
+	if ( isset( $suyo[ $ya ] ) ) {
+		$ta  = isset( $todo[ $ya ] ) ? (float) $todo[ $ya ] : 0;
+		$k[] = array( $ya . ( $hasta ? ', de enero a ' . $hasta : '' ), cfs_fact_corto( $suyo[ $ya ] ), $pct( $suyo[ $ya ], $ta ) . ' del total de Confirmsign' );
+	}
+	$k[] = array( 'Desde ' . $prim, cfs_fact_corto( $ts ), $pct( $ts, $tt ) . ' de todo lo facturado' );
+	$iva = cfs_fact_iva_txt();
+	/* Claude, 10-11-2026 (Frankie: «estas gráficas ya tienen un diseño por defecto en la instrucción»): la gráfica por defecto de En datos (norma 11 y norma 37), mes a mes de enero a diciembre, los últimos cinco años, uno por línea, con Líneas, Barras y Tabla y Mes a mes, Acumulado y Diferencia. */
+	$pm = (array) ( $r['meses'] ?? array() ); $etm = array(); $serm = array();
+	for ( $m = 1; $m <= 12; $m++ ) { $etm[] = mb_substr( $meses[ $m ], 0, 3 ); }
+	for ( $y = $ya - 4; $y <= $ya; $y++ ) { $v = array(); for ( $m = 1; $m <= 12; $m++ ) { $kk = sprintf( '%04d-%02d', $y, $m ); $v[] = ( $y === $ya && $m > (int) $ult[1] ) ? null : round( (float) ( $pm[ $kk ] ?? 0 ) ); } $serm[] = array( 'Año ' . $y, $v ); }
+	$g   = cfs_fact_wdt( 15, 'Mes a mes', 'Lo facturado ' . $iva . ' a ' . $nombre . ' cada mes, los últimos cinco años' . ( $hasta ? '. ' . $ya . ' llega hasta ' . $hasta : '' ), $etm, $serm );
+	$o  = $g;
+	$o .= cfs_fact_tabla( cfs_fact_con_iva() ? array( 'Año', 'IVA de ' . $nombre, $nombre . ' con IVA', 'Total de Confirmsign con IVA', 'Peso' ) : array( 'Año', $nombre, 'Total de Confirmsign', 'Peso' ), $filas, 'El importe exacto, ' . $iva, $total, array( 0 ), true );
+	$n   = count( $r['sociedades'] );
+	$soc = $n > 1 ? ' Suma de todas las facturas del grupo: en el libro aparece con ' . $n . ' formas distintas de escribir el nombre.' : '';
+	$o  .= cfs_fact_pie( 'Lo facturado a ' . $nombre . ' cada año y lo que pesa sobre el total de Confirmsign. Sale de las facturas emitidas, el mismo libro que la sección de Facturación.' . $soc );
+	return cfs_fact_caja( 'Lo facturado a ' . $nombre, cfs_fact_actualizado(), $k, $o );
+}
+
+
+/* Una cifra viva dentro de una frase (Claude, 10-11-2026, norma 36).
+ * Para los textos narrativos, donde una tabla no cabe: [cfs_fact parte="cifra" anio="2026"]
+ * da lo facturado ese año, y [cfs_fact parte="hasta"] da el último mes del que hay facturas.
+ * Con anio="actual" coge el año en curso. Sin decimales, para que lea bien en un texto.
+ */
+function cfs_fact_cifra_suelta( $anio ) {
+	$por = cfs_fact_por_ano();
+	if ( 'actual' === $anio || '' === $anio ) { $u = cfs_fact_ultimo_mes(); $anio = (int) $u[0]; }
+	$anio = (int) $anio;
+	if ( ! isset( $por[ $anio ] ) ) { return ''; }
+	return number_format_i18n( round( (float) $por[ $anio ] ) );
+}
+function cfs_fact_hasta_cuando() {
+	$u = cfs_fact_ultimo_mes(); $m = cfs_fact_meses();
+	return isset( $m[ (int) $u[1] ] ) ? $m[ (int) $u[1] ] : '';
+}
+
+function cfs_fact_cuantas_facturas() {
+	return number_format_i18n( count( (array) cfs_fact_datos()['filas'] ) );
+}
+function cfs_fact_total_acumulado() {
+	$s = 0; foreach ( cfs_fact_por_ano() as $v ) { $s += $v; }
+	/* En un texto corrido se lee mejor «8,53 millones de euros» que la forma abreviada. */
+	return $s >= 1000000
+		? number_format_i18n( $s / 1000000, 2 ) . ' millones de euros'
+		: cfs_fact_eur( $s );
+}
+function cfs_fact_ver_rapido( $at ) {
+	if ( ! cfs_fact_puede() ) { return ''; }
+	$a = shortcode_atts( array( 'anio' => '', 'mes' => '', 'parte' => 'resumen', 'cliente' => '' ), $at );
+	if ( 'vista' === $a['parte'] ) { return cfs_fact_ver( $at ); }
+	if ( 'cliente' === $a['parte'] ) { return $a['cliente'] ? cfs_fact_ver_cliente( $a['cliente'] ) : ''; }
+	if ( 'cifra' === $a['parte'] ) { return cfs_fact_cifra_suelta( $a['anio'] ); }
+	if ( 'hasta' === $a['parte'] ) { return cfs_fact_hasta_cuando(); }
+	if ( 'facturas' === $a['parte'] && '' === $a['anio'] && '' === $a['mes'] ) { return cfs_fact_cuantas_facturas(); }
+	if ( 'total' === $a['parte'] ) { return cfs_fact_total_acumulado(); }
+	$d = get_option( 'cfs_fact_datos', array() ); $c = get_option( 'cfs_fact_consumo', array() );
+	$k = 'cfs_fact_c_' . md5( wp_json_encode( $a ) . '|' . ( cfs_fact_con_iva() ? 'con' : 'sin' ) . '|' . ( $d['leido'] ?? 0 ) . '|' . ( $c['leido'] ?? 0 ) . '|' . CFS_FACT_V . '|' . wp_date( 'Y-m-d' ) );
+	$h = get_transient( $k );
+	if ( false === $h ) { $h = cfs_fact_ver( $at ); set_transient( $k, $h, 12 * HOUR_IN_SECONDS ); return $h; }
+	$GLOBALS['cfs_graf_usado'] = true;
+	if ( false !== strpos( $h, 'data-cfs-wdt' ) ) {
+		$GLOBALS['cfs_fact_wdt_usado'] = true; static $n = 0; $map = array();
+		if ( 0 === $n ) { cfs_fact_tpl( 15 ); } /* que wpDataTables cargue sus scripts de gráficas en la página */
+		$h = preg_replace_callback( '/(?<![0-9])98\d{4}(?![0-9])/', function ( $m ) use ( &$map, &$n ) { if ( ! isset( $map[ $m[0] ] ) ) { $map[ $m[0] ] = (string) ( 990000 + ( ++$n ) ); } return $map[ $m[0] ]; }, $h );
+	}
+	return $h;
+}
+add_shortcode( 'cfs_fact', 'cfs_fact_ver_rapido' );
+/* Con o sin IVA: botón flotante como «Ver como» (Frankie, 21-10-2026), encima de él, en todas las páginas de Facturación. */
+add_action( 'wp_footer', function () {
+	if ( ! cfs_fact_puede() ) { return; }
+	$ids = cfs_fact_ids(); if ( ! $ids ) { return; }
+	$q = get_queried_object_id(); $en = ( is_tax( 'doc_category' ) && in_array( (int) $q, $ids, true ) ) || ( is_singular( 'docs' ) && has_term( $ids, 'doc_category', $q ) );
+	/* Desde el 10-11-2026 (Frankie: «todas las páginas, toda la web tiene que tener con o sin IVA como una opción en el lateral»): el interruptor sale en todas las páginas para quien puede ver cifras de facturación, no solo en la sección Facturación. */
+	$con = cfs_fact_con_iva(); /* v8: un solo interruptor de sí o no (Frankie: «tiene que ser un check de con o sin IVA, no un desplegable; es cero o uno») */
+	echo '<details class="cfs-vercomo" id="cfs-iva-flot"><summary role="switch" aria-checked="' . ( $con ? 'true' : 'false' ) . '" title="' . ( $con ? 'Pulsa para ver los importes sin IVA' : 'Pulsa para ver los importes con IVA' ) . '">' . ( $con ? '☑' : '☐' ) . ' Con IVA</summary></details>';
+	echo '<script>(function(){var d=document.getElementById("cfs-iva-flot");if(!d)return;var s=d.querySelector("summary");setTimeout(function(){fetch(location.pathname+"?iva=' . ( $con ? 'sin' : 'con' ) . '&x="+Date.now(),{credentials:"same-origin"}).catch(function(){})},2500);s.addEventListener("click",function(e){e.preventDefault();e.stopImmediatePropagation();var f=["◐","◓","◑","◒"],n=0;s.setAttribute("aria-busy","true");document.body.style.cursor="progress";s.textContent=f[0]+" Cambiando importes…";setInterval(function(){n=(n+1)%4;s.textContent=f[n]+" Cambiando importes…"},150);document.cookie="cfs_fact_iva=' . ( $con ? 'sin' : 'con' ) . ';path=/;max-age=31536000;samesite=lax";location.reload()},true)})();</script>';
+}, 999 );
+
+/* Claude, 23-10-2026 (norma 27.7: ninguna pieza sin registrar en el Gestor web ni con estilos sueltos): el interruptor «Con IVA» es una variante
+ * del botón «Ver como» (fragmento 61), que lo coloca encima de «Ver como» cuando están los dos. Revertir: copia inactiva del 23-10-2026. */
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	if ( ! isset( $P['ver_como']['v'] ) || ! is_array( $P['ver_como']['v'] ) ) { return $P; }
+	$P['ver_como']['v']['iva'] = array( 'n' => 'Interruptor «Con IVA» (Facturación)', 'ver' => '#cfs-iva-flot', 'sel' => '#cfs-iva-flot', 'ej' => '/docs-category/facturacion/', 'inv' => '',
+		'ctrl' => array( 'fondo' => array( 'n' => 'Color', 'prop' => 'background-color', 'sub' => 'summary', 'ops' => null ) ),
+		'acceso' => array( 'filas' => array( array( 'Usarlo', 'Master y Administración' ) ), 'nota' => 'Claude, 23-10-2026: sale solo en Facturación. Sin elegir nada, todo se ve sin IVA (norma 27.10); al pulsarlo cambian a la vez todas las cifras de la página.' ) );
+	return $P;
+}, 20 );
+
+/* ---------- Sección, años y meses ---------- */
+function cfs_fact_cat() { $t = get_term_by( 'slug', 'facturacion', 'doc_category' ); return $t ? (int) $t->term_id : 0; }
+function cfs_fact_ids() {
+	static $ids = null; if ( null !== $ids ) { return $ids; }
+	$c = cfs_fact_cat(); if ( ! $c ) { return $ids = array(); }
+	$h = get_terms( array( 'taxonomy' => 'doc_category', 'child_of' => $c, 'hide_empty' => false, 'fields' => 'ids', 'cfs_fact_interno' => 1 ) );
+	return $ids = array_merge( array( $c ), is_array( $h ) ? array_map( 'intval', $h ) : array() );
+}
+/* Crea la ficha o la pone al día si es de una versión anterior de este fragmento. */
+function cfs_fact_doc( $a ) {
+	$a = wp_parse_args( $a, array( 'slug' => '', 'titulo' => '', 'contenido' => '', 'extracto' => '', 'cat' => 0, 'orden' => 0, 'intro' => false, 'mes' => '', 'icono' => 0 ) );
+	$p = get_posts( array( 'post_type' => 'docs', 'post_status' => array( 'publish', 'draft', 'private' ), 'numberposts' => 1, 'name' => $a['slug'], 'suppress_filters' => true ) );
+	$datos = array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => $a['titulo'], 'post_name' => $a['slug'], 'post_content' => $a['contenido'], 'post_excerpt' => $a['extracto'], 'menu_order' => $a['orden'] );
+	if ( $p ) {
+		if ( CFS_FACT_V === (string) get_post_meta( $p[0]->ID, '_cfs_fact_v', true ) ) { return 0; }
+		$datos['ID'] = $p[0]->ID; $id = wp_update_post( $datos, true );
+	} else { $id = wp_insert_post( $datos, true ); }
+	if ( is_wp_error( $id ) || ! $id ) { return 0; }
+	wp_set_object_terms( $id, array( (int) $a['cat'] ), 'doc_category' );
+	if ( $a['intro'] ) { wp_set_object_terms( $id, array( 'introduccion-de-seccion' ), 'doc_tag', true ); }
+	if ( $a['mes'] ) { update_post_meta( $id, '_cfs_fact_mes', $a['mes'] ); }
+	if ( $a['icono'] ) { set_post_thumbnail( $id, (int) $a['icono'] ); }
+	update_post_meta( $id, '_cfs_fact_v', CFS_FACT_V );
+	return 1;
+}
+function cfs_fact_termino( $slug, $nombre, $padre, $desc, $icono ) {
+	$t = get_term_by( 'slug', $slug, 'doc_category' );
+	if ( ! $t ) { $n = wp_insert_term( $nombre, 'doc_category', array( 'slug' => $slug, 'parent' => $padre, 'description' => $desc ) ); if ( is_wp_error( $n ) ) { return 0; } $id = (int) $n['term_id']; }
+	else { $id = (int) $t->term_id; wp_update_term( $id, 'doc_category', array( 'description' => $desc ) ); }
+	update_term_meta( $id, 'doc_category_image-id', (string) $icono );
+	if ( '' === (string) get_term_meta( $id, 'doc_category_order', true ) ) { /* sin orden, BetterDocs no lo pone en el menú lateral */
+		global $wpdb; $max = (int) $wpdb->get_var( "SELECT MAX(CAST(meta_value AS UNSIGNED)) FROM {$wpdb->termmeta} WHERE meta_key = 'doc_category_order'" );
+		update_term_meta( $id, 'doc_category_order', $max + 1 );
+	}
+	return $id;
+}
+function cfs_fact_consulta_texto( $portada ) {
+	$fila = function ( $l, $v ) { return '<tr><td><span class="lbl">' . $l . '</span></td><td>' . $v . '</td></tr>'; };
+	$o = '<p>Cómo pasan las facturas emitidas por Confirmsign del libro de facturación del Dropbox a la sección «Facturación».</p>';
+	$o .= '<div class="app-card"><table><tbody>' . $fila( 'Identificador de la ficha', 'CON-07' ) . $fila( 'Responsable', 'Pendiente de confirmar' ) . $fila( 'Última comprobación del funcionamiento', ( function_exists( 'cfs_frescura' ) ? cfs_frescura( 'facturacion' )['texto'] : '' ) ) . '</tbody></table></div>';
+	$o .= '<h2>Explicación para cualquier persona</h2><div class="app-card"><table><tbody>'
+		. $fila( 'Qué muestra', 'Lo facturado por Confirmsign desde enero de 2018: por años, por meses y por cliente, y la lista de facturas de cada mes con su archivo. En euros, con IVA.' )
+		. $fila( 'Para qué sirve', 'Responde a «¿cuánto facturamos y a quién?» sin abrir las facturas una a una.' )
+		. $fila( 'De dónde sale', 'Del libro «00 Facturacion global … (generado …)» de la carpeta de Facturación del Dropbox de administración, que tiene una fila por factura.' )
+		. $fila( 'Cómo se obtiene', '<ol><li>La web busca cada día en la carpeta de Facturación el libro de facturación global más reciente.</li><li>Si ha cambiado, lo descarga y lee su hoja «Facturas».</li><li>Guarda las filas en su base de datos y crea la ficha de cada mes nuevo.</li><li>Cada página suma y compara al abrirse.</li></ol>' )
+		. $fila( 'Cuándo se actualiza', '<strong>Actualización programada</strong>: una vez al día, y solo cambia algo si el libro ha cambiado. El libro no se rehace solo: lo que no esté en él no sale.' )
+		. $fila( 'Qué debes tener en cuenta', 'Las facturas de la serie C (bonos) figuran en el libro sin IVA. Algunas facturas no tienen importe legible y no suman. Un mismo cliente puede aparecer con varios nombres o cuentas; en los repartos se juntan los nombres parecidos.' )
+		. '</tbody></table></div>';
+	$o .= '<h2>Cómo saber si está al día</h2>' . "\n" . '[cfs_consulta_estado modelo="facturacion"]' . "\n";
+	$o .= '<h2>Cuadro técnico</h2><div class="app-card app-admin"><p class="app-admin-t">Cuadro técnico</p><table><tbody>'
+		. $fila( 'Fuente exacta', 'Dropbox: ADM_Drop/21_Facturacion, el archivo más reciente que empiece por «00 Facturacion global» y acabe en .xlsx; hoja «Facturas».' )
+		. $fila( 'Método de obtención', 'Lectura del libro por la web con su conexión al Dropbox.' )
+		. $fila( 'Consulta y parámetros', 'Columnas Año, Mes, Fecha, Nº factura, Cliente, Base, IVA, Total y Archivo; la fila de títulos se busca por «Nº factura».' )
+		. $fila( 'Transformaciones', 'Importes a número; sumas por mes, año y cliente; variación frente al mismo periodo del año anterior; los clientes se agrupan por las dos primeras palabras de su nombre, sin formas jurídicas.' )
+		. $fila( 'Identificación y duplicados', 'Una fila por factura, tal como viene en el libro; la web no quita duplicados.' )
+		. $fila( 'Destino', 'Base de datos de la web (opción cfs_fact_datos).' )
+		. $fila( 'Elementos que lo utilizan', 'Sección Facturación: portada, la página de cada año y la ficha de cada mes.' )
+		. $fila( 'Actualización', 'Revisión diaria de la web; la hora de la próxima sale en «Siguiente intento».' )
+		. $fila( 'Ejecución', 'Servidor de la web.' )
+		. $fila( 'Comprobaciones', 'Que el libro tenga la hoja «Facturas» y filas con año y mes válidos.' )
+		. $fila( 'Fallos', 'Si no se puede leer, se conserva lo último bueno, se apunta el fallo y la página lo avisa en el cuadro de fuentes.' )
+		. $fila( 'Trazabilidad', 'Cada factura enlaza a su archivo en Dropbox; registro de la última lectura y de su resultado.' )
+		. $fila( 'Acceso', 'Solo Master y Administración ven las cifras. El libro y las facturas solo se leen; nadie los cambia.' )
+		. $fila( 'Referencia técnica', 'Fragmento «[M10 Gráficas] Claude - Facturación».' )
+		. '</tbody></table></div>';
+	$o .= '<h2>Búsquedas web e IA</h2><div class="app-card app-admin"><p class="app-admin-t">Búsquedas web e IA</p><table><tbody>'
+		. $fila( 'Pregunta o búsqueda', 'Qué dice cada factura: número, fecha, cliente, base, IVA y total.' )
+		. $fila( 'Fecha de consulta', 'El libro dice que se generó el 13 de octubre de 2026 leyendo las facturas.' )
+		. $fila( 'Páginas utilizadas', 'Ninguna página web: solo las facturas de la carpeta de Facturación.' )
+		. $fila( 'Fecha de sus contenidos', 'De enero de 2018 al último mes del libro.' )
+		. $fila( 'Criterio de selección', 'Facturas emitidas de las series Z y C.' )
+		. $fila( 'Lo que afirma la fuente', 'Los importes y los datos de cada factura, tal como están en el libro.' )
+		. $fila( 'Lo calculado', 'Sumas, medias, variaciones y repartos por cliente.' )
+		. $fila( 'Lo inferido por la IA', 'Pendiente de confirmar: no consta con qué herramienta se generó el libro.' )
+		. $fila( 'Lo revisado por una persona', 'No registrado.' )
+		. '</tbody></table></div>';
+	if ( $portada ) { $o .= "\n" . '<div class="cfs-vinc"><a class="cfs-vinc-card" data-ficha="' . (int) $portada . '">Donde se ven estas cifras.</a></div>'; }
+	return $o;
+}
+function cfs_fact_consulta08_texto( $portada ) {
+	$fila = function ( $l, $v ) { return '<tr><td><span class="lbl">' . $l . '</span></td><td>' . $v . '</td></tr>'; };
+	$o = '<p>Cómo se sabe quién consume lo que factura Confirmsign: cada grupo, cada dominio y cada cuenta de envío, y los clientes finales de MRW.</p>';
+	$o .= '<div class="app-card"><table><tbody>' . $fila( 'Identificador de la ficha', 'CON-08' ) . $fila( 'Responsable', 'Pendiente de confirmar' ) . $fila( 'Última comprobación del funcionamiento', '21 de octubre de 2026, Claude: detalle de 487 facturas de octubre de 2025 a septiembre de 2026 y 11 informes mensuales de MRW; las sumas de megas cuadran con cada factura salvo en Flexiplan, cuya lista de cuentas sale cortada en la factura.' ) . '</tbody></table></div>';
+	$o .= '<h2>Explicación para cualquier persona</h2><div class="app-card"><table><tbody>'
+		. $fila( 'Qué muestra', 'Lo facturado repartido entre quienes lo consumen: grupos de empresas, dominios de correo y cuentas de envío. Para MRW, sus clientes finales y sus franquicias.' )
+		. $fila( 'Para qué sirve', 'Ver la dependencia real de cada cliente: un grupo que factura junto puede tener dentro varios negocios, y perder uno no es perderlo todo.' )
+		. $fila( 'De dónde sale', 'Del «Detalle de consumo» que trae cada factura (cuenta de envío y megas) y de los informes mensuales de MRW de la carpeta de Facturación.' )
+		. $fila( 'Cómo se obtiene', '<ol><li>Claude lee las facturas y los informes y guarda el detalle en ADM_Drop › 21_Facturacion › zz_Datos de Madre (Claude).</li><li>La web lee esos archivos cada día.</li><li>Cada factura se reparte según los megas de cada cuenta; la de MRW, según los envíos de cada cliente final.</li></ol>' )
+		. $fila( 'Cuándo se actualiza', '<strong>Pendiente de comprobar</strong>: de momento es una consulta única; llega de octubre de 2025 a septiembre de 2026.' )
+		. $fila( 'Qué debes tener en cuenta', 'El reparto de MRW es una estimación: su factura no trae detalle por cliente. Los packs anuales sin detalle van al dominio del cliente. La lista de cuentas de Flexiplan está incompleta en sus facturas. Noviembre de 2025 no tiene informe de MRW.' )
+		. '</tbody></table></div>';
+	$o .= '<h2>Cómo saber si está al día</h2>' . "\n" . '[cfs_consulta_estado modelo="consumo"]' . "\n";
+	$o .= '<h2>Cuadro técnico</h2><div class="app-card app-admin"><p class="app-admin-t">Cuadro técnico</p><table><tbody>'
+		. $fila( 'Fuente exacta', 'Facturas Z en PDF de ADM_Drop/21_Facturacion (apartado «Detalle de consumo») e informes «Informe MRW_Hilos» de cada mes. Archivos resultantes: «Consumo por cuenta de envío (detalle de las facturas).csv», «MRW - envíos por dominio del cliente final.csv» y «MRW - envíos por franquicia.csv».' )
+		. $fila( 'Método de obtención', 'Lectura de documentos por Claude; la web lee los archivos con su conexión al Dropbox.' )
+		. $fila( 'Transformaciones', 'Importe de cada cuenta: importe de la factura (con o sin IVA según la vista) por sus megas entre los megas de la factura. MRW: importe de su factura por los envíos de cada dominio entre los envíos del mes (los 30 dominios mayores de cada mes y el resto junto). Grupos: lista fija en el fragmento (Abanca, Coface, Eulen…).' )
+		. $fila( 'Identificación y duplicados', 'Por número de factura; las proformas no cuentan.' )
+		. $fila( 'Destino', 'Base de datos de la web (opción cfs_fact_consumo).' )
+		. $fila( 'Elementos que lo utilizan', 'Facturación: cajas «Quién consume», «Clientes finales de MRW» y «Consumo por cuenta» de cada mes.' )
+		. $fila( 'Fallos', 'Si no se pueden leer los archivos, se conserva lo último bueno y se apunta el fallo.' )
+		. $fila( 'Acceso', 'Solo Master y Administración.' )
+		. $fila( 'Referencia técnica', 'Fragmento «[M10 Gráficas] Claude - Facturación».' )
+		. '</tbody></table></div>';
+	$o .= '<h2>Búsquedas web e IA</h2><div class="app-card app-admin"><p class="app-admin-t">Búsquedas web e IA</p><table><tbody>'
+		. $fila( 'Pregunta o búsqueda', 'Qué cuentas de envío y cuántos megas trae cada factura; cuántos envíos hace cada cliente final de MRW.' )
+		. $fila( 'Fecha de consulta', '21 de octubre de 2026.' )
+		. $fila( 'Páginas utilizadas', 'Ninguna página web: solo facturas e informes internos.' )
+		. $fila( 'Fecha de sus contenidos', 'De octubre de 2025 a septiembre de 2026.' )
+		. $fila( 'Criterio de selección', 'Todas las facturas Z del periodo y los informes de envíos de MRW.' )
+		. $fila( 'Lo que afirma la fuente', 'Las cuentas, los megas y los envíos.' )
+		. $fila( 'Lo calculado', 'Los repartos de importe por cuenta, dominio y grupo.' )
+		. $fila( 'Lo inferido por la IA', 'La lectura de las facturas; 134 de ellas se copiaron a mano porque no se pudieron leer de forma automática.' )
+		. $fila( 'Lo revisado por una persona', 'No registrado.' )
+		. '</tbody></table></div>';
+	if ( $portada ) { $o .= "\n" . '<div class="cfs-vinc"><a class="cfs-vinc-card" data-ficha="' . (int) $portada . '">Donde se ve quién consume.</a></div>'; }
+	return $o;
+}
+function cfs_fact_monta() {
+	$d = cfs_fact_datos(); if ( empty( $d['filas'] ) ) { return array( 'error' => $d['error'] ?? 'sin datos' ); }
+	$I = cfs_fact_iconos(); $M = cfs_fact_meses(); $r = array( 'fichas' => 0 );
+	$c = cfs_fact_termino( 'facturacion', 'Facturación', 0, 'Lo que factura Confirmsign, año a año y mes a mes, con cada factura y su archivo. Solo Master y Administración.', $I['seccion'] );
+	if ( ! $c ) { return array( 'error' => 'no se ha podido crear la sección' ); }
+	$con = get_term_by( 'slug', 'consultas', 'doc_category' );
+	list( $uy, $um ) = cfs_fact_ultimo_mes();
+	$r['fichas'] += cfs_fact_doc( array( 'slug' => 'facturacion-portada', 'titulo' => 'Lo que facturamos', 'cat' => $c, 'intro' => true, 'icono' => $I['seccion'],
+		'extracto' => 'Lo que factura Confirmsign, año a año y mes a mes, con cada factura y su archivo.',
+		'contenido' => '<p>Aquí está lo que factura Confirmsign desde enero de 2018: cuánto, cómo cambia de un año a otro y a quién. Las cifras salen del libro de facturación global de la carpeta de Facturación del Dropbox, con una fila por cada factura emitida; con el botón «Ver sin IVA» todas las cifras pasan a base imponible para poder compararlas.</p>' . "\n"
+			. '<p>Cada año tiene su página con sus meses, y cada mes, su ficha con la lista de facturas y el enlace a cada archivo. La web vuelve a leer el libro cada día y, cuando llega un mes nuevo, crea su ficha sola. La caja «Quién consume» reparte lo facturado entre los grupos, dominios y cuentas de envío que lo consumen, y la de MRW enseña sus clientes finales (<a href="' . esc_url( home_url( '/docs/consulta-consumo-por-cuenta/' ) ) . '">cómo se obtiene</a>). Solo lo ven Master y Administración.</p>' . "\n"
+			. '[cfs_fact parte="vista"]' . "\n" . '[cfs_fact parte="resumen"]' . "\n" . '[cfs_fact parte="consumo"]' . "\n" . '[cfs_fact parte="mrw"]' . "\n" . '[cfs_fact parte="linea"]' ) ); /* v3: la introducción de sección no lleva índice ni apartados (como Competidores) */
+	$anos = array(); foreach ( $d['filas'] as $f ) { $anos[ $f[0] ][ $f[1] ] = true; }
+	ksort( $anos ); $meses_con = array(); foreach ( array_keys( cfs_fact_meses_consumo() ) as $x ) { $meses_con[ (int) substr( $x, 0, 4 ) ] = true; }
+	foreach ( $anos as $y => $ms ) {
+		$tid = cfs_fact_termino( 'facturacion-' . $y, (string) $y, $c, 'Lo que facturó Confirmsign en ' . $y . ', mes a mes.', $I['ano'] ); if ( ! $tid ) { continue; }
+		$curso = ( $y === $uy && $um < 12 );
+		$r['fichas'] += cfs_fact_doc( array( 'slug' => 'facturacion-' . $y . '-portada', 'titulo' => 'Facturación de ' . $y, 'cat' => $tid, 'intro' => true, 'icono' => $I['ano'],
+			'extracto' => 'Lo que facturó Confirmsign en ' . $y . ', mes a mes.',
+			'contenido' => '<p>Lo que facturó Confirmsign en ' . $y . ( $curso ? ', el año en curso' : '' ) . ', mes a mes, comparado con ' . ( $curso ? 'los mismos meses' : 'el año completo' ) . ' de ' . ( $y - 1 ) . '. Cada mes tiene su ficha con la lista de sus facturas y el enlace a cada archivo; en <a href="' . esc_url( get_term_link( $c ) ) . '">Facturación</a> están todos los años juntos.</p>' . "\n"
+				. '[cfs_fact parte="vista"]' . "\n" . '[cfs_fact anio="' . $y . '" parte="resumen"]' . "\n" . ( isset( $meses_con[ $y ] ) ? '[cfs_fact anio="' . $y . '" parte="consumo"]' . "\n" : '' ) . '[cfs_fact parte="linea"]' ) );
+		ksort( $ms );
+		foreach ( array_keys( $ms ) as $m ) {
+			$k = sprintf( '%04d-%02d', $y, $m );
+			$r['fichas'] += cfs_fact_doc( array( 'slug' => 'facturacion-' . $k, 'titulo' => ucfirst( $M[ $m ] ) . ' ' . $y, 'cat' => $tid, 'orden' => $m, 'mes' => $k, 'icono' => $I['mes'],
+				'extracto' => 'Facturas emitidas por Confirmsign en ' . $M[ $m ] . ' de ' . $y . ', con su archivo.',
+				'contenido' => '<p class="app-tag">Facturas emitidas por Confirmsign en ' . $M[ $m ] . ' de ' . $y . ', con su archivo.</p>' . "\n"
+					. '[cfs_fact parte="vista"]' . "\n" . '[cfs_fact parte="fuentes"]' . "\n" . '<div class="cfs-indice" data-auto="titulos"></div>' . "\n"
+					. '<h2 id="resumen">Resumen</h2>' . "\n" . '[cfs_fact mes="' . $k . '" parte="resumen"]' . "\n"
+					. ( array_key_exists( $k, cfs_fact_meses_consumo() ) ? '<h2 id="consumo">Consumo por cuenta</h2>' . "\n" . '[cfs_fact mes="' . $k . '" parte="consumo"]' . "\n" : '' )
+					. '<h2 id="facturas">Facturas</h2>' . "\n" . '[cfs_fact mes="' . $k . '" parte="facturas"]' ) );
+		}
+	}
+	if ( $con ) {
+		$pp = get_posts( array( 'post_type' => 'docs', 'name' => 'facturacion-portada', 'numberposts' => 1, 'post_status' => 'publish', 'suppress_filters' => true ) );
+		$r['fichas'] += cfs_fact_doc( array( 'slug' => 'consulta-facturacion-emitida', 'titulo' => 'Facturación emitida', 'cat' => (int) $con->term_id, 'icono' => $I['consulta'],
+			'extracto' => 'Cómo pasan las facturas emitidas del libro de facturación del Dropbox a la sección «Facturación».', 'contenido' => cfs_fact_consulta_texto( $pp ? $pp[0]->ID : 0 ) ) );
+		$r['fichas'] += cfs_fact_doc( array( 'slug' => 'consulta-consumo-por-cuenta', 'titulo' => 'Consumo por cuenta y dominio', 'cat' => (int) $con->term_id, 'icono' => $I['consulta'],
+			'extracto' => 'Cómo se sabe quién consume lo que factura Confirmsign: grupos, dominios, cuentas de envío y clientes finales de MRW.', 'contenido' => cfs_fact_consulta08_texto( $pp ? $pp[0]->ID : 0 ) ) );
+	}
+	return $r;
+}
+
+/* Los meses van por fecha, no por orden alfabético. Claude 22-10-2026 (Frankie: «lo más reciente es lo importante»): de lo más reciente a lo más antiguo. Revertir: copia 367. */
+add_filter( 'the_posts', function ( $posts ) {
+	if ( ! is_array( $posts ) || count( $posts ) < 2 ) { return $posts; }
+	$huecos = array(); $fx = array();
+	foreach ( $posts as $i => $p ) { if ( $p instanceof WP_Post && 'docs' === $p->post_type && preg_match( '/^facturacion-\d{4}-\d{2}$/', $p->post_name ) ) { $huecos[] = $i; $fx[] = $p; } }
+	if ( count( $fx ) < 2 ) { return $posts; }
+	usort( $fx, function ( $a, $b ) { return strcmp( $b->post_name, $a->post_name ); } );
+	foreach ( $huecos as $n => $i ) { $posts[ $i ] = $fx[ $n ]; }
+	return $posts;
+}, 20 );
+
+/* Los meses también van en su orden en las tarjetas y listas de cada año (v3): se ordenan por su nombre interno, facturacion-AAAA-MM. */
+add_action( 'pre_get_posts', function ( $q ) {
+	$tq = $q->get( 'tax_query' ); $cat = $q->get( 'doc_category' ); $es = false;
+	$mira = function ( $t ) use ( &$es, &$mira ) {
+		if ( ! is_array( $t ) ) { return; }
+		if ( isset( $t['taxonomy'] ) ) {
+			if ( 'doc_category' !== $t['taxonomy'] ) { return; }
+			$ids = cfs_fact_ids(); $raiz = cfs_fact_cat();
+			foreach ( (array) ( $t['terms'] ?? array() ) as $x ) {
+				if ( is_numeric( $x ) && (int) $x !== $raiz && in_array( (int) $x, $ids, true ) ) { $es = true; }
+				if ( is_string( $x ) && preg_match( '/^facturacion-\d{4}$/', $x ) ) { $es = true; }
+			}
+			return;
+		}
+		foreach ( $t as $u ) { $mira( $u ); }
+	};
+	$mira( $tq );
+	if ( is_string( $cat ) && preg_match( '/^facturacion-\d{4}$/', $cat ) ) { $es = true; }
+	if ( $es ) { $q->set( 'orderby', 'name' ); $q->set( 'order', 'DESC' ); } /* 22-10-2026: lo más reciente primero */
+}, 102 );
+
+/* ---------- Consulta CON-07 (M14): modelo, registros reales y enlace desde la caja «Cifras clave» ---------- */
+add_filter( 'cfs_consulta_modelos', function ( $m ) { $m['facturacion'] = array( 'n' => 'Facturación emitida', 'slug' => 'consulta-facturacion-emitida' ); $m['consumo'] = array( 'n' => 'Consumo por cuenta y dominio', 'slug' => 'consulta-consumo-por-cuenta' ); return $m; } );
+add_filter( 'cfs_consulta_registros', function ( $r, $m ) {
+	if ( 'consumo' !== $m ) { return $r; }
+	$d = get_option( 'cfs_fact_consumo', array() ); $e = get_option( 'cfs_fact_consumo_estado', array() );
+	if ( function_exists( 'cfs_fact_periodo_consumo' ) && ! empty( $d['cuentas'] ) ) { $r['hasta'] = esc_html( 'detalle ' . cfs_fact_periodo_consumo() ); }
+	if ( ! empty( $d['leido'] ) && function_exists( 'cfs_consulta_fecha' ) ) { $r['bien'] = cfs_consulta_fecha( $d['leido'] ); }
+	if ( ! empty( $e['t'] ) && function_exists( 'cfs_consulta_fecha' ) ) { $r['intento'] = cfs_consulta_fecha( $e['t'] ) . ' · ' . esc_html( ! empty( $e['ok'] ) ? 'correcto' : 'falló: ' . ( $e['msg'] ?? '' ) ); }
+	if ( $n = wp_next_scheduled( 'cfs_fact_diario' ) ) { $r['sig'][] = 'relectura diaria de los archivos: ' . ( function_exists( 'cfs_consulta_fecha' ) ? cfs_consulta_fecha( $n ) : '' ); }
+	return $r;
+}, 10, 2 );
+add_filter( 'cfs_consulta_registros', function ( $r, $m ) {
+	if ( 'facturacion' !== $m ) { return $r; }
+	$d = get_option( 'cfs_fact_datos', array() ); $e = get_option( 'cfs_fact_estado', array() );
+	if ( ! empty( $d['filas'] ) ) { list( $uy, $um ) = cfs_fact_ultimo_mes(); $r['hasta'] = 'último mes del libro: ' . esc_html( cfs_fact_meses()[ $um ] . ' de ' . $uy ); }
+	if ( ! empty( $d['leido'] ) ) { $r['bien'] = function_exists( 'cfs_consulta_fecha' ) ? cfs_consulta_fecha( $d['leido'] ) : esc_html( wp_date( 'j-n-Y H:i', $d['leido'] ) ); }
+	if ( ! empty( $e['t'] ) ) { $r['intento'] = ( function_exists( 'cfs_consulta_fecha' ) ? cfs_consulta_fecha( $e['t'] ) : '' ) . ' · ' . esc_html( ! empty( $e['ok'] ) ? 'correcto' : 'falló: ' . ( $e['msg'] ?? '' ) ); }
+	if ( $n = wp_next_scheduled( 'cfs_fact_diario' ) ) { $r['sig'][] = 'revisión diaria: ' . ( function_exists( 'cfs_consulta_fecha' ) ? cfs_consulta_fecha( $n ) : '' ); }
+	return $r;
+}, 10, 2 );
+add_filter( 'cfs_consulta_enlaces', function ( $e ) { $e[] = array( 'p' => '^/docs(-category)?/facturacion', 't' => '^Cifras clave', 'm' => array( 'facturacion' ) ); $e[] = array( 'p' => '^/docs(-category)?/facturacion', 't' => '^(Quién consume|Clientes finales de MRW|Consumo por cuenta)', 'm' => array( 'consumo' ) ); return $e; } );
+
+/* ---------- Solo Master y Administración ---------- */
+add_filter( 'get_terms', function ( $terms, $tax, $args ) {
+	if ( ! empty( $args['cfs_fact_interno'] ) || ! is_array( $terms ) || ! in_array( 'doc_category', (array) $tax, true ) || cfs_fact_puede() ) { return $terms; }
+	$c = cfs_fact_cat(); if ( ! $c ) { return $terms; }
+	$out = array();
+	foreach ( $terms as $k => $t ) {
+		$id = $t instanceof WP_Term ? (int) $t->term_id : ( is_numeric( $t ) ? (int) $t : 0 );
+		if ( $id && ( $id === $c || ( $t instanceof WP_Term && (int) $t->parent === $c ) ) ) { continue; }
+		$out[ $k ] = $t;
+	}
+	return array_values( $terms ) === $terms ? array_values( $out ) : $out;
+}, 30, 3 );
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( ( is_admin() && ! wp_doing_ajax() ) || cfs_fact_puede() ) { return; }
+	$c = cfs_fact_cat(); if ( ! $c ) { return; }
+	$pt = $q->get( 'post_type' );
+	if ( ! ( 'docs' === $pt || 'any' === $pt || ( is_array( $pt ) && in_array( 'docs', $pt, true ) ) || $q->is_tax( 'doc_category' ) || $q->is_search() ) ) { return; }
+	$no = array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => array( $c ), 'include_children' => true, 'operator' => 'NOT IN' );
+	$tq = $q->get( 'tax_query' );
+	$q->set( 'tax_query', ( is_array( $tq ) && $tq ) ? array( 'relation' => 'AND', $tq, $no ) : array( $no ) );
+}, 101 );
+add_action( 'template_redirect', function () {
+	if ( cfs_fact_puede() ) { return; }
+	$ids = cfs_fact_ids(); if ( ! $ids ) { return; }
+	$fuera = false;
+	if ( is_tax( 'doc_category' ) && in_array( (int) get_queried_object_id(), $ids, true ) ) { $fuera = true; }
+	if ( is_singular( 'docs' ) && has_term( $ids, 'doc_category', get_queried_object_id() ) ) { $fuera = true; }
+	if ( $fuera ) { wp_safe_redirect( home_url( '/' ), 302 ); exit; }
+}, 5 );
+
+/* ---------- Actualización: una vez al día y a petición ---------- */
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_fact_diario' ) ) { wp_schedule_event( time() + 600, 'daily', 'cfs_fact_diario' ); } } );
+add_action( 'cfs_fact_diario', function () {
+	cfs_fact_consumo_lee();
+	$l = cfs_fact_libro(); $d = get_option( 'cfs_fact_datos' );
+	if ( isset( $l['error'] ) ) { cfs_fact_estado( false, $l['error'] ); return; }
+	if ( ! is_array( $d ) || ( $d['ruta'] ?? '' ) !== $l['path_display'] || ( $d['modificado'] ?? '' ) !== $l['server_modified'] || ( $d['anadidas_mod'] ?? '' ) !== cfs_fact_anadidas_mod() ) { $r = cfs_fact_lee(); if ( ! isset( $r['error'] ) && cfs_fact_cat() ) { cfs_fact_monta(); } }
+	else { cfs_fact_estado( true, 'el libro no ha cambiado' ); }
+} );
+add_action( 'rest_api_init', function () {
+	$m = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-fact/v1', '/montar', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function () { $r = cfs_fact_lee(); if ( isset( $r['error'] ) ) { return $r; } $cc = cfs_fact_consumo_lee(); return array( 'consumo' => isset( $cc['error'] ) ? $cc['error'] : count( $cc['cuentas'] ), 'libro' => $r['libro'], 'facturas' => count( $r['filas'] ), 'monta' => cfs_fact_monta() ); } ) );
+	register_rest_route( 'cfs-fact/v1', '/actualizar', array( 'methods' => 'POST', 'permission_callback' => function () { return cfs_fact_puede(); }, 'callback' => function () { $r = cfs_fact_lee(); if ( isset( $r['error'] ) ) { return $r; } if ( cfs_fact_cat() ) { cfs_fact_monta(); } return array( 'ok' => true, 'facturas' => count( $r['filas'] ) ); } ) );
+} );
+
+
+/* Claude 10-11-2026: fecha de la lista de facturas añadidas por Madre, para releer en cuanto cambia (si no está, vacío). */
+function cfs_fact_anadidas_mod() {
+	if ( ! function_exists( 'cfs_comp_lista' ) || ! defined( 'CFS_FACT_DATOS' ) ) { return ''; }
+	$e = cfs_comp_lista( CFS_FACT_DATOS ); if ( ! is_array( $e ) ) { return ''; }
+	foreach ( $e as $x ) { if ( 'file' === ( $x['.tag'] ?? '' ) && 'facturas añadidas por madre.csv' === mb_strtolower( (string) ( $x['name'] ?? '' ) ) ) { return (string) ( $x['server_modified'] ?? '' ); } }
+	return '';
+}

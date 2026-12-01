@@ -1,0 +1,598 @@
+/* Reflejo en GitHub del fragmento 618 de Madre («[M51 Freshdesk] Claude - conexión en caliente con Freshdesk: Madre lee los tickets de soporte cada hora (Ajustes › Freshdesk) y deja copia en Dropbox»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [M51 Freshdesk] Claude - conexión en caliente con Freshdesk: Madre lee los tickets de soporte cada hora y deja copia en Dropbox.
+ *
+ * Frankie, 11-11-2026: «si te doy acceso a Freshdesk ¿puedes evaluar nuestras incidencias?» → «¿podemos conectarlo en caliente permanente?» → «ok vamos con ello».
+ * Mismo patrón que el acceso a Rhino (fragmento 50): la clave se pega en Ajustes › Freshdesk, se guarda cifrada y no se vuelve a mostrar.
+ *
+ * Qué hace:
+ * - Ajustes › Freshdesk (solo administradores): dirección del Freshdesk (p. ej. empresa.freshdesk.com) y clave de acceso de un usuario de Freshdesk.
+ * - Cada hora (cfs_fd_hora) pide a Freshdesk los tickets cambiados desde la última vez (la primera vez, todos, por tandas de hasta 60 páginas de 100)
+ *   y los guarda en una tabla propia (wp_cfs_fd_tickets), con empresas, agentes y grupos resueltos a su nombre.
+ *   Versión 4 (11-11-2026): cada ticket lleva la marca «aviso» (0 real, 1 sistema, 2 interno, 3 publicidad, 4 prueba, 5 B100 en serie); las cifras solo cuentan los reales.
+ * - Tras cada pasada deja en Dropbox «Tickets de Freshdesk.csv» y «Freshdesk reciente.json» (resumen por mes) para las revisiones de madrugada.
+ * - Rutas para las piezas de la web: cfs-freshdesk/v1/resumen (cifras por mes, tipo, estado y empresa) y cfs-freshdesk/v1/tickets?empresa=… (los de una empresa).
+ */
+
+define( 'CFS_FD_DBX', '/MKT_Drop/99_cfs.us/Bienvenida/En datos/Datos para la web/Freshdesk' );
+
+/* ---------- acceso cifrado ---------- */
+function cfs_fd_clave() { return hash( 'sha256', wp_salt( 'auth' ) . '|cfs-freshdesk', true ); }
+function cfs_fd_cifra( $txt ) { $iv = random_bytes( 16 ); return base64_encode( $iv . openssl_encrypt( (string) $txt, 'aes-256-cbc', cfs_fd_clave(), OPENSSL_RAW_DATA, $iv ) ); }
+function cfs_fd_descifra( $b64 ) { $r = base64_decode( (string) $b64, true ); if ( ! $r || strlen( $r ) < 17 ) { return ''; } $t = openssl_decrypt( substr( $r, 16 ), 'aes-256-cbc', cfs_fd_clave(), OPENSSL_RAW_DATA, substr( $r, 0, 16 ) ); return false === $t ? '' : $t; }
+function cfs_fd_acceso() {
+	$o = get_option( 'cfs_fd_acceso' );
+	if ( ! is_array( $o ) || empty( $o['dominio'] ) || empty( $o['clave'] ) ) { return null; }
+	$k = cfs_fd_descifra( $o['clave'] );
+	return '' === $k ? null : array( 'dominio' => $o['dominio'], 'clave' => $k );
+}
+function cfs_fd_estado( $ok, $msg ) { update_option( 'cfs_fd_estado', array( 'ok' => (bool) $ok, 'msg' => (string) $msg, 't' => time() ), false ); }
+
+/* ---------- tabla ---------- */
+function cfs_fd_tabla() { global $wpdb; return $wpdb->prefix . 'cfs_fd_tickets'; }
+function cfs_fd_crea_tabla() {
+	global $wpdb; $t = cfs_fd_tabla(); if ( get_option( 'cfs_fd_tabla_v' ) === '4' ) { return; }
+	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+	dbDelta( "CREATE TABLE $t (
+		id bigint(20) unsigned NOT NULL,
+		creado datetime NOT NULL,
+		actualizado datetime NOT NULL,
+		estado varchar(20) NOT NULL DEFAULT '',
+		prioridad varchar(12) NOT NULL DEFAULT '',
+		tipo varchar(80) NOT NULL DEFAULT '',
+		origen varchar(20) NOT NULL DEFAULT '',
+		asunto varchar(255) NOT NULL DEFAULT '',
+		empresa_id bigint(20) unsigned NOT NULL DEFAULT 0,
+		empresa varchar(160) NOT NULL DEFAULT '',
+		solicitante_id bigint(20) unsigned NOT NULL DEFAULT 0,
+		correo varchar(160) NOT NULL DEFAULT '',
+		dominio varchar(120) NOT NULL DEFAULT '',
+		agente varchar(120) NOT NULL DEFAULT '',
+		grupo varchar(120) NOT NULL DEFAULT '',
+		etiquetas varchar(255) NOT NULL DEFAULT '',
+		primera_respuesta datetime DEFAULT NULL,
+		resuelto datetime DEFAULT NULL,
+		cerrado datetime DEFAULT NULL,
+		horas_primera decimal(10,2) DEFAULT NULL,
+		horas_resolucion decimal(10,2) DEFAULT NULL,
+		aviso tinyint(1) NOT NULL DEFAULT 0,
+		PRIMARY KEY  (id),
+		KEY creado (creado),
+		KEY estado (estado),
+		KEY empresa (empresa),
+		KEY dominio (dominio),
+		KEY aviso (aviso)
+	) " . $wpdb->get_charset_collate() . ";" );
+	update_option( 'cfs_fd_tabla_v', '4', false );
+}
+
+/* ---------- llamadas a Freshdesk ---------- */
+function cfs_fd_api( $ruta, $args = array() ) {
+	$a = cfs_fd_acceso(); if ( ! $a ) { return new WP_Error( 'sin_acceso', 'Falta el acceso a Freshdesk.' ); }
+	$url = 'https://' . $a['dominio'] . '/api/v2/' . ltrim( $ruta, '/' ) . ( $args ? '?' . http_build_query( $args ) : '' );
+	for ( $i = 0; $i < 3; $i++ ) {
+		$r = wp_remote_get( $url, array( 'timeout' => 40, 'headers' => array( 'Authorization' => 'Basic ' . base64_encode( $a['clave'] . ':X' ), 'Content-Type' => 'application/json' ) ) );
+		if ( is_wp_error( $r ) ) { return $r; }
+		$c = (int) wp_remote_retrieve_response_code( $r );
+		if ( 429 === $c ) { $espera = (int) wp_remote_retrieve_header( $r, 'retry-after' ); sleep( min( 30, max( 2, $espera ) ) ); continue; }
+		if ( 200 !== $c ) { return new WP_Error( 'http_' . $c, 'Freshdesk ha respondido ' . $c . ( 401 === $c ? ': la clave no vale.' : ( 403 === $c ? ': ese usuario no tiene permiso.' : ( 404 === $c ? ': la dirección no es correcta.' : '.' ) ) ) ); }
+		$j = json_decode( wp_remote_retrieve_body( $r ), true );
+		return is_array( $j ) ? $j : new WP_Error( 'json', 'Respuesta de Freshdesk no legible.' );
+	}
+	return new WP_Error( 'limite', 'Freshdesk está limitando las llamadas; se reintenta en la próxima hora.' );
+}
+/* Diccionarios: empresas, agentes y grupos (id → nombre). Se refrescan una vez al día. */
+function cfs_fd_diccionarios( $forzar = false ) {
+	$d = get_option( 'cfs_fd_dic' );
+	if ( ! $forzar && is_array( $d ) && ! empty( $d['t'] ) && time() - $d['t'] < DAY_IN_SECONDS ) { return $d; }
+	$d = array( 'empresas' => array(), 'agentes' => array(), 'grupos' => array(), 'estados' => array(), 't' => time() );
+	/* Estados propios del Freshdesk (además de los cuatro de serie). */
+	$tf = cfs_fd_api( 'ticket_fields', array( 'type' => 'default_status' ) );
+	if ( ! is_wp_error( $tf ) ) { foreach ( $tf as $f ) { if ( ( $f['name'] ?? '' ) !== 'status' ) { continue; } foreach ( (array) ( $f['choices'] ?? array() ) as $k => $v ) {
+		if ( is_array( $v ) && isset( $v['id'] ) ) { $d['estados'][ (string) $v['id'] ] = mb_strtolower( (string) ( $v['label'] ?? $v['value'] ?? '' ) ); }
+		elseif ( is_array( $v ) && isset( $v[0] ) && ! is_array( $v[0] ) ) { $d['estados'][ (string) $v[0] ] = mb_strtolower( (string) $k ); }
+	} } }
+	foreach ( array( 'empresas' => 'companies', 'agentes' => 'agents', 'grupos' => 'groups' ) as $k => $ruta ) {
+		for ( $p = 1; $p <= 30; $p++ ) {
+			$j = cfs_fd_api( $ruta, array( 'per_page' => 100, 'page' => $p ) ); if ( is_wp_error( $j ) ) { break; }
+			foreach ( $j as $x ) { $n = 'agentes' === $k ? ( $x['contact']['name'] ?? ( $x['contact']['email'] ?? '' ) ) : ( $x['name'] ?? '' ); if ( ! empty( $x['id'] ) ) { $d[ $k ][ (string) $x['id'] ] = (string) $n; } }
+			if ( count( $j ) < 100 ) { break; }
+		}
+	}
+	update_option( 'cfs_fd_dic', $d, false );
+	return $d;
+}
+function cfs_fd_estado_txt( $n, $dic = null ) { $m = array( 2 => 'abierto', 3 => 'pendiente', 4 => 'resuelto', 5 => 'cerrado', 6 => 'esperando al cliente', 7 => 'esperando a terceros' ); if ( isset( $m[ (int) $n ] ) ) { return $m[ (int) $n ]; } $e = is_array( $dic ) ? ( $dic['estados'][ (string) (int) $n ] ?? '' ) : ''; return '' !== $e ? mb_substr( $e, 0, 20 ) : ( 'estado ' . (int) $n ); }
+function cfs_fd_prioridad_txt( $n ) { $m = array( 1 => 'baja', 2 => 'media', 3 => 'alta', 4 => 'urgente' ); return $m[ (int) $n ] ?? ''; }
+function cfs_fd_origen_txt( $n ) { $m = array( 1 => 'correo', 2 => 'portal', 3 => 'teléfono', 7 => 'chat', 9 => 'comentario', 10 => 'bot' ); return $m[ (int) $n ] ?? ( 'origen ' . (int) $n ); }
+function cfs_fd_fecha( $iso ) { if ( ! $iso ) { return null; } $t = strtotime( $iso ); return $t ? get_date_from_gmt( gmdate( 'Y-m-d H:i:s', $t ) ) : null; } /* hora de Madrid */
+function cfs_fd_horas( $a, $b ) { if ( ! $a || ! $b ) { return null; } $x = strtotime( $a ); $y = strtotime( $b ); return ( $x && $y && $y >= $x ) ? round( ( $y - $x ) / 3600, 2 ) : null; }
+
+/* La pasada: tickets cambiados desde la última vez, en orden de actualización. */
+/* ---------- Qué es ruido y qué es un ticket real (Frankie, 11-11-2026: «solo debemos evaluar tickets reales») ----------
+ * aviso: 0 ticket real · 1 aviso automático de un sistema · 2 correo interno de Confirmsign · 3 publicidad, boletines y candidaturas · 4 prueba o spam · 5 incidencia B100 generada en serie.
+ * Las cifras de soporte se calculan solo sobre aviso = 0; el resto se cuenta aparte. */
+function cfs_fd_es_aviso( $correo, $dominio, $asunto ) {
+	$correo = strtolower( trim( (string) $correo ) ); $dominio = strtolower( trim( (string) $dominio ) ); $a = trim( (string) $asunto );
+	$sis_correo = function_exists( 'cfs_privado' ) ? (array) cfs_privado( 'correos_sistema' ) : array(); /* La lista está en el fragmento privado «[M0 Datos privados]». */
+	$sis_dom = array( 'notifications.newrelic.com', 'statuspage.io', 'status.incident.io', 'signicat.com', 'hispasec.com', 'altia.es', 'notify.esendex.com', 'accountprotection.microsoft.com', 'mail.onedrive.com' );
+	$int_dom = array( 'confirmsign.com', 'confimsign.com', 'confirmasign.com', 'el-viento.com', 'confirmsign.freshdesk.com' );
+	$pub_dom = array( 'itg.es', 'meltgroup.com', 'divcom.co.uk', 'accountexespana.com', 'accountex.co.uk', 'esquio.es', 'camaracoruna.com', 'veridas.com', 'communica-t.es', 'financialsystem.es', 'payfit.com', 'cranealo.com', 'hubspot.com', 'slack.com', 'dropbox.com', 'communication.microsoft.com', 'zendesk.com', 'esendex.es', 'ine.es', 'idearainvestigacion.com', 'uab.cat', 'gdg-sdc.org', 'startups.st', 'eventfy.es', 'scrapmybusiness.com', 'polilingua.es', 'f-g.com', 'cuantic.es', 'servicedeskshow.com', 'aiglobalmail.com', '8385910.brevosend.com', 'news.nm3diberica.com', 'ccilc.pt', 'intensas.com', 'innovalaus.com', 'sanitas.es', 'bigformacion.com', 'nexoip.click', 'efbs.edu.es', 'cisco.com', 'incibe.es', 'wiredandlinked.com' );
+	$pru_dom = array( 'test.com', 'tets.com', 'bigpress.net', 'online-mails.eu', 'yahoo.com', 'mrw-logistica.com' );
+	if ( in_array( $correo, $sis_correo, true ) || in_array( $dominio, $sis_dom, true ) ) { return 1; }
+	if ( preg_match( '#^(Re: |RE: |RV: |Fwd: |Respuesta automática: )*(B100 - |Incidencia en [Pp]roducci[oó]n DNI )#u', $a ) ) { return 5; }
+	if ( in_array( $dominio, $int_dom, true ) ) { return 2; }
+	if ( in_array( $dominio, $pub_dom, true ) ) { return 3; }
+	if ( in_array( $dominio, $pru_dom, true ) || preg_match( '#^(test|prueba|ticket de prueba|ktuekst|prueba \d+)$#iu', $a ) ) { return 4; }
+	return 0;
+}
+function cfs_fd_aviso_txt( $n ) { $m = array( 0 => 'ticket real', 1 => 'aviso automático de un sistema', 2 => 'correo interno', 3 => 'publicidad o boletín', 4 => 'prueba o spam', 5 => 'incidencia B100 en serie' ); return $m[ (int) $n ] ?? ''; }
+/* Repasa toda la tabla con el clasificador (cuando cambia la lista o al crear la columna). */
+function cfs_fd_reclasifica() {
+	global $wpdb; cfs_fd_crea_tabla(); $t = cfs_fd_tabla(); $n = 0;
+	foreach ( $wpdb->get_results( "SELECT id, correo, dominio, asunto, aviso FROM $t", ARRAY_A ) as $f ) {
+		$v = cfs_fd_es_aviso( $f['correo'], $f['dominio'], $f['asunto'] );
+		if ( $v !== (int) $f['aviso'] ) { $wpdb->update( $t, array( 'aviso' => $v ), array( 'id' => (int) $f['id'] ) ); $n++; }
+	}
+	update_option( 'cfs_fd_aviso_v', CFS_FD_AVISO_V, false );
+	return $n;
+}
+define( 'CFS_FD_AVISO_V', '2026-11-11a' );
+add_action( 'init', function () { if ( get_option( 'cfs_fd_tabla_v' ) === '4' && get_option( 'cfs_fd_aviso_v' ) !== CFS_FD_AVISO_V && cfs_fd_acceso() ) { cfs_fd_reclasifica(); } }, 20 );
+
+function cfs_fd_sincroniza( $max_paginas = 60, $ligera = false ) {
+	global $wpdb; cfs_fd_crea_tabla();
+	if ( ! cfs_fd_acceso() ) { cfs_fd_estado( false, 'Falta el acceso a Freshdesk.' ); return false; }
+	$dic = cfs_fd_diccionarios();
+	$desde = get_option( 'cfs_fd_cursor' ) ?: '2008-01-01T00:00:00Z';
+	$t = cfs_fd_tabla(); $n = 0; $ultimo = $desde; $pag = 1; $mas = false; $reales = array();
+	for ( ; $pag <= $max_paginas; $pag++ ) {
+		$j = cfs_fd_api( 'tickets', array( 'updated_since' => $desde, 'order_by' => 'updated_at', 'order_type' => 'asc', 'per_page' => 100, 'page' => $pag, 'include' => 'stats,requester' ) );
+		if ( is_wp_error( $j ) ) { cfs_fd_estado( false, $j->get_error_message() ); if ( $n ) { update_option( 'cfs_fd_cursor', $ultimo, false ); } return false; }
+		foreach ( $j as $x ) {
+			$st = $x['stats'] ?? array();
+			$fila = array(
+				'id' => (int) $x['id'], 'creado' => cfs_fd_fecha( $x['created_at'] ?? '' ), 'actualizado' => cfs_fd_fecha( $x['updated_at'] ?? '' ),
+				'estado' => cfs_fd_estado_txt( $x['status'] ?? 0, $dic ), 'prioridad' => cfs_fd_prioridad_txt( $x['priority'] ?? 0 ), 'tipo' => (string) ( $x['type'] ?? '' ),
+				'origen' => cfs_fd_origen_txt( $x['source'] ?? 0 ), 'asunto' => mb_substr( (string) ( $x['subject'] ?? '' ), 0, 255 ),
+				'empresa_id' => (int) ( $x['company_id'] ?? 0 ), 'empresa' => (string) ( $dic['empresas'][ (string) ( $x['company_id'] ?? '' ) ] ?? '' ),
+				'solicitante_id' => (int) ( $x['requester_id'] ?? 0 ),
+				'correo' => mb_substr( (string) ( $x['requester']['email'] ?? '' ), 0, 160 ), 'dominio' => mb_substr( strtolower( (string) substr( strrchr( (string) ( $x['requester']['email'] ?? '' ), '@' ), 1 ) ), 0, 120 ),
+				'agente' => (string) ( $dic['agentes'][ (string) ( $x['responder_id'] ?? '' ) ] ?? '' ), 'grupo' => (string) ( $dic['grupos'][ (string) ( $x['group_id'] ?? '' ) ] ?? '' ),
+				'etiquetas' => mb_substr( implode( ', ', (array) ( $x['tags'] ?? array() ) ), 0, 255 ),
+				'primera_respuesta' => cfs_fd_fecha( $st['first_responded_at'] ?? '' ), 'resuelto' => cfs_fd_fecha( $st['resolved_at'] ?? '' ), 'cerrado' => cfs_fd_fecha( $st['closed_at'] ?? '' ),
+				'horas_primera' => cfs_fd_horas( $x['created_at'] ?? '', $st['first_responded_at'] ?? '' ), 'horas_resolucion' => cfs_fd_horas( $x['created_at'] ?? '', $st['resolved_at'] ?? ( $st['closed_at'] ?? '' ) ),
+			);
+			$fila['aviso'] = cfs_fd_es_aviso( $fila['correo'], $fila['dominio'], $fila['asunto'] );
+			/* Frankie, 11-11-2026: «solo debo ver los de CFS y los que MRW me deriva»: los tickets que lleva el grupo de MRW no tocan el timbre; si MRW los pasa a CFS, cambian de grupo y entonces sí. */
+			if ( 0 === $fila['aviso'] && ! in_array( $fila['estado'], array( 'resuelto', 'cerrado' ), true ) && false === stripos( $fila['grupo'], 'MRW' ) ) { $reales[] = '#' . $fila['id'] . ' ' . mb_substr( $fila['asunto'], 0, 50 ); }
+			$wpdb->replace( $t, $fila ); $n++;
+			if ( ! empty( $x['updated_at'] ) && $x['updated_at'] > $ultimo ) { $ultimo = $x['updated_at']; }
+		}
+		if ( count( $j ) < 100 ) { break; }
+		if ( $pag === $max_paginas ) { $mas = true; }
+	}
+	if ( $ultimo > $desde ) { update_option( 'cfs_fd_cursor', $ultimo, false ); }
+	/* Timbre de Soporte (11-11-2026): si en la pasada hay tickets reales abiertos nuevos o cambiados, la web despierta la revisión de soporte al momento. */
+	if ( $reales && $desde > '2008-02' && function_exists( 'cfs_timbre_espera' ) ) { cfs_timbre_espera( 'soporte', count( $reales ) . ' tickets reales abiertos nuevos o cambiados en Freshdesk: ' . implode( ' · ', array_slice( $reales, 0, 3 ) ) ); }
+	$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t" );
+	cfs_fd_estado( true, $n . ' tickets leídos' . ( $mas ? ' (quedan más; sigue en la próxima pasada)' : '' ) . '; ' . $total . ' guardados en total.' );
+	update_option( 'cfs_fd_ultima', array( 't' => time(), 'leidos' => $n, 'total' => $total, 'mas' => $mas ), false );
+	if ( $mas ) { wp_schedule_single_event( time() + 120, 'cfs_fd_hora' ); } elseif ( ! $ligera ) { cfs_fd_copia_dropbox(); }
+	return true;
+}
+
+/* ---------- Aviso al instante desde Freshdesk (Frankie, 11-11-2026: «que Freshdesk toque el timbre al instante en vez de esperar a la lectura horaria») ----------
+ * Freshdesk llama a esta puerta (regla de automatización «Madre: timbre de soporte») cada vez que entra o cambia un ticket; Madre lee solo lo cambiado,
+ * lo clasifica y, si es un ticket real abierto, toca el timbre de Soporte. La puerta lleva una llave propia en la dirección; se ve en Ajustes › Freshdesk. Revertir: quitar este bloque. */
+function cfs_fd_webhook_url() { $k = get_option( 'cfs_fd_webhook_k' ); if ( ! $k ) { $k = wp_generate_password( 40, false ); update_option( 'cfs_fd_webhook_k', $k, false ); } return rest_url( 'cfs-freshdesk/v1/aviso' ) . '?k=' . $k; }
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-freshdesk/v1', '/aviso', array( 'methods' => array( 'GET', 'POST' ), 'permission_callback' => function ( $req ) { $k = get_option( 'cfs_fd_webhook_k' ); return $k && hash_equals( (string) $k, (string) $req->get_param( 'k' ) ); }, 'callback' => function ( $req ) {
+		if ( get_transient( 'cfs_fd_aviso_lock' ) ) { return rest_ensure_response( array( 'ok' => true, 'msg' => 'ya hay una lectura en marcha; lo recoge la siguiente' ) ); }
+		set_transient( 'cfs_fd_aviso_lock', 1, 20 );
+		$r = cfs_fd_sincroniza( 2, true ); delete_transient( 'cfs_fd_aviso_lock' ); if ( function_exists( 'cfs_fd_slack_revisa' ) ) { cfs_fd_slack_revisa(); }
+		return rest_ensure_response( array( 'ok' => (bool) $r ) );
+	} ) );
+	register_rest_route( 'cfs-freshdesk/v1', '/webhook', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { return rest_ensure_response( array( 'url' => cfs_fd_webhook_url() ) ); } ) );
+} );
+
+/* ---------- resumen y copia en Dropbox ---------- */
+function cfs_fd_resumen() {
+	global $wpdb; cfs_fd_crea_tabla(); $t = cfs_fd_tabla();
+	$r = array( 'generado' => current_time( 'Y-m-d H:i' ), 'total' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t WHERE aviso = 0" ), 'abiertos' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t WHERE aviso = 0 AND estado NOT IN ('resuelto','cerrado')" ) );
+	$r['por_mes'] = $wpdb->get_results( "SELECT DATE_FORMAT(creado,'%Y-%m') mes, COUNT(*) entrados, SUM(estado IN ('resuelto','cerrado')) cerrados, ROUND(AVG(horas_primera),1) h_primera, ROUND(AVG(horas_resolucion),1) h_resolucion FROM $t WHERE aviso = 0 GROUP BY mes ORDER BY mes", ARRAY_A );
+	$r['cerrados_por_mes'] = $wpdb->get_results( "SELECT DATE_FORMAT(COALESCE(resuelto,cerrado),'%Y-%m') mes, COUNT(*) n FROM $t WHERE aviso = 0 AND COALESCE(resuelto,cerrado) IS NOT NULL GROUP BY mes ORDER BY mes", ARRAY_A );
+	$r['por_tipo'] = $wpdb->get_results( "SELECT tipo, COUNT(*) n FROM $t WHERE aviso = 0 GROUP BY tipo ORDER BY n DESC", ARRAY_A );
+	$r['por_estado'] = $wpdb->get_results( "SELECT estado, COUNT(*) n FROM $t WHERE aviso = 0 GROUP BY estado ORDER BY n DESC", ARRAY_A );
+	$r['por_origen'] = $wpdb->get_results( "SELECT origen, COUNT(*) n FROM $t WHERE aviso = 0 GROUP BY origen ORDER BY n DESC", ARRAY_A );
+	$r['por_empresa'] = $wpdb->get_results( "SELECT empresa, COUNT(*) n, SUM(estado NOT IN ('resuelto','cerrado')) abiertos, MAX(creado) ultimo FROM $t WHERE aviso = 0 GROUP BY empresa ORDER BY n DESC LIMIT 60", ARRAY_A );
+	$r['por_dominio'] = $wpdb->get_results( "SELECT dominio, COUNT(*) n, SUM(estado NOT IN ('resuelto','cerrado')) abiertos, MAX(creado) ultimo FROM $t WHERE aviso = 0 AND dominio <> '' GROUP BY dominio ORDER BY n DESC LIMIT 60", ARRAY_A );
+	$r['ruido'] = $wpdb->get_results( "SELECT aviso, COUNT(*) n, SUM(YEAR(creado) = YEAR(NOW())) n_ano FROM $t WHERE aviso <> 0 GROUP BY aviso ORDER BY aviso", ARRAY_A ); foreach ( $r['ruido'] as &$x ) { $x['que'] = cfs_fd_aviso_txt( $x['aviso'] ); } unset( $x );
+	$r['abiertos_antiguos'] = $wpdb->get_results( "SELECT id, creado, estado, prioridad, empresa, asunto FROM $t WHERE aviso = 0 AND estado NOT IN ('resuelto','cerrado') ORDER BY creado ASC LIMIT 30", ARRAY_A );
+	return $r;
+}
+function cfs_fd_copia_dropbox() {
+	global $wpdb; if ( ! function_exists( 'cfs_ed_dbx_sube' ) ) { return; }
+	$t = cfs_fd_tabla();
+	$filas = $wpdb->get_results( "SELECT * FROM $t ORDER BY creado", ARRAY_A );
+	$csv = "\xEF\xBB\xBF" . implode( ';', array( 'id', 'creado', 'actualizado', 'estado', 'prioridad', 'tipo', 'origen', 'asunto', 'empresa', 'correo', 'dominio', 'agente', 'grupo', 'etiquetas', 'primera respuesta', 'resuelto', 'cerrado', 'horas hasta la primera respuesta', 'horas hasta resolver', 'qué es' ) ) . "\n";
+	foreach ( $filas as $f ) {
+		$v = array( $f['id'], $f['creado'], $f['actualizado'], $f['estado'], $f['prioridad'], $f['tipo'], $f['origen'], $f['asunto'], $f['empresa'], $f['correo'], $f['dominio'], $f['agente'], $f['grupo'], $f['etiquetas'], $f['primera_respuesta'], $f['resuelto'], $f['cerrado'], $f['horas_primera'], $f['horas_resolucion'], cfs_fd_aviso_txt( $f['aviso'] ) );
+		$csv .= implode( ';', array_map( function ( $x ) { $x = str_replace( array( "\r", "\n" ), ' ', (string) $x ); return ( false !== strpos( $x, ';' ) || false !== strpos( $x, '"' ) ) ? '"' . str_replace( '"', '""', $x ) . '"' : $x; }, $v ) ) . "\n";
+	}
+	$GLOBALS['cfs_cola_directo'] = true;
+	cfs_ed_dbx_sube( CFS_FD_DBX . '/Tickets de Freshdesk.csv', $csv );
+	cfs_ed_dbx_sube( CFS_FD_DBX . '/Freshdesk reciente.json', wp_json_encode( cfs_fd_resumen(), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT ) );
+	unset( $GLOBALS['cfs_cola_directo'] );
+	update_option( 'cfs_fd_copia', time(), false );
+}
+
+/* ---------- cada hora ---------- */
+add_action( 'cfs_fd_hora', function () { cfs_fd_sincroniza(); if ( function_exists( 'cfs_fd_slack_revisa' ) ) { cfs_fd_slack_revisa(); } } );
+add_action( 'init', function () { if ( cfs_fd_acceso() && ! wp_next_scheduled( 'cfs_fd_hora' ) ) { wp_schedule_event( time() + 60, 'hourly', 'cfs_fd_hora' ); } } );
+
+/* ---------- rutas para las piezas de la web ---------- */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-freshdesk/v1', '/resumen', array( 'methods' => 'GET', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => function () { return rest_ensure_response( cfs_fd_resumen() ); } ) );
+	register_rest_route( 'cfs-freshdesk/v1', '/tickets', array( 'methods' => 'GET', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => function ( $req ) {
+		global $wpdb; cfs_fd_crea_tabla(); $t = cfs_fd_tabla(); $e = sanitize_text_field( (string) $req->get_param( 'empresa' ) ); $n = min( 500, max( 1, (int) ( $req->get_param( 'n' ) ?: 100 ) ) );
+		$sql = $e ? $wpdb->prepare( "SELECT id, creado, estado, prioridad, tipo, origen, asunto, empresa, agente, resuelto, horas_primera, horas_resolucion FROM $t WHERE aviso = 0 AND empresa LIKE %s ORDER BY creado DESC LIMIT %d", '%' . $wpdb->esc_like( $e ) . '%', $n ) : $wpdb->prepare( "SELECT id, creado, estado, prioridad, tipo, origen, asunto, empresa, agente, resuelto, horas_primera, horas_resolucion FROM $t WHERE aviso = 0 ORDER BY creado DESC LIMIT %d", $n );
+		return rest_ensure_response( $wpdb->get_results( $sql, ARRAY_A ) );
+	} ) );
+	register_rest_route( 'cfs-freshdesk/v1', '/auditoria', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $req ) { global $wpdb; $t = cfs_fd_tabla(); $por = sanitize_key( $req->get_param( 'por' ) ?: 'dominio' ); if ( ! in_array( $por, array( 'dominio', 'empresa', 'correo', 'tipo', 'origen', 'agente', 'grupo', 'aviso' ), true ) ) { $por = 'dominio'; } $w = ' WHERE 1=1'; $d = sanitize_text_field( (string) $req->get_param( 'dominio' ) ); if ( '' !== $d ) { $w .= $wpdb->prepare( ' AND dominio = %s', $d ); } if ( null !== $req->get_param( 'aviso' ) ) { $w .= $wpdb->prepare( ' AND aviso = %d', (int) $req->get_param( 'aviso' ) ); } $lim = min( 400, max( 1, (int) ( $req->get_param( 'n' ) ?: 200 ) ) ); return rest_ensure_response( $wpdb->get_results( "SELECT $por AS k, COUNT(*) AS n, SUM(aviso <> 0) AS ruido, SUM(tipo = '') AS sin_tipo, SUM(estado NOT IN ('resuelto','cerrado')) AS abiertos, MIN(creado) AS primero, MAX(creado) AS ultimo, SUM(YEAR(creado) = YEAR(NOW())) AS n_ano, SUBSTRING_INDEX( GROUP_CONCAT( LEFT(asunto, 70) ORDER BY creado DESC SEPARATOR '||' ), '||', 4 ) AS asuntos FROM $t $w GROUP BY $por ORDER BY n DESC LIMIT $lim", ARRAY_A ) ); } ) );
+	register_rest_route( 'cfs-freshdesk/v1', '/actualizar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $req ) { if ( $req->get_param( 'todo' ) ) { delete_option( 'cfs_fd_cursor' ); cfs_fd_diccionarios( true ); } if ( $req->get_param( 'reclasificar' ) ) { return rest_ensure_response( array( 'reclasificados' => cfs_fd_reclasifica() ) ); } cfs_fd_sincroniza( 60 ); return rest_ensure_response( array( 'estado' => get_option( 'cfs_fd_estado' ), 'ultima' => get_option( 'cfs_fd_ultima' ) ) ); } ) );
+} );
+
+/* ---------- Ajustes › Freshdesk ---------- */
+add_action( 'admin_menu', function () { add_options_page( 'Freshdesk', 'Freshdesk', 'manage_options', 'cfs-freshdesk', 'cfs_fd_pagina' ); } );
+function cfs_fd_volver() { wp_safe_redirect( admin_url( 'options-general.php?page=cfs-freshdesk' ) ); exit; }
+function cfs_fd_pagina() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$o = get_option( 'cfs_fd_acceso' ); $hay = (bool) cfs_fd_acceso(); $st = get_option( 'cfs_fd_estado' ); $u = get_option( 'cfs_fd_ultima' ); $sig = wp_next_scheduled( 'cfs_fd_hora' ); $post = esc_url( admin_url( 'admin-post.php' ) );
+	echo '<div class="wrap"><h1>Freshdesk</h1>';
+	echo '<p>Madre lee los tickets de soporte de Freshdesk cada hora con esta clave y los guarda para el Desk, «En datos» y las fichas de clientes. La clave de acceso está en Freshdesk, en el perfil del usuario («Ver clave de API»); conviene un usuario solo para esto, con permiso de lectura.</p>';
+	echo '<p>La clave se guarda cifrada y no se vuelve a mostrar. Solo los administradores ven esta pantalla.</p>';
+	if ( is_array( $st ) ) { echo '<div class="notice ' . ( $st['ok'] ? 'notice-success' : 'notice-error' ) . ' inline"><p><strong>Último intento:</strong> ' . esc_html( wp_date( 'j \d\e F, H:i', $st['t'] ) ) . ' · ' . esc_html( $st['msg'] ) . '</p></div>'; }
+	if ( is_array( $u ) ) { echo '<p>Tickets guardados: ' . (int) $u['total'] . ( $sig ? ' · próxima lectura hacia las ' . esc_html( wp_date( 'H:i', $sig ) ) : '' ) . '.</p>'; }
+	echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="cfs_fd_guardar">' . wp_nonce_field( 'cfs_fd', '_cfsfd', true, false );
+	echo '<table class="form-table" role="presentation"><tr><th scope="row"><label for="cfs-fd-d">Dirección de Freshdesk</label></th><td><input id="cfs-fd-d" name="dominio" type="text" class="regular-text" placeholder="empresa.freshdesk.com" value="' . esc_attr( is_array( $o ) ? ( $o['dominio'] ?? '' ) : '' ) . '"></td></tr>';
+	echo '<tr><th scope="row"><label for="cfs-fd-k">Clave de acceso</label></th><td><input id="cfs-fd-k" name="clave" type="password" class="regular-text" autocomplete="new-password" placeholder="' . esc_attr( $hay ? 'Guardada. Déjala vacía para no cambiarla' : '' ) . '"></td></tr></table>';
+	submit_button( 'Guardar y probar' );
+	echo '</form>';
+	if ( $hay ) {
+		echo '<form method="post" action="' . $post . '" style="display:inline-block;margin-right:var(--ttk-espacio-8)"><input type="hidden" name="action" value="cfs_fd_leer">' . wp_nonce_field( 'cfs_fd', '_cfsfd', true, false ) . '<button class="button">Leer ahora</button></form>';
+		echo '<p style="margin-top:var(--ttk-espacio-12)"><strong>Aviso al instante:</strong> Freshdesk avisa a Madre en esta dirección cada vez que entra un ticket (regla «Madre: timbre de soporte» en las automatizaciones de Freshdesk): <code>' . esc_html( cfs_fd_webhook_url() ) . '</code></p>';
+		echo '<form method="post" action="' . $post . '" style="display:inline-block" onsubmit="return confirm(\'¿Quitar el acceso a Freshdesk? Los tickets ya guardados se conservan, pero dejarán de actualizarse.\')"><input type="hidden" name="action" value="cfs_fd_quitar">' . wp_nonce_field( 'cfs_fd', '_cfsfd', true, false ) . '<button class="button button-link-delete">Quitar el acceso</button></form>';
+	}
+	echo '</div>';
+}
+add_action( 'admin_post_cfs_fd_guardar', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_fd', '_cfsfd' );
+	$d = strtolower( trim( preg_replace( '#^https?://#', '', rtrim( sanitize_text_field( wp_unslash( $_POST['dominio'] ?? '' ) ), '/' ) ) ) ); $k = trim( (string) wp_unslash( $_POST['clave'] ?? '' ) ); $old = get_option( 'cfs_fd_acceso' );
+	if ( '' === $d ) { cfs_fd_estado( false, 'Falta la dirección de Freshdesk.' ); cfs_fd_volver(); }
+	$kc = '' !== $k ? cfs_fd_cifra( $k ) : ( is_array( $old ) && ! empty( $old['clave'] ) ? $old['clave'] : '' );
+	if ( '' === $kc ) { cfs_fd_estado( false, 'Falta la clave de acceso.' ); cfs_fd_volver(); }
+	update_option( 'cfs_fd_acceso', array( 'dominio' => $d, 'clave' => $kc ), false );
+	$p = cfs_fd_api( 'tickets', array( 'per_page' => 1 ) );
+	if ( is_wp_error( $p ) ) { cfs_fd_estado( false, 'No se ha podido entrar: ' . $p->get_error_message() ); cfs_fd_volver(); }
+	cfs_fd_estado( true, 'Acceso comprobado. La primera lectura completa empieza ahora, por tandas; puede tardar un rato.' );
+	cfs_fd_diccionarios( true );
+	if ( ! wp_next_scheduled( 'cfs_fd_hora' ) ) { wp_schedule_event( time() + 3600, 'hourly', 'cfs_fd_hora' ); }
+	wp_schedule_single_event( time() + 5, 'cfs_fd_hora' );
+	cfs_fd_volver();
+} );
+add_action( 'admin_post_cfs_fd_leer', function () { if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_fd', '_cfsfd' ); cfs_fd_sincroniza( 20 ); cfs_fd_volver(); } );
+add_action( 'admin_post_cfs_fd_quitar', function () { if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_fd', '_cfsfd' ); delete_option( 'cfs_fd_acceso' ); wp_clear_scheduled_hook( 'cfs_fd_hora' ); cfs_fd_estado( false, 'Acceso retirado.' ); cfs_fd_volver(); } );
+
+
+/* ---------- piezas: En datos, Desk y fichas de clientes (Frankie, 11-11-2026: «ok vamos con ello») ---------- */
+function cfs_fd_hay() { global $wpdb; cfs_fd_crea_tabla(); return (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . cfs_fd_tabla() . ' WHERE aviso = 0' ) > 0; }
+function cfs_fd_cerr() { return wp_date( 'Y-m', strtotime( 'first day of last month', current_time( 'timestamp' ) ) ); }
+function cfs_fd_mes_map( $campo, $extra = '' ) {
+	global $wpdb; $t = cfs_fd_tabla(); $m = array();
+	foreach ( $wpdb->get_results( "SELECT DATE_FORMAT($campo,'%Y-%m') mes, COUNT(*) n FROM $t WHERE aviso = 0 AND $campo IS NOT NULL $extra GROUP BY mes", ARRAY_A ) as $f ) { $m[ $f['mes'] ] = (int) $f['n']; }
+	return $m;
+}
+function cfs_fd_h( $h ) { if ( null === $h ) { return '—'; } $h = (float) $h; if ( $h < 1 ) { return round( $h * 60 ) . ' min'; } if ( $h < 48 ) { return number_format_i18n( $h, 1 ) . ' h'; } return number_format_i18n( $h / 24, 1 ) . ' días'; }
+function cfs_fd_cifras() {
+	global $wpdb; $t = cfs_fd_tabla(); $hoy = current_time( 'Y-m-d' ); $y = (int) substr( $hoy, 0, 4 ); $md = substr( $hoy, 5 );
+	$c = array();
+	$c['abiertos'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t WHERE aviso = 0 AND estado NOT IN ('resuelto','cerrado')" );
+	$c['abiertos_30'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t WHERE aviso = 0 AND estado NOT IN ('resuelto','cerrado') AND creado < DATE_SUB(NOW(), INTERVAL 30 DAY)" );
+	$c['ano'] = $y;
+	$c['entrados'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE aviso = 0 AND creado >= %s AND creado < %s", "$y-01-01", "$hoy 23:59:59" ) );
+	$c['entrados_ant'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE aviso = 0 AND creado >= %s AND creado <= %s", ( $y - 1 ) . '-01-01', ( $y - 1 ) . "-$md 23:59:59" ) );
+	$c['var'] = $c['entrados_ant'] ? round( ( $c['entrados'] - $c['entrados_ant'] ) / $c['entrados_ant'] * 100, 1 ) : null;
+	$r = $wpdb->get_row( "SELECT AVG(horas_primera) hp, AVG(horas_resolucion) hr, SUM(horas_resolucion <= 24) r24, SUM(horas_resolucion IS NOT NULL) rn FROM $t WHERE aviso = 0 AND creado >= DATE_SUB(NOW(), INTERVAL 12 MONTH)", ARRAY_A );
+	$c['h_primera'] = isset( $r['hp'] ) ? (float) $r['hp'] : null; $c['h_resol'] = isset( $r['hr'] ) ? (float) $r['hr'] : null;
+	$c['pct_24'] = ! empty( $r['rn'] ) ? round( (int) $r['r24'] / (int) $r['rn'] * 100 ) : null;
+	$r0 = $wpdb->get_row( "SELECT AVG(horas_primera) hp, AVG(horas_resolucion) hr, SUM(horas_resolucion <= 24) r24, SUM(horas_resolucion IS NOT NULL) rn FROM $t WHERE aviso = 0 AND creado >= DATE_SUB(NOW(), INTERVAL 24 MONTH) AND creado < DATE_SUB(NOW(), INTERVAL 12 MONTH)", ARRAY_A );
+	$c['h_primera_ant'] = isset( $r0['hp'] ) ? (float) $r0['hp'] : null; $c['h_resol_ant'] = isset( $r0['hr'] ) ? (float) $r0['hr'] : null;
+	$c['pct_24_ant'] = ! empty( $r0['rn'] ) ? round( (int) $r0['r24'] / (int) $r0['rn'] * 100 ) : null;
+	$c['ultimo'] = $wpdb->get_var( "SELECT MAX(creado) FROM $t WHERE aviso = 0" );
+	return $c;
+}
+function cfs_fd_tabla_html( $cab, $filas ) {
+	$h = '<table class="cfs-tabla"><thead><tr>'; foreach ( $cab as $x ) { $h .= '<th>' . esc_html( $x ) . '</th>'; } $h .= '</tr></thead><tbody>';
+	foreach ( $filas as $f ) { $h .= '<tr>'; foreach ( $f as $x ) { $h .= '<td>' . esc_html( (string) $x ) . '</td>'; } $h .= '</tr>'; }
+	return $h . '</tbody></table>';
+}
+function cfs_fd_graficas() {
+	if ( ! function_exists( 'cfs_graf' ) || ! function_exists( 'cfs_graf_anio' ) ) { return ''; }
+	$cerr = cfs_fd_cerr(); $ent = cfs_fd_mes_map( 'creado' ); $cer = cfs_fd_mes_map( 'COALESCE(resuelto,cerrado)' );
+	$G1 = cfs_graf_anio( function ( $y, $m ) use ( $ent ) { return (int) ( $ent[ sprintf( '%04d-%02d', $y, $m ) ] ?? 0 ); }, $cerr );
+	$G2 = cfs_graf_anio( function ( $y, $m ) use ( $cer ) { return (int) ( $cer[ sprintf( '%04d-%02d', $y, $m ) ] ?? 0 ); }, $cerr );
+	$sub = substr( $cerr, 0, 4 ) . ' llega hasta ' . wp_date( 'F', strtotime( $cerr . '-01' ) );
+	return cfs_graf( array( 'titulo' => 'Tickets que entran', 'sub' => $sub, 'fuente' => 'Freshdesk', 'ts' => $G1['ts'], 'h' => $G1['h'], 'series' => $G1['series'], 'marcas' => $G1['marcas'], 'apilado' => false, 'total' => false, 'unidad' => 'tickets', 'prep' => 'en', 'alto' => 280 ) )
+		. cfs_graf( array( 'titulo' => 'Tickets que se cierran', 'sub' => $sub, 'fuente' => 'Freshdesk', 'ts' => $G2['ts'], 'h' => $G2['h'], 'series' => $G2['series'], 'marcas' => $G2['marcas'], 'apilado' => false, 'total' => false, 'unidad' => 'tickets', 'prep' => 'en', 'alto' => 280 ) );
+}
+/* En datos › Soporte */
+function cfs_fd_en_datos() {
+	global $wpdb; $t = cfs_fd_tabla();
+	if ( ! cfs_fd_hay() ) { return '<p class="cfs-ed-pie">Todavía no hay tickets leídos de Freshdesk. Se conecta en Ajustes › Freshdesk.</p>'; }
+	$c = cfs_fd_cifras();
+	$kpis = array(
+		array( 'Abiertos ahora', number_format_i18n( $c['abiertos'] ), $c['abiertos_30'] . ' llevan más de 30 días', $c['abiertos_30'] ? ( $c['abiertos_30'] > 5 ? 'atender' : 'medias' ) : 'bien' ),
+		array( 'Entrados en ' . $c['ano'], number_format_i18n( $c['entrados'] ), null === $c['var'] ? 'sin año anterior' : ( ( $c['var'] >= 0 ? '+' : '' ) . number_format_i18n( $c['var'], 1 ) . ' % frente a ' . ( $c['ano'] - 1 ) . ' a estas alturas' ) ),
+		array( 'Primera respuesta', cfs_fd_h( $c['h_primera'] ), 'media de los últimos 12 meses', null === $c['h_primera'] ? '' : ( $c['h_primera'] <= 8 ? 'bien' : ( $c['h_primera'] <= 24 ? 'medias' : 'atender' ) ) ),
+		array( 'Resueltos en un día', null === $c['pct_24'] ? '—' : $c['pct_24'] . ' %', 'resolución media ' . cfs_fd_h( $c['h_resol'] ), null === $c['pct_24'] ? '' : ( $c['pct_24'] >= 70 ? 'bien' : ( $c['pct_24'] >= 40 ? 'medias' : 'atender' ) ) ),
+	);
+	$h = cfs_fd_graficas();
+	$tipos = $wpdb->get_results( "SELECT IF(tipo='','sin tipo',tipo) tipo, COUNT(*) n, ROUND(AVG(horas_resolucion),1) hr FROM $t WHERE aviso = 0 AND creado >= DATE_SUB(NOW(), INTERVAL 12 MONTH) GROUP BY tipo ORDER BY n DESC LIMIT 12", ARRAY_A );
+	$emp = $wpdb->get_results( "SELECT IF(empresa<>'',empresa,IF(dominio<>'',dominio,'sin empresa')) empresa, COUNT(*) n, SUM(estado NOT IN ('resuelto','cerrado')) ab FROM $t WHERE aviso = 0 AND creado >= DATE_SUB(NOW(), INTERVAL 12 MONTH) GROUP BY 1 ORDER BY n DESC LIMIT 12", ARRAY_A );
+	$ant = $wpdb->get_results( "SELECT id, creado, estado, empresa, asunto FROM $t WHERE aviso = 0 AND estado NOT IN ('resuelto','cerrado') ORDER BY creado ASC LIMIT 10", ARRAY_A );
+	$h .= '<div class="cfs-en-datos"><div><p class="cfs-fd-sub"><strong>Por tipo, últimos 12 meses</strong></p>' . cfs_fd_tabla_html( array( 'Tipo', 'Tickets', 'Resolución media' ), array_map( function ( $x ) { return array( $x['tipo'], number_format_i18n( $x['n'] ), cfs_fd_h( $x['hr'] ) ); }, $tipos ) ) . '</div>';
+	$h .= '<div><p class="cfs-fd-sub"><strong>Quién más pide, últimos 12 meses (empresa o dominio del correo)</strong></p>' . cfs_fd_tabla_html( array( 'Empresa', 'Tickets', 'Abiertos' ), array_map( function ( $x ) { return array( $x['empresa'], number_format_i18n( $x['n'] ), (int) $x['ab'] ); }, $emp ) ) . '</div></div>';
+	if ( $ant ) { $h .= '<p class="cfs-fd-sub"><strong>Los abiertos más antiguos</strong></p>' . cfs_fd_tabla_html( array( 'Ticket', 'Desde', 'Estado', 'Empresa', 'Asunto' ), array_map( function ( $x ) { return array( '#' . $x['id'], substr( $x['creado'], 0, 10 ), $x['estado'], $x['empresa'], mb_substr( $x['asunto'], 0, 70 ) ); }, $ant ) ); }
+	$ruido = $wpdb->get_results( "SELECT aviso, COUNT(*) n, SUM(creado >= DATE_SUB(NOW(), INTERVAL 12 MONTH)) n12 FROM $t WHERE aviso <> 0 GROUP BY aviso ORDER BY n DESC", ARRAY_A );
+	if ( $ruido ) { $tr = 0; $t12 = 0; $partes = array(); foreach ( $ruido as $x ) { $tr += (int) $x['n']; $t12 += (int) $x['n12']; $partes[] = number_format_i18n( $x['n'] ) . ' ' . cfs_fd_aviso_txt( $x['aviso'] ); } $h .= '<p class="cfs-fd-sub"><strong>Lo que no cuenta</strong></p><p class="cfs-ed-pie">Freshdesk ha recibido además ' . number_format_i18n( $tr ) . ' correos que no son peticiones de clientes (' . number_format_i18n( $t12 ) . ' en los últimos 12 meses): ' . esc_html( implode( ', ', $partes ) ) . '. Quedan fuera de todas las cifras de esta caja.</p>'; }
+	$h .= '<p class="cfs-graf-fuente cfs-ed-pie">Fuente: Freshdesk, que avisa a Madre al instante cuando entra o cambia un ticket (lectura horaria de respaldo)' . ( $c['ultimo'] ? '; último ticket del ' . esc_html( substr( $c['ultimo'], 0, 10 ) ) : '' ) . '. Horas de reloj, no laborables.</p>';
+	return '<div class="cfs-ed-caja" data-caja="soporte">' . ( function_exists( 'cfs_graf_caja' ) ? cfs_graf_caja( 'Soporte', 'Las peticiones reales de clientes en Freshdesk: cuántas entran y se cierran, cuánto se tarda y quién pide más. Los avisos automáticos, el correo interno y la publicidad quedan fuera.', $kpis, $h ) : $h ) . '</div>';
+}
+/* Desk › panel de soporte */
+function cfs_fd_ficha_de( $clave ) {
+	/* Busca la ficha de cliente (M45) cuyo nombre aparece, como palabra entera, en la empresa o el dominio del ticket. */
+	static $f = null;
+	if ( null === $f ) { $f = array(); if ( function_exists( 'cfs_fed_fichas_de' ) && function_exists( 'cfs_fed_cat' ) && function_exists( 'cfs_fed_norm' ) ) { foreach ( (array) cfs_fed_fichas_de( cfs_fed_cat( 'clientes' ) ) as $d ) { if ( 'publish' !== $d->post_status ) { continue; } $n = cfs_fed_norm( $d->post_title ); if ( strlen( $n ) >= 3 ) { $f[] = array( 'n' => $n, 'id' => (int) $d->ID ); } } } }
+	$k = remove_accents( mb_strtolower( (string) $clave ) );
+	foreach ( $f as $x ) { if ( preg_match( '/(^|[^a-z0-9])' . preg_quote( $x['n'], '/' ) . '([^a-z0-9]|$)/', $k ) ) { return $x['id']; } }
+	return 0;
+}
+function cfs_fd_desk() {
+	if ( ! function_exists( 'cfs_desk_panel' ) || ! function_exists( 'cfs_desk_c' ) || ! function_exists( 'cfs_desk_vs' ) ) { return ''; }
+	if ( ! cfs_fd_hay() ) { return cfs_desk_panel( 'soporte', 'Soporte', 'Las peticiones reales de clientes en Freshdesk. Todavía no hay datos: se conecta en Ajustes › Freshdesk.', '' ); }
+	global $wpdb; $t = cfs_fd_tabla(); $c = cfs_fd_cifras();
+	$y = (int) $c['ano']; $y0 = $y - 1; $m = (int) substr( current_time( 'Y-m-d' ), 5, 2 );
+	$ab = array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	$pmes = 'ene-' . $ab[ $m ] . ' ' . $y; $pant = 'ene-' . $ab[ $m ] . ' ' . $y0;
+	$num = function ( $n ) { return number_format_i18n( round( (float) $n ) ); };
+	$hrs = function ( $n ) { return cfs_fd_h( $n ); };
+	$pct = function ( $n ) { return number_format_i18n( round( (float) $n ) ) . ' %'; };
+	$todo_ant = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE aviso = 0 AND creado >= %s AND creado <= %s", $y0 . '-01-01', $y0 . '-12-31 23:59:59' ) );
+	$est = $m >= 1 ? $c['entrados'] / $m * 12 : null;
+	/* Claude 11-11-2026 (Frankie: las tarjetas simples quedaban fuera de estilo): los abiertos de hoy frente a los que había abiertos hace justo un año. */
+	$h1 = date( 'Y-m-d H:i:s', strtotime( '-1 year', current_time( 'timestamp' ) ) );
+	$ab0 = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE aviso = 0 AND creado <= %s AND ( COALESCE(resuelto, cerrado) IS NULL OR COALESCE(resuelto, cerrado) > %s )", $h1, $h1 ) );
+	/* Las cuatro tarjetas, como en Procesos: el año pasado a la misma altura en gris, este año en grande y la barra. */
+	$k = cfs_desk_vs( 'Peticiones', $c['entrados_ant'] ?: null, $c['entrados'], $pant, $pmes, $num, 'peticiones reales de clientes',
+		array( array( 'todo ' . $y0, $todo_ant ), array( 'estimación ' . $y, $est ) ) )
+		. cfs_desk_vs( 'Primera respuesta', $c['h_primera_ant'], $c['h_primera'], '12 meses antes', 'últimos 12 meses', $hrs, 'horas de reloj hasta contestar: bajar es mejor', array(), true )
+		. cfs_desk_vs( 'Resueltos en un día', $c['pct_24_ant'], $c['pct_24'], '12 meses antes', 'últimos 12 meses', $pct, 'resolución media ' . cfs_fd_h( $c['h_resol'] ) . ( null === $c['h_resol_ant'] ? '' : ' (antes ' . cfs_fd_h( $c['h_resol_ant'] ) . ')' ) )
+		. cfs_desk_vs( 'Abiertos ahora', $ab0 ?: null, $c['abiertos'], 'hace un año', 'hoy', $num, $c['abiertos_30'] . ' de más de 30 días: bajar es mejor', array(), true );
+	/* Segunda fila (Frankie, 11-11-2026: «menos presencia de la basura y más visual, con iconos y logos»): quién pide con el logo de su ficha
+	 * de cliente y qué piden con un icono por tipo, cada línea con su barra; lo que no cuenta baja a una línea pequeña al pie. */
+	$emp = $wpdb->get_results( "SELECT IF(empresa<>'',empresa,IF(dominio<>'',dominio,'sin empresa')) empresa, COUNT(*) n FROM $t WHERE aviso = 0 AND creado >= DATE_SUB(NOW(), INTERVAL 12 MONTH) GROUP BY 1 ORDER BY n DESC LIMIT 14", ARRAY_A );
+	/* Los dominios de una misma ficha de cliente (abanca.com, externos.abanca.com…) se suman en una sola línea. */
+	$ag = array(); foreach ( $emp as $f ) { $id = cfs_fd_ficha_de( $f['empresa'] ); $kk = $id ? 'f' . $id : 'k' . $f['empresa']; if ( isset( $ag[ $kk ] ) ) { $ag[ $kk ]['n'] += (int) $f['n']; } else { $ag[ $kk ] = array( 'empresa' => $f['empresa'], 'n' => (int) $f['n'] ); } }
+	usort( $ag, function ( $x, $y ) { return $y['n'] - $x['n']; } ); $emp = array_slice( $ag, 0, 5 );
+	$tip = $wpdb->get_results( "SELECT IF(tipo='','sin tipo',tipo) tipo, COUNT(*) n FROM $t WHERE aviso = 0 AND creado >= DATE_SUB(NOW(), INTERVAL 12 MONTH) GROUP BY tipo ORDER BY n DESC LIMIT 5", ARRAY_A );
+	$rui = $wpdb->get_results( "SELECT aviso, COUNT(*) n FROM $t WHERE aviso <> 0 AND creado >= DATE_SUB(NOW(), INTERVAL 12 MONTH) GROUP BY aviso ORDER BY n DESC", ARRAY_A );
+	$lista = function ( $filas, $et, $icono ) {
+		$max = 0; foreach ( $filas as $f ) { $max = max( $max, (int) $f['n'] ); }
+		$h = '<div class="dk-fd-lista">';
+		foreach ( $filas as $f ) {
+			$ic = $icono( $f[ $et ] ); $w = $max ? round( 100 * (int) $f['n'] / $max ) : 0;
+			$h .= '<div class="dk-fd-l"><div class="dk-fd-i">' . $ic[0] . '</div><div class="dk-fd-n">' . $ic[1] . '</div><div class="dk-fd-b"><i style="width:' . $w . '%"></i></div><b>' . number_format_i18n( (int) $f['n'] ) . '</b></div>';
+		}
+		return $h . '</div>';
+	};
+	$svg = function ( $d ) { return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>'; };
+	$ic_emp = function ( $k ) use ( $svg ) {
+		$id = cfs_fd_ficha_de( $k );
+		if ( $id ) {
+			$img = get_the_post_thumbnail_url( $id, 'medium' ); $nom = trim( preg_replace( '#\s+(como|\().*$#u', '', get_the_title( $id ) ) );
+			$i = $img ? '<img src="' . esc_url( $img ) . '" alt="">' : esc_html( mb_strtoupper( mb_substr( $nom, 0, 2 ) ) );
+			return array( $i, '<a href="' . esc_url( get_permalink( $id ) ) . '">' . esc_html( $nom ) . '</a>' );
+		}
+		$stem = preg_replace( '/\..*$/', '', preg_replace( '/^(www|externos|mail|correo)\./', '', mb_strtolower( $k ) ) );
+		return array( '' === $k || 'sin empresa' === $k ? $svg( '<circle cx="12" cy="12" r="10" stroke-dasharray="3 3"/>' ) : esc_html( mb_strtoupper( mb_substr( $stem, 0, 2 ) ) ), esc_html( $k ) );
+	};
+	$ic_tipo = function ( $k ) use ( $svg ) {
+		$l = mb_strtolower( $k );
+		if ( false !== strpos( $l, 'pregunta' ) ) { $d = '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>'; }
+		elseif ( false !== strpos( $l, 'inoperante' ) ) { $d = '<polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>'; }
+		elseif ( false !== strpos( $l, 'fallo' ) || false !== strpos( $l, 'incidencia' ) ) { $d = '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'; }
+		elseif ( false !== strpos( $l, 'petici' ) ) { $d = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>'; }
+		elseif ( 'sin tipo' === $l ) { $d = '<circle cx="12" cy="12" r="10" stroke-dasharray="3 3"/>'; }
+		else { $d = '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'; }
+		return array( $svg( $d ), esc_html( $k ) );
+	};
+	$rt = 0; $rl = array(); foreach ( $rui as $x ) { $rt += (int) $x['n']; $rl[] = esc_html( cfs_fd_aviso_txt( $x['aviso'] ) ) . ' ' . number_format_i18n( (int) $x['n'] ); }
+	$css = '<style>:root{--m618-dk-fd-l-columnas:44px minmax(0,1fr) 64px 36px;--m618-dk-fd-i-ancho:44px;--m618-dk-fd-i-alto:30px;--m618-dk-fd-i-ancho-max:42px;--m618-dk-fd-i-alto-max:28px;--m618-dk-fd-b-alto:6px}.dk-fd-lista{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-8)}.dk-fd-l{display:grid;grid-template-columns:var(--m618-dk-fd-l-columnas);align-items:center;gap:var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave)}.dk-fd-i{width:var(--m618-dk-fd-i-ancho);height:var(--m618-dk-fd-i-alto);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);letter-spacing:var(--ttk-espaciado-mayusculas)}.dk-fd-i img{max-width:var(--m618-dk-fd-i-ancho-max);max-height:var(--m618-dk-fd-i-alto-max);object-fit:contain}.dk-fd-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dk-fd-n a{color:inherit;text-decoration:none}.dk-fd-n a:hover{text-decoration:underline}.dk-fd-b{height:var(--m618-dk-fd-b-alto);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);overflow:hidden}.dk-fd-b i{display:block;height:100%;background:var(--ttk-color-texto-debil);border-radius:var(--ttk-radio-grande)}.dk-fd-l b{text-align:right;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}</style>';
+	$f2 = '<div class="dk-c"><span>Quién más pide</span>' . $lista( $emp, 'empresa', $ic_emp ) . '<em>peticiones reales en los últimos 12 meses, por empresa o dominio del correo</em></div>'
+		. '<div class="dk-c"><span>Qué piden</span>' . $lista( $tip, 'tipo', $ic_tipo ) . '<em>por tipo, últimos 12 meses</em></div>';
+	$cuerpo = $css . '<div class="dk-fila dk-4">' . $k . '</div><div class="dk-fila dk-2" style="margin-top:var(--ttk-espacio-12);grid-template-columns:repeat(2,minmax(0,1fr))">' . $f2 . '</div><p class="dk-aviso">'
+		. ( $rt ? 'Fuera de todas las cifras: ' . number_format_i18n( $rt ) . ' correos que Freshdesk convirtió en tickets en los últimos 12 meses (' . implode( ' · ', $rl ) . '). ' : '' )
+		. '<a href="' . esc_url( home_url( '/docs/envios-desde-2014/#soporte' ) ) . '">Todo el detalle en En datos › Soporte</a></p>';
+	return cfs_desk_panel( 'soporte', 'Soporte', 'Las peticiones reales de clientes en Freshdesk en ' . $y . ' frente a ' . $y0 . ' a la misma altura; sin avisos automáticos ni correo interno. Horas de reloj, no laborables.', $cuerpo );
+}
+/* Fichas de clientes: sus tickets */
+function cfs_fd_cliente_html( $nombre ) {
+	global $wpdb; $t = cfs_fd_tabla(); $nombre = trim( (string) $nombre ); if ( '' === $nombre || ! cfs_fd_hay() ) { return ''; }
+	$like = '%' . $wpdb->esc_like( $nombre ) . '%';
+	$r = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(*) n, SUM(estado NOT IN ('resuelto','cerrado')) ab, MIN(creado) primero, MAX(creado) ultimo, AVG(horas_primera) hp, AVG(horas_resolucion) hr, AVG(CASE WHEN creado >= DATE_SUB(NOW(), INTERVAL 12 MONTH) THEN horas_resolucion END) hr12, SUM(creado >= DATE_SUB(NOW(), INTERVAL 12 MONTH)) n12 FROM $t WHERE aviso = 0 AND (empresa LIKE %s OR dominio LIKE %s)", $like, $like ), ARRAY_A );
+	if ( empty( $r['n'] ) ) { return ''; }
+	/* Tarjetas al estilo de En datos (Frankie, 12-11-2026): el total pequeño en gris y, en grande, los últimos 12 meses, que son lo que importa. */
+	$kpis = array();
+	$vb = function ( $tit, $chico, $et_chico, $grande, $et_grande, $pc, $est, $extra, $pie ) {
+		$t2 = '<div class="cfs-fds-c"' . ( $est ? ' data-e="' . esc_attr( $est ) . '"' : '' ) . '><span class="t">' . esc_html( $tit ) . '</span><strong>';
+		if ( '' !== $chico ) { $t2 .= '<i>' . esc_html( $chico ) . ' <b>/</b></i>'; }
+		$t2 .= '<span class="g">' . esc_html( $grande ) . '</span></strong>';
+		if ( '' !== $chico ) { $t2 .= '<span class="f"><i>' . esc_html( $et_chico ) . '</i><i>' . esc_html( $et_grande ) . '</i></span>'; }
+		if ( null !== $pc ) { $t2 .= '<div class="b"><i style="width:' . round( max( 0, min( 100, $pc ) ) ) . '%"></i></div>'; }
+		if ( '' !== $extra ) { $t2 .= '<span class="x">' . $extra . '</span>'; }
+		if ( '' !== $pie ) { $t2 .= '<em>' . esc_html( $pie ) . '</em>'; }
+		return $t2 . '</div>';
+	};
+	$tarj = '<style>:root{--m618-b-alto:7px;--m618-b-fondo:rgba(0,0,0,.07)}.cfs-fds{display:grid;grid-template-columns:repeat(3,1fr);column-gap:var(--ttk-espacio-12);row-gap:0;margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-16)}@media(max-width:767px){.cfs-fds{grid-template-columns:1fr}}.cfs-fds-c{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-control-borde-activo) 8%,transparent);border-left:var(--ttk-acento-fino) solid var(--ttk-color-correcto);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12) var(--ttk-espacio-8);display:grid;grid-template-rows:subgrid;grid-row:span 6;align-content:start}.cfs-fds-c[data-e="atender"]{border-left-color:var(--ttk-color-error)}.cfs-fds-c .t{display:block;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-peque,14px);margin-bottom:var(--ttk-espacio-4);grid-row:1}.cfs-fds-c strong{display:block;line-height:1.05;grid-row:2;align-self:end}.cfs-fds-c strong i{font-style:normal;display:block;color:var(--ttk-color-texto-debil);font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-normal,16px)}.cfs-fds-c strong i b{color:var(--ttk-color-linea)}.cfs-fds-c .g{font-size:var(--cfs-letra-titulo,28px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}.cfs-fds-c:nth-child(2) .g{font-size:var(--cfs-letra-enorme,40px)}.cfs-fds-c[data-e="atender"] .g{color:var(--ttk-color-enlace-destacado)}.cfs-fds-c[data-e="bien"] .g{color:var(--ttk-color-correcto)}.cfs-fds-c .f{display:flex;gap:var(--ttk-espacio-16);color:var(--ttk-color-texto-debil);font-size:var(--cfs-letra-peque,14px);margin-top:var(--ttk-espacio-4);grid-row:3}.cfs-fds-c .b{height:var(--m618-b-alto);border-radius:var(--ttk-radio-pildora);background:var(--m618-b-fondo);margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-4);overflow:hidden;grid-row:4;align-self:center}.cfs-fds-c .b i{display:block;height:100%;border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-control-marcado)}.cfs-fds-c[data-e="atender"] .b i{background:var(--ttk-color-error)}.cfs-fds-c .x{display:block;margin-top:var(--ttk-espacio-4);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);grid-row:5}.cfs-fds-c .x b{color:var(--ttk-color-texto)}.cfs-fds-c em{display:block;margin-top:var(--ttk-espacio-4);color:var(--ttk-color-texto-debil);font-size:var(--cfs-letra-peque,14px);font-style:normal;grid-row:6}</style><div class="cfs-fds">';
+	$tarj .= $vb( 'Tickets', number_format_i18n( $r['n'] ), 'en total, desde ' . substr( (string) $r['primero'], 0, 4 ), number_format_i18n( $r['n12'] ), 'últimos 12 meses', $r['n'] > 0 ? $r['n12'] / $r['n'] * 100 : null, '', 'el último, el <b>' . esc_html( substr( (string) $r['ultimo'], 0, 10 ) ) . '</b>', '' );
+	$tarj .= $vb( 'Abiertos ahora', '', '', number_format_i18n( $r['ab'] ), '', $r['n'] > 0 ? $r['ab'] / $r['n'] * 100 : null, (int) $r['ab'] ? 'atender' : 'bien', 'de <b>' . number_format_i18n( $r['n'] ) . '</b> tickets en total de la cuenta', '' );
+	if ( null !== $r['hr12'] ) {
+		$tarj .= $vb( 'Resolución media', cfs_fd_h( $r['hr'] ), 'en total', cfs_fd_h( $r['hr12'] ), 'últimos 12 meses', $r['hr12'] > 0 ? $r['hr'] / $r['hr12'] * 100 : null, (float) $r['hr12'] <= (float) $r['hr'] ? 'bien' : 'atender', 'primera respuesta <b>' . esc_html( cfs_fd_h( $r['hp'] ) ) . '</b>', 'horas de reloj, no laborables' );
+	} else {
+		$tarj .= $vb( 'Resolución media', '', '', cfs_fd_h( $r['hr'] ), '', null, '', 'primera respuesta <b>' . esc_html( cfs_fd_h( $r['hp'] ) ) . '</b>', 'horas de reloj, no laborables' );
+	}
+	$tarj .= '</div>';
+	$ult_ab = $wpdb->get_results( $wpdb->prepare( "SELECT id, creado, resuelto, cerrado, estado, tipo, prioridad, asunto FROM $t WHERE aviso = 0 AND (empresa LIKE %s OR dominio LIKE %s) AND estado NOT IN ('resuelto','cerrado') ORDER BY creado DESC LIMIT 25", $like, $like ), ARRAY_A );
+	$ult_ce = $wpdb->get_results( $wpdb->prepare( "SELECT id, creado, resuelto, cerrado, estado, tipo, prioridad, asunto FROM $t WHERE aviso = 0 AND (empresa LIKE %s OR dominio LIKE %s) AND estado IN ('resuelto','cerrado') ORDER BY COALESCE(resuelto, cerrado, creado) DESC LIMIT 10", $like, $like ), ARRAY_A );
+	$tipos = $wpdb->get_results( $wpdb->prepare( "SELECT IF(tipo='','sin tipo',tipo) tipo, COUNT(*) n FROM $t WHERE aviso = 0 AND (empresa LIKE %s OR dominio LIKE %s) GROUP BY tipo ORDER BY n DESC LIMIT 6", $like, $like ), ARRAY_A );
+	$h = $tarj;
+	if ( $tipos ) { $h .= '<p>' . implode( ' · ', array_map( function ( $x ) { return esc_html( $x['tipo'] ) . ' <b>' . number_format_i18n( $x['n'] ) . '</b>'; }, $tipos ) ) . '</p>'; }
+	/* Lista depurada (Frankie, 12-11-2026): iconos de estado con la escala de colores y enlace al ticket en Freshdesk. */
+	$o_fd = get_option( 'cfs_fd_acceso' ); $dom_fd = is_array( $o_fd ) ? (string) ( $o_fd['dominio'] ?? '' ) : '';
+	$h .= '<style>:root{--m618-ab-fondo:rgba(201,42,42,.09);--m618-tip-fondo:rgba(0,0,0,.055)}.cfs-fdl{list-style:none;margin:0 0 var(--ttk-espacio-4);padding:0}.cfs-fdl li{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) var(--ttk-espacio-4);border-bottom:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-control-borde-activo) 7%,transparent)}.cfs-fdl li:last-child{border-bottom:0}.cfs-fdl .ic{flex:0 0 auto;display:inline-flex}.cfs-fdl .num{flex:0 0 auto;font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-peque,14px)}.cfs-fdl .num a{text-decoration:none}.cfs-fdl .asu{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--cfs-letra-normal,16px)}.cfs-fdl .asu a{text-decoration:none;color:var(--ttk-color-texto)}.cfs-fdl li.ab{background:var(--m618-ab-fondo);border-radius:var(--ttk-radio-grande);padding-left:var(--ttk-espacio-8);padding-right:var(--ttk-espacio-8);border-bottom:0;margin:var(--ttk-espacio-4) 0}.cfs-fdl li.ab .num a,.cfs-fdl li.ab .asu a,.cfs-fdl li.ab .fec{color:var(--ttk-color-enlace-destacado)}.cfs-fdl li.ab .asu a{font-weight:var(--cfs-peso-negrita,700)}.cfs-fdl .asu a:hover{text-decoration:underline}.cfs-fdl .tip{flex:0 0 auto;font-size:var(--cfs-letra-mini,12px);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);background:var(--m618-tip-fondo);color:var(--ttk-color-texto-suave);white-space:nowrap}.cfs-fdl .fec{flex:0 0 auto;font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto);white-space:nowrap;font-variant-numeric:tabular-nums}@media(max-width:767px){.cfs-fdl .tip{display:none}}.cfs-fdl .vacio{color:var(--ttk-color-correcto);font-size:var(--cfs-letra-peque,14px);padding:var(--ttk-espacio-8) var(--ttk-espacio-4)}.cfs-fdl-mas{margin-top:var(--ttk-espacio-4)}.cfs-fdl-mas summary{cursor:pointer;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-peque,14px);padding:var(--ttk-espacio-8) var(--ttk-espacio-4);user-select:none}.cfs-fdl-mas summary:hover{color:var(--ttk-color-texto)}</style>';
+	$h .= '<script>(function(){if(window.__cfsFdl)return;window.__cfsFdl=1;var t0=Date.now();function p(n){return(n<10?"0":"")+n}function f(){var e=document.querySelectorAll(".cfs-fdl .fec[data-s]");for(var i=0;i<e.length;i++){var s=parseInt(e[i].getAttribute("data-s"),10)+Math.floor((Date.now()-t0)/1000);var d=Math.floor(s/86400),r=s%86400;e[i].textContent=(d?p(d)+"d - ":"")+p(Math.floor(r/3600))+"h "+p(Math.floor(r%3600/60))+"′ "+p(r%60)+"″"}}f();setInterval(f,1000)})();</script>';
+	
+	$fila = function ( $x ) use ( $dom_fd ) {
+		$ab = ! in_array( $x['estado'], array( 'resuelto', 'cerrado' ), true );
+		if ( $ab ) { $col = '#e63539'; }
+		elseif ( 'cerrado' === $x['estado'] ) { $col = '#357a38'; }
+		else { $col = '#dbe64c'; }
+		$ico = $ab
+			? '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="' . $col . '" stroke-width="2.4"/></svg>'
+			: '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="' . $col . '"/><path d="M4.6 8.3l2.1 2.1 4.6-4.7" fill="none" stroke="#fdfbf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+		$asu = (string) $x['asunto'];
+		if ( mb_strlen( $asu ) > 74 ) { $asu = mb_substr( $asu, 0, 74 ); $sp = mb_strrpos( $asu, ' ' ); if ( $sp > 40 ) { $asu = mb_substr( $asu, 0, $sp ); } $asu .= '…'; }
+		$url = $dom_fd ? 'https://' . $dom_fd . '/a/tickets/' . (int) $x['id'] : '';
+		/* Fecha: los abiertos cuentan el tiempo que llevan abiertos (en rojo); los cerrados enseñan su fecha de cierre (en negro). */
+		if ( $ab ) { $fch = $x['creado']; $seg = max( 0, current_time( 'timestamp' ) - strtotime( (string) $fch ) );
+			$dias = (int) floor( $seg / 86400 );
+			$rel = ( $dias ? sprintf( '%02dd - ', $dias ) : '' ) . sprintf( '%02dh %02d′ %02d″', floor( ( $seg % 86400 ) / 3600 ), floor( ( $seg % 3600 ) / 60 ), $seg % 60 ); }
+		else { $fch = $x['resuelto'] ?: ( $x['cerrado'] ?: $x['creado'] ); $rel = wp_date( 'j M Y', strtotime( (string) $fch ) ); }
+		$num = '#' . (int) $x['id']; $atx = esc_html( $asu );
+		return '<li' . ( $ab ? ' class="ab"' : '' ) . '><span class="ic" title="' . esc_attr( $x['estado'] ) . '">' . $ico . '</span>'
+			. '<span class="num">' . ( $url ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . $num . '</a>' : $num ) . '</span>'
+			. '<span class="asu">' . ( $url ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . $atx . '</a>' : $atx ) . '</span>'
+			. ( '' !== (string) $x['tipo'] ? '<span class="tip">' . esc_html( $x['tipo'] ) . '</span>' : '' )
+			. '<span class="fec"' . ( $ab ? ' data-s="' . (int) $seg . '"' : '' ) . ' title="' . esc_attr( substr( (string) $fch, 0, 16 ) ) . '">' . esc_html( $rel ) . '</span></li>';
+	};
+	$h .= '<ul class="cfs-fdl">';
+	if ( $ult_ab ) { foreach ( $ult_ab as $x ) { $h .= $fila( $x ); } }
+	else { $h .= '<li class="vacio">nada abierto ahora mismo</li>'; }
+	$h .= '</ul>';
+	if ( $ult_ce ) {
+		$h .= '<details class="cfs-fdl-mas"><summary>Cerrados y resueltos — los últimos ' . count( $ult_ce ) . '</summary><ul class="cfs-fdl">';
+		foreach ( $ult_ce as $x ) { $h .= $fila( $x ); }
+		$h .= '</ul></details>';
+	}
+
+	$h .= '<p class="cfs-graf-fuente cfs-ed-pie">Fuente: Freshdesk, que avisa a Madre al instante cuando entra o cambia un ticket (lectura horaria de respaldo); se buscan los tickets cuya empresa o cuyo dominio de correo contiene «' . esc_html( $nombre ) . '». Horas de reloj.</p>';
+	return '<div class="cfs-ed-caja" data-caja="soporte-cliente">' . ( function_exists( 'cfs_graf_caja' ) ? cfs_graf_caja( 'Soporte', 'Lo que nos ha pedido por Freshdesk.', $kpis, $h ) : $h ) . '</div>';
+}
+add_shortcode( 'cfs_fd_cliente', function ( $a ) { $a = shortcode_atts( array( 'nombre' => '' ), $a ); $n = $a['nombre'] ?: trim( preg_replace( '#\s+(como|\().*$#u', '', get_the_title() ) ); return cfs_fd_cliente_html( $n ); } );
+/* En las fichas de clientes entra solo, antes de Relacionadas, si la empresa tiene tickets. */
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || (int) get_the_ID() !== (int) get_queried_object_id() ) { return $c; }
+	if ( false !== strpos( $c, '[cfs_fd_cliente' ) || ! function_exists( 'cfs_fe_tipo' ) || 'clientes' !== cfs_fe_tipo( get_the_ID() ) ) { return $c; }
+	$n = trim( preg_replace( '#\s+(como|\().*$#u', '', get_the_title() ) ); if ( '' === $n || '' === cfs_fd_cliente_html( $n ) ) { return $c; }
+	$b = '<h2 class="wp-block-heading" id="soporte">Soporte</h2>' . "\n" . '[cfs_fd_cliente nombre="' . esc_attr( $n ) . '"]' . "\n";
+	$p = strpos( $c, '<div class="cfs-vinc"' ); if ( false === $p ) { $p = strpos( $c, '[cfs_cuadro' ); }
+	return false === $p ? $c . "\n" . $b : substr( $c, 0, $p ) . $b . substr( $c, $p );
+}, 9 );
+
+/* ---------- Timbre de Soporte (Frankie, 11-11-2026: «¿has vuelto a hacer un cron en lugar de un timbre?») ----------
+ * La revisión de soporte de la nube es un turno con timbre, como los demás: la web la despierta cuando entran o cambian tickets reales abiertos;
+ * la hora de la madrugada queda solo de respaldo. La llave se pega en Ajustes › Timbres de la nube. Revertir: quitar este bloque. */
+add_filter( 'cfs_timbres_lista', function ( $l ) { $l['soporte'] = array( 'Soporte (Freshdesk)', 'trig_01LQSaN8BfpvKDy3ZhDbVE8c', 'Soporte · Freshdesk (con timbre)' ); return $l; } );
+add_action( 'init', function () {
+	if ( get_option( 'cfs_fd_turno_v2' ) || ! function_exists( 'cfs_turnos' ) ) { return; }
+	$g = cfs_turnos(); foreach ( $g as $i => $t ) { if ( 'soporte' === ( $t['timbre'] ?? '' ) ) { $g[ $i ]['tarea'] = 'Soporte · Freshdesk (con timbre)'; update_option( 'cfs_turnos', $g, false ); update_option( 'cfs_fd_turno_v2', current_time( 'mysql' ), false ); return; } }
+	update_option( 'cfs_turnos_antes', $g, false );
+	$g[] = array( 'nombre' => 'Soporte', 'desc' => 'Revisa las peticiones reales de clientes en Freshdesk (lo entrado, lo abierto, lo que lleva sin respuesta y las repeticiones) y deja la revisión en Dropbox; lo que exige atención va a la lista de pendientes.', 'tarea' => 'Soporte · Freshdesk (con timbre)', 'timbre' => 'soporte', 'web' => '', 'ciclo' => 0, 'hora' => '', 'dia' => 0 );
+	update_option( 'cfs_turnos', $g, false ); update_option( 'cfs_fd_turno_v2', current_time( 'mysql' ), false );
+}, 22 );
+
+/* ---------- Portada: reto de tickets abiertos (Frankie, 12-11-2026: banner entre el hero y Actividad; solo sale si hay abiertos). Revertir: quitar este bloque. ---------- */
+function cfs_fd_reto_html() {
+	global $wpdb; if ( ! cfs_fd_hay() ) { return ''; } $t = cfs_fd_tabla();
+	$ab = $wpdb->get_results( "SELECT id, creado, empresa, dominio, asunto, prioridad FROM $t WHERE aviso = 0 AND estado NOT IN ('resuelto','cerrado') ORDER BY creado ASC LIMIT 6", ARRAY_A );
+	if ( ! $ab ) { return ''; }
+	$o_fd = get_option( 'cfs_fd_acceso' ); $dom_fd = is_array( $o_fd ) ? (string) ( $o_fd['dominio'] ?? '' ) : '';
+	$crono = function ( $creado ) { $seg = max( 0, current_time( 'timestamp' ) - strtotime( (string) $creado ) ); $d = (int) floor( $seg / 86400 );
+		return array( $seg, ( $d ? sprintf( '%02dd - ', $d ) : '' ) . sprintf( '%02dh %02d′ %02d″', floor( ( $seg % 86400 ) / 3600 ), floor( ( $seg % 3600 ) / 60 ), $seg % 60 ) ); };
+	$quien = function ( $x ) use ( $dom_fd ) {
+		$emp = trim( (string) ( $x['empresa'] ?: $x['dominio'] ) );
+		$asu = (string) $x['asunto']; if ( mb_strlen( $asu ) > 90 ) { $asu = mb_substr( $asu, 0, 90 ); $sp = mb_strrpos( $asu, ' ' ); if ( $sp > 40 ) { $asu = mb_substr( $asu, 0, $sp ); } $asu .= '…'; }
+		$urg = ( 'urgente' === strtolower( (string) ( $x['prioridad'] ?? '' ) ) ) || false !== mb_stripos( (string) $x['asunto'], 'URGENTE' );
+		$url = $dom_fd ? 'https://' . $dom_fd . '/a/tickets/' . (int) $x['id'] : '';
+		$lnk = '<b>#' . (int) $x['id'] . '</b> ' . esc_html( $asu );
+		return array( ( $emp ? '<span class="emp">' . esc_html( $emp ) . '</span> ' : '' ) . ( $url ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . $lnk . '</a>' : $lnk ), $urg );
+	};
+	$ico = '<svg class="alarma" width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 22.5 21h-21Z" fill="#fdfbf8"/><rect x="11" y="9" width="2" height="6" rx="1" fill="#e63539"/><circle cx="12" cy="18" r="1.3" fill="#e63539"/></svg>';
+	$h = '<style>@keyframes cfsfdlatido{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.14);opacity:.85}}.cfs-fdreto{margin:0 0 var(--ttk-espacio-24);padding:var(--ttk-espacio-16) var(--ttk-espacio-16);background:linear-gradient(135deg,var(--ttk-color-error),var(--ttk-color-error));border-radius:var(--ttk-radio-grande);color:var(--ttk-color-texto-sobre-oscuro);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}.cfs-fdreto .cab{display:flex;align-items:center;gap:var(--ttk-espacio-12);margin:0 0 var(--ttk-espacio-4)}.cfs-fdreto .alarma{animation:cfsfdlatido 1.6s ease-in-out infinite;flex:0 0 auto}.cfs-fdreto .cab b{font-size:var(--cfs-letra-normal,16px);letter-spacing:var(--ttk-espaciado-mayusculas);text-transform:uppercase}.cfs-fdreto .urg{display:inline-block;background:var(--ttk-color-fondo);color:var(--ttk-color-enlace-destacado);font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-peque,14px);letter-spacing:var(--ttk-espaciado-mayusculas);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);text-transform:uppercase}.cfs-fdreto .fila{display:flex;align-items:center;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-8) 0}.cfs-fdreto .fila+.fila{border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 25%,transparent)}.cfs-fdreto .quien{flex:1 1 auto;min-width:0;font-size:var(--cfs-letra-normal,16px)}.cfs-fdreto .quien a{color:var(--ttk-color-texto-sobre-oscuro);text-decoration:none;font-weight:var(--cfs-peso-negrita,700)}.cfs-fdreto .quien a:hover{text-decoration:underline}.cfs-fdreto .quien .emp{opacity:.85;font-weight:var(--cfs-peso-negrita,700);margin-right:var(--ttk-espacio-4)}.cfs-fdreto .crono{flex:0 0 auto;font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-enorme,40px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 var(--m618-sombra-texto-1) var(--m618-sombra-texto-2) color-mix(in srgb,var(--ttk-color-texto) 25%,transparent)}.cfs-fdreto .fila.menor .crono{font-size:var(--cfs-letra-grande,20px);text-shadow:none}.cfs-fdreto .fila.menor .quien{font-size:var(--cfs-letra-normal,16px)}@media(max-width:767px){.cfs-fdreto .fila{flex-wrap:wrap;gap:var(--ttk-espacio-8)}.cfs-fdreto .crono{font-size:var(--cfs-letra-titulo,28px)}}</style>';
+	$h .= '<section class="cfs-fdreto" id="soporte-abiertos">';
+	$n = count( $ab );
+	list( $q1, $urg1 ) = $quien( $ab[0] );
+	$h .= '<p class="cab">' . $ico . '<b>' . ( 1 === $n ? 'Ticket de soporte abierto' : $n . ' tickets de soporte abiertos' ) . '</b>' . ( $urg1 ? '<span class="urg">Urgente</span>' : '' ) . '</p>';
+	list( $s1, $t1 ) = $crono( $ab[0]['creado'] );
+	$h .= '<div class="fila"><span class="quien">' . $q1 . '</span><span class="crono" data-s="' . (int) $s1 . '">' . esc_html( $t1 ) . '</span></div>';
+	foreach ( array_slice( $ab, 1 ) as $x ) {
+		list( $q, $urg ) = $quien( $x ); list( $s, $txt ) = $crono( $x['creado'] );
+		$h .= '<div class="fila menor"><span class="quien">' . ( $urg ? '<span class="urg">Urgente</span> ' : '' ) . $q . '</span><span class="crono" data-s="' . (int) $s . '">' . esc_html( $txt ) . '</span></div>';
+	}
+	$h .= '</section><script>(function(){if(window.__cfsFdReto)return;window.__cfsFdReto=1;var t0=Date.now();function p(n){return(n<10?"0":"")+n}function f(){var e=document.querySelectorAll(".cfs-fdreto .crono[data-s]");for(var i=0;i<e.length;i++){var s=parseInt(e[i].getAttribute("data-s"),10)+Math.floor((Date.now()-t0)/1000);var d=Math.floor(s/86400),r=s%86400;e[i].textContent=(d?p(d)+"d - ":"")+p(Math.floor(r/3600))+"h "+p(Math.floor(r%3600/60))+"′ "+p(r%60)+"″"}}f();setInterval(f,1000)})();</scr' . 'ipt>';
+	return $h;
+}
+/* El fragmento 48 antepone la Actividad a [cfs_home] en prioridad 10; el reto se antepone después (prioridad 11) y queda entre el hero y la Actividad. */
+add_filter( 'do_shortcode_tag', function ( $out, $tag ) {
+	if ( 'cfs_home' !== $tag || ! is_front_page() || false !== strpos( $out, 'cfs-fdreto' ) ) { return $out; }
+	$b = cfs_fd_reto_html();
+	return '' === $b ? $out : $b . $out;
+}, 11, 2 );
+
+/* ---------- Aviso a Slack al momento (Frankie, 12-11-2026: Madre publica en #general cuando un ticket real se abre o se cierra; usa el bot «madre» del fragmento 231). Revertir: quitar este bloque y las dos llamadas a cfs_fd_slack_revisa. ---------- */
+function cfs_fd_slack_revisa() {
+	global $wpdb; if ( ! function_exists( 'cfs_slack_token' ) || '' === cfs_slack_token() || ! cfs_fd_hay() ) { return; }
+	$t = cfs_fd_tabla(); $canal = 'C8PC47JBU'; /* #general */
+	$prev = get_option( 'cfs_fd_slack_estado', array() ); if ( ! is_array( $prev ) ) { $prev = array(); }
+	$filas = $wpdb->get_results( "SELECT id, creado, resuelto, cerrado, estado, prioridad, empresa, dominio, asunto FROM $t WHERE aviso = 0", ARRAY_A );
+	$ahora = array(); $abren = array(); $cierran = array();
+	foreach ( $filas as $x ) {
+		$ab = ! in_array( $x['estado'], array( 'resuelto', 'cerrado' ), true );
+		$ahora[ (int) $x['id'] ] = $ab ? 'a' : 'c';
+		$antes = $prev[ (int) $x['id'] ] ?? '';
+		if ( $ab && 'a' !== $antes ) { $abren[] = $x; }
+		elseif ( ! $ab && 'a' === $antes ) { $cierran[] = $x; }
+	}
+	update_option( 'cfs_fd_slack_estado', $ahora, false );
+	if ( ! $abren && ! $cierran ) { return; }
+	$o_fd = get_option( 'cfs_fd_acceso' ); $dom_fd = is_array( $o_fd ) ? (string) ( $o_fd['dominio'] ?? '' ) : '';
+	$linea = function ( $x, $hasta ) use ( $dom_fd ) {
+		$emp = trim( (string) ( $x['empresa'] ?: $x['dominio'] ) );
+		$asu = function_exists( 'cfs_fd_asunto_seguro' ) ? cfs_fd_asunto_seguro( (string) $x['asunto'] ) : (string) $x['asunto']; /* Frankie 17-11-2026: sin datos personales en el canal */ if ( mb_strlen( $asu ) > 80 ) { $asu = mb_substr( $asu, 0, 80 ); $sp = mb_strrpos( $asu, ' ' ); if ( $sp > 40 ) { $asu = mb_substr( $asu, 0, $sp ); } $asu .= '…'; }
+		$urg = ( 'urgente' === strtolower( (string) ( $x['prioridad'] ?? '' ) ) ) || false !== mb_stripos( (string) $x['asunto'], 'URGENTE' );
+		$seg = max( 0, ( $hasta ? strtotime( (string) $hasta ) : current_time( 'timestamp' ) ) - strtotime( (string) $x['creado'] ) );
+		$lleva = $seg >= 172800 ? floor( $seg / 86400 ) . ' días' : ( $seg >= 86400 ? '1 día' : ( $seg >= 7200 ? floor( $seg / 3600 ) . ' horas' : max( 1, floor( $seg / 60 ) ) . ' minutos' ) );
+		$ref = '#' . (int) $x['id'] . ' ' . $asu;
+		if ( $dom_fd ) { $ref = '<https://' . $dom_fd . '/a/tickets/' . (int) $x['id'] . '|' . $ref . '>'; }
+		return array( '*' . $emp . '* — ' . $ref, $lleva, $urg );
+	};
+	$m = array();
+	if ( $abren ) {
+		$m[] = 1 === count( $abren ) ? ':rotating_light: *Soporte · ticket abierto*' : ':rotating_light: *Soporte · ' . count( $abren ) . ' tickets abiertos*';
+		foreach ( $abren as $x ) { list( $ref, $lleva, $urg ) = $linea( $x, '' ); $m[] = ':red_circle: ' . $ref . ' · abierto desde ' . substr( (string) $x['creado'], 0, 16 ) . ' — lleva ' . $lleva . ( $urg ? ' · *URGENTE*' : '' ); }
+	}
+	foreach ( $cierran as $x ) { list( $ref, $lleva, $urg ) = $linea( $x, ( $x['resuelto'] ?: $x['cerrado'] ) ); $m[] = ':white_check_mark: ' . $ref . ' · resuelto; llevaba ' . $lleva . ' abierto'; }
+	cfs_slack_api( 'chat.postMessage', array( 'channel' => $canal, 'text' => implode( "\n", $m ), 'unfurl_links' => false ) );
+}

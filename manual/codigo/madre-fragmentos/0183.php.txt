@@ -1,0 +1,863 @@
+/* Reflejo en GitHub del fragmento 183 de Madre («[M7 Vacaciones] Claude - equipo, días por persona, resumen anual, tope, cambios e histórico del calendario»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* ==== Claude 20-10-2026 · Vacaciones: equipo, días por persona, resumen anual, tope, cambios e histórico del calendario.
+ * Pedido por Frankie (20-10-2026): «un modelo más visual que muestre el año entero, una persona 12/23 días disfrutados, ordenado del que más ha disfrutado al que menos»;
+ * 23 días laborables por el convenio de consultoría (proporcional si se entra o sale a mitad de año); solo cuentan las vacaciones, los asuntos propios aparte y en otro color;
+ * los datos salen de Madre y del histórico del calendario de Google (2024 en adelante, dados por aprobados); lo disfrutado no se puede cambiar, lo pendiente sí con una solicitud de cambio;
+ * no se pueden pedir más días de los que corresponden; un usuario por persona.
+ * Piezas: lista del equipo (Usuarios › Equipo y vacaciones), cfs_vac_dias_persona() (cuenta), [cfs_vacaciones_resumen], calendario mensual leído de Madre,
+ * tope en el formulario 2, ruta /cfs-vac/v1/cambio, importación diaria del calendario de Google. Depende de los fragmentos 45, 46 y 179.
+ */
+define( 'CFS_VAC_DIAS', 23 );
+
+/* ---------- Equipo ---------- */
+/* La lista de partida del equipo (cfs_eq_defecto) está en el fragmento privado «[M0 Datos privados]», que no va a GitHub. */
+function cfs_eq() {
+	$q = get_option( 'cfs_equipo' );
+	if ( ! is_array( $q ) || ! $q ) { $q = function_exists( 'cfs_eq_defecto' ) ? cfs_eq_defecto() : array(); update_option( 'cfs_equipo', $q, false ); }
+	foreach ( $q as $k => $p ) { $q[ $k ] = wp_parse_args( $p, array( 'n' => $k, 'c' => $k, 'e' => '', 'u' => 0, 'alta' => '', 'baja' => '', 'fuera' => 0, 'dias' => CFS_VAC_DIAS, 'alias' => array() ) ); }
+	return $q;
+}
+function cfs_eq_de_usuario( $uid ) {
+	$uid = (int) $uid; if ( ! $uid ) { return ''; }
+	$u = get_userdata( $uid ); $mail = $u ? strtolower( $u->user_email ) : '';
+	foreach ( cfs_eq() as $k => $p ) { if ( (int) $p['u'] === $uid || ( $mail && strtolower( $p['e'] ) === $mail ) ) { return $k; } }
+	return '';
+}
+function cfs_eq_norm( $t ) {
+	$t = strtolower( remove_accents( (string) $t ) );
+	$t = preg_replace( '/\(.*?\)|\[.*?\]/', ' ', $t );
+	$t = preg_replace( '/\bvacaciones\b|\b20\d\d\b/', ' ', $t );
+	$t = preg_replace( '/[^a-z ]+/', ' ', $t );
+	return trim( preg_replace( '/\s+/', ' ', $t ) );
+}
+function cfs_eq_de_titulo( $titulo ) {
+	$n = cfs_eq_norm( $titulo ); if ( '' === $n ) { return ''; }
+	$cands = array();
+	foreach ( cfs_eq() as $k => $p ) { foreach ( (array) $p['alias'] as $a ) { $cands[] = array( cfs_eq_norm( $a ), $k ); } }
+	usort( $cands, function ( $a, $b ) { return strlen( $b[0] ) - strlen( $a[0] ); } );
+	foreach ( $cands as $c ) { if ( '' !== $c[0] && ( $n === $c[0] || 0 === strpos( $n . ' ', $c[0] . ' ' ) ) ) { return $c[1]; } }
+	return '';
+}
+/* Días que corresponden a una persona en un año (23, o la parte proporcional si entra o sale ese año). */
+function cfs_eq_derecho( $k, $anio ) {
+	$q = cfs_eq(); if ( ! isset( $q[ $k ] ) ) { return 0; }
+	$p = $q[ $k ]; $a1 = strtotime( $anio . '-01-01' ); $a2 = strtotime( $anio . '-12-31' );
+	/* Sin fecha de alta conocida: en años pasados solo cuenta desde el primer año en que tiene vacaciones apuntadas. */
+	if ( ! $p['alta'] && (int) $anio < (int) current_time( 'Y' ) ) {
+		$min = ''; foreach ( cfs_vac_todas() as $s ) { if ( $s['p'] === $k && $s['d'] && ( '' === $min || $s['d'] < $min ) ) { $min = $s['d']; } }
+		if ( '' === $min || (int) substr( $min, 0, 4 ) > (int) $anio ) { return 0; }
+	}
+	$i = $p['alta'] ? max( $a1, strtotime( $p['alta'] ) ) : $a1;
+	$f = $p['baja'] ? min( $a2, strtotime( $p['baja'] ) ) : $a2;
+	if ( $f < $i ) { return 0; }
+	$tot = ( $a2 - $a1 ) / DAY_IN_SECONDS + 1; $tra = ( $f - $i ) / DAY_IN_SECONDS + 1;
+	return (int) round( (float) $p['dias'] * $tra / $tot );
+}
+
+/* ---------- Días de cada solicitud ---------- */
+function cfs_vac_lab( $d, $h ) {
+	$f = function_exists( 'cfs_festivos' ) ? cfs_festivos() : array(); $o = array();
+	$t = strtotime( (string) $d ); $fin = strtotime( (string) $h );
+	if ( ! $t || ! $fin ) { return $o; }
+	for ( ; $t <= $fin; $t = strtotime( '+1 day', $t ) ) { $ymd = gmdate( 'Ymd', $t ); if ( (int) gmdate( 'N', $t ) < 6 && ! isset( $f[ $ymd ] ) ) { $o[] = $ymd; } }
+	return $o;
+}
+function cfs_vac_es_vac( $e ) { return false === stripos( (string) rgar( $e, '1' ), 'propio' ); }
+function cfs_vac_persona( $e ) {
+	$k = (string) gform_get_meta( $e['id'], 'cfs_vac_persona' );
+	if ( '' === $k ) { $k = cfs_eq_de_usuario( (int) rgar( $e, 'created_by' ) ); if ( $k ) { gform_update_meta( $e['id'], 'cfs_vac_persona', $k ); } }
+	return $k;
+}
+/* Todas las solicitudes con sus días laborables, ya recortadas si se cambiaron. Caché por petición. */
+function cfs_vac_todas() {
+	static $c = null; if ( null !== $c ) { return $c; }
+	$c = array(); if ( ! class_exists( 'GFAPI' ) ) { return $c; }
+	$e = GFAPI::get_entries( 2, array( 'status' => 'active' ), array( 'key' => 'id', 'direction' => 'ASC', 'is_numeric' => true ), array( 'offset' => 0, 'page_size' => 3000 ) );
+	if ( is_wp_error( $e ) ) { return $c; }
+	foreach ( $e as $x ) {
+		$st = (string) gform_get_meta( $x['id'], 'cfs_vac_estado' ); $st = $st ? $st : 'pendiente';
+		$h = (string) rgar( $x, '3' ); $rec = (string) gform_get_meta( $x['id'], 'cfs_vac_recorte' );
+		if ( $rec && $rec < $h ) { $h = $rec; }
+		$c[] = array( 'id' => (int) $x['id'], 'p' => cfs_vac_persona( $x ), 'st' => $st, 'vac' => cfs_vac_es_vac( $x ), 'd' => (string) rgar( $x, '2' ), 'h' => $h,
+			'anio' => (string) gform_get_meta( $x['id'], 'cfs_vac_anio' ), 'dias' => cfs_vac_lab( rgar( $x, '2' ), $h ), 'e' => $x );
+	}
+	return $c;
+}
+/* Cuenta de una persona en un año. $sin = id de solicitud que no se cuenta (la que se está cambiando). */
+function cfs_vac_dias_persona( $k, $anio, $sin = 0 ) {
+	$hoy = current_time( 'Ymd' ); $r = array( 'disfrutados' => 0, 'aprobados' => 0, 'pedidos' => 0, 'propios' => 0, 'baja' => 0, 'permiso' => 0, 'tira' => array() );
+	$bj = function_exists( 'cfs_bajas_libera' ) ? cfs_bajas_libera( $k ) : array(); /* Solo las bajas y el permiso por nacimiento dejan libres los días de vacaciones que coinciden (artículo 38.3 del Estatuto). */
+	foreach ( cfs_vac_todas() as $s ) {
+		if ( $s['p'] !== $k || (int) $s['id'] === (int) $sin || ! in_array( $s['st'], array( 'aprobada', 'pendiente' ), true ) ) { continue; }
+		foreach ( $s['dias'] as $d ) {
+			if ( isset( $bj[ $d ] ) ) { continue; }
+			$a = $s['anio'] ? $s['anio'] : substr( $d, 0, 4 );
+			if ( (string) $anio !== (string) $a ) { continue; }
+			if ( ! $s['vac'] ) { if ( 'aprobada' === $s['st'] ) { $r['propios']++; $r['tira'][ $d ] = 'ap'; } continue; }
+			if ( 'pendiente' === $s['st'] ) { $r['pedidos']++; $r['tira'][ $d ] = 'pe'; }
+			elseif ( $d < $hoy ) { $r['disfrutados']++; $r['tira'][ $d ] = 'di'; }
+			else { $r['aprobados']++; $r['tira'][ $d ] = 'ok'; }
+		}
+	}
+	foreach ( ( function_exists( 'cfs_bajas_dias' ) ? cfs_bajas_dias( $k, true ) : array() ) as $d => $x ) { if ( (string) $anio !== substr( $d, 0, 4 ) ) { continue; } if ( 'pp' === $x && isset( $r['tira'][ $d ] ) ) { continue; } $r['tira'][ $d ] = $x; if ( 'ba' === $x ) { $r['baja']++; } elseif ( 'pm' === $x ) { $r['permiso']++; } }
+	if ( ! ( function_exists( 'cfs_bajas_ve' ) && cfs_bajas_ve() ) ) { /* Protección de datos: quien no es Master ni Administración ve «Ausente», sin distinguir baja de permiso (estar de baja ya es un dato de salud), y no ve los permisos sin aprobar. */
+		foreach ( $r['tira'] as $d => $t ) { if ( 'ba' === $t || 'pm' === $t ) { $r['tira'][ $d ] = 'au'; } elseif ( 'pp' === $t ) { unset( $r['tira'][ $d ] ); } }
+		$r['ausencia'] = $r['baja'] + $r['permiso']; $r['baja'] = 0; $r['permiso'] = 0;
+	}
+	return $r;
+}
+
+/* ---------- Vacaciones guardadas por baja o permiso por nacimiento (artículo 38.3 del Estatuto de los Trabajadores) ----------
+ * Frankie, 20-10-2026 («aplica la lógica de la ley»): si una baja por enfermedad o accidente, o el permiso por nacimiento, impide disfrutar
+ * las vacaciones de un año, esos días no se pierden. Se guardan tantos como queden sin disfrutar, sin pasar de los días de baja o permiso de
+ * ese año. Se pueden coger todo el año siguiente y, los de baja, hasta el 30 de junio del otro (18 meses desde que acabó el año); los del
+ * permiso por nacimiento, sin ese límite. Los demás permisos (matrimonio, mudanza…) no guardan días. */
+function cfs_vac_ausencia_dias( $k, $anio ) {
+	$it = array(); $nac = array(); $hoy = current_time( 'Y-m-d' );
+	foreach ( function_exists( 'cfs_bajas' ) ? cfs_bajas() : array() as $b ) {
+		$t = $b['tipo'] ?? '';
+		if ( $b['k'] !== $k || ! empty( $b['anulada'] ) || ! empty( $b['pend'] ) || ! in_array( $t, array( '', 'nacimiento' ), true ) ) { continue; }
+		$h = $b['hasta'] ? $b['hasta'] : $hoy; if ( $h < $b['desde'] ) { continue; }
+		foreach ( cfs_vac_lab( $b['desde'], $h ) as $d ) { if ( (string) $anio === substr( $d, 0, 4 ) ) { if ( '' === $t ) { $it[ $d ] = 1; } else { $nac[ $d ] = 1; } } }
+	}
+	return array( 'it' => count( $it ), 'nac' => count( $nac ) );
+}
+function cfs_vac_arrastre( $k, $anio ) {
+	static $c = array(); $ck = $k . '|' . $anio; if ( isset( $c[ $ck ] ) ) { return $c[ $ck ]; }
+	$ext = function ( $x ) use ( $k ) {
+		$der = cfs_eq_derecho( $k, $x ); if ( ! $der ) { return array( 0, false ); }
+		$a = cfs_vac_ausencia_dias( $k, $x ); if ( ! $a['it'] && ! $a['nac'] ) { return array( 0, false ); }
+		$u = cfs_vac_dias_persona( $k, $x ); $libre = $der - $u['disfrutados'] - $u['aprobados'] - $u['pedidos'];
+		return array( max( 0, min( $libre, $a['it'] + $a['nac'] ) ), $a['nac'] > 0 );
+	};
+	list( $a1 ) = $ext( (int) $anio - 1 );
+	list( $a2, $sin_limite ) = $ext( (int) $anio - 2 );
+	if ( $a2 ) { $u1 = cfs_vac_dias_persona( $k, (int) $anio - 1 ); $exceso = $u1['disfrutados'] + $u1['aprobados'] + $u1['pedidos'] - cfs_eq_derecho( $k, (int) $anio - 1 ); $a2 = max( 0, $a2 - max( 0, $exceso ) ); }
+	return $c[ $ck ] = array( 'ant' => $a1, 'ant2' => $a2, 'ant2_sin_limite' => $sin_limite );
+}
+/* Días que se pueden pedir en un año: los del año más los guardados. $hasta: último día pedido (los guardados de hace dos años, hasta el 30 de junio). */
+function cfs_vac_total( $k, $anio, $hasta = '' ) {
+	$a = cfs_vac_arrastre( $k, $anio );
+	return cfs_eq_derecho( $k, $anio ) + $a['ant'] + ( ( $a['ant2_sin_limite'] || '' === $hasta || $hasta <= $anio . '-06-30' ) ? $a['ant2'] : 0 );
+}
+function cfs_vac_arrastre_total( $k, $anio ) {
+	$a = cfs_vac_arrastre( $k, $anio );
+	return $a['ant'] + ( ( $a['ant2_sin_limite'] || (int) $anio < (int) current_time( 'Y' ) || current_time( 'Y-m-d' ) <= $anio . '-06-30' ) ? $a['ant2'] : 0 );
+}
+
+/* ---------- Resumen anual [cfs_vacaciones_resumen] ----------
+ * Claude 20-10-2026 (Frankie: «esto debe ser más visual»): arriba una tarjeta con anillo por persona (cuánto lleva), debajo el mapa del año
+ * con un cuadrito por cada día laborable, agrupados por meses (cuándo y quién coincide). Ordenado de quien más ha disfrutado a quien menos. */
+function cfs_vac_anillo( $c, $der ) {
+	$r = 34; $L = 2 * M_PI * $r; $T = max( 1, $der );
+	$seg = array( array( 'di', min( $c['disfrutados'], $T ) ), array( 'ok', $c['aprobados'] ), array( 'pe', $c['pedidos'] ) );
+	$o = '<svg class="cfs-va-r" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="' . $r . '" class="fo"/>';
+	$off = 0; $usado = 0;
+	foreach ( $seg as $s ) {
+		$n = max( 0, min( $s[1], $T - $usado ) ); if ( ! $n ) { continue; }
+		$len = $n / $T * $L;
+		$o .= '<circle cx="42" cy="42" r="' . $r . '" class="' . $s[0] . '" stroke-dasharray="' . round( $len, 2 ) . ' ' . round( $L, 2 ) . '" stroke-dashoffset="' . round( -$off, 2 ) . '" transform="rotate(-90 42 42)"/>';
+		$off += $len; $usado += $n;
+	}
+	return $o . '</svg>';
+}
+add_shortcode( 'cfs_vacaciones_resumen', function () {
+	if ( ! is_user_logged_in() ) { return ''; }
+	$anio = isset( $_GET['anio'] ) && preg_match( '/^20\d\d$/', (string) $_GET['anio'] ) ? (int) $_GET['anio'] : (int) current_time( 'Y' );
+	$hoy = current_time( 'Ymd' ); $base = get_permalink(); $pasado = $anio < (int) current_time( 'Y' );
+	$filas = array();
+	foreach ( cfs_eq() as $k => $p ) {
+		/* Frankie, 20-10-2026: «si ya no está en el equipo no sale en la lista». */
+		if ( cfs_eq_fuera( $k, $p ) ) { continue; }
+		$der = cfs_eq_derecho( $k, $anio ); $c = cfs_vac_dias_persona( $k, $anio );
+		if ( ! $der && ! $c['disfrutados'] && ! $c['aprobados'] && ! $c['propios'] ) { continue; }
+		$filas[] = array( $k, $p, $der, $c );
+	}
+	usort( $filas, function ( $a, $b ) { return ( $b[3]['disfrutados'] - $a[3]['disfrutados'] ) ?: ( ( $b[3]['aprobados'] - $a[3]['aprobados'] ) ?: strcmp( $a[1]['c'], $b[1]['c'] ) ); } );
+	$o = '<div class="cfs-va" id="resumen"><div class="cfs-vr-h"><a href="' . esc_url( add_query_arg( 'anio', $anio - 1, $base ) ) . '#dias-de-cada-uno" aria-label="Año anterior">‹</a><strong>' . $anio . '</strong><a href="' . esc_url( add_query_arg( 'anio', $anio + 1, $base ) ) . '#dias-de-cada-uno" aria-label="Año siguiente">›</a>';
+	if ( (int) current_time( 'Y' ) !== $anio ) { $o .= '<a class="cfs-cal-hoy" href="' . esc_url( remove_query_arg( 'anio', $base ) ) . '#dias-de-cada-uno">Este año</a>'; }
+	$o .= '</div>';
+	if ( ! $filas ) { return $o . '<p class="cfs-vac-vacio">No hay datos de ' . $anio . '.</p></div>'; }
+
+	/* Tarjetas con anillo. */
+	$o .= '<div class="cfs-va-cards">';
+	foreach ( $filas as $f ) {
+		list( $k, $p, $der, $c ) = $f;
+		$arr = cfs_vac_arrastre_total( $k, $anio ); $queda = $der + $arr - $c['disfrutados'] - $c['aprobados'] - $c['pedidos'];
+		$pie = $queda < 0 ? '<span class="x">' . ( -$queda ) . ' de más</span>' : ( $pasado ? $queda . ' sin disfrutar' : ( 0 === $queda ? 'Todo pedido' : 'Le quedan ' . $queda ) );
+		$det = array();
+		if ( $c['aprobados'] ) { $det[] = $c['aprobados'] . ' por disfrutar'; }
+		if ( $c['pedidos'] ) { $det[] = $c['pedidos'] . ' sin aprobar'; }
+		if ( $c['propios'] ) { $det[] = $c['propios'] . ' de asuntos propios'; } if ( ! empty( $arr ) ) { $det[] = $arr . ( 1 === $arr ? ' día guardado del año anterior' : ' días guardados de años anteriores' ); }
+		if ( $c['baja'] ) { $det[] = $c['baja'] . ( 1 === $c['baja'] ? ' día de baja' : ' días de baja' ); } if ( ! empty( $c['permiso'] ) ) { $det[] = $c['permiso'] . ( 1 === $c['permiso'] ? ' día de permiso' : ' días de permiso' ); } if ( ! empty( $c['ausencia'] ) ) { $det[] = $c['ausencia'] . ( 1 === $c['ausencia'] ? ' día de ausencia' : ' días de ausencia' ); }
+		$o .= '<div class="cfs-va-c"><div class="cfs-va-rw">' . cfs_vac_anillo( $c, $der ) . '<div class="cfs-va-num"><strong>' . $c['disfrutados'] . '</strong><span>/' . $der . '</span></div></div><div class="cfs-va-nm">' . ( cfs_eq_ficha( $k ) ? '<a href="' . esc_url( get_permalink( cfs_eq_ficha( $k ) ) ) . '#vacaciones">' . esc_html( $p['n'] ) . '</a>' : esc_html( $p['n'] ) ) . '</div><div class="cfs-va-pie">' . $pie . '</div>' . ( function_exists( 'cfs_dep_de' ) && cfs_dep_de( $k ) && isset( cfs_dep_lista()[ cfs_dep_de( $k ) ] ) ? '<div class="cfs-va-dep">' . esc_html( cfs_dep_lista()[ cfs_dep_de( $k ) ] ) . '</div>' : '' ) . ( $det ? '<div class="cfs-va-det">' . esc_html( implode( ' · ', $det ) ) . '</div>' : '' ) . '</div>';
+	}
+	$o .= '</div>';
+
+	/* Mapa del año: un cuadrito por día laborable. */
+	$fest = function_exists( 'cfs_festivos' ) ? cfs_festivos() : array();
+	$meses = array(); $nom = array( 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic' );
+	for ( $m = 1; $m <= 12; $m++ ) {
+		/* Semanas del mes (columnas) por días de lunes a viernes (filas); los huecos fuera del mes van vacíos. */
+		$p1 = strtotime( sprintf( '%04d-%02d-01', $anio, $m ) ); $ult = (int) gmdate( 't', $p1 );
+		$t = strtotime( '-' . ( (int) gmdate( 'N', $p1 ) - 1 ) . ' days', $p1 ); $sl = array();
+		while ( (int) gmdate( 'n', $t ) === $m || $t < $p1 ) {
+			for ( $w = 0; $w < 5; $w++ ) { $x = strtotime( '+' . $w . ' days', $t ); $ymd = gmdate( 'Ymd', $x ); $sl[] = ( (int) gmdate( 'n', $x ) === $m && (int) gmdate( 'Y', $x ) === $anio ) ? $ymd : ''; }
+			$t = strtotime( '+7 days', $t );
+			if ( (int) gmdate( 'Y', $t ) > $anio ) { break; }
+		}
+		$meses[] = $sl;
+	}
+	$fmt = function ( $ymd ) { return (int) substr( $ymd, 6, 2 ) . '/' . (int) substr( $ymd, 4, 2 ); };
+	$txt = array( 'di' => 'disfrutado', 'ok' => 'aprobado', 'pe' => 'pedido sin aprobar', 'ap' => 'asunto propio', 'ba' => 'baja', 'pm' => 'permiso', 'pp' => 'permiso sin aprobar', 'au' => 'ausente' );
+	$fmt = function ( $ymd ) { return (int) substr( $ymd, 6, 2 ) . '/' . (int) substr( $ymd, 4, 2 ); };
+	$txt = array( 'di' => 'disfrutado', 'ok' => 'aprobado', 'pe' => 'pedido sin aprobar', 'ap' => 'asunto propio', 'ba' => 'baja', 'pm' => 'permiso', 'pp' => 'permiso sin aprobar', 'au' => 'ausente' );
+	/* Claude 20-10-2026 (Frankie: «me gustaba más la barra del año entero»): una barra por persona con todo el año, rayas de mes y el día de hoy. */
+	$dias_anio = (int) gmdate( 'z', strtotime( $anio . '-12-31' ) ) + 1;
+	$pos = function ( $ymd ) use ( $dias_anio ) { return round( (int) gmdate( 'z', strtotime( $ymd ) ) / $dias_anio * 100, 3 ); };
+	$ancho = round( 100 / $dias_anio, 3 );
+	$rayas = ''; for ( $m = 2; $m <= 12; $m++ ) { $rayas .= '<s style="left:' . $pos( sprintf( '%04d%02d01', $anio, $m ) ) . '%"></s>'; }
+	$o .= '<details class="cfs-va-pl"><summary class="cfs-va-t">El año de cada uno</summary><div class="cfs-vb"><div class="cfs-vb-f cab"><span></span><div class="cfs-vb-ms">';
+	foreach ( array( 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic' ) as $mn ) { $o .= '<span>' . $mn . '</span>'; }
+	$o .= '</div></div>';
+	foreach ( $filas as $f ) {
+		list( $k, $p, $der, $c ) = $f;
+		$o .= '<div class="cfs-vb-f"><span class="cfs-va-who">' . esc_html( $p['c'] ) . '</span><div class="cfs-vb-t">' . $rayas;
+		foreach ( $fest as $fy => $fn ) { if ( 0 === strpos( (string) $fy, (string) $anio ) ) { $o .= '<u style="left:' . $pos( (string) $fy ) . '%;width:' . $ancho . '%"></u>'; } }
+		foreach ( $c['tira'] as $d => $t ) { $o .= '<i class="' . $t . '" style="left:' . $pos( $d ) . '%;width:' . $ancho . '%" title="' . esc_attr( $fmt( $d ) . ' · ' . $txt[ $t ] ) . '"></i>'; }
+		if ( substr( $hoy, 0, 4 ) === (string) $anio ) { $o .= '<b style="left:' . $pos( $hoy ) . '%"></b>'; }
+		$o .= '</div></div>';
+	}
+	$o .= '</div></details>';
+	$o .= '<p class="cfs-cal-ley"><span class="v">Disfrutados</span><span class="ok">Aprobados por disfrutar</span><span class="pe">Pedidos sin aprobar</span><span class="ap">Asuntos propios</span>' . ( function_exists( 'cfs_bajas_ve' ) && cfs_bajas_ve() ? '<span class="ba">Baja</span><span class="pm">Permiso</span><span class="pp">Permiso sin aprobar</span>' : '<span class="au">Ausente</span>' ) . '</p>';
+	$o .= '<p class="cfs-vr-nota">En la barra, cada marca es un día de vacaciones; las rayas finas separan los meses y la línea oscura es hoy. Cada persona tiene ' . CFS_VAC_DIAS . ' días laborables al año (convenio de consultoría y tecnologías de la información), o la parte proporcional si entró o salió ese año. Los asuntos propios no cuentan.</p>';
+	return $o . '</div>';
+} );
+
+/* ---------- Calendario mensual leído de Madre (lo usa el fragmento 45) ---------- */
+function cfs_vac_ev_madre() {
+	$q = cfs_eq(); $o = array();
+	foreach ( cfs_vac_todas() as $s ) {
+		if ( 'aprobada' !== $s['st'] || ! $s['d'] || ! $s['h'] || $s['h'] < $s['d'] ) { continue; }
+		$n = isset( $q[ $s['p'] ] ) ? $q[ $s['p'] ]['c'] : cfs_vac_quien( (int) rgar( $s['e'], 'created_by' ) );
+		$o[] = array( 'ini' => str_replace( '-', '', $s['d'] ), 'fin' => str_replace( '-', '', $s['h'] ), 't' => $n, 'k' => $s['vac'] ? 'v' : 'ap' );
+	}
+	if ( function_exists( 'cfs_bajas' ) ) { $priv = ! ( function_exists( 'cfs_bajas_ve' ) && cfs_bajas_ve() ); foreach ( cfs_bajas() as $b ) { if ( ! empty( $b['anulada'] ) || ( $priv && ! empty( $b['pend'] ) ) ) { continue; } $h = $b['hasta'] ? $b['hasta'] : current_time( 'Y-m-d' ); if ( $h < $b['desde'] ) { continue; } $o[] = array( 'ini' => str_replace( '-', '', $b['desde'] ), 'fin' => str_replace( '-', '', $h ), 't' => isset( $q[ $b['k'] ] ) ? $q[ $b['k'] ]['c'] : $b['k'], 'k' => $priv ? 'au' : ( empty( $b['tipo'] ) ? 'ba' : ( empty( $b['pend'] ) ? 'pm' : 'pm pp' ) ) ); } }
+	usort( $o, function ( $a, $b ) { return strcmp( $a['ini'], $b['ini'] ); } );
+	return $o;
+}
+
+/* ---------- Tope y reglas del formulario 2 ---------- */
+add_filter( 'gform_validation_2', function ( $res ) {
+	if ( ! $res['is_valid'] ) { return $res; }
+	$fd = DateTime::createFromFormat( 'd/m/Y', (string) rgpost( 'input_2' ) ); $fh = DateTime::createFromFormat( 'd/m/Y', (string) rgpost( 'input_3' ) );
+	if ( ! $fd || ! $fh ) { return $res; }
+	$falla = function ( $id, $msg ) use ( &$res ) { $res['is_valid'] = false; foreach ( $res['form']['fields'] as &$f ) { if ( (int) $id === (int) $f->id ) { $f->failed_validation = true; $f->validation_message = $msg; } } unset( $f ); };
+	$k = cfs_eq_de_usuario( get_current_user_id() );
+	if ( ! $k ) { $falla( 2, 'Para pedir días entra con tu propio usuario: esta cuenta no es de una persona del equipo.' ); return $res; }
+	if ( $fd->format( 'Ymd' ) < current_time( 'Ymd' ) ) { $falla( 2, 'No se pueden pedir días que ya han pasado.' ); return $res; }
+	if ( false !== stripos( (string) rgpost( 'input_1' ), 'propio' ) ) { return $res; }
+	$por = array(); foreach ( cfs_vac_lab( $fd->format( 'Y-m-d' ), $fh->format( 'Y-m-d' ) ) as $d ) { $por[ substr( $d, 0, 4 ) ] = ( $por[ substr( $d, 0, 4 ) ] ?? 0 ) + 1; }
+	foreach ( $por as $anio => $n ) {
+		$c = cfs_vac_dias_persona( $k, $anio ); $q = cfs_vac_total( $k, $anio, $fh->format( 'Y-m-d' ) ) - $c['disfrutados'] - $c['aprobados'] - $c['pedidos'];
+		if ( $n > $q ) { $falla( 3, 'En ' . $anio . ' te quedan ' . max( 0, $q ) . ' días de vacaciones por pedir y estas fechas suman ' . $n . '.' ); return $res; }
+	}
+	return $res;
+}, 30 );
+add_filter( 'gform_entry_post_save', function ( $entry, $form ) {
+	if ( 2 === (int) $form['id'] ) { $k = cfs_eq_de_usuario( (int) rgar( $entry, 'created_by' ) ); if ( $k ) { gform_update_meta( $entry['id'], 'cfs_vac_persona', $k ); } }
+	return $entry;
+}, 10, 2 );
+
+/* ---------- Solicitud de cambio de unos días ya aprobados ---------- */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-vac/v1', '/cambio', array(
+		'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); },
+		'callback' => function ( $r ) {
+			$id = (int) $r['id']; $d = (string) $r['desde']; $h = (string) $r['hasta']; $nota = trim( sanitize_textarea_field( (string) $r['nota'] ) );
+			if ( ! class_exists( 'GFAPI' ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $d ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $h ) || $h < $d ) { return new WP_Error( 'cfs_mal', 'Revisa las fechas.', array( 'status' => 400 ) ); }
+			$e = GFAPI::get_entry( $id ); $k = cfs_eq_de_usuario( get_current_user_id() );
+			if ( is_wp_error( $e ) || 2 !== (int) $e['form_id'] || ! $k || cfs_vac_persona( $e ) !== $k || 'aprobada' !== gform_get_meta( $id, 'cfs_vac_estado' ) ) { return new WP_Error( 'cfs_mal', 'Solo puedes cambiar tus propias solicitudes aprobadas.', array( 'status' => 403 ) ); }
+			$hoy = current_time( 'Y-m-d' );
+			if ( (string) rgar( $e, '3' ) < $hoy ) { return new WP_Error( 'cfs_mal', 'Esos días ya están disfrutados y no se pueden cambiar.', array( 'status' => 400 ) ); }
+			if ( $d < $hoy ) { return new WP_Error( 'cfs_mal', 'Los días nuevos no pueden ser anteriores a hoy.', array( 'status' => 400 ) ); }
+			if ( ! cfs_vac_lab( $d, $h ) ) { return new WP_Error( 'cfs_mal', 'Esas fechas no tienen ningún día laborable.', array( 'status' => 400 ) ); }
+			if ( cfs_vac_es_vac( $e ) ) {
+				$por = array(); foreach ( cfs_vac_lab( $d, $h ) as $x ) { $por[ substr( $x, 0, 4 ) ] = ( $por[ substr( $x, 0, 4 ) ] ?? 0 ) + 1; }
+				$antes = array(); foreach ( cfs_vac_lab( rgar( $e, '2' ), rgar( $e, '3' ) ) as $x ) { if ( $x < str_replace( '-', '', $hoy ) ) { $antes[ substr( $x, 0, 4 ) ] = ( $antes[ substr( $x, 0, 4 ) ] ?? 0 ) + 1; } }
+				foreach ( $por as $anio => $n ) {
+					$c = cfs_vac_dias_persona( $k, $anio, $id ); $q = cfs_vac_total( $k, $anio ) - $c['disfrutados'] - $c['aprobados'] - $c['pedidos'] - ( $antes[ $anio ] ?? 0 );
+					if ( $n > $q ) { return new WP_Error( 'cfs_mal', 'En ' . $anio . ' te quedan ' . max( 0, $q ) . ' días y el cambio suma ' . $n . '.', array( 'status' => 400 ) ); }
+				}
+			}
+			$nuevo = array( 'form_id' => 2, 'created_by' => get_current_user_id(), '1' => rgar( $e, '1' ), '2' => $d, '3' => $h, '4' => 'Cambio de la solicitud ' . $id . ' (' . cfs_vac_resumen( $e ) . ').' . ( $nota ? ' ' . $nota : '' ) );
+			$nid = GFAPI::add_entry( $nuevo );
+			if ( is_wp_error( $nid ) ) { return new WP_Error( 'cfs_mal', 'No se pudo guardar el cambio.', array( 'status' => 500 ) ); }
+			gform_update_meta( $nid, 'cfs_vac_sustituye', $id ); gform_update_meta( $nid, 'cfs_vac_persona', $k );
+			$ne = GFAPI::get_entry( $nid );
+			do_action( 'gform_after_submission_2', $ne, GFAPI::get_form( 2 ) );
+			return array( 'ok' => true, 'id' => $nid );
+		},
+	) );
+} );
+/* Al aprobar un cambio: los días ya disfrutados de la solicitud original se quedan; el resto se sustituye. */
+add_filter( 'rest_post_dispatch', function ( $res, $server, $req ) {
+	if ( '/cfs-vac/v1/decidir' !== $req->get_route() || is_wp_error( $res ) || 200 !== (int) $res->get_status() || 'aprobada' !== (string) $req['estado'] ) { return $res; }
+	$viejo = (int) gform_get_meta( (int) $req['id'], 'cfs_vac_sustituye' ); if ( ! $viejo ) { return $res; }
+	$e = GFAPI::get_entry( $viejo ); if ( is_wp_error( $e ) ) { return $res; }
+	$hoy = current_time( 'Y-m-d' );
+	if ( (string) rgar( $e, '2' ) < $hoy ) {
+		gform_update_meta( $viejo, 'cfs_vac_recorte', gmdate( 'Y-m-d', strtotime( $hoy . ' -1 day' ) ) );
+		if ( function_exists( 'cfs_vac_dbx_marcar' ) ) { cfs_vac_dbx_marcar( $viejo, 'Cambiada por la solicitud ' . (int) $req['id'] . ': se quedan los días ya disfrutados, hasta el ' . gmdate( 'd-m-Y', strtotime( $hoy . ' -1 day' ) ) ); }
+	} else {
+		gform_update_meta( $viejo, 'cfs_vac_estado', 'sustituida' );
+		if ( function_exists( 'cfs_vac_dbx_marcar' ) ) { cfs_vac_dbx_marcar( $viejo, 'Sustituida por la solicitud ' . (int) $req['id'] ); }
+	}
+	return $res;
+}, 20, 3 );
+
+/* ---------- Histórico del calendario de Google ---------- */
+function cfs_vac_importar( $desde = '20240101' ) {
+	if ( ! class_exists( 'GFAPI' ) || ! function_exists( 'cfs_vac_eventos' ) ) { return array( 'error' => 'falta el calendario' ); }
+	delete_transient( 'cfs_vac_ics' );
+	$ev = cfs_vac_eventos(); if ( ! is_array( $ev ) ) { return array( 'error' => 'no se pudo leer el calendario' ); }
+	$hechos = array(); foreach ( cfs_vac_todas() as $s ) { $g = (string) gform_get_meta( $s['id'], 'cfs_vac_gcal' ); if ( $g ) { $hechos[ $g ] = 1; } }
+	$q = cfs_eq(); $r = array( 'nuevas' => 0, 'ya' => 0, 'solapadas' => 0, 'sin_persona' => array(), 'descartadas' => array() );
+	foreach ( $ev as $x ) {
+		if ( $x['fin'] < $desde ) { continue; }
+		$h = md5( $x['ini'] . '|' . $x['fin'] . '|' . $x['t'] );
+		if ( isset( $hechos[ $h ] ) ) { $r['ya']++; continue; }
+		$tn = strtolower( remove_accents( $x['t'] ) );
+		if ( preg_match( '/no disfrutad|operacion|carnaval|festivo|baja medica/', $tn ) ) { $r['descartadas'][] = $x['ini'] . ' ' . $x['t']; continue; }
+		$k = cfs_eq_de_titulo( $x['t'] );
+		if ( ! $k ) { $r['sin_persona'][] = $x['ini'] . ' ' . $x['t']; continue; }
+		$d = substr( $x['ini'], 0, 4 ) . '-' . substr( $x['ini'], 4, 2 ) . '-' . substr( $x['ini'], 6, 2 ); $f = substr( $x['fin'], 0, 4 ) . '-' . substr( $x['fin'], 4, 2 ) . '-' . substr( $x['fin'], 6, 2 );
+		$sol = false;
+		foreach ( cfs_vac_todas() as $s ) { if ( $s['p'] === $k && in_array( $s['st'], array( 'aprobada', 'pendiente' ), true ) && ! (string) gform_get_meta( $s['id'], 'cfs_vac_gcal' ) && $s['d'] <= $f && $s['h'] >= $d ) { $sol = true; break; } }
+		if ( $sol ) { $r['solapadas']++; continue; }
+		$anio = preg_match( '/\b(20\d\d)\b/', $x['t'], $m ) ? $m[1] : '';
+		$id = GFAPI::add_entry( array( 'form_id' => 2, 'created_by' => (int) $q[ $k ]['u'], 'date_created' => gmdate( 'Y-m-d H:i:s', strtotime( $d . ' 08:00:00' ) ), '1' => 'Vacaciones', '2' => $d, '3' => $f, '4' => '' ) );
+		if ( is_wp_error( $id ) ) { continue; }
+		GFAPI::update_entry_property( $id, 'created_by', (int) $q[ $k ]['u'] ); /* Claude 11-11-2026: sin esto, GF cuelga del usuario que importa las solicitudes de quien no tiene usuario (lo vio la auditoría externa) */
+		foreach ( array( 'cfs_vac_estado' => 'aprobada', 'cfs_vac_persona' => $k, 'cfs_vac_gcal' => $h, 'cfs_vac_anio' => $anio, 'cfs_vac_cuando' => gmdate( 'd-m-Y', strtotime( $d ) ) . ' 08:00' ) as $mk => $mv ) { if ( '' !== $mv ) { gform_update_meta( $id, $mk, $mv ); } }
+		gform_update_meta( $id, 'cfs_vac_hist', array( array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Aprobada (estaba en el calendario de vacaciones: «' . $x['t'] . '»)', 'quien' => 'la web' ) ) );
+		gform_update_meta( $id, 'cfs_vac_dbx', 'pendiente' );
+		$hechos[ $h ] = 1; $r['nuevas']++;
+	}
+	return $r;
+}
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_vac_importar_dia' ) ) { wp_schedule_event( strtotime( 'tomorrow 05:40' ), 'daily', 'cfs_vac_importar_dia' ); } } );
+add_action( 'cfs_vac_importar_dia', function () { cfs_vac_importar( gmdate( 'Ymd', strtotime( '-60 days' ) ) ); } );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-vac/v1', '/importar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $r ) { return cfs_vac_importar( preg_match( '/^\d{8}$/', (string) $r['desde'] ) ? (string) $r['desde'] : '20240101' ); } ) );
+	register_rest_route( 'cfs-vac/v1', '/subir-pendientes', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		$ok = 0; $ids = function_exists( 'cfs_vac_dbx_pendientes' ) ? cfs_vac_dbx_pendientes( 30 ) : array();
+		foreach ( $ids as $id ) { if ( cfs_vac_dbx_subir( $id ) ) { $ok++; } }
+		return array( 'subidas' => $ok, 'quedan' => count( function_exists( 'cfs_vac_dbx_pendientes' ) ? cfs_vac_dbx_pendientes( 1000 ) : array() ) );
+	} ) );
+	register_rest_route( 'cfs-vac/v1', '/cuentas', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $r ) {
+		$anio = preg_match( '/^20\d\d$/', (string) $r['anio'] ) ? (string) $r['anio'] : current_time( 'Y' ); $o = array();
+		foreach ( cfs_eq() as $k => $p ) { $c = cfs_vac_dias_persona( $k, $anio ); unset( $c['tira'] ); $o[ $k ] = array_merge( array( 'derecho' => cfs_eq_derecho( $k, $anio ) ), $c ); }
+		return $o;
+	} ) );
+} );
+
+/* ---------- Usuarios › Equipo y vacaciones (crear un usuario por persona) ---------- */
+add_action( 'admin_menu', function () {
+	add_users_page( 'Equipo y vacaciones', 'Equipo y vacaciones', 'manage_options', 'cfs-equipo', function () {
+		if ( ! current_user_can( 'manage_options' ) ) { return; }
+		$q = cfs_eq(); $roles = array( 'cfs_tecnico' => 'Técnico', 'cfs_administracion' => 'Administración', 'cfs_socio' => 'Socio', 'administrator' => 'Administrador' );
+		if ( isset( $_POST['cfs_eq'] ) && check_admin_referer( 'cfs_eq' ) ) {
+			$hechos = array();
+			foreach ( (array) $_POST['cfs_eq'] as $k => $v ) {
+				if ( ! isset( $q[ $k ] ) ) { continue; }
+				$q[ $k ]['alta'] = preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $v['alta'] ) ? $v['alta'] : '';
+				$q[ $k ]['baja'] = preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $v['baja'] ) ? $v['baja'] : '';
+				$q[ $k ]['dias'] = max( 0, min( 40, (int) $v['dias'] ) );
+				$q[ $k ]['e'] = sanitize_email( (string) $v['e'] );
+				$q[ $k ]['fuera'] = empty( $v['fuera'] ) ? 0 : 1;
+				if ( ! empty( $v['crear'] ) && ! (int) $q[ $k ]['u'] && is_email( $q[ $k ]['e'] ) ) {
+					$ex = get_user_by( 'email', $q[ $k ]['e'] );
+					if ( $ex ) { $uid = $ex->ID; }
+					else {
+						$partes = explode( ' ', $q[ $k ]['n'], 2 );
+						$uid = wp_insert_user( array( 'user_login' => sanitize_user( strstr( $q[ $k ]['e'], '@', true ), true ), 'user_email' => $q[ $k ]['e'], 'user_pass' => wp_generate_password( 24 ), 'display_name' => $q[ $k ]['n'], 'first_name' => $partes[0], 'last_name' => $partes[1] ?? '', 'role' => isset( $roles[ $v['rol'] ] ) ? $v['rol'] : 'cfs_tecnico' ) );
+						if ( ! is_wp_error( $uid ) && ! empty( $_POST['cfs_eq_aviso'] ) ) { wp_new_user_notification( $uid, null, 'user' ); }
+					}
+					if ( ! is_wp_error( $uid ) ) {
+						$q[ $k ]['u'] = (int) $uid; $hechos[] = $q[ $k ]['n'];
+						foreach ( cfs_vac_todas() as $s ) { if ( $s['p'] === $k && ! (int) rgar( $s['e'], 'created_by' ) ) { GFAPI::update_entry_property( $s['id'], 'created_by', (int) $uid ); } }
+					}
+				}
+			}
+			update_option( 'cfs_equipo', $q, false );
+			echo '<div class="notice notice-success"><p>Guardado.' . ( $hechos ? ' Usuarios creados o enlazados: ' . esc_html( implode( ', ', $hechos ) ) . '.' : '' ) . '</p></div>';
+		}
+		echo '<div class="wrap"><h1>Equipo y vacaciones</h1><p>Las personas que cuentan en el resumen de vacaciones. Cada una tiene ' . CFS_VAC_DIAS . ' días laborables al año, o la parte proporcional según su alta y su baja. Marca «Crear usuario» en quien todavía no tenga uno y pulsa Guardar.</p>';
+		echo '<form method="post">'; wp_nonce_field( 'cfs_eq' );
+		echo '<table class="widefat striped"><thead><tr><th>Persona</th><th>Correo</th><th>Alta</th><th>Baja</th><th>Días al año</th><th>Ya no está</th><th>Usuario</th><th>Perfil</th></tr></thead><tbody>';
+		foreach ( $q as $k => $p ) {
+			$u = (int) $p['u'] ? get_userdata( (int) $p['u'] ) : false;
+			echo '<tr><td><strong>' . esc_html( $p['n'] ) . '</strong></td><td><input type="email" name="cfs_eq[' . esc_attr( $k ) . '][e]" value="' . esc_attr( $p['e'] ) . '" style="width:var(--m183-ancho-1)"></td>';
+			echo '<td><input type="date" name="cfs_eq[' . esc_attr( $k ) . '][alta]" value="' . esc_attr( $p['alta'] ) . '"></td><td><input type="date" name="cfs_eq[' . esc_attr( $k ) . '][baja]" value="' . esc_attr( $p['baja'] ) . '"></td>';
+			echo '<td><input type="number" min="0" max="40" name="cfs_eq[' . esc_attr( $k ) . '][dias]" value="' . (int) $p['dias'] . '" style="width:var(--m183-ancho-2)"></td><td><input type="checkbox" name="cfs_eq[' . esc_attr( $k ) . '][fuera]" value="1"' . checked( ! empty( $p['fuera'] ), true, false ) . '></td>';
+			if ( $u ) { echo '<td>' . esc_html( $u->user_login ) . '</td><td>—</td>'; }
+			else {
+				echo '<td><label><input type="checkbox" name="cfs_eq[' . esc_attr( $k ) . '][crear]" value="1" ' . ( $p['e'] ? 'checked' : 'disabled' ) . '> Crear usuario</label></td><td><select name="cfs_eq[' . esc_attr( $k ) . '][rol]">';
+				foreach ( $roles as $rk => $rn ) { echo '<option value="' . esc_attr( $rk ) . '"' . selected( $rk, 'cfs_tecnico', false ) . '>' . esc_html( $rn ) . '</option>'; }
+				echo '</select></td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table><p><label><input type="checkbox" name="cfs_eq_aviso" value="1" checked> Enviar a cada usuario nuevo el correo para que cree su contraseña</label></p>';
+		submit_button( 'Guardar' ); echo '</form></div>';
+	} );
+} );
+
+/* ---------- «Pedir cambio» en Mis solicitudes (gancho cfs_vac_mia_extra del fragmento 46) ---------- */
+add_filter( 'cfs_vac_mia_extra', function ( $html, $x ) {
+	if ( 'aprobada' !== gform_get_meta( $x['id'], 'cfs_vac_estado' ) || (string) rgar( $x, '3' ) < current_time( 'Y-m-d' ) ) { return $html; }
+	$rec = (string) gform_get_meta( $x['id'], 'cfs_vac_recorte' ); if ( $rec && $rec < current_time( 'Y-m-d' ) ) { return $html; }
+	$hoy = current_time( 'Y-m-d' );
+	return $html . '<details class="cfs-vac-cambio"><summary>Pedir cambio de estos días</summary><form data-id="' . (int) $x['id'] . '"><label>Desde <input type="date" name="desde" min="' . $hoy . '" required></label><label>Hasta <input type="date" name="hasta" min="' . $hoy . '" required></label><input type="text" name="nota" placeholder="Motivo (opcional)"><button type="submit">Enviar el cambio</button><span class="cfs-vac-msg"></span></form><small>Los días ya disfrutados no cambian. El cambio hay que aprobarlo, como una solicitud nueva.</small></details>';
+}, 10, 2 );
+add_action( 'wp_footer', function () {
+	if ( ! is_page( 'vacaciones' ) || ! is_user_logged_in() ) { return; }
+	echo '<script>document.addEventListener("submit",function(ev){var f=ev.target;if(!f.closest||!f.closest(".cfs-vac-cambio"))return;ev.preventDefault();var m=f.querySelector(".cfs-vac-msg");m.textContent="Enviando…";fetch("' . esc_url_raw( rest_url( 'cfs-vac/v1/cambio' ) ) . '",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-WP-Nonce":"' . esc_js( wp_create_nonce( 'wp_rest' ) ) . '"},body:JSON.stringify({id:f.dataset.id,desde:f.desde.value,hasta:f.hasta.value,nota:f.nota.value})}).then(function(r){return r.json().then(function(j){return[r.ok,j]})}).then(function(a){if(a[0]){m.textContent="Cambio enviado. Te avisaremos cuando se apruebe.";f.querySelector("button").disabled=true}else{m.textContent=(a[1]&&a[1].message)||"No se pudo enviar."}}).catch(function(){m.textContent="No se pudo enviar."})});</script>';
+} );
+
+
+/* ---------- Enlace con las fichas de Bienvenida › Compañeros ----------
+ * Claude 20-10-2026 (Frankie: «cuando las cree, ¿las unificas con sus fichas?»): cada persona del equipo va unida a su usuario (por el correo) y a su ficha.
+ * Si su ficha pasa a «Antiguos compañeros», deja de salir en las vacaciones. En la ficha se ven sus vacaciones del año. */
+/* cfs_eq_fichas() y cfs_dep_defecto() (quién es quién) están en el fragmento privado «[M0 Datos privados]». */
+function cfs_eq_ficha( $k ) {
+	$m = cfs_eq_fichas(); if ( isset( $m[ $k ] ) && get_post( $m[ $k ] ) ) { return (int) $m[ $k ]; }
+	$q = cfs_eq(); if ( ! isset( $q[ $k ] ) ) { return 0; }
+	$p = get_posts( array( 'post_type' => 'docs', 'title' => $q[ $k ]['n'], 'posts_per_page' => 1, 'fields' => 'ids', 'post_status' => 'publish' ) );
+	return $p ? (int) $p[0] : 0;
+}
+function cfs_eq_fuera( $k, $p ) {
+	if ( ! empty( $p['fuera'] ) || ( $p['baja'] && $p['baja'] < current_time( 'Y-m-d' ) ) ) { return true; }
+	$f = cfs_eq_ficha( $k ); return $f && has_term( 33, 'doc_category', $f ); /* 33 = Antiguos compañeros */
+}
+function cfs_eq_de_ficha( $id ) { foreach ( cfs_eq() as $k => $p ) { if ( cfs_eq_ficha( $k ) === (int) $id ) { return $k; } } return ''; }
+add_filter( 'the_content', function ( $html ) {
+	if ( ! is_singular( 'docs' ) || ! is_user_logged_in() || get_the_ID() !== get_queried_object_id() || did_action( 'cfs_va_ficha_hecha' ) ) { return $html; }
+	$k = cfs_eq_de_ficha( get_the_ID() ); if ( ! $k ) { return $html; }
+	$q = cfs_eq(); $p = $q[ $k ]; if ( cfs_eq_fuera( $k, $p ) ) { return $html; }
+	$anio = (int) current_time( 'Y' ); $der = cfs_eq_derecho( $k, $anio ); $c = cfs_vac_dias_persona( $k, $anio ); $hoy = current_time( 'Ymd' );
+	$arr = cfs_vac_arrastre_total( $k, $anio ); $queda = $der + $arr - $c['disfrutados'] - $c['aprobados'] - $c['pedidos'];
+	$pie = $queda < 0 ? '<span class="x">' . ( -$queda ) . ' de más</span>' : ( 0 === $queda ? 'Todo pedido' : 'Le quedan ' . $queda );
+	$det = array(); if ( $c['aprobados'] ) { $det[] = $c['aprobados'] . ' por disfrutar'; } if ( $c['pedidos'] ) { $det[] = $c['pedidos'] . ' sin aprobar'; } if ( $c['propios'] ) { $det[] = $c['propios'] . ' de asuntos propios'; } if ( ! empty( $arr ) ) { $det[] = $arr . ( 1 === $arr ? ' día guardado del año anterior' : ' días guardados de años anteriores' ); }
+	$n = (int) gmdate( 'z', strtotime( $anio . '-12-31' ) ) + 1; $pos = function ( $d ) use ( $n ) { return round( (int) gmdate( 'z', strtotime( $d ) ) / $n * 100, 3 ); };
+	$bar = ''; for ( $m = 2; $m <= 12; $m++ ) { $bar .= '<s style="left:' . $pos( sprintf( '%04d%02d01', $anio, $m ) ) . '%"></s>'; }
+	foreach ( $c['tira'] as $d => $t ) { $bar .= '<i class="' . $t . '" style="left:' . $pos( $d ) . '%;width:' . round( 100 / $n, 3 ) . '%"></i>'; }
+	$bar .= '<b style="left:' . $pos( $hoy ) . '%"></b>';
+	$u = (int) $p['u'] ? get_userdata( (int) $p['u'] ) : false;
+	$b = '<div class="cfs-va-ficha"><h2 class="wp-block-heading" id="vacaciones">Vacaciones en ' . $anio . '</h2><div class="cfs-va-fi"><div class="cfs-va-rw">' . cfs_vac_anillo( $c, $der ) . '<div class="cfs-va-num"><strong>' . $c['disfrutados'] . '</strong><span>/' . $der . '</span></div></div><div class="cfs-va-fd"><div class="cfs-va-pie">' . $pie . ( $det ? ' · ' . esc_html( implode( ' · ', $det ) ) : '' ) . '</div><div class="cfs-vb-t">' . $bar . '</div><div class="cfs-va-det">' . ( $u ? 'Usuario en Madre: ' . esc_html( $u->user_login ) : 'Todavía no tiene usuario propio en Madre.' ) . ' · <a href="' . esc_url( home_url( '/vacaciones/#dias-de-cada-uno' ) ) . '">Ver las vacaciones de todo el equipo</a></div></div></div></div>';
+	do_action( 'cfs_va_ficha_hecha' );
+	return $html . $b;
+}, 30 );
+add_action( 'wp_head', function () {
+	if ( ! is_singular( 'docs' ) || ! cfs_eq_de_ficha( get_queried_object_id() ) ) { return; }
+	echo '<style id="cfs-va-ficha-css">:root{--m183-va-rw-ancho:96px;--m183-va-rw-alto:96px;--m183-va-r-ancho:96px;--m183-va-r-alto:96px;--m183-vb-t-alto:22px;--m183-vb-t-ancho:1px;--m183-vb-t-ancho-min:3px;--m183-pe-sombra:inset 0 0 0 1px var(--ttk-color-acento);--m183-pp-sombra:inset 0 0 0 1px var(--ttk-color-texto-debil);--m183-vb-t-ancho-2:2px}.cfs-va-ficha{margin-top:var(--ttk-espacio-32)}.cfs-va-fi{display:flex;gap:var(--ttk-espacio-16);align-items:center;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-color-fondo)}.cfs-va-fd{flex:1;min-width:0}.cfs-va-rw{position:relative;width:var(--m183-va-rw-ancho);height:var(--m183-va-rw-alto);flex:none}.cfs-va-r{width:var(--m183-va-r-ancho);height:var(--m183-va-r-alto)}.cfs-va-r circle{fill:none;stroke-width:9}.cfs-va-r .fo{stroke:var(--ttk-color-texto-sobre-oscuro-suave)}.cfs-va-r .di{stroke:var(--ttk-color-acento)}.cfs-va-r .ok{stroke:var(--ttk-color-acento-medio)}.cfs-va-r .pe{stroke:var(--ttk-color-fondo-acento-suave)}.cfs-va-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.cfs-va-num strong{font-size:var(--cfs-letra-titulo,28px);line-height:1;color:var(--ttk-color-texto)}.cfs-va-num span{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);margin-top:var(--ttk-espacio-8)}.cfs-va-pie{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave);margin-bottom:var(--ttk-espacio-8)}.cfs-va-pie .x{color:var(--ttk-color-enlace-destacado);font-weight:var(--cfs-peso-negrita,700)}.cfs-va-det{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil);margin-top:var(--ttk-espacio-8)}.cfs-vb-t{position:relative;height:var(--m183-vb-t-alto);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);overflow:hidden}.cfs-vb-t s{position:absolute;top:0;bottom:0;width:var(--m183-vb-t-ancho);background:var(--ttk-color-fondo)}.cfs-vb-t i{position:absolute;top:var(--ttk-espacio-4);bottom:var(--ttk-espacio-4);min-width:var(--m183-vb-t-ancho-min);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-acento)}.cfs-vb-t i.ok{background:var(--ttk-color-acento-medio)}.cfs-vb-t i.pe{background:var(--ttk-color-fondo-acento-suave);box-shadow:var(--m183-pe-sombra)}.cfs-vb-t i.ap{background:var(--ttk-color-texto-debil)}.cfs-vb-t i.ba{background:var(--ttk-paleta-naranja-400)}.cfs-vb-t i.pm{background:var(--ttk-color-texto-debil)}.cfs-vb-t i.pp{background:var(--ttk-color-fondo-imagen);box-shadow:var(--m183-pp-sombra)}.cfs-vb-t i.au{background:var(--ttk-color-fondo-imagen)}.cfs-vb-t b{position:absolute;top:0;bottom:0;width:var(--m183-vb-t-ancho-2);background:var(--ttk-color-fondo-oscuro)}</style>';
+} );
+
+
+/* ---------- Departamentos: siempre tiene que quedar alguien de cada uno trabajando ----------
+ * Frankie, 20-10-2026: «hay incompatibilidad de poder tomar vacaciones por departamento íntegro; siempre tiene que quedar alguien de cada departamento operativo»,
+ * «solo MASTER puede» y «hay que crear un panel, aunque el perfil sea el que sea esto se gestiona a mano».
+ * El reparto lo cambia solo Master en el panel de la página Vacaciones. El formulario no deja pedir días que dejen un departamento vacío;
+ * aprobar una solicitud así solo puede hacerlo Master. Si alguien es el único de su departamento, se avisa pero no se bloquea. */
+function cfs_dep_lista() {
+	$d = get_option( 'cfs_departamentos' );
+	return is_array( $d ) && $d ? $d : array( 'direccion' => 'Dirección', 'administracion' => 'Administración', 'dir-tecnica' => 'Dirección técnica', 'tecnico' => 'Técnico', 'apoyo' => 'Apoyo' );
+}
+function cfs_dep_de( $k ) {
+	$q = cfs_eq(); if ( isset( $q[ $k ]['dep'] ) && '' !== $q[ $k ]['dep'] ) { return $q[ $k ]['dep']; }
+	$d = cfs_dep_defecto(); return $d[ $k ] ?? '';
+}
+function cfs_dep_es_master() { return function_exists( 'cfs_es_master_real' ) ? cfs_es_master_real() : current_user_can( 'manage_options' ); }
+/* Días ausentes de cada persona (vacaciones o asuntos propios, aprobados o pedidos). $sin = solicitud que no cuenta. */
+function cfs_dep_ausencias( $sin = 0 ) {
+	$o = array();
+	foreach ( cfs_vac_todas() as $s ) {
+		if ( (int) $s['id'] === (int) $sin || ! in_array( $s['st'], array( 'aprobada', 'pendiente' ), true ) || '' === $s['p'] ) { continue; }
+		foreach ( $s['dias'] as $d ) { $o[ $s['p'] ][ $d ] = 1; }
+	}
+	if ( function_exists( 'cfs_bajas_dias' ) ) { foreach ( array_keys( cfs_eq() ) as $j ) { foreach ( cfs_bajas_dias( $j ) as $d => $x ) { $o[ $j ][ $d ] = 1; } } }
+	return $o;
+}
+/* Para una persona y unos días: los días en que su departamento se quedaría sin nadie. Devuelve array( 'dep' => nombre, 'dias' => [...], 'solo' => bool ). */
+function cfs_dep_conflictos( $k, $dias, $sin = 0 ) {
+	$dep = cfs_dep_de( $k ); $nom = cfs_dep_lista(); $r = array( 'dep' => $nom[ $dep ] ?? '', 'dias' => array(), 'solo' => false );
+	if ( '' === $dep ) { return $r; }
+	if ( cfs_dep_exento( $k ) ) { $r['solo'] = true; return $r; }
+	$otros = array();
+	foreach ( cfs_eq() as $j => $p ) { if ( $j !== $k && cfs_dep_de( $j ) === $dep && ! cfs_eq_fuera( $j, $p ) ) { $otros[] = $j; } }
+	if ( ! $otros ) { $r['solo'] = true; return $r; }
+	$aus = cfs_dep_ausencias( $sin );
+	foreach ( $dias as $d ) {
+		$queda = false;
+		foreach ( $otros as $j ) {
+			$p = cfs_eq()[ $j ];
+			if ( $p['alta'] && str_replace( '-', '', $p['alta'] ) > $d ) { continue; }
+			if ( empty( $aus[ $j ][ $d ] ) ) { $queda = true; break; }
+		}
+		if ( ! $queda ) { $r['dias'][] = $d; }
+	}
+	return $r;
+}
+/* Frankie, 20-10-2026: «Dirección y los que no tienen persona de respaldo pueden coger vacaciones cuando quieran si no está más del 50 % de la plantilla de vacaciones; solo Master o Administración puede aceptarlo manualmente». */
+function cfs_dep_exento( $k ) {
+	$dep = cfs_dep_de( $k ); if ( 'direccion' === $dep || '' === $dep ) { return true; }
+	foreach ( cfs_eq() as $j => $p ) { if ( $j !== $k && cfs_dep_de( $j ) === $dep && ! cfs_eq_fuera( $j, $p ) ) { return false; } }
+	return true;
+}
+/* Días en que, contando a esta persona, estaría ausente más de la mitad de la plantilla. Devuelve array( Ymd => array( ausentes, plantilla ) ). */
+function cfs_dep_mitad( $k, $dias, $sin = 0 ) {
+	$aus = cfs_dep_ausencias( $sin ); $eq = cfs_eq(); $o = array();
+	foreach ( $dias as $d ) {
+		$tot = 0; $n = 0;
+		foreach ( $eq as $j => $p ) {
+			if ( cfs_eq_fuera( $j, $p ) || ( $p['alta'] && str_replace( '-', '', $p['alta'] ) > $d ) ) { continue; }
+			$tot++; if ( $j === $k || ! empty( $aus[ $j ][ $d ] ) ) { $n++; }
+		}
+		if ( $tot && $n * 2 > $tot ) { $o[ $d ] = array( $n, $tot ); }
+	}
+	return $o;
+}
+function cfs_dep_puede_mitad() { if ( cfs_dep_es_master() ) { return true; } $u = wp_get_current_user(); return $u && in_array( 'cfs_administracion', (array) $u->roles, true ); }
+function cfs_dep_aviso( $e, $sin = 0 ) {
+	$k = cfs_vac_persona( $e ); if ( ! $k ) { return ''; }
+	$dias = cfs_vac_lab( rgar( $e, '2' ), rgar( $e, '3' ) );
+	if ( cfs_dep_exento( $k ) ) {
+		$m = cfs_dep_mitad( $k, $dias, $sin ); if ( ! $m ) { return ''; }
+		$d = array_key_first( $m );
+		return 'Esos días estaría de vacaciones más de la mitad de la plantilla (' . $m[ $d ][0] . ' de ' . $m[ $d ][1] . ' el ' . cfs_dep_fechas( array_keys( $m ) ) . '). Solo Master o Administración pueden aceptarla.';
+	}
+	$c = cfs_dep_conflictos( $k, $dias, $sin ); if ( ! $c['dias'] ) { return ''; }
+	return 'Esos días no quedaría nadie de ' . $c['dep'] . ' trabajando (' . cfs_dep_fechas( $c['dias'] ) . '). Solo Master puede aprobarla.';
+}
+add_filter( 'cfs_vac_gest_extra', function ( $html, $x ) { $a = cfs_dep_aviso( $x, (int) $x['id'] ); return $a ? $html . '<div class="cfs-vac-aviso">' . esc_html( $a ) . '</div>' : $html; }, 10, 2 );
+function cfs_dep_fechas( $dias ) { return implode( ', ', array_map( function ( $d ) { return (int) substr( $d, 6, 2 ) . '/' . (int) substr( $d, 4, 2 ); }, array_slice( $dias, 0, 8 ) ) ) . ( count( $dias ) > 8 ? '…' : '' ); }
+
+/* En el formulario: no deja pedir días que dejen el departamento vacío (salvo Master). */
+add_filter( 'gform_validation_2', function ( $res ) {
+	if ( ! $res['is_valid'] || cfs_dep_es_master() ) { return $res; }
+	$fd = DateTime::createFromFormat( 'd/m/Y', (string) rgpost( 'input_2' ) ); $fh = DateTime::createFromFormat( 'd/m/Y', (string) rgpost( 'input_3' ) );
+	$k = cfs_eq_de_usuario( get_current_user_id() ); if ( ! $fd || ! $fh || ! $k ) { return $res; }
+	$c = cfs_dep_conflictos( $k, cfs_vac_lab( $fd->format( 'Y-m-d' ), $fh->format( 'Y-m-d' ) ) );
+	if ( $c['dias'] ) {
+		$res['is_valid'] = false;
+		foreach ( $res['form']['fields'] as &$f ) { if ( 3 === (int) $f->id ) { $f->failed_validation = true; $f->validation_message = 'Esos días no quedaría nadie de ' . $c['dep'] . ' trabajando (' . cfs_dep_fechas( $c['dias'] ) . '). Elige otras fechas o habla con Master.'; } }
+		unset( $f );
+	}
+	return $res;
+}, 40 );
+/* Al aprobar: si deja el departamento vacío, solo Master puede. También en las solicitudes de cambio. */
+add_filter( 'rest_pre_dispatch', function ( $res, $server, $req ) {
+	$ruta = $req->get_route();
+	if ( '/cfs-vac/v1/decidir' === $ruta && 'aprobada' === (string) $req['estado'] && ! cfs_dep_es_master() && class_exists( 'GFAPI' ) ) {
+		$e = GFAPI::get_entry( (int) $req['id'] ); if ( is_wp_error( $e ) ) { return $res; }
+		$c = cfs_dep_conflictos( cfs_vac_persona( $e ), cfs_vac_lab( rgar( $e, '2' ), rgar( $e, '3' ) ), (int) $req['id'] );
+		if ( $c['dias'] ) { return new WP_Error( 'cfs_dep', 'Solo Master puede aprobarla: esos días no quedaría nadie de ' . $c['dep'] . ' trabajando (' . cfs_dep_fechas( $c['dias'] ) . ').', array( 'status' => 403 ) ); }
+	}
+	if ( '/cfs-vac/v1/decidir' === $ruta && 'aprobada' === (string) $req['estado'] && ! cfs_dep_puede_mitad() && class_exists( 'GFAPI' ) ) {
+		$e = GFAPI::get_entry( (int) $req['id'] );
+		if ( ! is_wp_error( $e ) && cfs_dep_exento( cfs_vac_persona( $e ) ) && cfs_dep_mitad( cfs_vac_persona( $e ), cfs_vac_lab( rgar( $e, '2' ), rgar( $e, '3' ) ), (int) $req['id'] ) ) {
+			return new WP_Error( 'cfs_dep', 'Solo Master o Administración pueden aceptarla: esos días estaría de vacaciones más de la mitad de la plantilla.', array( 'status' => 403 ) );
+		}
+	}
+	if ( '/cfs-vac/v1/cambio' === $ruta && ! cfs_dep_es_master() ) {
+		$k = cfs_eq_de_usuario( get_current_user_id() ); $d = (string) $req['desde']; $h = (string) $req['hasta'];
+		if ( $k && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $d ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $h ) ) {
+			$c = cfs_dep_conflictos( $k, cfs_vac_lab( $d, $h ), (int) $req['id'] );
+			if ( $c['dias'] ) { return new WP_Error( 'cfs_dep', 'Esos días no quedaría nadie de ' . $c['dep'] . ' trabajando (' . cfs_dep_fechas( $c['dias'] ) . '). Elige otras fechas o habla con Master.', array( 'status' => 400 ) ); }
+		}
+	}
+	return $res;
+}, 10, 3 );
+
+/* Panel de departamentos (solo Master) en la página Vacaciones: [cfs_vac_departamentos]. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-vac/v1', '/departamentos', array( 'methods' => 'POST', 'permission_callback' => 'cfs_dep_es_master', 'callback' => function ( $r ) {
+		$q = cfs_eq(); $deps = cfs_dep_lista(); $n = 0;
+		foreach ( (array) $r['reparto'] as $k => $dep ) { if ( isset( $q[ $k ] ) && ( '' === $dep || isset( $deps[ $dep ] ) ) ) { $q[ $k ]['dep'] = (string) $dep; $n++; } }
+		update_option( 'cfs_equipo', $q, false );
+		return array( 'ok' => true, 'guardados' => $n );
+	} ) );
+} );
+function cfs_dp_pie() { if ( ! empty( $GLOBALS['cfs_dp_js'] ) ) { echo $GLOBALS['cfs_dp_js']; } }
+add_shortcode( 'cfs_vac_departamentos', function () {
+	/* Claude 20-10-2026 (Frankie: «¿este es el estilo de Madre?»): panel rehecho con las piezas de Madre. Cada persona es una ficha que se arrastra
+	 * de un departamento a otro (o se pulsa y se elige el departamento). Se guarda solo al moverla. Solo Master. */
+	if ( ! is_user_logged_in() || ! cfs_dep_es_master() ) { return ''; }
+	$deps = cfs_dep_lista(); $por = array_fill_keys( array_keys( $deps ), array() ); $sin = array();
+	foreach ( cfs_eq() as $k => $p ) { if ( cfs_eq_fuera( $k, $p ) ) { continue; } $d = cfs_dep_de( $k ); if ( isset( $por[ $d ] ) ) { $por[ $d ][ $k ] = $p; } else { $sin[ $k ] = $p; } }
+	$ini = function ( $n ) { $w = preg_split( '/\s+/', trim( remove_accents( $n ) ) ); return strtoupper( substr( $w[0], 0, 1 ) . ( isset( $w[1] ) ? substr( $w[1], 0, 1 ) : '' ) ); };
+	$chip = function ( $k, $p ) use ( $ini ) { return '<div class="cfs-dp-p" role="button" tabindex="0" data-k="' . esc_attr( $k ) . '"><i>' . esc_html( $ini( $p['n'] ) ) . '</i><span>' . esc_html( $p['n'] ) . '</span></div>'; };
+	$col = function ( $dk, $dn, $gente ) use ( $chip ) {
+		$o = '<div class="cfs-dp-c" data-dep="' . esc_attr( $dk ) . '"><div class="cfs-dp-h"><strong>' . esc_html( $dn ) . '</strong><span class="cfs-dp-n">' . count( $gente ) . '</span></div><div class="cfs-dp-z">';
+		foreach ( $gente as $k => $p ) { $o .= $chip( $k, $p ); }
+		$o .= '<span class="cfs-dp-v">Arrastra aquí a alguien</span></div><p class="cfs-dp-a"' . ( 1 === count( $gente ) ? '' : ' hidden' ) . '>Solo hay una persona: no tiene quien la cubra.</p></div>';
+		return $o;
+	};
+	$o = '<details class="cfs-dp"><summary><span class="cfs-dp-t">Departamentos</span><span class="cfs-dp-m">Solo Master</span></summary>';
+	$o .= '<p class="cfs-dp-i">Siempre tiene que quedar al menos una persona de cada departamento trabajando. Dirección y quien no tiene a nadie que le cubra pueden coger vacaciones cuando quieran, siempre que no esté de vacaciones más de la mitad de la plantilla; si se pasa, solo Master o Administración pueden aceptarlo. Arrastra a cada persona a su departamento (o púlsala y elige); se guarda al momento.</p><div class="cfs-dp-g">';
+	foreach ( $deps as $dk => $dn ) { $o .= $col( $dk, $dn, $por[ $dk ] ); }
+	$o .= $col( '', 'Sin departamento', $sin );
+	$o .= '</div><div class="cfs-dp-menu" hidden>';
+	foreach ( $deps as $dk => $dn ) { $o .= '<button type="button" data-dep="' . esc_attr( $dk ) . '">' . esc_html( $dn ) . '</button>'; }
+	$o .= '</div><div class="cfs-dp-toast" hidden></div></details>';
+	/* El script va al pie de la página: dentro del contenido WordPress le cambia los signos y deja de funcionar. */
+	$GLOBALS['cfs_dp_js'] = '<script>(function(){var R=document.querySelector(".cfs-dp");if(!R)return;var url="' . esc_url_raw( rest_url( 'cfs-vac/v1/departamentos' ) ) . '",nonce="' . esc_js( wp_create_nonce( 'wp_rest' ) ) . '",arr=null,sel=null,menu=R.querySelector(".cfs-dp-menu"),toast=R.querySelector(".cfs-dp-toast");'
+		. 'function cuenta(){R.querySelectorAll(".cfs-dp-c").forEach(function(c){var n=c.querySelectorAll(".cfs-dp-p").length;c.querySelector(".cfs-dp-n").textContent=n;c.classList.toggle("vacia",!n);var a=c.querySelector(".cfs-dp-a");if(a)a.hidden=!(n===1&&c.dataset.dep)})}'
+		. 'function aviso(t){toast.textContent=t;toast.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(function(){toast.hidden=true},1800)}'
+		. 'function guarda(k,dep){var r={};r[k]=dep;fetch(url,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-WP-Nonce":nonce},body:JSON.stringify({reparto:r})}).then(function(x){return x.json()}).then(function(j){aviso(j&&j.ok?"Guardado":"No se pudo guardar")}).catch(function(){aviso("No se pudo guardar")})}'
+		. 'function mueve(p,c){if(!p||!c||p.parentNode===c.querySelector(".cfs-dp-z"))return;c.querySelector(".cfs-dp-z").insertBefore(p,c.querySelector(".cfs-dp-v"));cuenta();guarda(p.dataset.k,c.dataset.dep)}'
+		. 'var dr=null,ghost=null,sobre=null,tras=false;'
+		. 'function colEn(x,y){var el=document.elementFromPoint(x,y);return el&&el.closest?el.closest(".cfs-dp-c"):null}'
+		. 'R.addEventListener("pointerdown",function(e){var p=e.target.closest(".cfs-dp-p");if(!p||e.button!==0)return;dr={p:p,x:e.clientX,y:e.clientY,on:false}});'
+		. 'document.addEventListener("pointermove",function(e){if(!dr)return;if(!dr.on){if(Math.abs(e.clientX-dr.x)+Math.abs(e.clientY-dr.y)<6)return;dr.on=true;cierra();var r=dr.p.getBoundingClientRect();ghost=dr.p.cloneNode(true);ghost.classList.add("cfs-dp-ghost");ghost.style.width=r.width+"px";dr.dx=e.clientX-r.left;dr.dy=e.clientY-r.top;document.body.appendChild(ghost);dr.p.classList.add("arr");document.body.classList.add("cfs-dp-arrastrando")}e.preventDefault();ghost.style.left=(e.clientX-dr.dx)+"px";ghost.style.top=(e.clientY-dr.dy)+"px";var c=colEn(e.clientX,e.clientY);if(c!==sobre){if(sobre)sobre.classList.remove("sobre");sobre=c&&R.contains(c)?c:null;if(sobre)sobre.classList.add("sobre")}});'
+		. 'function fin(e){if(!dr)return;if(dr.on){var c=e&&e.type==="pointerup"?colEn(e.clientX,e.clientY):null;if(ghost)ghost.remove();ghost=null;dr.p.classList.remove("arr");document.body.classList.remove("cfs-dp-arrastrando");if(sobre)sobre.classList.remove("sobre");sobre=null;if(c&&R.contains(c))mueve(dr.p,c);tras=true;setTimeout(function(){tras=false},50)}dr=null}'
+		. 'document.addEventListener("pointerup",fin);document.addEventListener("pointercancel",fin);'
+		. 'function cierra(){menu.hidden=true;if(sel){sel.classList.remove("sel");sel=null}}'
+		. 'function abre(p){if(sel)sel.classList.remove("sel");sel=p;p.classList.add("sel");var r=p.getBoundingClientRect(),g=R.getBoundingClientRect();menu.hidden=false;menu.style.top=(r.bottom-g.top+6)+"px";menu.style.left=Math.max(0,Math.min(r.left-g.left,g.width-menu.offsetWidth-8))+"px";var d=p.closest(".cfs-dp-c").dataset.dep;menu.querySelectorAll("button").forEach(function(x){x.classList.toggle("act",x.dataset.dep===d)});var f=menu.querySelector("button:not(.act)");if(f)f.focus({preventScroll:true})}'
+		. 'document.addEventListener("click",function(e){if(!R.open||tras)return;var b=e.target.closest(".cfs-dp-menu button");if(b&&R.contains(b)){if(sel){var c=R.querySelector(\'.cfs-dp-c[data-dep="\'+b.dataset.dep+\'"]\');mueve(sel,c)}cierra();return}var p=e.target.closest(".cfs-dp-p");if(p&&R.contains(p)){if(sel===p){cierra()}else{abre(p)}return}if(!menu.hidden&&!e.target.closest(".cfs-dp-menu"))cierra()});'
+		. 'document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!menu.hidden){var s=sel;cierra();if(s)s.focus();return}var p=e.target.closest&&e.target.closest(".cfs-dp-p");if(p&&R.contains(p)&&(e.key==="Enter"||e.key===" ")){e.preventDefault();abre(p)}});'
+				. 'cuenta()})();</script>';
+	if ( ! has_action( 'wp_footer', 'cfs_dp_pie' ) ) { add_action( 'wp_footer', 'cfs_dp_pie', 50 ); }
+	return $o;
+} );
+add_action( 'wp_head', function () {
+	if ( ! is_page( array( 'vacaciones', 'claves' ) ) ) { return; }
+	echo '<style id="cfs-dp-css">:root{--m183-dp-ancho:26px;--m183-dp-alto:26px;--m183-dp-n-ancho-min:22px;--m183-dp-n-alto:22px;--m183-dp-z-alto-min:44px;--m183-sel-sombra:0 0 0 2px var(--ttk-color-acento);--m183-dp-p-ancho:26px;--m183-dp-p-alto:26px;--m183-pp-sombra:inset 0 0 0 1px var(--ttk-color-texto-debil);--m183-bj-tp-alineado:1px;--m183-dp-foco-aire:4px;--m183-bj-n-columnas:minmax(180px,1.2fr) minmax(150px,1fr) minmax(150px,1fr);--m183-bj-a-alto:38px;--m183-bj-a-sombra:0 0 0 3px color-mix(in srgb,var(--ttk-color-acento) 55%,transparent);--m183-bj-b-alto:38px;--m183-bj-x-alto:34px;--m183-bj-a-alto-2:34px;--m183-bj-b-alto-2:34px;--m183-dp-menu-ancho-max:260px}
+.cfs-dp{position:relative;margin:var(--ttk-espacio-24) 0;border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-grueso) solid var(--ttk-color-acento);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}
+.cfs-dp>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:var(--ttk-espacio-8)}.cfs-dp>summary::-webkit-details-marker{display:none}
+.cfs-dp>summary:before{content:"\203A";display:inline-flex;align-items:center;justify-content:center;width:var(--m183-dp-ancho);height:var(--m183-dp-alto);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:50%;color:var(--ttk-color-texto);font-size:var(--cfs-letra-normal,16px);transition:transform var(--ttk-tiempo-rapido)}.cfs-dp[open]>summary:before{transform:rotate(90deg)}
+.cfs-dp-t{font-size:var(--cfs-letra-grande,20px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}.cfs-dp-m{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8)}
+.cfs-dp-i{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-normal,16px);margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-12)}
+.cfs-dp-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-2col),100%),1fr));gap:var(--ttk-espacio-12)}
+.cfs-dp-c{border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave);padding:var(--ttk-espacio-8);display:flex;flex-direction:column;transition:background var(--ttk-tiempo-rapido),border-color var(--ttk-tiempo-rapido)}
+.cfs-dp-c.sobre{background:var(--ttk-color-fondo-acento-suave);border-color:var(--ttk-color-acento)}
+.cfs-dp-c[data-dep=""]{background:var(--ttk-color-fondo);border-style:dashed}
+.cfs-dp-h{display:flex;justify-content:space-between;align-items:center;margin:0 var(--ttk-espacio-4) var(--ttk-espacio-8)}.cfs-dp-h strong{color:var(--ttk-color-texto);font-size:var(--cfs-letra-normal,16px)}
+.cfs-dp-n{min-width:var(--m183-dp-n-ancho-min);height:var(--m183-dp-n-alto);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);font-size:var(--cfs-letra-mini,12px);display:inline-flex;align-items:center;justify-content:center;padding:0 var(--ttk-espacio-4)}
+.cfs-dp-z{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);min-height:var(--m183-dp-z-alto-min);flex:1}
+.cfs-dp-p{display:flex;align-items:center;gap:var(--ttk-espacio-8);box-sizing:border-box;width:100%;user-select:none;text-align:left;background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-12) var(--ttk-espacio-4) var(--ttk-espacio-4);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto);cursor:grab;font-family:inherit;line-height:1.2}
+.cfs-dp-p:hover{border-color:var(--ttk-color-control-borde-activo)}.cfs-dp-p.sel{border-color:var(--ttk-color-control-borde-activo);box-shadow:var(--m183-sel-sombra)}.cfs-dp-p.arr{opacity:.45}
+.cfs-dp-p i{flex:none;width:var(--m183-dp-p-ancho);height:var(--m183-dp-p-alto);border-radius:50%;background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);font-style:normal;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);display:inline-flex;align-items:center;justify-content:center}
+.cfs-dp-v{display:none;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-debil);border:var(--ttk-borde) dashed var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8);text-align:center}.cfs-dp-c.vacia .cfs-dp-v{display:block}
+.cfs-dp-a{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-paleta-naranja-800);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);margin:var(--ttk-espacio-8) 0 0}
+.cfs-dp-menu[hidden],.cfs-dp-toast[hidden]{display:none !important}
+.cfs-cal-d .e.ba{background:var(--ttk-paleta-naranja-200);color:var(--ttk-color-atencion)}.cfs-cal-ley .ba:before{background:var(--ttk-paleta-naranja-200)}.cfs-cal-d .e.pm{background:var(--ttk-color-fondo-imagen);color:var(--ttk-color-texto)}.cfs-cal-d .e.pm.pp{background:var(--ttk-color-fondo);box-shadow:var(--m183-pp-sombra);color:var(--ttk-color-texto-suave)}.cfs-cal-ley .pm:before{background:var(--ttk-color-fondo-imagen)}.cfs-cal-ley .pp:before{background:var(--ttk-color-fondo);border:var(--ttk-borde) dashed var(--ttk-color-linea-fuerte)}.cfs-cal-d .e.au{background:var(--ttk-color-fondo-imagen);color:var(--ttk-color-texto-suave)}.cfs-cal-ley .au:before{background:var(--ttk-color-fondo-imagen)}.cfs-bj-f[hidden]{display:none !important}.cfs-bj-tp{display:inline-block;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);margin-left:var(--ttk-espacio-4);background:var(--ttk-color-fondo-imagen);color:var(--ttk-color-texto);vertical-align:var(--m183-bj-tp-alineado)}.cfs-bj-tp.ba{background:var(--ttk-paleta-naranja-200);color:var(--ttk-color-atencion)}.cfs-bj-tp.pp{background:var(--ttk-color-fondo);box-shadow:var(--m183-pp-sombra);color:var(--ttk-color-texto-suave)}.cfs-vb-t i.ba{background:var(--ttk-paleta-naranja-400)}.cfs-vb-t i.pm{background:var(--ttk-color-texto-debil)}.cfs-vb-t i.pp{background:var(--ttk-color-fondo-imagen);box-shadow:var(--m183-pp-sombra)}.cfs-vb-t i.au{background:var(--ttk-color-fondo-imagen)}
+.cfs-dp>summary:focus{outline:none}.cfs-dp>summary:focus-visible{outline:var(--ttk-foco) solid var(--ttk-color-acento);outline-offset:var(--m183-dp-foco-aire);border-radius:var(--ttk-radio-grande)}
+.cfs-bj-n{display:grid;grid-template-columns:var(--m183-bj-n-columnas);gap:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-color-fondo-suave);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-16) var(--ttk-espacio-16);margin:0 0 var(--ttk-espacio-16)}
+.cfs-bj-f{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);min-width:0}.cfs-bj-fn{grid-column:1/-2}.cfs-bj-fb{justify-content:flex-end}
+.cfs-bj-f label{font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}.cfs-bj-f label span{font-weight:var(--cfs-peso-normal,400);color:var(--ttk-color-texto-secundario)}
+.cfs-bj-n input,.cfs-bj-n select,.cfs-bj-a input{box-sizing:border-box;height:var(--m183-bj-a-alto);background:var(--ttk-color-fondo);color:var(--ttk-color-texto);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:0 var(--ttk-espacio-12);font-size:var(--cfs-letra-normal,16px);font-family:inherit;width:100%}
+.cfs-bj-n select{appearance:none;-webkit-appearance:none;background:var(--ttk-color-fondo) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27%3E%3Cpath d=%27M1 1l5 5 5-5%27 stroke=%27%231f2a44%27 stroke-width=%271.6%27 fill=%27none%27/%3E%3C/svg%3E") no-repeat right var(--m183-background-1) center;padding-right:var(--ttk-espacio-32)}
+.cfs-bj-n input:focus,.cfs-bj-n select:focus,.cfs-bj-a input:focus{outline:none;border-color:var(--ttk-color-control-borde-activo);box-shadow:var(--m183-bj-a-sombra)}
+.cfs-bj-b{background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);border:0;border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-24);font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);cursor:pointer;font-family:inherit;line-height:1.2;height:var(--m183-bj-b-alto);white-space:nowrap}.cfs-bj-b:hover{background:var(--ttk-color-fondo-oscuro)}
+.cfs-bj-x{background:var(--ttk-color-fondo);color:var(--ttk-color-texto);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);padding:0 var(--ttk-espacio-16);height:var(--m183-bj-x-alto);font-size:var(--cfs-letra-peque,14px);cursor:pointer;font-family:inherit}.cfs-bj-x:hover{border-color:var(--ttk-color-control-borde-activo)}
+.cfs-bj-tl{font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto);margin:0 0 var(--ttk-espacio-4)}
+.cfs-bj-i{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--ttk-espacio-8);align-items:center;background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-12);margin:0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-normal,16px);color:var(--ttk-color-texto)}
+.cfs-bj-i strong{color:var(--ttk-color-texto)}.cfs-bj-i.anulada{opacity:.55}.cfs-bj-i.anulada strong{text-decoration:line-through}
+.cfs-bj-ab{display:inline-block;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-paleta-naranja-800);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8)}.cfs-bj-d{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-peque,14px)}.cfs-bj-nt{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);margin-top:var(--ttk-espacio-4)}
+.cfs-bj-a{display:flex;gap:var(--ttk-espacio-8);align-items:center}.cfs-bj-a input{width:auto;height:var(--m183-bj-a-alto-2);font-size:var(--cfs-letra-peque,14px)}.cfs-bj-a .cfs-bj-b{height:var(--m183-bj-b-alto-2);padding:0 var(--ttk-espacio-16);font-size:var(--cfs-letra-peque,14px)}.cfs-bj-m{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario)}
+@media(max-width:767px){.cfs-bj-n{grid-template-columns:1fr}.cfs-bj-fn{grid-column:auto}}
+.cfs-vac-aviso{margin:var(--ttk-espacio-8) 0;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-paleta-naranja-800);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-8)}
+.cfs-dp-ghost{position:fixed;z-index:99999;pointer-events:none;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transform:rotate(-2deg);opacity:.95;margin:0}
+body.cfs-dp-arrastrando,body.cfs-dp-arrastrando *{cursor:grabbing !important;user-select:none}
+.cfs-dp-p{touch-action:none}
+.cfs-dp-menu{position:absolute;z-index:5;display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);max-width:var(--m183-dp-menu-ancho-max);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-dp-menu button{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto);cursor:pointer;font-family:inherit}.cfs-dp-menu button:hover,.cfs-dp-menu button.act{background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);border-color:var(--ttk-color-control-borde-activo)}
+.cfs-dp-toast{position:absolute;right:var(--ttk-espacio-16);top:var(--ttk-espacio-12);background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);font-size:var(--cfs-letra-peque,14px);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-12)}
+.cfs-va-dep{display:inline-block;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);margin-top:var(--ttk-espacio-4)}
+</style>';
+} );
+
+
+/* Claude 20-10-2026 (Frankie: «que se distribuya sin que queden viudas, que rellene lo más posible el ancho»): las tarjetas ocupan el menor número de filas
+ * que permite el ancho (sin cambiar el tamaño de los anillos) y se reparten igualadas entre esas filas. Va al pie de la página. */
+add_action( 'wp_footer', function () {
+	if ( ! is_page( 'vacaciones' ) ) { return; }
+	echo '<script>(function(){function rep(){document.querySelectorAll(".cfs-va-cards").forEach(function(g){var n=g.children.length;if(!n)return;var w=g.clientWidth,gap=12,min=140,max=Math.max(1,Math.floor((w+gap)/(min+gap))),filas=Math.ceil(n/max),cols=Math.ceil(n/filas);g.style.gridTemplateColumns="repeat("+cols+",minmax(0,1fr))"})}rep();var t;window.addEventListener("resize",function(){clearTimeout(t);t=setTimeout(rep,80)});document.addEventListener("toggle",rep,true)})();</script>';
+}, 60 );
+
+/* ---------- Bajas por enfermedad o accidente ----------
+ * Frankie, 20-10-2026 («hay que añadir las bajas», «ok» al plan): las apuntan solo Master o Administración (inicio y, cuando se sepa, alta);
+ * salen como «Baja», en su color y sin motivo; no gastan vacaciones; cuentan como ausencia para las reglas de departamento y de la mitad de la plantilla;
+ * los días de vacaciones que coinciden con una baja vuelven a quedar libres (artículo 38.3 del Estatuto de los Trabajadores).
+ * Se guardan en la web (opción cfs_bajas) y cada una se copia en Dropbox (RRHH); nunca se borran: se anulan. */
+define( 'CFS_BAJAS_DBX', '/ADM_Drop/50_RRHH/50.4_Jornada y ausencias/Bajas desde Madre (carpeta de Claude)' );
+function cfs_bajas() { $b = get_option( 'cfs_bajas' ); return is_array( $b ) ? $b : array(); }
+function cfs_bajas_puede() { if ( function_exists( 'cfs_dep_es_master' ) && cfs_dep_es_master() ) { return true; } $u = wp_get_current_user(); return $u && in_array( 'cfs_administracion', (array) $u->roles, true ); }
+/* Quién ve si una ausencia es baja o permiso: Master y Administración; con «Ver como», la capa elegida. */
+function cfs_bajas_ve() { if ( function_exists( 'cfs_simulando' ) && cfs_simulando() ) { return false !== strpos( (string) cfs_ver_como(), 'admin' ); } return cfs_bajas_puede(); }
+/* Tipos de permiso válidos (los del fragmento de permisos) y días que dejan libres las vacaciones: solo las bajas y la suspensión por nacimiento (artículo 38.3 del Estatuto de los Trabajadores); los demás permisos son para días de trabajo. */
+function cfs_bajas_tipo_ok( $t ) { return function_exists( 'cfs_pm_tipos' ) ? isset( cfs_pm_tipos()[ $t ] ) : in_array( $t, array( 'nacimiento', 'otro' ), true ); }
+function cfs_bajas_libera( $k ) {
+	static $c = array(); if ( isset( $c[ $k ] ) ) { return $c[ $k ]; }
+	$o = array(); $hoy = current_time( 'Y-m-d' );
+	foreach ( cfs_bajas() as $b ) {
+		if ( $b['k'] !== $k || ! empty( $b['anulada'] ) || ! empty( $b['pend'] ) || ! in_array( $b['tipo'] ?? '', array( '', 'nacimiento' ), true ) ) { continue; }
+		$h = $b['hasta'] ? $b['hasta'] : $hoy; if ( $h < $b['desde'] ) { continue; }
+		foreach ( cfs_vac_lab( $b['desde'], $h ) as $d ) { $o[ $d ] = 1; }
+	}
+	return $c[ $k ] = $o;
+}
+/* Días laborables de baja de una persona (las abiertas, hasta hoy). Caché por petición. */
+function cfs_bajas_dias( $k, $con_pend = false ) {
+	static $c = array(); $ck = $k . ( $con_pend ? '|p' : '' ); if ( isset( $c[ $ck ] ) ) { return $c[ $ck ]; }
+	$o = array(); $hoy = current_time( 'Y-m-d' );
+	foreach ( cfs_bajas() as $b ) {
+		if ( $b['k'] !== $k || ! empty( $b['anulada'] ) || ( ! empty( $b['pend'] ) && ! $con_pend ) ) { continue; }
+		$h = $b['hasta'] ? $b['hasta'] : $hoy; if ( $h < $b['desde'] ) { continue; }
+		$v = empty( $b['tipo'] ) ? 'ba' : ( empty( $b['pend'] ) ? 'pm' : 'pp' );
+		foreach ( cfs_vac_lab( $b['desde'], $h ) as $d ) { if ( ! isset( $o[ $d ] ) || 'pp' === $o[ $d ] ) { $o[ $d ] = $v; } }
+	}
+	return $c[ $ck ] = $o;
+}
+function cfs_bajas_que( $b ) {
+	$t = $b['tipo'] ?? ''; $pp = ! empty( $b['pend'] );
+	if ( 'nacimiento' === $t ) { return 'Permiso por nacimiento y cuidado del menor (artículo 48.4 del Estatuto de los Trabajadores) apuntado en Madre' . ( $pp ? ', solicitado y aún sin aprobar.' : '.' ); }
+	if ( '' !== $t ) { return ( function_exists( 'cfs_pm_tipos' ) && isset( cfs_pm_tipos()[ $t ] ) ? 'Permiso: ' . cfs_pm_tipos()[ $t ]['n'] : 'Permiso' ) . ', apuntado en Madre' . ( $pp ? ', solicitado y aún sin aprobar.' : '.' ); }
+	return 'Baja por enfermedad o accidente apuntada en Madre.';
+}
+function cfs_bajas_etq( $b ) {
+	$t = $b['tipo'] ?? ''; $pp = ! empty( $b['pend'] );
+	$n = '' === $t ? 'Baja' : ( 'nacimiento' === $t ? 'Permiso por nacimiento' : ( function_exists( 'cfs_pm_corto' ) ? cfs_pm_corto( $t ) : 'Permiso' ) );
+	return ' <span class="cfs-bj-tp' . ( '' === $t ? ' ba' : ( $pp ? ' pp' : '' ) ) . '">' . $n . ( $pp ? ', sin aprobar' : '' ) . '</span>';
+}
+function cfs_bajas_dbx( $b ) {
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) ) { return; }
+	$q = cfs_eq(); $n = isset( $q[ $b['k'] ] ) ? $q[ $b['k'] ]['n'] : $b['k'];
+	$ruta = CFS_BAJAS_DBX . '/' . substr( $b['desde'], 0, 4 ) . '/Baja ' . (int) $b['id'] . ' - ' . trim( preg_replace( '/[\\\\\/:*?"<>|]+/', ' ', $n ) ) . '.json';
+	$d = array( 'que_es' => cfs_bajas_que( $b ) . ' Copia permanente: la web no la borra nunca.', 'persona' => $n, 'justificante' => (string) ( $b['just'] ?? '' ), 'motivo_rechazo' => (string) ( $b['motivo'] ?? '' ), 'desde' => $b['desde'], 'hasta' => $b['hasta'] ? $b['hasta'] : 'abierta (sin fecha de alta)', 'dias_laborables' => count( cfs_vac_lab( $b['desde'], $b['hasta'] ? $b['hasta'] : current_time( 'Y-m-d' ) ) ), 'nota_interna' => (string) ( $b['nota'] ?? '' ), 'anulada' => ! empty( $b['anulada'] ), 'historial' => $b['hist'] ?? array() );
+	cfs_ed_dbx_sube( $ruta, wp_json_encode( $d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-vac/v1', '/bajas', array( 'methods' => 'POST', 'permission_callback' => 'cfs_bajas_puede', 'callback' => function ( $r ) {
+		$b = cfs_bajas(); $acc = (string) $r['accion']; $quien = function_exists( 'cfs_vac_dbx_quien' ) ? cfs_vac_dbx_quien( get_current_user_id() ) : wp_get_current_user()->display_name;
+		$fecha = function ( $v ) { return preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $v ) ? (string) $v : ''; };
+		if ( 'nueva' === $acc ) {
+			$k = (string) $r['k']; $d = $fecha( $r['desde'] ); $h = $fecha( $r['hasta'] );
+			if ( ! isset( cfs_eq()[ $k ] ) || ! $d || ( $h && $h < $d ) ) { return new WP_Error( 'cfs_mal', 'Revisa la persona y las fechas.', array( 'status' => 400 ) ); }
+			$id = 1 + array_reduce( $b, function ( $m, $x ) { return max( $m, (int) $x['id'] ); }, 0 );
+			$x = array( 'id' => $id, 'k' => $k, 'desde' => $d, 'hasta' => $h, 'nota' => sanitize_text_field( (string) $r['nota'] ), 'tipo' => cfs_bajas_tipo_ok( (string) $r['tipo'] ) ? (string) $r['tipo'] : '', 'pend' => ( cfs_bajas_tipo_ok( (string) $r['tipo'] ) && '1' === (string) $r['pend'] ) ? 1 : 0, 'hist' => array( array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Apuntada', 'quien' => $quien ) ) );
+			$b[] = $x; update_option( 'cfs_bajas', $b, false ); cfs_bajas_dbx( $x );
+			return array( 'ok' => true, 'id' => $id );
+		}
+		foreach ( $b as $i => $x ) {
+			if ( (int) $x['id'] !== (int) $r['id'] ) { continue; }
+			if ( 'alta' === $acc ) { $h = $fecha( $r['hasta'] ); if ( ! $h || $h < $x['desde'] ) { return new WP_Error( 'cfs_mal', 'La fecha de alta no puede ser anterior al inicio.', array( 'status' => 400 ) ); } $b[ $i ]['hasta'] = $h; $b[ $i ]['hist'][] = array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Alta el ' . $h, 'quien' => $quien ); }
+			elseif ( 'fechas' === $acc ) { $d = $fecha( $r['desde'] ); $h = $fecha( $r['hasta'] ); if ( ! $d || ( $h && $h < $d ) ) { return new WP_Error( 'cfs_mal', 'Revisa las fechas.', array( 'status' => 400 ) ); } $b[ $i ]['desde'] = $d; $b[ $i ]['hasta'] = $h; $b[ $i ]['hist'][] = array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Fechas corregidas: ' . $d . ' a ' . ( $h ? $h : 'abierta' ), 'quien' => $quien ); }
+			elseif ( 'rechazar' === $acc ) { $mo = sanitize_text_field( (string) $r['motivo'] ); $b[ $i ]['anulada'] = 1; $b[ $i ]['rechazado'] = 1; $b[ $i ]['pend'] = 0; $b[ $i ]['motivo'] = $mo; $b[ $i ]['hist'][] = array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Rechazado' . ( $mo ? ': ' . $mo : '' ), 'quien' => $quien ); }
+			elseif ( 'aprobar' === $acc ) { $b[ $i ]['pend'] = 0; $b[ $i ]['hist'][] = array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Aprobado', 'quien' => $quien ); }
+			elseif ( 'anular' === $acc ) { $b[ $i ]['anulada'] = 1; $b[ $i ]['hist'][] = array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Anulada', 'quien' => $quien ); }
+			else { return new WP_Error( 'cfs_mal', 'Acción no válida.', array( 'status' => 400 ) ); }
+			update_option( 'cfs_bajas', $b, false ); cfs_bajas_dbx( $b[ $i ] ); if ( in_array( $acc, array( 'aprobar', 'rechazar' ), true ) && function_exists( 'cfs_pm_avisa_persona' ) ) { cfs_pm_avisa_persona( $b[ $i ], $acc ); }
+			return array( 'ok' => true );
+		}
+		return new WP_Error( 'cfs_mal', 'No existe esa baja.', array( 'status' => 404 ) );
+	} ) );
+} );
+/* Panel de bajas (solo Master y Administración): [cfs_vac_bajas]. */
+add_shortcode( 'cfs_vac_bajas', function () {
+	if ( ! is_user_logged_in() || ! cfs_bajas_ve() ) { return ''; }
+	$q = cfs_eq(); $b = array_reverse( cfs_bajas() ); $hoy = current_time( 'Y-m-d' );
+	$f = function ( $d ) { return $d ? date_i18n( 'j M Y', strtotime( $d ) ) : ''; };
+	$o = '<details class="cfs-dp cfs-bj"><summary><span class="cfs-dp-t">Bajas y permisos</span><span class="cfs-dp-m">Solo Master y Administración</span></summary><p class="cfs-dp-i">Una baja es una ausencia por enfermedad o accidente: no se pide ni se aprueba, se apunta con su inicio y, cuando se sepa, su alta. Un permiso es una ausencia que da la ley o el convenio (nacimiento y cuidado del menor, matrimonio, enfermedad o fallecimiento de un familiar, mudanza…): se apunta aprobado o, mientras está solicitado, sin aprobar. Ninguno gasta vacaciones. Si una baja o el permiso por nacimiento coinciden con vacaciones ya aprobadas, esos días vuelven a quedar libres; los demás permisos son para días de trabajo. Los permisos que pide cada persona llegan aquí para aprobarlos o rechazarlos. Solo Dirección y Administración ven si es una baja o un permiso; el resto del equipo ve «Ausente», porque saber que alguien está de baja ya es un dato de salud. Los permisos sin aprobar solo los ven Dirección y Administración y no cuentan para las reglas de los departamentos hasta que se aprueban. Si una baja o el permiso por nacimiento impiden coger vacaciones, esos días se guardan para después. En la nota no se escribe nunca el motivo médico.</p>';
+	$o .= '<form class="cfs-bj-n"><div class="cfs-bj-f"><label for="cfs-bj-k">Persona</label><select id="cfs-bj-k" name="k" required><option value="">Elige a quién</option>';
+	foreach ( $q as $k => $p ) { if ( ! cfs_eq_fuera( $k, $p ) ) { $o .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $p['n'] ) . '</option>'; } }
+	$o .= '</select></div><div class="cfs-bj-f"><label for="cfs-bj-t">Tipo</label><select id="cfs-bj-t" name="tipo"><option value="">Baja por enfermedad o accidente</option>' . ( function_exists( 'cfs_pm_opciones' ) ? cfs_pm_opciones() : '<option value="nacimiento">Permiso por nacimiento y cuidado del menor</option><option value="otro">Otro permiso</option>' ) . '</select></div><div class="cfs-bj-f cfs-bj-fe" hidden><label for="cfs-bj-e">Estado</label><select id="cfs-bj-e" name="pend"><option value="0">Aprobado</option><option value="1">Solicitado, sin aprobar</option></select></div><div class="cfs-bj-f"><label for="cfs-bj-d">Desde</label><input id="cfs-bj-d" type="date" name="desde" required></div><div class="cfs-bj-f"><label for="cfs-bj-h">Hasta <span>(alta o fin, si ya se sabe)</span></label><input id="cfs-bj-h" type="date" name="hasta"></div><div class="cfs-bj-f cfs-bj-fn"><label for="cfs-bj-nt">Nota interna <span>(opcional; nunca el motivo médico ni el diagnóstico)</span></label><input id="cfs-bj-nt" type="text" name="nota"></div><div class="cfs-bj-f cfs-bj-fb"><button type="submit" class="cfs-bj-b">Apuntar</button></div></form>';
+	$o .= '<div class="cfs-bj-l"><p class="cfs-bj-tl">Apuntadas</p>';
+	if ( ! $b ) { $o .= '<p class="cfs-dp-v" style="display:block">No hay bajas ni permisos apuntados.</p>'; }
+	foreach ( $b as $x ) {
+		$n = isset( $q[ $x['k'] ] ) ? $q[ $x['k'] ]['n'] : $x['k']; $abierta = ! $x['hasta'];
+		$dias = count( cfs_vac_lab( $x['desde'], $abierta ? $hoy : $x['hasta'] ) );
+		$o .= '<div class="cfs-bj-i' . ( ! empty( $x['anulada'] ) ? ' anulada' : '' ) . '" data-id="' . (int) $x['id'] . '"><div><strong>' . esc_html( $n ) . '</strong>' . cfs_bajas_etq( $x ) . ( function_exists( 'cfs_pm_extra' ) ? cfs_pm_extra( $x ) : '' ) . ' · desde el ' . esc_html( $f( $x['desde'] ) ) . ( $abierta ? ' · <span class="cfs-bj-ab">abierta</span>' : ' hasta el ' . esc_html( $f( $x['hasta'] ) ) ) . ' <span class="cfs-bj-d">(' . $dias . ( 1 === $dias ? ' día laborable' : ' días laborables' ) . ')</span>' . ( ! empty( $x['anulada'] ) ? ( ! empty( $x['rechazado'] ) ? ' · rechazado' : ' · anulada' ) : '' ) . ( ! empty( $x['nota'] ) ? '<div class="cfs-bj-nt">' . esc_html( $x['nota'] ) . '</div>' : '' ) . '</div>';
+		if ( empty( $x['anulada'] ) ) { $o .= '<div class="cfs-bj-a">' . ( ! empty( $x['pend'] ) ? '<button type="button" data-acc="aprobar" class="cfs-bj-b">Aprobar</button><button type="button" data-acc="rechazar" class="cfs-bj-x">Rechazar</button>' : '' ) . ( $abierta ? '<input type="date" class="cfs-bj-h" value="' . esc_attr( $hoy ) . '" aria-label="Fecha de alta"><button type="button" data-acc="alta" class="cfs-bj-b">Dar de alta</button>' : '' ) . '<button type="button" data-acc="anular" class="cfs-bj-x">Anular</button></div>'; }
+		$o .= '</div>';
+	}
+	$o .= '</div><span class="cfs-bj-m"></span></details>';
+	if ( ! has_action( 'wp_footer', 'cfs_bajas_pie' ) ) { add_action( 'wp_footer', 'cfs_bajas_pie', 50 ); }
+	return $o;
+} );
+function cfs_bajas_pie() {
+	echo '<script>(function(){var R=document.querySelector(".cfs-bj");if(!R)return;var url="' . esc_url_raw( rest_url( 'cfs-vac/v1/bajas' ) ) . '",nonce="' . esc_js( wp_create_nonce( 'wp_rest' ) ) . '",m=R.querySelector(".cfs-bj-m");'
+		. 'function manda(d){m.textContent="Guardando…";return fetch(url,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-WP-Nonce":nonce},body:JSON.stringify(d)}).then(function(x){return x.json()}).then(function(j){if(j&&j.ok){m.textContent="Guardado.";sessionStorage.setItem("cfs_bj_abierto","1");location.reload()}else{m.textContent=(j&&j.message)||"No se pudo guardar."}}).catch(function(){m.textContent="No se pudo guardar."})}'
+		. 'try{if(sessionStorage.getItem("cfs_bj_abierto")){R.open=true;sessionStorage.removeItem("cfs_bj_abierto");R.scrollIntoView({block:"start"})}}catch(e){}'
+		. 'R.querySelector(".cfs-bj-n").addEventListener("submit",function(e){e.preventDefault();var f=e.target;manda({accion:"nueva",k:f.k.value,tipo:f.tipo.value,pend:f.tipo.value?f.pend.value:"0",desde:f.desde.value,hasta:f.hasta.value,nota:f.nota.value})});var T=R.querySelector("#cfs-bj-t"),E=R.querySelector(".cfs-bj-fe");if(T&&E){T.addEventListener("change",function(){E.hidden=!T.value})}'
+		. 'R.addEventListener("click",function(e){var b=e.target.closest("button[data-acc]");if(!b)return;var i=b.closest(".cfs-bj-i");if(b.dataset.acc==="anular"){if(!window.confirm("¿Anular? Quedará apuntada como anulada; no se borra."))return;manda({accion:"anular",id:i.dataset.id})}else if(b.dataset.acc==="aprobar"){manda({accion:"aprobar",id:i.dataset.id})}else if(b.dataset.acc==="rechazar"){var mo=window.prompt("Motivo (le llegará a la persona por correo):","");if(mo===null)return;manda({accion:"rechazar",id:i.dataset.id,motivo:mo})}else{manda({accion:"alta",id:i.dataset.id,hasta:i.querySelector(".cfs-bj-h").value})}})})();</script>';
+}
+
+/* ---------- Estilos de la página Vacaciones ---------- */
+add_action( 'wp_head', function () {
+	if ( ! is_page( array( 'vacaciones', 'claves' ) ) ) { return; }
+	echo '<style id="cfs-vac-resumen-css">:root{--m183-va-rw-ancho:96px;--m183-va-rw-alto:96px;--m183-va-r-ancho:96px;--m183-va-r-alto:96px;--m183-va-fl-columnas:110px max-content;--m183-va-ms-columnas:repeat(12,53px);--m183-va-m-columnas:repeat(5,9px);--m183-fe-fondo:repeating-linear-gradient(45deg,var(--ttk-color-linea) 0 2px,var(--ttk-color-fondo) 2px 4px);--m183-pe-sombra:inset 0 0 0 1px var(--ttk-color-acento);--m183-va-pl-ancho:24px;--m183-va-pl-alto:24px;--m183-vb-f-columnas:110px minmax(0,1fr);--m183-vb-t-alto:22px;--m183-vb-t-ancho:1px;--m183-vb-t-fondo:repeating-linear-gradient(45deg,var(--ttk-color-linea) 0 2px,transparent 2px 4px);--m183-vb-t-ancho-min:3px;--m183-vb-t-ancho-2:2px;--m183-vr-h-ancho-min:60px;--m183-vr-h-ancho:34px;--m183-vr-h-alto:34px;--m183-vr-f-columnas:170px 70px minmax(0,1fr);--m183-vr-b-alto:8px;--m183-pe-fondo:repeating-linear-gradient(45deg,var(--ttk-paleta-lima-400) 0 4px,var(--ttk-color-fondo) 4px 8px);--m183-vr-t-alto:14px;--m183-vr-t-ancho:max(2px,.274%);--m183-vr-t-ancho-2:2px;--m183-vr-f-columnas-2:1fr 60px}
+.cfs-cal-d .e.ap{background:var(--ttk-color-fondo-imagen);color:var(--ttk-color-texto-suave)}
+.cfs-cal-ley .ok:before{background:var(--ttk-paleta-lima-400)}.cfs-cal-ley .pe:before{background:var(--ttk-color-fondo);border:var(--ttk-borde) dashed var(--ttk-color-acento)}.cfs-cal-ley .ap:before{background:var(--ttk-color-fondo-imagen)}
+.cfs-vr{border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}
+.cfs-va{border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}
+.cfs-va-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-2col),100%),1fr));gap:var(--ttk-espacio-12);margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-4)}
+.cfs-va-c{border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-8) var(--ttk-espacio-12);text-align:center;background:var(--ttk-color-fondo)}
+.cfs-va-rw{position:relative;width:var(--m183-va-rw-ancho);height:var(--m183-va-rw-alto);margin:0 auto var(--ttk-espacio-4)}
+.cfs-va-r{width:var(--m183-va-r-ancho);height:var(--m183-va-r-alto)}.cfs-va-r circle{fill:none;stroke-width:9}.cfs-va-r .fo{stroke:var(--ttk-color-texto-sobre-oscuro-suave)}.cfs-va-r .di{stroke:var(--ttk-color-acento)}.cfs-va-r .ok{stroke:var(--ttk-color-acento-medio)}.cfs-va-r .pe{stroke:var(--ttk-color-fondo-acento-suave)}
+.cfs-va-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:var(--ttk-espacio-4)}.cfs-va-num strong{font-size:var(--cfs-letra-titulo,28px);line-height:1;color:var(--ttk-color-texto)}.cfs-va-num span{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);margin-top:var(--ttk-espacio-8)}
+.cfs-va-nm{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto);font-size:var(--cfs-letra-normal,16px);line-height:1.25}
+.cfs-va-pie{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave);margin-top:var(--ttk-espacio-4)}.cfs-va-pie .x{color:var(--ttk-color-enlace-destacado);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-va-det{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil);margin-top:var(--ttk-espacio-4)}
+.cfs-va-t{font-size:var(--cfs-letra-normal,16px) !important;margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-8) !important}
+.cfs-va-map{overflow-x:auto}
+.cfs-va-fl{display:grid;grid-template-columns:var(--m183-va-fl-columnas);gap:var(--ttk-espacio-8);align-items:center;padding:var(--ttk-espacio-4) 0;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-va-fl.cab{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil);padding-bottom:var(--ttk-espacio-4);border-top:0}
+.cfs-va-who{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto);font-size:var(--cfs-letra-peque,14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfs-va-ms{display:grid;grid-template-columns:var(--m183-va-ms-columnas);gap:var(--ttk-espacio-12)}
+.cfs-va-m{display:grid;grid-auto-flow:row;grid-template-columns:var(--m183-va-m-columnas);gap:var(--ttk-espacio-4);align-content:start}
+.cfs-va-m i{display:block;aspect-ratio:1;border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave);min-width:0}
+.cfs-va-m i.fu{background:transparent}.cfs-va-m i.fe{background:var(--m183-fe-fondo)}
+.cfs-va-m i.di{background:var(--ttk-color-acento)}.cfs-va-m i.ok{background:var(--ttk-color-acento-medio)}.cfs-va-m i.pe{background:var(--ttk-color-fondo-acento-suave);box-shadow:var(--m183-pe-sombra)}.cfs-va-m i.ap{background:var(--ttk-color-texto-debil)}
+.cfs-va-m i.hoy{box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-vb{margin-top:var(--ttk-espacio-4)}
+.cfs-va-nm a{color:var(--ttk-color-texto);text-decoration:none}.cfs-va-nm a:hover{text-decoration:underline}
+.cfs-va-pl{margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-4)}.cfs-va-pl>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:var(--ttk-espacio-8);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}.cfs-va-pl>summary::-webkit-details-marker{display:none}.cfs-va-pl>summary:before{content:"\203A";display:inline-flex;align-items:center;justify-content:center;width:var(--m183-va-pl-ancho);height:var(--m183-va-pl-alto);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:50%;font-size:var(--cfs-letra-normal,16px);transition:transform var(--ttk-tiempo-rapido)}.cfs-va-pl[open]>summary:before{transform:rotate(90deg)}
+.cfs-vb-f{display:grid;grid-template-columns:var(--m183-vb-f-columnas);gap:var(--ttk-espacio-12);align-items:center;padding:var(--ttk-espacio-4) 0;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-vb-f.cab{border-top:0;padding:0 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil)}
+.cfs-vb-ms{display:grid;grid-template-columns:repeat(12,1fr)}
+.cfs-vb-t{position:relative;height:var(--m183-vb-t-alto);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);overflow:hidden}
+.cfs-vb-t s{position:absolute;top:0;bottom:0;width:var(--m183-vb-t-ancho);background:var(--ttk-color-fondo)}
+.cfs-vb-t u{position:absolute;top:0;bottom:0;background:var(--m183-vb-t-fondo)}
+.cfs-vb-t i{position:absolute;top:var(--ttk-espacio-4);bottom:var(--ttk-espacio-4);min-width:var(--m183-vb-t-ancho-min);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-acento)}
+.cfs-vb-t i.ok{background:var(--ttk-color-acento-medio)}.cfs-vb-t i.pe{background:var(--ttk-color-fondo-acento-suave);box-shadow:var(--m183-pe-sombra)}.cfs-vb-t i.ap{background:var(--ttk-color-texto-debil)}
+.cfs-vb-t b{position:absolute;top:0;bottom:0;width:var(--m183-vb-t-ancho-2);background:var(--ttk-color-fondo-oscuro)}
+.cfs-vr-h{display:flex;align-items:center;gap:var(--ttk-espacio-12);margin:0 0 var(--ttk-espacio-4)}.cfs-vr-h strong{font-size:var(--cfs-letra-grande,20px);color:var(--ttk-color-texto);min-width:var(--m183-vr-h-ancho-min);text-align:center}
+.cfs-vr-h a{display:inline-flex;align-items:center;justify-content:center;width:var(--m183-vr-h-ancho);height:var(--m183-vr-h-alto);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:50%;color:var(--ttk-color-texto);text-decoration:none}.cfs-vr-h a.cfs-cal-hoy{width:auto;border-radius:var(--ttk-radio-grande);padding:0 var(--ttk-espacio-12);margin-left:auto}
+.cfs-vr-m,.cfs-vr-f{display:grid;grid-template-columns:var(--m183-vr-f-columnas);gap:var(--ttk-espacio-12);align-items:center}
+.cfs-vr-m div{display:grid;grid-template-columns:repeat(12,1fr);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil)}.cfs-vr-m i{font-style:normal}
+.cfs-vr-f{padding:var(--ttk-espacio-8) 0;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-vr-n{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}.cfs-vr-c{font-size:var(--cfs-letra-normal,16px);color:var(--ttk-color-texto-secundario)}.cfs-vr-c strong{font-size:var(--cfs-letra-grande,20px);color:var(--ttk-color-texto)}
+.cfs-vr-b{display:flex;height:var(--m183-vr-b-alto);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave);overflow:hidden}.cfs-vr-b .di{background:var(--ttk-color-acento)}.cfs-vr-b .ok{background:var(--ttk-paleta-lima-400)}.cfs-vr-b .pe{background:var(--m183-pe-fondo)}
+.cfs-vr-t{position:relative;height:var(--m183-vr-t-alto);margin-top:var(--ttk-espacio-4);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande)}
+.cfs-vr-t i{position:absolute;top:0;bottom:0;width:var(--m183-vr-t-ancho);background:var(--ttk-color-acento)}.cfs-vr-t i.ok{background:var(--ttk-color-acento-medio)}.cfs-vr-t i.pe{background:var(--ttk-color-fondo-acento-suave)}.cfs-vr-t i.ap{background:var(--ttk-color-texto-debil)}
+.cfs-vr-t b{position:absolute;top:calc(-1 * var(--ttk-espacio-4));bottom:calc(-1 * var(--ttk-espacio-4));width:var(--m183-vr-t-ancho-2);background:var(--ttk-color-fondo-oscuro)}
+.cfs-vr-d{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);margin-top:var(--ttk-espacio-4)}.cfs-vr-x{color:var(--ttk-color-enlace-destacado);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-vr-nota{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);margin:var(--ttk-espacio-8) 0 0}
+.cfs-vac-cambio{margin-top:var(--ttk-espacio-4)}.cfs-vac-cambio summary{cursor:pointer;color:var(--ttk-color-texto);font-size:var(--cfs-letra-peque,14px);text-decoration:underline}.cfs-vac-cambio form{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8);align-items:center;margin-top:var(--ttk-espacio-4)}
+@media(max-width:767px){.cfs-vr-m,.cfs-vr-f{grid-template-columns:var(--m183-vr-f-columnas-2)}.cfs-vr-m div,.cfs-vr-f>div{grid-column:1/-1}.cfs-vr-m span{display:none}}
+</style>';
+} );
+
+/* Cuando un pendiente pide la fecha de baja de alguien del equipo («aplicar» = baja_equipo:clave), se guarda en su ficha del equipo
+ * (Frankie, 21-10-2026, cuando alguien dejó el equipo). Con la fecha empieza a contar el plazo de conservación. */
+add_filter( 'cfs_pend_resuelto', function ( $ap, $l, $f ) {
+	if ( 0 !== strpos( (string) ( $f['aplicar'] ?? '' ), 'baja_equipo:' ) ) { return $ap; }
+	$k = sanitize_key( substr( (string) $f['aplicar'], 12 ) ); $t = strtotime( str_replace( '/', '-', (string) $f['respuesta'] ) );
+	$q = get_option( 'cfs_equipo' ); if ( ! $t || ! is_array( $q ) || ! isset( $q[ $k ] ) ) { return trim( $ap . ' Apunta la fecha en Usuarios › Equipo y vacaciones (no la he entendido como fecha).' ); }
+	$q[ $k ]['baja'] = gmdate( 'Y-m-d', $t ); $q[ $k ]['fuera'] = 1; update_option( 'cfs_equipo', $q, false );
+	return trim( $ap . ' Fecha de baja guardada en la ficha del equipo: ' . gmdate( 'd-m-Y', $t ) . '.' );
+}, 10, 3 );

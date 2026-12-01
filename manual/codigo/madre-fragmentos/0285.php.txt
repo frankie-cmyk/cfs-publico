@@ -71,6 +71,7 @@ function cfs_br_permitida( $ruta ) {
 	if ( preg_match( '#/(50_rrhh)(/|$)#', $m ) && ! preg_match( '#/50_rrhh/50\.(5|6)[^/]*/#', $m ) ) { return false; } /* del personal solo políticas y plan de formación */
 	if ( preg_match( '#/(10_societario|99_galpons|00_escrituras_cfs|_para revisar|zz_eat de madre|zz_show de madre)(/|$)#', $m ) ) { return false; }
 	if ( preg_match( '#sensible|contrasen|password|claves|certificados digitales|nomin|expediente|curricul|/cv|dni|pasaporte|medic|salud|baja laboral#', $m ) ) { return false; }
+	if ( function_exists( 'cfs_privado' ) && ( $cfs_re = cfs_privado( 'carpetas_personales_re' ) ) && preg_match( $cfs_re, $m ) ) { return false; } /* carpetas con nombre de persona: en el fragmento privado */
 	return true;
 }
 function cfs_br_herramientas() {
