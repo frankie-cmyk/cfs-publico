@@ -62,7 +62,7 @@ function cfs_manual_tokens_de( $css ) {
 	$gama = array();
 	for ( $i = 1; $i <= 8; $i++ ) { $g = strtolower( $res( '--ttk-grafica-' . $i ) ); if ( preg_match( '/^#[0-9a-f]{6}$/', $g ) ) { $gama[] = $g; } }
 	if ( count( $gama ) < 8 ) { $gama = array( '#001524', '#357a38', '#dbe64c', '#d27747', '#66737c', '#86af88', '#e9bba3', '#99a1a7' ); }
-	$bl = strtolower( $res( '--ttk-fondo-blanco' ) );
+	$bl = strtolower( $res( '--ttk-color-fondo' ) );
 	$st = $res( '--ttk-sombra-tarjeta' );
 	$sf = $res( '--ttk-sombra-flotante' );
 	return array( 'esp' => $esp, 'rp' => $num( '--ttk-radio-pequeno', 4 ), 'rg' => $num( '--ttk-radio-grande', 8 ), 'st' => $st ? $st : '0 2px 8px #00152440', 'sf' => $sf ? $sf : '0 12px 36px #0015243d', 'caja' => $num( '--ttk-ret-escritorio-contenedor', 1360 ), 'gama' => $gama, 'blanco' => preg_match( '/^#[0-9a-f]{6}$/', $bl ) ? $bl : '#fdfbf8' );
