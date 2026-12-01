@@ -286,7 +286,7 @@ ICO["online"]="<g> <circle cx=\"12\" cy=\"12\" fill=\"none\" r=\"11.2\" stroke=\
   })();
   var gal = fotosT.length ? '<div class="galeria" data-fotos="' + esc(JSON.stringify(fotosT)) + '"><img alt="' + esc(fotosT[0].alt || titulo) + '" src="' + esc(fotosT[0].url) + '"></div>' : '';
 
-  var fondos = ['var(--ttk-paleta-lima-00)', 'var(--ttk-paleta-noche-00)', 'var(--ttk-paleta-verde-00)', 'var(--ttk-paleta-crema-600)', 'var(--ttk-paleta-noche-00)'];
+  var fondos = ['var(--ttk-color-fondo-acento-suave)', 'var(--ttk-color-fondo-imagen)', 'var(--ttk-color-correcto-fondo)', 'var(--ttk-color-fondo-suave)', 'var(--ttk-color-fondo-imagen)'];
   function icoPaso(t) { t = t.toLowerCase(); return /complet/.test(t) ? 'completa' : /revis/.test(t) ? 'revisa' : /firm/.test(t) ? 'firma' : /env/.test(t) ? 'envia' : /conserv/.test(t) ? 'conserva' : 'check'; }
   var ps = '';
   if (pasos.length || dComo) {
