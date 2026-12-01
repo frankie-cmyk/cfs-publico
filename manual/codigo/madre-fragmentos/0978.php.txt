@@ -9,6 +9,23 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { return; }
 
+/* 01-12-2026 Claude (Frankie, CAMBIALO 21:07: «un solo color con sus variables; si cambia el color, las variables se ajustan»).
+ * En GitHub, cada familia de la paleta tiene un color base (su 800) y sus tonos se escriben como «el base mezclado con blanco
+ * al 20, 40, 60 u 80 %». Al guardar cfs-tokens.css, Madre calcula cada tono y lo deja escrito como color, así lo entienden igual
+ * los navegadores, nexoTTK, los correos, las gráficas y los correctores. */
+if ( ! function_exists( 'cfs_manual_mezclas' ) ) {
+	function cfs_manual_mezclas( $css ) {
+		$base = array();
+		if ( preg_match_all( '/--ttk-paleta-([a-z-]+-\d+)\s*:\s*#([0-9a-fA-F]{6})\s*;/', $css, $m, PREG_SET_ORDER ) ) { foreach ( $m as $x ) { $base[ $x[1] ] = strtolower( $x[2] ); } }
+		return preg_replace_callback( '/color-mix\(\s*in\s+srgb\s*,\s*var\(--ttk-paleta-([a-z-]+-\d+)\)\s*,\s*white\s+(\d+(?:\.\d+)?)%\s*\)/i', function ( $x ) use ( $base ) {
+			if ( ! isset( $base[ $x[1] ] ) ) { return $x[0]; }
+			$h = $base[ $x[1] ]; $k = (float) $x[2] / 100; $o = '#';
+			for ( $i = 0; $i < 6; $i += 2 ) { $v = hexdec( substr( $h, $i, 2 ) ); $o .= sprintf( '%02x', (int) round( $v * ( 1 - $k ) + 255 * $k ) ); }
+			return $o;
+		}, $css );
+	}
+}
+
 add_action( 'init', function () {
 	$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 	$ruta = (string) parse_url( $uri, PHP_URL_PATH );
@@ -30,6 +47,7 @@ add_action( 'init', function () {
 		$r = $fresco ? wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/manual/' . $rel . '?ref=main', array( 'timeout' => 15, 'headers' => array( 'Accept' => 'application/vnd.github.raw', 'User-Agent' => 'm-cfs.us' ) ) ) : wp_remote_get( 'https://raw.githubusercontent.com/frankie-cmyk/cfs-publico/main/manual/' . $rel, array( 'timeout' => 15 ) );
 		if ( ! is_wp_error( $r ) && 200 === (int) wp_remote_retrieve_response_code( $r ) ) {
 			$c = (string) wp_remote_retrieve_body( $r );
+			if ( 'estilos/cfs-tokens.css' === $rel ) { $c = cfs_manual_mezclas( $c ); }
 			
 			update_option( $clave . '_ult', base64_encode( $c ), false );
 		} else {
