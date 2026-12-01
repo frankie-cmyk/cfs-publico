@@ -7,7 +7,7 @@
  * Sirve para todos los listados de sección (las páginas de categoría con la lista de tarjetas). Si las fichas de una
  * sección no tienen etiquetas, no sale la columna de filtros. Con varias etiquetas marcadas salen las fichas que
  * tengan cualquiera de ellas. Revertir: desactivar este fragmento.
-  * Desde el 01-12-2026 este fragmento sale de GitHub (manual/codigo/madre-fragmentos/1257.php.txt): se cambia allí.
+ * Desde el 01-12-2026 este fragmento sale de GitHub (manual/codigo/madre-fragmentos/1257.php.txt): se cambia allí.
  */
 add_action( 'wp_footer', function () {
 	if ( is_admin() || ! is_tax( 'doc_category' ) ) { return; }
