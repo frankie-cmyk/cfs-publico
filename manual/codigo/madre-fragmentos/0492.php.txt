@@ -1,0 +1,293 @@
+/* Reflejo en GitHub del fragmento 492 de Madre («[M10 Gráficas] Claude - En datos: cuadro de mando (primera pantalla)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* ---------- En datos: cuadro de mando ----------
+ * La primera pantalla de En datos. No es un inventario de métricas: cuenta qué
+ * es la empresa, dónde está y dónde hay que hacer foco. Lo accesorio se queda
+ * en los diez puntos de abajo.
+ * Tres bloques: lo que somos, dónde estamos y qué hay que acometer. Cada cifra
+ * lleva su color según la escala de la casa: verde lo que está bien, lima lo
+ * que está a medias, naranja lo que hay que atender.
+ * Todas las cifras salen de las piezas que ya existen. Aquí no se estima nada.
+ */
+
+/* Una tarjeta con su estado. */
+function cfs_mando_t( $etiqueta, $cifra, $debajo = '', $estado = '' ) {
+	return array( $etiqueta, ( null === $cifra || '' === $cifra ) ? 'Pendiente' : $cifra, $debajo, $estado );
+}
+
+function cfs_mando_eur( $n, $dec = 0 ) {
+	if ( null === $n ) { return null; }
+	$n = (float) $n;
+	if ( abs( $n ) >= 1000000 ) { return number_format_i18n( $n / 1000000, 2 ) . ' M€'; }
+	return number_format_i18n( round( $n, $dec ), $dec ) . ' €';
+}
+function cfs_mando_pc( $n, $dec = 1 ) { return null === $n ? null : ( ( $n > 0 ? '+' : '' ) . number_format_i18n( (float) $n, $dec ) . ' %' ); }
+
+/* Todo lo que hace falta para la pantalla, de una vez. */
+function cfs_mando_datos() {
+	static $X = null; if ( null !== $X ) { return $X; }
+	$X = array();
+
+	/* Facturación y clientes, del libro. */
+	$D = function_exists( 'cfs_cart_datos' ) ? cfs_cart_datos() : array();
+	if ( ! empty( $D['a1'] ) ) {
+		$a1 = $D['a1']; $a2 = $D['a2'];
+		$t1 = array_sum( $a1 ); $t2 = array_sum( $a2 );
+		$nom = array_keys( $a1 ); $pri = $nom ? $nom[0] : '';
+		$ppri = '' !== $pri ? $a1[ $pri ] : 0;
+		$X['fact'] = $t1;
+		$X['fact_var'] = $t2 > 0 ? ( $t1 / $t2 - 1 ) * 100 : null;
+		$X['peso'] = $t1 > 0 ? 100 * $ppri / $t1 : null;
+		$X['quien'] = cfs_cart_bonito( $pri, $D['vistos'] );
+		$X['sin'] = $t1 - $ppri;
+		$s2 = $t2 - ( isset( $a2[ $pri ] ) ? $a2[ $pri ] : 0 );
+		$X['sin_var'] = $s2 > 0 ? ( $X['sin'] / $s2 - 1 ) * 100 : null;
+		$X['empresas'] = count( $a1 );
+		$X['ventana'] = cfs_cart_ventana_txt( $D['v1'] );
+		$X['ultimo'] = $D['ultimo'];
+
+		/* La media mensual del principal, en los primeros meses de la ventana y
+		 * en los últimos, para ver si se está yendo. */
+		$v = $D['v1']; sort( $v );
+		$mit = (int) floor( count( $v ) / 2 );
+		$pa = array(); $pb = array();
+		foreach ( $v as $i => $ym ) {
+			$x = isset( $D['mescli'][ $ym ][ $pri ] ) ? $D['mescli'][ $ym ][ $pri ] : 0;
+			if ( $i < $mit ) { $pa[] = $x; } else { $pb[] = $x; }
+		}
+		/* La mediana, no la media: un mes con un pago adelantado no puede
+		 * decidir si el cliente sube o baja. */
+		$med = function ( $a ) { if ( ! $a ) { return null; } sort( $a ); $n = count( $a ); return 0 === $n % 2 ? ( $a[ $n / 2 - 1 ] + $a[ $n / 2 ] ) / 2 : $a[ ( $n - 1 ) / 2 ]; };
+		$X['pri_antes'] = $med( $pa );
+		$X['pri_ahora'] = $med( $pb );
+		$X['pri_var'] = $X['pri_antes'] > 0 ? ( $X['pri_ahora'] / $X['pri_antes'] - 1 ) * 100 : null;
+	}
+
+	/* Cuentas del último año cerrado. */
+	$C = function_exists( 'cfs_ed_cuentas' ) ? cfs_ed_cuentas() : array();
+	$anos = array_keys( $C ); sort( $anos );
+	$y = $anos ? (int) end( $anos ) : 0;
+	$X['ano'] = $y;
+	if ( $y && isset( $C[ $y ] ) ) {
+		$c = $C[ $y ];
+		$X['cn'] = isset( $c['cn'] ) ? $c['cn'] : null;
+		$X['caja'] = isset( $c['ef'] ) ? $c['ef'] : null;
+		$X['deuda'] = ( isset( $c['dl'] ) ? (float) $c['dl'] : 0 ) + ( isset( $c['dc'] ) ? (float) $c['dc'] : 0 );
+		$gm = ( isset( $c['gp'] ) ? abs( (float) $c['gp'] ) : 0 ) + ( isset( $c['og'] ) ? abs( (float) $c['og'] ) : 0 );
+		$X['gasto_mes'] = $gm > 0 ? $gm / 12 : null;
+		$X['meses_caja'] = $X['gasto_mes'] > 0 && null !== $X['caja'] ? $X['caja'] / $X['gasto_mes'] : null;
+		if ( function_exists( 'cfs_ed_indicador' ) ) {
+			$X['margen'] = cfs_ed_indicador( 'margen_ebitda', $y . '-01', $y . '-12' );
+			$X['ebitda'] = ( null !== $X['margen'] && $X['cn'] ) ? $X['cn'] * $X['margen'] / 100 : null;
+			$X['deuda_ebitda'] = ( $X['ebitda'] > 0 ) ? $X['deuda'] / $X['ebitda'] : null;
+		}
+	}
+
+	/* Actividad del año en curso, contra el mismo periodo del anterior. */
+	if ( function_exists( 'cfs_ed_filtro' ) && function_exists( 'cfs_ed_indicador' ) ) {
+		$F = cfs_ed_filtro( array() );
+		$cerr = isset( $F['cerr'] ) ? $F['cerr'] : '';
+		if ( $cerr ) {
+			$yy = (int) substr( $cerr, 0, 4 ); $mm = (int) substr( $cerr, 5, 2 );
+			$X['pro'] = cfs_ed_indicador( 'procesos', $yy . '-01', $cerr );
+			$ant = cfs_ed_indicador( 'procesos', ( $yy - 1 ) . '-01', sprintf( '%04d-%02d', $yy - 1, $mm ) );
+			$X['pro_var'] = $ant > 0 ? ( $X['pro'] / $ant - 1 ) * 100 : null;
+			$X['periodo'] = 'enero a ' . cfs_cart_mes_txt( $yy * 100 + $mm );
+		}
+	}
+	return $X;
+}
+
+/* Bloque 1: qué es Confirmsign, en cuatro cifras y una frase. */
+function cfs_mando_somos( $X ) {
+	$k = array(
+		cfs_mando_t( 'Factura al año', cfs_mando_eur( isset( $X['fact'] ) ? $X['fact'] : null ), isset( $X['ventana'] ) ? $X['ventana'] : '' ),
+		cfs_mando_t( 'Crece', cfs_mando_pc( isset( $X['fact_var'] ) ? $X['fact_var'] : null ), 'frente a los doce meses anteriores' ),
+		cfs_mando_t( 'Gana', isset( $X['margen'] ) && null !== $X['margen'] ? number_format_i18n( $X['margen'], 1 ) . ' %' : null, 'margen EBITDA de ' . ( isset( $X['ano'] ) ? $X['ano'] : '' ) ),
+		cfs_mando_t( 'Depende', isset( $X['peso'] ) && null !== $X['peso'] ? number_format_i18n( $X['peso'], 1 ) . ' %' : null, 'de ' . ( isset( $X['quien'] ) ? $X['quien'] : 'su mayor cliente' ) ),
+	);
+	$frase = '<p class="cfs-mando-frase">Confirmsign mueve <strong>' . ( isset( $X['pro'] ) ? number_format_i18n( $X['pro'] ) : '—' )
+		. ' envíos certificados</strong> de ' . ( isset( $X['periodo'] ) ? $X['periodo'] : 'este año' )
+		. ', gana dinero con ellos y lo hace con <strong>' . ( isset( $X['empresas'] ) ? number_format_i18n( $X['empresas'] ) : '—' )
+		. ' empresas clientes</strong>. De cada diez euros que factura, <strong>'
+		. ( isset( $X['peso'] ) && null !== $X['peso'] ? number_format_i18n( $X['peso'] / 10, 1 ) : '—' )
+		. ' vienen de un solo cliente</strong>. Ese es el negocio y ese es el riesgo.</p>';
+	return cfs_graf_caja( 'Confirmsign hoy', isset( $X['ventana'] ) ? ucfirst( $X['ventana'] ) . ', sin IVA' : '', $k, $frase );
+}
+
+/* Bloque 2: dónde estamos, con su color. */
+function cfs_mando_donde( $X ) {
+	$k = array();
+
+	$peso = isset( $X['peso'] ) ? $X['peso'] : null;
+	$k[] = cfs_mando_t( 'Concentración', null === $peso ? null : number_format_i18n( $peso, 1 ) . ' %',
+		'en ' . ( isset( $X['quien'] ) ? $X['quien'] : '' ) . '. Un comprador lo mira antes que nada',
+		null === $peso ? '' : ( $peso >= 60 ? 'atender' : ( $peso >= 35 ? 'medias' : 'bien' ) ) );
+
+	$pv = isset( $X['pri_var'] ) ? $X['pri_var'] : null;
+	$k[] = cfs_mando_t( 'El mayor cliente', null === $pv ? null : cfs_mando_pc( $pv ),
+		'lo que factura en un mes normal, en el último medio año frente al anterior',
+		null === $pv ? '' : ( $pv <= -15 ? 'atender' : ( $pv < 0 ? 'medias' : 'bien' ) ) );
+
+	$sv = isset( $X['sin_var'] ) ? $X['sin_var'] : null;
+	$k[] = cfs_mando_t( 'El resto de la cartera', isset( $X['sin'] ) ? cfs_mando_eur( $X['sin'] ) : null,
+		( null === $sv ? '' : cfs_mando_pc( $sv ) . ' en el año · ' ) . 'es lo que sostiene la empresa sin su mayor cliente',
+		null === $sv ? '' : ( $sv >= 10 ? 'bien' : ( $sv >= 0 ? 'medias' : 'atender' ) ) );
+
+	$m = isset( $X['margen'] ) ? $X['margen'] : null;
+	$k[] = cfs_mando_t( 'Rentabilidad', null === $m ? null : number_format_i18n( $m, 1 ) . ' %',
+		'margen EBITDA de ' . ( isset( $X['ano'] ) ? $X['ano'] : '' ) . '. Por encima del 20 % es bueno en software',
+		null === $m ? '' : ( $m >= 20 ? 'bien' : ( $m >= 10 ? 'medias' : 'atender' ) ) );
+
+	$de = isset( $X['deuda_ebitda'] ) ? $X['deuda_ebitda'] : null;
+	$k[] = cfs_mando_t( 'Deuda', null === $de ? null : number_format_i18n( $de, 2 ) . '×',
+		'veces el EBITDA. Por debajo de 2 no preocupa',
+		null === $de ? '' : ( $de <= 2 ? 'bien' : ( $de <= 3.5 ? 'medias' : 'atender' ) ) );
+
+	$mc = isset( $X['meses_caja'] ) ? $X['meses_caja'] : null;
+	$k[] = cfs_mando_t( 'Caja', null === $mc ? null : number_format_i18n( $mc, 1 ) . ' meses',
+		'de gastos cubiertos con el efectivo del cierre de ' . ( isset( $X['ano'] ) ? $X['ano'] : '' ),
+		null === $mc ? '' : ( $mc >= 3 ? 'bien' : ( $mc >= 1.5 ? 'medias' : 'atender' ) ) );
+
+	$pv2 = isset( $X['pro_var'] ) ? $X['pro_var'] : null;
+	$k[] = cfs_mando_t( 'Actividad', isset( $X['pro'] ) ? number_format_i18n( $X['pro'] ) : null,
+		'envíos ' . ( isset( $X['periodo'] ) ? $X['periodo'] : '' ) . ( null === $pv2 ? '' : ', ' . cfs_mando_pc( $pv2 ) . ' que el año pasado' ),
+		null === $pv2 ? '' : ( $pv2 >= 10 ? 'bien' : ( $pv2 >= 0 ? 'medias' : 'atender' ) ) );
+
+	$cv = isset( $X['fact_var'] ) ? $X['fact_var'] : null;
+	$k[] = cfs_mando_t( 'Crecimiento', null === $cv ? null : cfs_mando_pc( $cv ),
+		'lo facturado en doce meses frente a los doce anteriores',
+		null === $cv ? '' : ( $cv >= 10 ? 'bien' : ( $cv >= 0 ? 'medias' : 'atender' ) ) );
+
+	return cfs_graf_caja( 'Dónde estamos', 'Lo que hay que mirar, con su juicio', $k,
+		'<p class="cfs-graf-fuente">Verde: está bien. Lima: aceptable, se vigila. Naranja: hay que atenderlo. El detalle de cada cifra, con sus tablas y sus gráficas, está en los diez puntos de abajo.</p>' );
+}
+
+/* Bloque 3: dónde hay que hacer foco. Sale de lo que dicen las cifras. */
+function cfs_mando_foco( $X ) {
+	if ( ! function_exists( 'cfs_fact_tabla' ) ) { return ''; }
+	$f = array();
+	$quien = isset( $X['quien'] ) ? $X['quien'] : 'el mayor cliente';
+
+	if ( isset( $X['peso'] ) && $X['peso'] >= 60 ) {
+		$f[] = array(
+			'<strong>Depender menos de ' . esc_html( $quien ) . '</strong>',
+			'Es el ' . number_format_i18n( $X['peso'], 1 ) . ' % de lo que facturamos. Si se va, se va la empresa.',
+			'Vender a cuentas nuevas y hacer crecer las que ya tenemos, hasta bajar ese peso.',
+			'Por adjudicar', 'Por acordar',
+		);
+	}
+	if ( isset( $X['pri_var'] ) && $X['pri_var'] < 0 ) {
+		$f[] = array(
+			'<strong>Entender por qué cae ' . esc_html( $quien ) . '</strong>',
+			'En un mes normal factura ' . cfs_mando_pc( $X['pri_var'] ) . ' respecto al medio año anterior: de '
+				. cfs_mando_eur( $X['pri_antes'] ) . ' a ' . cfs_mando_eur( $X['pri_ahora'] ) . ' al mes.',
+			'Mirar el contrato y el consumo real, hablar con la cuenta y saber si es un pago adelantado o menos uso.',
+			'Por adjudicar', 'Esta semana',
+		);
+	}
+	if ( isset( $X['sin_var'] ) && $X['sin_var'] < 20 ) {
+		$f[] = array(
+			'<strong>Hacer crecer el resto de la cartera</strong>',
+			'Sin ' . esc_html( $quien ) . ' facturamos ' . cfs_mando_eur( $X['sin'] ) . ' al año y crecemos '
+				. cfs_mando_pc( $X['sin_var'] ) . '. A ese ritmo, la dependencia no baja.',
+			'Fijar una meta de facturación sin el cliente principal y repartirla por cuentas.',
+			'Por adjudicar', 'Por acordar',
+		);
+	}
+	if ( ! $f ) { return ''; }
+	return cfs_graf_caja( 'Dónde hay que hacer foco', 'Lo que sale de las cifras de arriba', array(),
+		cfs_fact_tabla( array( 'El reto', 'Por qué', 'Qué hacer', 'Quién', 'Para cuándo' ), $f, '', null, array( 0, 1, 2 ) )
+		. '<p class="cfs-graf-fuente">Los retos salen de las cifras, no de una opinión: cambian solos cuando cambian los datos. Quién los lleva lo deciden los Master en la lista de pendientes.</p>' );
+}
+
+/* Lo que todavía no sabemos, al pie y en pequeño. */
+function cfs_mando_faltan() {
+	$L = array(
+		'qué parte de lo que facturamos es recurrente', 'los contratos y sus vencimientos',
+		'el coste de captar un cliente', 'el margen de cada producto', 'la caja mes a mes',
+		'la disponibilidad de la plataforma', 'los indicadores de equipo',
+	);
+	return '<div class="cfs-caja cfs-mando-faltan"><p><strong>Lo que todavía no sabemos.</strong> Para completar el cuadro faltan '
+		. esc_html( implode( ', ', array_slice( $L, 0, count( $L ) - 1 ) ) ) . ' y ' . esc_html( end( $L ) )
+		. '. Está apuntado en la lista de pendientes del cuadro financiero, con lo que hace falta para conseguirlo. Ninguna cifra de esta página se rellena con estimaciones.</p></div>';
+}
+
+/* La gráfica grande: la actividad mes a mes, este año contra el anterior. */
+function cfs_mando_actividad( $X ) {
+	if ( ! function_exists( 'cfs_graf' ) || ! function_exists( 'cfs_ed_suma' ) || empty( $X['periodo'] ) ) { return ''; }
+	$F = cfs_ed_filtro( array() );
+	$cerr = $F['cerr']; $y = (int) substr( $cerr, 0, 4 ); $m = (int) substr( $cerr, 5, 2 );
+	$ts = array(); $hl = array(); $a = array(); $b = array();
+	$mes = array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	for ( $i = 1; $i <= $m; $i++ ) {
+		$k = sprintf( '%04d-%02d', $y, $i );
+		$k2 = sprintf( '%04d-%02d', $y - 1, $i );
+		$ts[] = $i - 1; $hl[] = $mes[ $i ];
+		$s = cfs_ed_suma( $k, $k ); $a[] = isset( $s['pro'] ) ? (int) $s['pro'] : 0;
+		$s2 = cfs_ed_suma( $k2, $k2 ); $b[] = isset( $s2['pro'] ) ? (int) $s2['pro'] : 0;
+	}
+	if ( count( $ts ) < 2 ) { return ''; }
+	return cfs_graf_caja( 'Actividad', 'Envíos por mes, ' . $y . ' frente a ' . ( $y - 1 ), array(),
+		cfs_graf( array(
+			'titulo' => '', 'sub' => '', 'fuente' => 'Rhino, los envíos útiles de cada mes, sin reiteraciones',
+			'ts' => $ts, 'h' => $hl,
+			'series' => array( array( 'n' => (string) $y, 'v' => $a ), array( 'n' => (string) ( $y - 1 ), 'v' => $b ) ),
+			'marcas' => array_map( null, $ts, $hl ),
+			'apilado' => false, 'total' => false, 'unidad' => 'envíos', 'prep' => 'en', 'alto' => 330,
+		) ) );
+}
+
+/* Las metas, con su barra, como en el ejemplo. */
+function cfs_mando_metas() {
+	if ( ! function_exists( 'cfs_ed_obj_salida' ) ) { return ''; }
+	$O = cfs_ed_obj_salida();
+	if ( ! $O ) { return ''; }
+	$h = '';
+	foreach ( (array) $O as $o ) {
+		$av = isset( $o['avance'] ) && null !== $o['avance'] ? (float) $o['avance'] : null;
+		$an = null === $av ? 0 : max( 0, min( 100, $av ) );
+		$est = null === $av ? '' : ( $av >= 95 ? 'bien' : ( $av >= 75 ? 'medias' : 'atender' ) );
+		$h .= '<div class="cfs-meta">'
+			. '<p class="cfs-meta-cab"><strong>' . esc_html( $o['nombre'] ) . '</strong><span>' . ( null === $av ? '—' : number_format_i18n( $av, 0 ) . ' %' ) . '</span></p>'
+			. '<div class="cfs-meta-barra"' . ( $est ? ' data-estado="' . esc_attr( $est ) . '"' : '' ) . '><i style="width:' . $an . '%"></i></div>'
+			. '<p class="cfs-meta-pie">' . esc_html( $o['real_t'] . ' de ' . $o['meta_t'] . ' · ' . $o['periodo'] ) . '<br>'
+			. esc_html( $o['situacion'] ) . ( ! empty( $o['prevision_t'] ) && '—' !== $o['prevision_t'] ? esc_html( ' · previsión: ' . $o['prevision_t'] ) : '' ) . '</p>'
+			. '</div>';
+	}
+	return cfs_graf_caja( 'Objetivos del año', 'Propuestas, pendientes de acordar', array(), $h );
+}
+
+/* El cuadro de mando entero. */
+function cfs_mando_html() {
+	if ( ! function_exists( 'cfs_graf_caja' ) ) { return ''; }
+	$X = cfs_mando_datos();
+	if ( ! $X ) { return ''; }
+	$fila = cfs_mando_actividad( $X ) . cfs_mando_metas();
+	return '<div class="cfs-ed-caja cfs-mando" data-caja="mando">'
+		. cfs_mando_somos( $X )
+		. ( '' !== $fila ? '<div class="cfs-mando-par">' . $fila . '</div>' : '' )
+		. cfs_mando_donde( $X ) . cfs_mando_foco( $X ) . cfs_mando_faltan()
+		. '</div>';
+}
+
+/* Colocación y colores. Las piezas son las de la casa; aquí solo se colocan. */
+add_action( 'wp_head', function () {
+	echo '<style>:root{--m492-meta-barra-alto:8px;--m492-meta-barra-fondo:rgba(13,59,79,.12)}'
+		. '.cfs-caja-kpi[data-estado="bien"]{border-left-color:var(--ttk-color-correcto)!important}'
+		. '.cfs-caja-kpi[data-estado="medias"]{border-left-color:var(--ttk-color-acento)!important}'
+		. '.cfs-caja-kpi[data-estado="atender"]{border-left-color:var(--ttk-color-atencion)!important}'
+		. '.cfs-caja-kpi[data-estado="atender"] strong{color:var(--ttk-color-atencion)}'
+		. '.cfs-mando-frase{margin:var(--ttk-espacio-12) 0 0;font-size:var(--cfs-letra-normal,16px);line-height:1.55}'
+		. '.cfs-mando-faltan{font-size:var(--cfs-letra-normal,16px);opacity:.9}'
+		. '.cfs-mando .cfs-caja{margin:0 0 var(--ttk-espacio-16)}'
+		. '@media(min-width:1024px){.cfs-mando-par{display:grid;grid-template-columns:1.6fr 1fr;gap:var(--ttk-espacio-16);align-items:start}.cfs-mando-par>.cfs-caja{margin:0 0 var(--ttk-espacio-16);height:100%;box-sizing:border-box}}'
+		. '.cfs-meta{margin:0 0 var(--ttk-espacio-16)}'
+		. '.cfs-meta-cab{display:flex;justify-content:space-between;align-items:baseline;gap:var(--ttk-espacio-8);margin:0 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-normal,16px)}'
+		. '.cfs-meta-barra{height:var(--m492-meta-barra-alto);border-radius:var(--ttk-radio-pildora);background:var(--m492-meta-barra-fondo);overflow:hidden}'
+		. '.cfs-meta-barra i{display:block;height:100%;border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-control-marcado)}'
+		. '.cfs-meta-barra[data-estado="medias"] i{background:var(--ttk-color-acento)}'
+		. '.cfs-meta-barra[data-estado="atender"] i{background:var(--ttk-color-atencion)}'
+		. '.cfs-meta-pie{margin:var(--ttk-espacio-4) 0 0;font-size:var(--cfs-letra-peque,14px);opacity:.85;line-height:1.45}'
+		. '</style>';
+}, 99 );

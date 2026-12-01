@@ -1,0 +1,185 @@
+/* Reflejo en GitHub del fragmento 111 de Madre («[M12] Fichas de competidores · piezas de lectura»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M12 Fichas de competidores · piezas de lectura] Claude 18-10-2026, a petición de Frankie («hay que crear un componente para exponer esto;
+ * hay que aplicarlo en el componente de competidores»). Las fichas llegan de Dropbox como texto con listas y tablas; este fragmento no toca ese texto
+ * ni Dropbox: al mostrar cada ficha de la categoría Competidores, reconoce cada pieza y la dibuja así:
+ *   - Lista o tabla de hechos con fecha delante  → línea de tiempo por años (fecha, hecho en negrita, detalle y fuente).
+ *   - Tabla de dos columnas con porcentajes       → reparto en barras (socios, por ejemplo).
+ *   - Tabla de periodos con porcentajes           → una barra por periodo con el peso de cada uno y el resto (clientes por año).
+ *   - Tabla de cifras por año                     → gráfica de facturación, EBITDA y resultado, y tabla con el año fijo, sin números partidos.
+ *   - Cualquier otra tabla                        → sin palabras cortadas, Confirmsign destacada y, en el móvil, una tarjeta por fila.
+ * Colores de la casa (patrón M10, fragmento 52). Revertir: desactivar este fragmento; las fichas vuelven a verse como antes.
+ */
+function cfs_fc_meses() { return array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' ); }
+function cfs_fc_color( $i ) { $c = array( '#001524', '#334450', '#66737c', '#99a1a7', '#001524', '#334450' ); return $c[ $i % count( $c ) ]; }
+/* Una fecha al principio de un texto: «10-02-2009», «12-2009», «2015», «2013-2015», «31-12-2010 y 13-05-2011», «01-2026 a 09-2026», «12-2009 / 2010». */
+function cfs_fc_re_fecha() { $d = '(?:\d{1,2}-\d{1,2}-\d{4}|\d{1,2}-\d{4}|\d{4}(?:\s*[-–]\s*\d{4})?)'; return '/^\s*(' . $d . '(?:\s*(?:y|a|al|\/|–|-)\s*' . $d . ')*)(?:\s*\([^)]{1,40}\))?\s*(?::\s+|$)/u'; }
+function cfs_fc_fecha( $s ) {
+	$s = trim( $s ); if ( ! preg_match( '/\d{4}/', $s, $m ) ) { return array( '', $s ); }
+	$y = $m[0]; $M = cfs_fc_meses();
+	if ( preg_match( '/^(\d{4})\s*[-–]\s*(\d{4})$/', $s, $r ) ) { return array( $r[1] . '–' . $r[2], '' ); }
+	$l = preg_replace_callback( '/(\d{1,2})-(\d{1,2})-(\d{4})/', function ( $x ) use ( $y, $M ) { return (int) $x[1] . ' ' . ( $M[ (int) $x[2] ] ?? $x[2] ) . ( $x[3] !== $y ? ' ' . $x[3] : '' ); }, $s );
+	$l = preg_replace_callback( '/\b(\d{1,2})-(\d{4})\b/', function ( $x ) use ( $y, $M ) { return ( $M[ (int) $x[1] ] ?? $x[1] ) . ( $x[2] !== $y ? ' ' . $x[2] : '' ); }, $l );
+	$l = trim( preg_replace( '/^' . $y . '$/', '', $l ) );
+	return array( $y, $l );
+}
+function cfs_fc_dom( $html ) {
+	$d = new DOMDocument(); libxml_use_internal_errors( true );
+	$d->loadHTML( '<?xml encoding="utf-8"?><div id="cfs-fc">' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD ); libxml_clear_errors();
+	return $d;
+}
+function cfs_fc_inner( $n ) { $h = ''; foreach ( $n->childNodes as $c ) { $h .= $n->ownerDocument->saveHTML( $c ); } return trim( $h ); }
+function cfs_fc_txt( $n ) { return trim( preg_replace( '/\s+/u', ' ', $n->textContent ) ); }
+/* Hecho: lo que va antes de los primeros dos puntos o punto y coma (si es corto) en negrita, con mayúscula inicial. */
+function cfs_fc_hecho( $html ) {
+	$html = trim( $html ); $t = wp_strip_all_tags( $html );
+	$t1 = mb_strtoupper( mb_substr( $t, 0, 1 ) ) . mb_substr( $t, 1 );
+	if ( $html === $t ) {
+		if ( preg_match( '/^(.{6,90}?)([:;])\s+(.+)$/us', $t1, $m ) ) { return '<strong>' . esc_html( $m[1] ) . '</strong>' . $m[2] . ' ' . esc_html( $m[3] ); }
+		return mb_strlen( $t1 ) <= 70 ? '<strong>' . esc_html( $t1 ) . '</strong>' : esc_html( $t1 );
+	}
+	return $html;
+}
+function cfs_fc_linea( $items ) {
+	/* $items: array( array( 'f' => fecha tal cual, 'h' => html del hecho, 's' => fuente ) ). */
+	$h = '<div class="cfs-fc-crono">'; $ant = null;
+	foreach ( $items as $it ) {
+		list( $y, $l ) = cfs_fc_fecha( $it['f'] );
+		if ( $y !== $ant ) { $h .= '<div class="cfs-fc-anio"><span>' . esc_html( $y ) . '</span></div>'; $ant = $y; }
+		$h .= '<div class="cfs-fc-hito"><div class="cfs-fc-f">' . esc_html( $l ) . '</div><div class="cfs-fc-t">' . cfs_fc_hecho( $it['h'] ) . ( ! empty( $it['s'] ) ? '<small>' . esc_html( $it['s'] ) . '</small>' : '' ) . '</div></div>';
+	}
+	return $h . '</div>';
+}
+function cfs_fc_lista( $m ) {
+	$html = $m[0]; if ( false !== strpos( $html, '<ul', 3 ) ) { return $html; }
+	$d = cfs_fc_dom( $html ); $lis = $d->getElementsByTagName( 'li' ); if ( $lis->length < 3 ) { return $html; }
+	$re = cfs_fc_re_fecha(); $it = array(); $ok = 0;
+	foreach ( $lis as $li ) {
+		$t = cfs_fc_txt( $li );
+		if ( preg_match( $re, $t, $x ) && '' !== trim( mb_substr( $t, mb_strlen( $x[0] ) ) ) ) { $ok++; $in = cfs_fc_inner( $li ); $pre = preg_quote( trim( $x[1] ), '/' );
+			$it[] = array( 'f' => $x[1], 'h' => preg_replace( '/^\s*' . $pre . '(\s*\([^)]{1,40}\))?\s*:\s*/u', '', $in, 1 ), 's' => '' ); }
+		else { $it[] = array( 'f' => '', 'h' => cfs_fc_inner( $li ), 's' => '' ); }
+	}
+	return $ok >= 3 && $ok >= 0.6 * $lis->length ? cfs_fc_linea( $it ) : $html;
+}
+function cfs_fc_num( $t ) {
+	$t = trim( str_replace( array( '−', ' ', ' ' ), array( '-', '', '' ), $t ) );
+	if ( ! preg_match( '/^-?\d{1,3}(?:\.\d{3})*(?:,\d+)?$|^-?\d+(?:,\d+)?$/', $t ) ) { return null; }
+	return (float) str_replace( array( '.', ',' ), array( '', '.' ), $t );
+}
+function cfs_fc_pct( $t ) { return preg_match( '/^\s*[−-]?(\d+(?:[.,]\d+)?)\s*%\s*(en total)?\s*$/u', $t, $m ) ? (float) str_replace( ',', '.', $m[1] ) : null; }
+function cfs_fc_raya( $t ) { return (bool) preg_match( '/^\s*[—–-]\s*$/u', $t ); }
+function cfs_fc_corto( $v ) { $a = abs( $v ); return ( $v < 0 ? '−' : '' ) . ( $a >= 1e6 ? number_format_i18n( $a / 1e6, 1 ) . ' M' : ( $a >= 1e3 ? number_format_i18n( $a / 1e3, 0 ) . ' mil' : number_format_i18n( $a, 0 ) ) ); }
+function cfs_fc_tabla( $m ) {
+	$html = $m[0];
+	if ( 0 !== strpos( $html, '<table class="cfs-tabla">' ) || false !== strpos( $html, '<ul' ) || false !== strpos( $html, 'cfs-graf-tabla' ) || false !== strpos( $html, '<details' ) ) { return $html; }
+	$d = cfs_fc_dom( $html ); $tb = $d->getElementsByTagName( 'table' )->item( 0 ); if ( ! $tb ) { return $html; }
+	$cab = array(); $filas = array();
+	foreach ( $tb->getElementsByTagName( 'tr' ) as $tr ) {
+		$cs = array(); $esCab = false;
+		foreach ( $tr->childNodes as $c ) { if ( XML_ELEMENT_NODE !== $c->nodeType ) { continue; } if ( 'th' === $c->nodeName ) { $esCab = true; } $cs[] = array( 't' => cfs_fc_txt( $c ), 'h' => cfs_fc_inner( $c ) ); }
+		if ( ! $cs ) { continue; }
+		if ( $esCab && ! $cab && ! $filas ) { $cab = $cs; } else { $filas[] = $cs; }
+	}
+	$nc = $cab ? count( $cab ) : ( $filas ? count( $filas[0] ) : 0 ); $nf = count( $filas );
+	if ( ! $nf || $nc < 2 ) { return $html; }
+	$col = function ( $j ) use ( $filas ) { return array_map( function ( $f ) use ( $j ) { return $f[ $j ]['t'] ?? ''; }, $filas ); };
+	$ratio = function ( $vals, $fn ) { $n = 0; foreach ( $vals as $v ) { if ( $fn( $v ) ) { $n++; } } return count( $vals ) ? $n / count( $vals ) : 0; };
+	$hc = function ( $j ) use ( $cab ) { return $cab[ $j ]['t'] ?? ''; };
+	/* 1. Hechos con fecha (Fecha · Hecho · Fuente). */
+	$re = cfs_fc_re_fecha();
+	if ( $nf >= 3 && $nc >= 2 && $ratio( $col( 0 ), function ( $v ) use ( $re ) { return preg_match( $re, $v ); } ) >= 0.7 && $ratio( $col( 1 ), function ( $v ) { return null === cfs_fc_num( $v ) && null === cfs_fc_pct( $v ) && mb_strlen( $v ) > 12; } ) >= 0.7 ) {
+		$it = array(); foreach ( $filas as $f ) { $s = array(); for ( $j = 2; $j < count( $f ); $j++ ) { if ( '' !== $f[ $j ]['t'] ) { $s[] = $f[ $j ]['t']; } } $it[] = array( 'f' => $f[0]['t'], 'h' => $f[1]['h'] ?? '', 's' => $s ? 'Fuente: ' . implode( ' · ', $s ) : '' ); }
+		return cfs_fc_linea( $it );
+	}
+	/* 2. Reparto: nombre y porcentaje. */
+	if ( 2 === $nc && $nf >= 2 && $ratio( $col( 1 ), function ( $v ) { return null !== cfs_fc_pct( $v ); } ) >= 0.9 ) {
+		$h = '<div class="cfs-fc-reparto">' . ( $cab ? '<div class="cfs-fc-rcab"><span>' . esc_html( $hc( 0 ) ) . '</span><span>' . esc_html( $hc( 1 ) ) . '</span></div>' : '' );
+		foreach ( $filas as $i => $f ) {
+			$p = cfs_fc_pct( $f[1]['t'] ); $tot = false !== mb_strpos( $f[1]['t'], 'en total' );
+			$h .= '<div class="cfs-fc-r' . ( preg_match( '/confirmsign/iu', $f[0]['t'] ) ? ' cfs-fc-yo' : '' ) . '"><div class="cfs-fc-rn">' . $f[0]['h'] . '</div><div class="cfs-fc-rb"><i style="width:' . ( null === $p ? 0 : min( 100, $p ) ) . '%;background:' . ( $i < 3 ? '#86af88' : '#aecaaf' ) . '"></i></div><div class="cfs-fc-rv">' . esc_html( null === $p ? $f[1]['t'] : number_format_i18n( $p, 2 ) . ' %' ) . ( $tot ? '<small>en total</small>' : '' ) . '</div></div>';
+		}
+		return $h . '</div>';
+	}
+	/* 3. Peso por periodo: periodo y varias columnas de porcentajes. */
+	if ( $nc >= 3 && $nf >= 2 ) {
+		$todo = true; for ( $j = 1; $j < $nc; $j++ ) { if ( $ratio( $col( $j ), function ( $v ) { return null !== cfs_fc_pct( $v ) || cfs_fc_raya( $v ) || '' === $v; } ) < 1 ) { $todo = false; } }
+		if ( $todo ) {
+			$h = '<div class="cfs-fc-pesos"><div class="cfs-fc-ley">'; for ( $j = 1; $j < $nc; $j++ ) { $h .= '<span><i style="background:' . cfs_fc_color( $j - 1 ) . '"></i>' . esc_html( $hc( $j ) ) . '</span>'; } $h .= '<span><i style="background:var(--ttk-color-fondo-imagen)"></i>Resto</span></div>';
+			foreach ( $filas as $f ) {
+				$h .= '<div class="cfs-fc-p"><div class="cfs-fc-pn">' . esc_html( $f[0]['t'] ) . '</div><div class="cfs-fc-pb">'; $s = 0;
+				for ( $j = 1; $j < $nc; $j++ ) { $p = cfs_fc_pct( $f[ $j ]['t'] ?? '' ); if ( null === $p || $p <= 0 ) { continue; } $s += $p; $h .= '<i style="width:' . $p . '%;background:' . cfs_fc_color( $j - 1 ) . '" title="' . esc_attr( $hc( $j ) . ': ' . number_format_i18n( $p, 1 ) . ' %' ) . '">' . ( $p >= 7 ? esc_html( number_format_i18n( $p, 1 ) . ' %' ) : '' ) . '</i>'; }
+				if ( $s < 99.5 ) { $h .= '<i class="cfs-fc-resto" style="width:' . ( 100 - $s ) . '%" title="' . esc_attr( 'Resto: ' . number_format_i18n( 100 - $s, 1 ) . ' %' ) . '">' . ( 100 - $s >= 7 ? esc_html( number_format_i18n( 100 - $s, 1 ) . ' %' ) : '' ) . '</i>'; }
+				$h .= '</div></div>';
+			}
+			return $h . '</div>';
+		}
+	}
+	/* 4. Cifras por año: gráfica y tabla legible. */
+	$num = 0; $cel = 0; foreach ( $filas as $f ) { for ( $j = 1; $j < count( $f ); $j++ ) { $cel++; if ( null !== cfs_fc_num( $f[ $j ]['t'] ) ) { $num++; } } }
+	if ( $nc >= 3 && $cel && $num / $cel >= 0.6 ) {
+		$graf = '';
+		$anios = $ratio( $col( 0 ), function ( $v ) { return preg_match( '/^\d{4}\b/', $v ); } ) >= 0.8;
+		if ( $anios && $nf >= 3 ) {
+			$S = array(); foreach ( array( 'Facturación' => '/cifra de negocios|ingresos|ventas|facturaci/iu', 'EBITDA' => '/ebitda/iu', 'Resultado' => '/resultado del ejercicio|resultado neto|beneficio/iu' ) as $n => $rx ) { for ( $j = 1; $j < $nc; $j++ ) { if ( preg_match( $rx, $hc( $j ) ) ) { $S[ $n ] = $j; break; } } }
+			if ( count( $S ) >= 2 ) {
+				$v = array(); $mn = 0; $mx = 0;
+				foreach ( $filas as $i => $f ) { foreach ( $S as $n => $j ) { $x = cfs_fc_num( $f[ $j ]['t'] ?? '' ); $v[ $i ][ $n ] = $x; if ( null !== $x ) { $mn = min( $mn, $x ); $mx = max( $mx, $x ); } } }
+				$R = max( 1, $mx - $mn ); $z = 100 * ( 0 - $mn ) / $R; $cols = array( 'Facturación' => '#86af88', 'EBITDA' => '#5d9560', 'Resultado' => '#334450' ); $k = count( $S ); $w = 84 / $k;
+				$graf = '<div class="cfs-fc-graf"><div class="cfs-fc-ley">'; foreach ( $S as $n => $j ) { $graf .= '<span><i style="background:' . $cols[ $n ] . '"></i>' . esc_html( $n ) . '</span>'; } $graf .= '</div><div class="cfs-fc-lz">';
+				foreach ( ( $mn < 0 ? array( $mx, 0, $mn ) : array( $mx, $mx / 2, 0 ) ) as $g ) { $graf .= '<div class="cfs-fc-gl' . ( 0 == $g ? ' cero' : '' ) . '" style="bottom:' . round( 100 * ( $g - $mn ) / $R, 2 ) . '%"><span>' . esc_html( cfs_fc_corto( $g ) ) . '</span></div>'; }
+				$graf .= '<div class="cfs-fc-cols">';
+				foreach ( $filas as $i => $f ) {
+					$graf .= '<div class="cfs-fc-c" title="' . esc_attr( $f[0]['t'] ) . '">'; $q = 0;
+					foreach ( $S as $n => $j ) { $x = $v[ $i ][ $n ]; $l = 8 + $q * $w; $q++; if ( null === $x ) { continue; } $hh = round( 100 * abs( $x ) / $R, 2 );
+						$graf .= '<i style="left:' . round( $l, 1 ) . '%;width:' . round( $w - 2, 1 ) . '%;background:' . $cols[ $n ] . ';' . ( $x >= 0 ? 'bottom:' . round( $z, 2 ) . '%;height:' . $hh . '%' : 'bottom:' . round( $z - $hh, 2 ) . '%;height:' . $hh . '%;opacity:.55' ) . '" title="' . esc_attr( $f[0]['t'] . ' · ' . $n . ': ' . $f[ $j ]['t'] . ' €' ) . '"></i>'; }
+					$graf .= '<b>' . esc_html( preg_match( '/^(\d{4})/', $f[0]['t'], $yy ) ? '’' . substr( $yy[1], 2 ) : $f[0]['t'] ) . '</b></div>';
+				}
+				$graf .= '</div></div><p class="cfs-graf-fuente">Pasa el dedo o el ratón por una barra para ver la cifra exacta. Las barras claras bajo la línea son pérdidas.</p></div>';
+			}
+		}
+		$t = '<div class="cfs-fc-scroll"><table class="cfs-tabla cfs-fc-num"><thead><tr>'; foreach ( $cab as $c ) { $t .= '<th>' . $c['h'] . '</th>'; } $t .= '</tr></thead><tbody>';
+		foreach ( $filas as $f ) { $t .= '<tr>'; foreach ( $f as $j => $c ) { $x = $j ? cfs_fc_num( $c['t'] ) : null; $t .= '<td' . ( null !== $x ? ' class="n' . ( $x < 0 ? ' neg' : '' ) . '"' : '' ) . '>' . $c['h'] . '</td>'; } $t .= '</tr>'; }
+		return $graf . $t . '</tbody></table></div>';
+	}
+	/* 5. Cualquier otra tabla: legible y, en el móvil, una tarjeta por fila. */
+	$t = '<div class="cfs-fc-scroll"><table class="cfs-tabla cfs-fc-tabla' . ( $nc >= 3 ? ' cfs-fc-tarjetas' : '' ) . '">' . ( $cab ? '<thead><tr>' . implode( '', array_map( function ( $c ) { return '<th>' . $c['h'] . '</th>'; }, $cab ) ) . '</tr></thead>' : '' ) . '<tbody>';
+	foreach ( $filas as $f ) { $t .= '<tr' . ( preg_match( '/^confirmsign\b/iu', $f[0]['t'] ) ? ' class="cfs-fc-yo"' : '' ) . '>'; foreach ( $f as $j => $c ) { $t .= '<td data-l="' . esc_attr( $hc( $j ) ) . '">' . $c['h'] . '</td>'; } $t .= '</tr>'; }
+	return $t . '</tbody></table></div>';
+}
+function cfs_fc_css() {
+	return '<style id="cfs-fc-css">:root{--m111-fc-crono-ancho:2px;--m111-fc-hito-ancho:10px;--m111-fc-hito-alto:10px;--m111-fc-hito-sombra:0 0 0 3px var(--ttk-color-fondo);--m111-fc-rb-alto:10px;--m111-fc-ley-ancho:10px;--m111-fc-ley-alto:10px;--m111-fc-ley-alineado:-1px;--m111-fc-pb-alto:24px;--m111-fc-lz-alto:220px;--m111-fc-c-alto-min:1px;--m111-fc-yo-sombra:inset 3px 0 0 var(--ttk-paleta-verde-400);--m111-fc-lz-alto-2:180px}'
+	. '.cfs-fc-crono{position:relative;margin:1.2em 0 1.6em;padding-left:0}.cfs-fc-crono:before{content:"";position:absolute;left:5.6em;top:.4em;bottom:.4em;width:var(--m111-fc-crono-ancho);background:var(--ttk-color-fondo-imagen)}'
+	. '.cfs-fc-anio{position:relative;margin:1.1em 0 .5em;padding-left:4.6em}.cfs-fc-anio:first-child{margin-top:0}.cfs-fc-anio span{display:inline-block;background:var(--ttk-color-fondo-al-pasar);color:var(--ttk-color-texto-sobre-oscuro);font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-peque,14px);letter-spacing:var(--ttk-espaciado-mayusculas);padding:.18em .7em;border-radius:var(--ttk-radio-pildora);position:relative;z-index:1}'
+	. '.cfs-fc-hito{display:grid;grid-template-columns:4.8em 1fr;gap:0 1.6em;position:relative;padding:.35em 0}.cfs-fc-hito:before{content:"";position:absolute;left:calc(5.6em - var(--ttk-espacio-4));top:.85em;width:var(--m111-fc-hito-ancho);height:var(--m111-fc-hito-alto);border-radius:50%;background:var(--ttk-paleta-verde-400);box-shadow:var(--m111-fc-hito-sombra)}'
+	. '.cfs-fc-f{text-align:right;font-size:var(--cfs-letra-peque,14px);line-height:1.3;color:var(--ttk-color-texto-secundario);padding-top:.2em;font-variant-numeric:tabular-nums}.cfs-fc-t{line-height:1.5}.cfs-fc-t strong{color:var(--ttk-color-texto)}.cfs-fc-t small{display:block;color:var(--ttk-color-texto-debil);font-size:var(--cfs-letra-peque,14px);margin-top:.15em}'
+	. '.cfs-fc-reparto{margin:1em 0 1.4em}.cfs-fc-rcab{display:flex;justify-content:space-between;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-debil);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);padding-bottom:.3em;margin-bottom:.3em}'
+	. '.cfs-fc-r{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 6.5em;gap:.8em;align-items:center;padding:.45em 0;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave)}.cfs-fc-rn{line-height:1.35}.cfs-fc-rb{background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-pildora);height:var(--m111-fc-rb-alto);overflow:hidden}.cfs-fc-rb i{display:block;height:100%;border-radius:var(--ttk-radio-pildora)}'
+	. '.cfs-fc-rv{text-align:right;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto);white-space:nowrap;font-variant-numeric:tabular-nums}.cfs-fc-rv small{display:block;font-weight:var(--cfs-peso-normal,400);color:var(--ttk-color-texto-debil);font-size:var(--cfs-letra-mini,12px)}'
+	. '.cfs-fc-ley{display:flex;flex-wrap:wrap;gap:.4em 1.1em;font-size:var(--cfs-letra-peque,14px);margin:.2em 0 .8em}.cfs-fc-ley i{display:inline-block;width:var(--m111-fc-ley-ancho);height:var(--m111-fc-ley-alto);border-radius:var(--ttk-radio-grande);margin-right:.4em;vertical-align:var(--m111-fc-ley-alineado)}'
+	. '.cfs-fc-pesos{margin:1em 0 1.4em}.cfs-fc-p{display:grid;grid-template-columns:9.5em 1fr;gap:.8em;align-items:center;padding:.3em 0}.cfs-fc-pn{font-size:var(--cfs-letra-peque,14px);line-height:1.25;font-variant-numeric:tabular-nums}'
+	. '.cfs-fc-pb{display:flex;height:var(--m111-fc-pb-alto);border-radius:var(--ttk-radio-grande);overflow:hidden;background:var(--ttk-color-fondo-imagen)}.cfs-fc-pb i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-sobre-oscuro);white-space:nowrap;overflow:hidden;border-right:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro)}.cfs-fc-pb i.cfs-fc-resto{background:var(--ttk-color-fondo-imagen);color:var(--ttk-color-texto-secundario)}'
+	. '.cfs-fc-graf{margin:1em 0 .6em}.cfs-fc-lz{position:relative;height:var(--m111-fc-lz-alto);margin:0 0 1.6em 3.6em}.cfs-fc-gl{position:absolute;left:0;right:0;border-top:var(--ttk-borde) dashed var(--ttk-color-linea)}.cfs-fc-gl.cero{border-top:var(--ttk-borde) solid var(--ttk-color-linea)}.cfs-fc-gl span{position:absolute;right:100%;margin-right:.5em;top:-.7em;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil);white-space:nowrap}'
+	. '.cfs-fc-cols{position:absolute;inset:0;display:flex}.cfs-fc-c{position:relative;flex:1}.cfs-fc-c i{position:absolute;border-radius:var(--ttk-radio-grande) var(--ttk-radio-grande) 0 0;min-height:var(--m111-fc-c-alto-min)}.cfs-fc-c b{position:absolute;top:100%;left:0;right:0;text-align:center;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-normal,400);color:var(--ttk-color-texto-debil);padding-top:.3em}.cfs-fc-c:hover{background:var(--ttk-color-fondo-suave)}'
+	. '.cfs-fc-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1em 0 1.4em}.cfs-fc-scroll table{margin:0}'
+	. '.cfs-fc-num,.cfs-fc-tabla{border-collapse:collapse;width:100%}.cfs-fc-num th,.cfs-fc-num td,.cfs-fc-tabla th,.cfs-fc-tabla td{word-break:normal!important;overflow-wrap:normal!important;hyphens:manual!important;vertical-align:top;padding:.5em .7em;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);text-align:left}'
+	. '.cfs-fc-num{font-size:var(--cfs-letra-peque,14px);font-variant-numeric:tabular-nums}.cfs-fc-num th{font-size:var(--cfs-letra-peque,14px);min-width:6.5em;line-height:1.25;vertical-align:bottom}.cfs-fc-num td{white-space:nowrap}.cfs-fc-num td.n,.cfs-fc-num th:not(:first-child){text-align:right}.cfs-fc-num td.neg{color:var(--ttk-color-enlace-destacado)!important}'
+	. '.cfs-fc-num th:first-child,.cfs-fc-num td:first-child{position:sticky;left:0;background:var(--ttk-color-fondo);font-weight:var(--cfs-peso-negrita,700);min-width:3.5em;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}'
+	. '.cfs-fc-tabla th{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);white-space:normal;min-width:7em}.cfs-fc-tabla td:first-child{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto);min-width:7.5em}.cfs-fc-tabla tr.cfs-fc-yo td{background:var(--ttk-color-fondo-suave)}.cfs-fc-tabla tr.cfs-fc-yo td:first-child{box-shadow:var(--m111-fc-yo-sombra)}'
+	. '@media (max-width:767px){.cfs-fc-crono:before{left:4.4em}.cfs-fc-anio{padding-left:3.4em}.cfs-fc-hito{grid-template-columns:3.6em 1fr;gap:0 1.5em}.cfs-fc-hito:before{left:calc(4.4em - var(--ttk-espacio-4))}.cfs-fc-f{font-size:var(--cfs-letra-mini,12px);white-space:normal}'
+	. '.cfs-fc-r{grid-template-columns:1fr 5.5em}.cfs-fc-rb{grid-column:1/-1;order:3}.cfs-fc-p{grid-template-columns:5.5em 1fr}.cfs-fc-lz{height:var(--m111-fc-lz-alto-2);margin-left:3em}'
+	. '.cfs-fc-tarjetas thead{display:none}.cfs-fc-tarjetas,.cfs-fc-tarjetas tbody,.cfs-fc-tarjetas tr,.cfs-fc-tarjetas td{display:block;width:100%}.cfs-fc-tarjetas tr{border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-radius:var(--ttk-radio-grande);padding:.4em .8em;margin:0 0 .7em}'
+	. '.cfs-fc-tarjetas td{border:0;padding:.25em 0}.cfs-fc-tarjetas td:first-child{font-size:var(--cfs-letra-normal,16px);padding-bottom:.4em;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);margin-bottom:.2em;box-shadow:none!important}.cfs-fc-tarjetas td:not(:first-child):before{content:attr(data-l);display:block;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas)}}'
+	. '</style>';
+}
+add_filter( 'the_content', function ( $html ) {
+	if ( ! is_singular( 'docs' ) || ! has_term( 53, 'doc_category', get_the_ID() ) || ! class_exists( 'DOMDocument' ) ) { return $html; }
+	$html = preg_replace_callback( '#<table\b[^>]*>.*?</table>#is', 'cfs_fc_tabla', $html );
+	$html = preg_replace_callback( '#<ul\b[^>]*>(?:(?!<ul\b).)*?</ul>#is', 'cfs_fc_lista', $html );
+	return cfs_fc_css() . $html;
+}, 20 );
+add_filter( 'cfs_familias', function ( $f ) {
+	if ( isset( $f['graficas'] ) && is_array( $f['graficas'] ) ) { $f['graficas']['actual'] = ( $f['graficas']['actual'] ?? '' ) . ' · fichas de Competidores: línea de tiempo, repartos, pesos por año y cifras por año (fragmento M12)'; }
+	return $f;
+}, 31 );

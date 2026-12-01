@@ -1,0 +1,35 @@
+/* Reflejo en GitHub del fragmento 28 de Madre («[M1 Página] Claude - menu superior: seccion activa en subsecciones y fichas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+// Claude (15-10-2026): en el menu superior queda marcada la seccion principal tambien dentro de sus subsecciones y de sus fichas.
+// Revertir: desactivar este fragmento (y quitar el bloque CSS «menu: seccion activa (Claude)»).
+add_filter( 'category_css_class', function ( $classes, $category ) {
+	if ( ! is_singular( 'docs' ) || ! is_object( $category ) || 'doc_category' !== $category->taxonomy ) { return $classes; }
+	$terms = get_the_terms( get_queried_object_id(), 'doc_category' );
+	if ( ! $terms || is_wp_error( $terms ) ) { return $classes; }
+	foreach ( $terms as $t ) {
+		$ids = array_merge( array( (int) $t->term_id ), array_map( 'intval', get_ancestors( $t->term_id, 'doc_category', 'taxonomy' ) ) );
+		if ( in_array( (int) $category->term_id, $ids, true ) && ! in_array( 'current-cat-ancestor', $classes, true ) ) { $classes[] = 'current-cat-ancestor'; }
+	}
+	return $classes;
+}, 10, 2 );
+
+/* Claude 12-11-2026, auditoría del menú (Frankie: «los menús no se están comportando bien»):
+ * 1. En la portada de un apartado (Clientes, Entornos, Facturación, 2026…) también queda marcada su sección de arriba (Mercado, Plataforma, Finanzas…); antes solo se marcaba dentro de las fichas.
+ * 3. Si la segunda fila de la banda no cabe, «Ver las N →» se queda a la vista a la derecha y la fila se corre sola para que se vea la ficha en la que se está.
+ * 4. En el móvil, la foto de la persona arriba a la derecha se aparta para que no la tapen las pestañas laterales (Chat, Eat…).
+ * 2. En las páginas de uso común (las de la banda de Inicio: Vacaciones, Inventario, Claves, Pendientes) queda marcado Inicio, igual que en la portada. */
+add_filter( 'category_css_class', function ( $classes, $category ) {
+	if ( ! is_tax( 'doc_category' ) || ! is_object( $category ) || 'doc_category' !== $category->taxonomy ) { return $classes; }
+	$q = get_queried_object();
+	if ( ! $q || empty( $q->term_id ) ) { return $classes; }
+	$anc = array_map( 'intval', get_ancestors( (int) $q->term_id, 'doc_category', 'taxonomy' ) );
+	if ( in_array( (int) $category->term_id, $anc, true ) && ! in_array( 'current-cat-ancestor', $classes, true ) ) { $classes[] = 'current-cat-ancestor'; }
+	return $classes;
+}, 10, 2 );
+add_filter( 'body_class', function ( $c ) {
+	if ( is_page() && function_exists( 'cfs_comunes' ) && in_array( (string) get_post_field( 'post_name', get_queried_object_id() ), (array) cfs_comunes(), true ) ) { $c[] = 'cfs-en-inicio'; }
+	return $c;
+} );
+add_action( 'wp_head', function () {
+	echo '<style id="cfs-menu-inicio">:root{--m28-header__home-ancho:24px;--m28-header__home-alto:14px;--m28-subnav-mas-sombra:-14px 0 12px -4px var(--cfs-c-crema,var(--ttk-color-fondo-suave))}.cfs-en-inicio .cfs-header__home{font-weight:var(--cfs-peso-negrita,700);position:relative}.cfs-en-inicio .cfs-header__home::after{content:"";clip-path:polygon(50% 0%,0% 100%,100% 100%);background:var(--cfs-c-crema,var(--ttk-color-fondo-suave));width:var(--m28-header__home-ancho);height:var(--m28-header__home-alto);position:absolute;bottom:calc(-1 * var(--ttk-espacio-16));left:50%;transform:translateX(-50%)}@media (max-width:767px){.cfs-header__top .cfs-header__user{margin-right:var(--ttk-espacio-48)}}.cfs-subnav-mas{position:sticky;right:0;z-index:1;background:var(--cfs-c-crema,var(--ttk-color-fondo-suave));padding-left:var(--ttk-espacio-12);box-shadow:var(--m28-subnav-mas-sombra)}</style><script id="cfs-menu-banda">document.addEventListener("DOMContentLoaded",function(){document.querySelectorAll(".cfs-subnav").forEach(function(u){if(u.scrollWidth<=u.clientWidth)return;var c=u.querySelector(".is-current a,.current a,.current-cat a,a.current,a[aria-current]");if(!c){var l=u.querySelectorAll("a");for(var i=l.length-1;i>=0;i--){if(getComputedStyle(l[i]).fontWeight>=700&&!l[i].closest(".cfs-subnav-mas")){c=l[i];break;}}}if(c){var r=c.getBoundingClientRect(),q=u.getBoundingClientRect(),m=u.querySelector(".cfs-subnav-mas");var tope=q.right-(m?m.offsetWidth:0)-20;if(r.right>tope){u.scrollLeft+=r.right-tope;}}});});</script>' . "\n";
+}, 30 );

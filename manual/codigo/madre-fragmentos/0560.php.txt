@@ -1,0 +1,607 @@
+/* Reflejo en GitHub del fragmento 560 de Madre («[M58 Timbres de la nube] Claude - llaves y timbre para despertar los turnos de la nube al momento»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M47 Timbres de la nube] Claude, 11-11-2026. La web despierta al momento los turnos de la nube cuando pasa algo («timbre»),
+ * en vez de esperar a su hora (Frankie: «analízalo en detalle para instalar este modelo», «vamos»).
+ * Este fragmento solo guarda las llaves (Ajustes › Timbres de la nube), sabe tocar el timbre y lo apunta todo. Aún no lo toca nadie:
+ * cada turno se engancha aparte, uno a uno. Límite propio: 25 timbres por hora por turno y 90 en total (Anthropic permite 30 y 100).
+ * Las llaves no se enseñan nunca, ni en la página ni en el registro. Revertir: desactivar este fragmento (los turnos siguen con su horario). */
+if ( ! function_exists( 'cfs_timbres_lista' ) ) {
+function cfs_timbres_lista() {
+	return apply_filters( 'cfs_timbres_lista', array(
+		'comentarios'    => array( 'Comentarios', 'trig_015rhVqdNJfw9ngRq4qzhUe2', 'Comentarios de Madre · atender (con timbre)' ),
+		'panic'          => array( 'Panic (búsqueda a fondo)', 'trig_014firNksFfUoQHajBvQpvUh', 'Panic · contestar «No lo encuentro» (con timbre)' ),
+		'chat'           => array( 'Chat de Madre', 'trig_01UEuEcA5J7dSXYpdXzJFoKH', 'Chat de Madre · atender peticiones (con timbre)' ),
+		'fichas'         => array( 'Aportaciones y fichas', 'trig_01NZsmyDikWvp2QAaizkQJHy', 'Fichas · peticiones de actualización (con timbre)' ),
+		'fichas_empresa' => array( 'Fichas de empresa desde la documentación', 'trig_014thABwupWqjj2fY2DaTGkP', 'Fichas de empresa · documentación nueva (con timbre)' ),
+		'en_datos'       => array( 'En datos', 'trig_013z4Y7eW8oLLpsvL2eH5psL', 'En datos · revisión de Dropbox y tablas intermedias (con timbre)' ),
+		/* Desde aquí, timbres sin «al momento» (cuarto dato = true): solo los toca el ciclo de Madre o «Forzar ahora». */
+		'vigilante'      => array( 'Vigilante (forzar a mano)', 'trig_01RJjrBjPp4PCcj3PdXosyj8', 'Vigilante · forzar a mano (gemela)', true ),
+		'barrido'        => array( 'Barrido de certificaciones', 'trig_01K9e61FA4QtfjsBZisAmCz8', 'Certificaciones · barrido de las auditorías (con timbre)', true ),
+		'reglas'         => array( 'Reglas de pendientes', 'trig_011vAVZmdRoQTNGQ4oQZQjzq', 'Pendientes · revisar las reglas (con timbre)', true ),
+		'avisos'         => array( 'Avisos de pendientes', 'trig_01WU3ravSi4kMJfG4a4oQapV', 'Pendientes · respaldo de los avisos (con timbre)', true ),
+		'noticias'       => array( 'Noticias de competidores', 'trig_01Wgr7n295hedyczHxmC895B', 'Competidores · noticias (con timbre)', true ),
+		'sector'         => array( 'Revisión del sector', 'trig_01H9kHw8DLnqjQ8dRY4crNn6', 'Competidores · revisión del sector (con timbre)', true ),
+		'reportes'       => array( 'Reportes oficiales', 'trig_01LD14A1urjnRb7v5ya45q71', 'Competidores · reportes oficiales (con timbre)', true ),
+		'anual'          => array( 'Revisión anual', 'trig_012nGyRaHem7XwyrQkKSbhpC', 'Certificaciones · revisión anual (con timbre)', true ),
+	) );
+}
+function cfs_timbres_opt() { $o = get_option( 'cfs_timbres', array() ); return is_array( $o ) ? $o : array(); }
+function cfs_timbres_apunta( $k, $estado, $texto = '' ) {
+	$l = get_option( 'cfs_timbres_log', array() ); if ( ! is_array( $l ) ) { $l = array(); }
+	$u = wp_get_current_user();
+	array_unshift( $l, array( current_time( 'Y-m-d H:i:s' ), $k, $estado, ( $u && $u->ID ) ? $u->display_name : 'la web', mb_substr( wp_strip_all_tags( (string) $texto ), 0, 140 ) ) );
+	update_option( 'cfs_timbres_log', array_slice( $l, 0, 300 ), false );
+	if ( function_exists( 'cfs_registro' ) && ( 0 === strpos( (string) $estado, 'tocado' ) || 0 === strpos( (string) $estado, 'fallo' ) ) ) { cfs_registro( $k, ( 'tocado' === $estado ? 'timbre tocado' : 'timbre: ' . $estado ) . ( $texto ? ' · ' . mb_substr( wp_strip_all_tags( (string) $texto ), 0, 90 ) : '' ), ( $u && $u->ID ) ? 'persona' : 'auto' ); }
+}
+function cfs_timbre( $k, $texto = '' ) {
+	$l = cfs_timbres_lista(); if ( ! isset( $l[ $k ] ) ) { return false; }
+	$o = cfs_timbres_opt(); $tok = isset( $o[ $k ]['token'] ) ? (string) $o[ $k ]['token'] : '';
+	if ( '' === $tok ) { return false; }
+	$h = gmdate( 'YmdH' ); $c = get_option( 'cfs_timbres_cuenta', array() );
+	if ( ! is_array( $c ) || ! isset( $c['h'] ) || $c['h'] !== $h ) { $c = array( 'h' => $h ); }
+	$n = isset( $c[ $k ] ) ? (int) $c[ $k ] : 0; $tot = 0; foreach ( $c as $ck => $cv ) { if ( 'h' !== $ck ) { $tot += (int) $cv; } }
+	if ( $n >= 25 || $tot >= 90 ) { cfs_timbres_apunta( $k, 'no tocado: límite de la hora', $texto ); return false; }
+	$c[ $k ] = $n + 1; update_option( 'cfs_timbres_cuenta', $c, false );
+	$r = wp_remote_post( 'https://api.anthropic.com/v1/claude_code/routines/' . rawurlencode( $l[ $k ][1] ) . '/fire', array(
+		'timeout' => 10,
+		'headers' => array( 'Authorization' => 'Bearer ' . $tok, 'anthropic-version' => '2026-10-21', 'Content-Type' => 'application/json' ),
+		'body'    => wp_json_encode( array( 'text' => mb_substr( (string) apply_filters( 'cfs_timbre_texto', $texto, $k ), 0, 60000 ) /* el log de Madre añade su código (fragmento 747, 25-11-2026) */ ) ),
+	) );
+	if ( is_wp_error( $r ) ) { cfs_timbres_apunta( $k, 'fallo: ' . $r->get_error_message(), $texto ); return false; }
+	$code = (int) wp_remote_retrieve_response_code( $r );
+	$txt = array( 200 => 'tocado', 400 => 'fallo: el turno está en pausa o la petición no vale', 401 => 'fallo: la llave no vale', 403 => 'fallo: la cuenta no tiene permiso', 404 => 'fallo: el turno no existe', 429 => 'no tocado: límite de Anthropic', 503 => 'fallo: Anthropic saturado' );
+	cfs_timbres_apunta( $k, isset( $txt[ $code ] ) ? $txt[ $code ] : 'fallo: respuesta ' . $code, $texto );
+	return 200 === $code;
+}
+}
+add_action( 'admin_menu', function () {
+	add_options_page( 'Timbres de la nube', 'Timbres de la nube', 'manage_options', 'cfs-timbres', 'cfs_timbres_pagina' );
+} );
+function cfs_timbres_pagina() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$o = cfs_timbres_opt(); $msg = isset( $_GET['cfs_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['cfs_msg'] ) ) : '';
+	echo '<div class="wrap"><h1>Timbres de la nube</h1><p style="max-width:min(var(--cfs-8col),100%)">Con su llave, la web despierta cada turno de la nube en el momento en que hay trabajo, en vez de esperar a su hora. La llave se crea en la página de tareas de Claude y se pega aquí. Una vez guardada no se vuelve a enseñar; para cambiarla, pega la nueva.</p>';
+	if ( $msg ) { echo '<div class="notice notice-info"><p>' . esc_html( $msg ) . '</p></div>'; }
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cfs_timbres">';
+	wp_nonce_field( 'cfs_timbres' );
+	echo '<table class="widefat striped" style="max-width:min(var(--cfs-10col),100%)"><thead><tr><th>Turno</th><th>Llave</th><th>Pegar llave nueva</th><th>Quitar</th><th></th></tr></thead><tbody>';
+	foreach ( cfs_timbres_lista() as $k => $t ) {
+		$tiene = ! empty( $o[ $k ]['token'] );
+		echo '<tr><td><b>' . esc_html( $t[0] ) . '</b><br><span style="color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-minima)">En Claude se llama «' . esc_html( $t[2] ) . '»</span></td>';
+		echo '<td>' . ( $tiene ? '✔ guardada el ' . esc_html( $o[ $k ]['fecha'] ) : '<span style="color:var(--ttk-color-texto-secundario)">sin llave</span>' ) . '</td>';
+		echo '<td><input type="password" name="tok[' . esc_attr( $k ) . ']" value="" autocomplete="new-password" style="width:var(--m560-ancho-1)" placeholder="sk-ant-oat01-…"></td>';
+		echo '<td>' . ( $tiene ? '<input type="checkbox" name="quitar[' . esc_attr( $k ) . ']" value="1">' : '' ) . '</td>';
+		echo '<td>' . ( $tiene ? '<button class="button" name="probar" value="' . esc_attr( $k ) . '">Probar</button>' : '' ) . '</td></tr>';
+	}
+	echo '</tbody></table><p><button class="button button-primary" name="guardar" value="1">Guardar</button></p></form>';
+	$l = get_option( 'cfs_timbres_log', array() );
+	echo '<h2>Últimos timbres</h2><table class="widefat striped" style="max-width:min(var(--cfs-10col),100%)"><thead><tr><th>Cuándo</th><th>Turno</th><th>Resultado</th><th>Quién</th><th>Motivo</th></tr></thead><tbody>';
+	if ( ! $l ) { echo '<tr><td colspan="5">Todavía ninguno.</td></tr>'; }
+	foreach ( array_slice( (array) $l, 0, 40 ) as $e ) { echo '<tr><td>' . esc_html( $e[0] ) . '</td><td>' . esc_html( $e[1] ) . '</td><td>' . esc_html( $e[2] ) . '</td><td>' . esc_html( $e[3] ) . '</td><td>' . esc_html( $e[4] ) . '</td></tr>'; }
+	echo '</tbody></table></div>';
+}
+add_action( 'admin_post_cfs_timbres', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'No.' ); }
+	check_admin_referer( 'cfs_timbres' );
+	$lista = cfs_timbres_lista(); $o = cfs_timbres_opt(); $msg = array();
+	if ( ! empty( $_POST['probar'] ) ) {
+		$k = sanitize_key( wp_unslash( $_POST['probar'] ) );
+		if ( isset( $lista[ $k ] ) ) {
+			$ok = cfs_timbre( $k, 'Prueba del timbre desde Madre (Ajustes › Timbres de la nube). Haz tu primer paso rápido como siempre: si no hay nada pendiente, termina con «Nada».' );
+			$msg[] = $lista[ $k ][0] . ': ' . ( $ok ? 'timbre tocado; el turno arranca en un minuto.' : 'no se ha podido tocar; mira el registro de abajo.' );
+		}
+	} else {
+		$tok = isset( $_POST['tok'] ) ? (array) wp_unslash( $_POST['tok'] ) : array();
+		$qui = isset( $_POST['quitar'] ) ? (array) wp_unslash( $_POST['quitar'] ) : array();
+		foreach ( $lista as $k => $t ) {
+			if ( ! empty( $qui[ $k ] ) ) { unset( $o[ $k ] ); cfs_timbres_apunta( $k, 'llave quitada' ); $msg[] = $t[0] . ': llave quitada.'; continue; }
+			$v = isset( $tok[ $k ] ) ? trim( (string) $tok[ $k ] ) : '';
+			if ( '' === $v ) { continue; }
+			if ( ! preg_match( '/^sk-ant-oat01-[A-Za-z0-9_\-]{20,}$/', $v ) ) { $msg[] = $t[0] . ': eso no parece una llave de turno (empieza por sk-ant-oat01-); no se ha guardado.'; continue; }
+			$o[ $k ] = array( 'token' => $v, 'fecha' => current_time( 'd-m-Y H:i' ) );
+			cfs_timbres_apunta( $k, 'llave guardada' ); $msg[] = $t[0] . ': llave guardada.';
+		}
+		update_option( 'cfs_timbres', $o, false );
+	}
+	wp_safe_redirect( add_query_arg( array( 'page' => 'cfs-timbres', 'cfs_msg' => rawurlencode( $msg ? implode( ' ', $msg ) : 'Nada que guardar.' ) ), admin_url( 'options-general.php' ) ) );
+	exit;
+} );
+
+/* Timbre de Comentarios (11-11-2026): cuando alguien deja un comentario o contesta en un hilo, la web, después de dejarlo en Dropbox
+ * (cfs_com_exportar, al final de esa misma petición), despierta al momento la tarea de Comentarios.
+ * Para juntar varios comentarios seguidos: como mucho un timbre cada 10 minutos; lo que llegue dentro de esos 10 minutos
+ * se avisa con un segundo timbre al acabar ese plazo. Revertir: quitar este bloque (la tarea sigue con su horario). */
+add_action( 'gform_after_submission_1', function () { $GLOBALS['cfs_timbre_com'] = 'comentario nuevo'; } );
+add_filter( 'rest_post_dispatch', function ( $res, $srv, $req ) {
+	if ( 'POST' === $req->get_method() && 0 === strpos( $req->get_route(), '/cfs-aporta/v1/responder' ) ) { $GLOBALS['cfs_timbre_com'] = 'respuesta nueva en un hilo'; }
+	return $res;
+}, 10, 3 );
+if ( ! function_exists( 'cfs_timbre_com_toca' ) ) {
+function cfs_timbre_com_toca( $motivo ) {
+	if ( function_exists( 'cfs_registro' ) ) { cfs_registro( 'comentarios', $motivo ); }
+	$ult = (int) get_option( 'cfs_timbre_com_ult', 0 );
+	if ( time() - $ult < 600 ) {
+		if ( ! wp_next_scheduled( 'cfs_timbre_com_luego' ) ) { wp_schedule_single_event( $ult + 600, 'cfs_timbre_com_luego' ); }
+		return;
+	}
+	update_option( 'cfs_timbre_com_ult', time(), false );
+	if ( function_exists( 'cfs_timbre' ) ) { cfs_timbre( 'comentarios', 'La web te despierta: ' . $motivo . ' en Madre (' . current_time( 'd-m-Y H:i' ) . '). Haz tu primer paso rápido como siempre.' ); }
+}
+}
+add_action( 'cfs_timbre_com_luego', function () { update_option( 'cfs_timbre_com_ult', 0, false ); cfs_timbre_com_toca( 'más comentarios en los últimos minutos' ); } );
+add_action( 'shutdown', function () { if ( ! empty( $GLOBALS['cfs_timbre_com'] ) ) { cfs_timbre_com_toca( (string) $GLOBALS['cfs_timbre_com'] ); } }, 20 );
+
+/* Timbres por subida o por cambio en Dropbox (11-11-2026).
+ * 1) Lo que la web sube a Dropbox (aviso «cfs_dbx_subido» del motor de Dropbox): una pregunta de Panic, una petición aprobada del chat,
+ *    una petición de revisar ficha, una aportación a Certificaciones o un aviso de documento nuevo de Eat → su turno al momento.
+ * 2) Lo que el vigía ve cambiar en el Dropbox (aviso «cfs_vigia_cambios»): documentos de clientes, proveedores o partners → Fichas de empresa;
+ *    documentos financieros → En datos.
+ * Cada turno, como mucho un timbre cada 10 minutos; lo que llegue dentro del plazo se avisa al acabarlo. Revertir: quitar este bloque. */
+if ( ! function_exists( 'cfs_timbre_espera' ) ) {
+function cfs_timbre_espera( $k, $motivo ) {
+	if ( function_exists( 'cfs_registro' ) ) { cfs_registro( $k, $motivo ); }
+	$ult = get_option( 'cfs_timbre_ult', array() ); if ( ! is_array( $ult ) ) { $ult = array(); }
+	$u = isset( $ult[ $k ] ) ? (int) $ult[ $k ] : 0;
+	if ( time() - $u < 600 ) {
+		if ( ! wp_next_scheduled( 'cfs_timbre_luego', array( $k ) ) ) { wp_schedule_single_event( $u + 600, 'cfs_timbre_luego', array( $k ) ); }
+		return;
+	}
+	$ult[ $k ] = time(); update_option( 'cfs_timbre_ult', $ult, false );
+	if ( function_exists( 'cfs_timbre' ) ) { cfs_timbre( $k, 'La web te despierta: ' . $motivo . ' (' . current_time( 'd-m-Y H:i' ) . '). Haz tus pasos como siempre.' ); }
+}
+}
+add_action( 'cfs_timbre_luego', function ( $k ) {
+	$ult = get_option( 'cfs_timbre_ult', array() ); if ( is_array( $ult ) ) { $ult[ $k ] = 0; update_option( 'cfs_timbre_ult', $ult, false ); }
+	cfs_timbre_espera( $k, 'más novedades en los últimos minutos' );
+} );
+add_action( 'cfs_dbx_subido', function ( $ruta ) {
+	$r = strtolower( (string) $ruta );
+	$mapa = array(
+		'/99_cfs.us/zz_panic/preguntas/'                                   => array( 'panic', 'pregunta nueva de búsqueda a fondo' ),
+		'/99_cfs.us/zz_chat de madre/peticiones/'                          => array( 'chat', 'petición aprobada en el chat' ),
+		'/99_cfs.us/zz_peticiones de actualización de fichas/pendientes/' => array( 'fichas', 'petición nueva de revisar una ficha' ),
+		'/auditorías (datos para la web)/aportaciones/'                    => array( 'fichas', 'aportación nueva a Certificaciones' ),
+		'/zz_fichas de empresa (de claude)/00 avisos de documentos nuevos' => array( 'fichas_empresa', 'aviso de documento nuevo desde Eat' ),
+	);
+	foreach ( $mapa as $aguja => $t ) {
+		if ( false !== strpos( $r, $aguja ) && false === strpos( $r, '/atendidas/' ) ) { cfs_timbre_espera( $t[0], $t[1] . ': ' . basename( (string) $ruta ) ); return; }
+	}
+} );
+add_action( 'cfs_vigia_cambios', function ( $rutas ) {
+	$emp = ''; $fin = '';
+	foreach ( (array) $rutas as $r ) {
+		$r = (string) $r;
+		if ( ! $emp && ( 0 === strpos( $r, '/adm_drop/20_clientes/' ) || 0 === strpos( $r, '/adm_drop/30_proveedores/30.1_proveedores actuales/' ) ) && false === strpos( $r, '/_informes de ventas/' ) && false === strpos( $r, '/zz_' ) ) { $emp = $r; } /* lo que Madre deja en carpetas «zz_» (sus datos) no despierta a la tarea: así no se llama a sí misma */
+		if ( ! $fin && ( 0 === strpos( $r, '/adm_drop/40_financiero y bancos/40.4_cuentas anuales/' ) || 0 === strpos( $r, '/adm_drop/40_financiero y bancos/40.1_balances y pyg/' ) || 0 === strpos( $r, '/adm_drop/20_clientes/_informes de ventas/' ) || 0 === strpos( $r, '/adm_drop/10_societario/10.1 juntas y consejos/' ) ) ) { $fin = $r; }
+	}
+	if ( $emp ) { cfs_timbre_espera( 'fichas_empresa', 'documentación nueva o cambiada en el Dropbox: ' . $emp ); }
+	if ( $fin ) { cfs_timbre_espera( 'en_datos', 'documento financiero nuevo o cambiado en el Dropbox: ' . $fin ); }
+} );
+
+/* Turnos de Madre sin nada escrito a mano (Frankie, 11-11-2026: «una vez más estás escribiendo asuntos que son dinámicos», «hazlo»).
+ * · Qué turnos hay y qué hacen: lista editable en Ajustes › Timbres de la nube (opción cfs_turnos).
+ * · Si va «al momento»: se calcula (el turno tiene timbre y su llave está guardada).
+ * · Su horario: se lee del horario real de cada tarea de Claude, que el Vigilante deja en
+ *   /MKT_Drop/99_cfs.us/zz_Turnos de la nube/Horarios.json; el vigía lo trae en cuanto cambia y, por si acaso, una vez al día.
+ * · Los turnos propios de la web (Rhino) toman su frecuencia de la programación de la web.
+ * Revertir: quitar este bloque (Salud de Madre vuelve a su lista anterior desde la copia del fragmento 555). */
+if ( ! defined( 'CFS_TURNOS_HORARIOS' ) ) { define( 'CFS_TURNOS_HORARIOS', '/MKT_Drop/99_cfs.us/zz_Turnos de la nube/Horarios.json' ); }
+if ( ! function_exists( 'cfs_turnos_def' ) ) {
+/* Claude 11-11-2026: la descripción guardada de los turnos ya no cuenta las normas a mano. Se aplica una vez. */
+add_action( 'init', function () { if ( get_option( 'cfs_turnos_normas_v1' ) ) { return; } $n = get_option( 'cfs_turnos' ); if ( is_array( $n ) ) { $j = wp_json_encode( $n ); $j2 = str_replace( 'las seis normas', 'todas las normas', $j ); if ( $j2 !== $j ) { update_option( 'cfs_turnos', json_decode( $j2, true ), false ); } } update_option( 'cfs_turnos_normas_v1', current_time( 'mysql' ), false ); }, 25 );
+function cfs_turnos_def() {
+	$t = function ( $n, $d, $tarea, $timbre = '', $web = '', $ciclo = 0, $hora = '', $dia = 0 ) { return array( 'nombre' => $n, 'desc' => $d, 'tarea' => $tarea, 'timbre' => $timbre, 'web' => $web, 'ciclo' => $ciclo, 'hora' => $hora, 'dia' => $dia ); };
+	return array(
+		$t( 'Panic', 'Busca los documentos que el equipo no encuentra y contesta al instante; la búsqueda a fondo la hace la nube, que además rehace el plano de carpetas.', 'Panic · contestar «No lo encuentro» (con timbre)', 'panic' ),
+		$t( 'Chat de Madre', 'Conversa y propone al instante; los cambios que aprueba un Master los ejecuta la nube.', 'Chat de Madre · atender peticiones (con timbre)', 'chat' ),
+		$t( 'Comentarios', 'Lee los comentarios dejados en manuales y auditorías y aplica el cambio que proceda.', 'Comentarios de Madre · atender (con timbre)', 'comentarios' ),
+		$t( 'Aportaciones y fichas', 'Incorpora a las auditorías las pruebas que sube el equipo y actualiza las fichas que alguien pide revisar; mira también el calendario de revisiones.', 'Fichas · peticiones de actualización (con timbre)', 'fichas' ),
+		$t( 'Fichas de empresa', 'Crea y enriquece las fichas de clientes, proveedores y partners con la documentación que entra en el Dropbox, y hace un repaso de fondo.', 'Fichas de empresa · documentación nueva (con timbre)', 'fichas_empresa' ),
+		$t( 'En datos', 'Pone al día la página En datos con los documentos financieros nuevos y los meses cerrados de Rhino.', 'En datos · revisión de Dropbox y tablas intermedias (con timbre)', 'en_datos' ),
+		$t( 'Datos de Rhino', 'La web pregunta sola a Rhino (el sistema de envíos) y guarda copia de sus cifras; también lo hace al momento cuando alguien entra en la portada y el dato ya está pasado.', '', '', 'cfs_rhino_cron' ),
+		$t( 'Vigilante', 'Comprueba desde fuera que la web está en pie y que el Dropbox responde; si algo falla, avisa a los Master por Slack. Va por horario porque, si la web cae, no podría despertarlo. Además lee los horarios de todos los turnos.', 'Vigilante · Madre en pie y conexión de Dropbox', 'vigilante', '', 0, '' ),
+		$t( 'Barrido de certificaciones', 'Repasa el cumplimiento de todas las normas con todo lo nuevo y actualiza sus auditorías.', 'Certificaciones · barrido diario de las auditorías', 'barrido', '', 1, 6 ),
+		$t( 'Reglas de pendientes', 'Repasa las reglas de las listas de pendientes y abre o cierra los pendientes que tocan.', 'Pendientes · revisar las reglas', 'reglas', '', 1, 3 ),
+		$t( 'Avisos de pendientes', 'Comprueba que los avisos de tareas pendientes salieron por correo y Slack; si no, los manda él.', 'Pendientes · respaldo de los avisos de los lunes', 'avisos', '', 7, 8, 1 ),
+		$t( 'Noticias de competidores', 'Busca noticias y acontecimientos de los competidores en seguimiento y escribe los artículos destacados.', 'Competidores · noticias semanales', 'noticias', '', 7, 8 ),
+		$t( 'Revisión del sector', 'Revisa el sector país por país, propone candidatos y rehace la matriz y las valoraciones.', 'Competidores · revisión mensual del sector', 'sector', '', 30, 9 ),
+		$t( 'Reportes oficiales de competidores', 'Revisa cuentas, cambios societarios y reconocimientos oficiales de los competidores.', 'Competidores · revisión trimestral de reportes oficiales', 'reportes', '', 90, 9 ),
+		$t( 'Revisión anual de certificaciones', 'Rehace todas las normas enteras, punto por punto, contra su texto oficial.', 'Certificaciones · revisión anual completa', 'anual', '', 365, 9 ),
+	);
+}
+function cfs_turnos() { $o = get_option( 'cfs_turnos' ); return ( is_array( $o ) && $o ) ? $o : cfs_turnos_def(); }
+function cfs_turnos_horarios() { $h = get_option( 'cfs_turnos_horarios', array() ); return is_array( $h ) ? $h : array(); }
+function cfs_turnos_lee_horarios() {
+	if ( ! function_exists( 'cfs_ed_dbx_baja' ) ) { return false; }
+	$c = cfs_ed_dbx_baja( CFS_TURNOS_HORARIOS );
+	if ( is_wp_error( $c ) ) { return false; }
+	$txt = is_array( $c ) ? (string) ( $c['cuerpo'] ?? '' ) : (string) $c;
+	$j = json_decode( $txt, true );
+	if ( ! is_array( $j ) || empty( $j['tareas'] ) || ! is_array( $j['tareas'] ) ) { return false; }
+	$h = array( 'generado' => (string) ( $j['generado'] ?? '' ), 'leido' => current_time( 'Y-m-d H:i' ), 'tareas' => array() );
+	foreach ( $j['tareas'] as $t ) {
+		if ( empty( $t['nombre'] ) ) { continue; }
+		$h['tareas'][ (string) $t['nombre'] ] = array( 'cron' => (string) ( $t['cron'] ?? '' ), 'activa' => ! empty( $t['activa'] ), 'proxima' => (string) ( $t['proxima'] ?? '' ), 'ultima' => (string) ( $t['ultima'] ?? '' ) );
+	}
+	update_option( 'cfs_turnos_horarios', $h, false );
+	return true;
+}
+function cfs_turnos_nums( $f, $lo, $hi ) {
+	if ( '*' === $f ) { return range( $lo, $hi ); }
+	$o = array();
+	foreach ( explode( ',', $f ) as $p ) {
+		if ( preg_match( '/^(\d+)-(\d+)$/', $p, $m ) ) { $o = array_merge( $o, range( (int) $m[1], (int) $m[2] ) ); } elseif ( is_numeric( $p ) ) { $o[] = (int) $p; }
+	}
+	sort( $o ); return array_values( array_unique( $o ) );
+}
+/* De la programación de una tarea a palabras, a la marca de cuenta atrás de la página y a minutos entre pasadas (para ordenar). */
+function cfs_turnos_cron( $cron ) {
+	$p = preg_split( '/\s+/', trim( preg_replace( '/^CRON_TZ=\S+\s+/', '', (string) $cron ) ) );
+	if ( count( $p ) < 5 ) { return null; }
+	list( $mi, $ho, $dm, $mo, $dw ) = $p; $mi = (int) $mi; $mm = sprintf( '%02d', $mi );
+	$hrs = cfs_turnos_nums( $ho, 0, 23 ); if ( ! $hrs ) { return null; }
+	if ( '*' === $dm && '*' === $mo && '*' === $dw ) {
+		if ( 1 === count( $hrs ) ) { return array( 'txt' => 'cada día a las ' . $hrs[0] . ':' . $mm, 'cod' => 'd' . $hrs[0] . ':' . $mm, 'min' => 1440 ); }
+		$a = min( $hrs ); $b = max( $hrs );
+		return array( 'txt' => 'cada hora, ' . ( $mi ? 'a los ' . $mi . ' minutos' : 'en punto' ) . ( count( $hrs ) < 24 ? ' (' . cfs_turnos_horas_txt( $hrs ) . ')' : '' ), 'cod' => 'h' . $mi . '|' . $a . '|' . $b . ( count( $hrs ) < 24 ? '|' . implode( '.', $hrs ) : '' ), 'min' => (int) round( 1440 / count( $hrs ) ) );
+	}
+	$hora = $hrs[0] . ':' . $mm;
+	$dias = array( 'domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos' );
+	$mes = array( 1 => 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' );
+	if ( '*' === $dm && '*' === $mo ) {
+		$ds = cfs_turnos_nums( $dw, 0, 7 ); $n = array();
+		foreach ( $ds as $d ) { $n[] = $dias[ $d ]; }
+		return array( 'txt' => 'los ' . implode( ' y ', array_unique( $n ) ) . ', ' . $hora, 'cod' => 't', 'min' => (int) round( 10080 / max( 1, count( $ds ) ) ) );
+	}
+	if ( '*' === $mo ) { return array( 'txt' => 'el día ' . (int) $dm . ' de cada mes, ' . $hora, 'cod' => 't', 'min' => 43200 ); }
+	$ms = cfs_turnos_nums( $mo, 1, 12 ); $n = array();
+	foreach ( $ms as $m ) { $n[] = $mes[ $m ] ?? $m; }
+	return array( 'txt' => ( 1 === count( $ms ) ? 'cada ' . (int) $dm . ' de ' . $n[0] : 'el ' . (int) $dm . ' de ' . implode( ', ', $n ) ) . ', ' . $hora, 'cod' => 't', 'min' => (int) round( 525600 / max( 1, count( $ms ) ) ) );
+}
+function cfs_turnos_hace( $cuando ) {
+	$s = current_time( 'timestamp' ) - strtotime( (string) $cuando );
+	if ( $s < 60 ) { return 'hace un momento'; }
+	if ( $s < 3600 ) { return 'hace ' . floor( $s / 60 ) . ' min'; }
+	if ( $s < 172800 ) { return 'hace ' . floor( $s / 3600 ) . ' h'; }
+	return 'el ' . date( 'd/m', strtotime( (string) $cuando ) );
+}
+/* Lo que pinta Salud de Madre: array( nombre, frecuencia en palabras, descripción, marca de cuenta atrás, minutos para ordenar ). */
+function cfs_turnos_salud() {
+	$H = cfs_turnos_horarios(); $T = isset( $H['tareas'] ) ? $H['tareas'] : array();
+	$o = function_exists( 'cfs_timbres_opt' ) ? cfs_timbres_opt() : array();
+	$log = (array) get_option( 'cfs_timbres_log', array() );
+	$out = array(); $L = cfs_timbres_lista();
+	foreach ( cfs_turnos() as $t ) {
+		$txt = ''; $cod = ''; $min = 999999; $desc = (string) $t['desc']; $ult = null; $forzar = false; $iv = 0;
+		if ( ! empty( $t['web'] ) ) {
+			$ev = wp_get_scheduled_event( (string) $t['web'] ); $sch = wp_get_schedules();
+			if ( $ev && ! empty( $ev->schedule ) && isset( $sch[ $ev->schedule ] ) ) { $iv = (int) $sch[ $ev->schedule ]['interval']; $min = max( 1, (int) round( $iv / 60 ) ); $txt = 'cada ~' . $min . ' minutos'; }
+			$cod = 'f';
+			$st = get_option( 'cfs_rhino_stats' ); $act = is_array( $st ) ? (int) ( $st['actualizado'] ?? 0 ) : 0;
+			if ( $act ) { $ult = array( 'txt' => 'Última vez', 'ts' => $act ); if ( ! empty( $iv ) ) { $cod = 't' . ( $act + $iv ); } }
+			$forzar = true;
+		} elseif ( ! empty( $t['tarea'] ) && isset( $T[ $t['tarea'] ] ) ) {
+			$h = $T[ $t['tarea'] ]; $c = cfs_turnos_cron( $h['cron'] );
+			if ( $c ) { $txt = $c['txt']; $min = $c['min']; $cod = $c['cod']; }
+			if ( 't' === $cod ) { $ts = strtotime( $h['proxima'] ); $cod = ( $ts && $ts > time() ) ? 't' . $ts : ''; }
+			$ua = ! empty( $h['ultima'] ) ? strtotime( $h['ultima'] ) : 0; if ( $ua ) { $ult = array( 'txt' => 'Última vez', 'ts' => $ua ); }
+			if ( empty( $h['activa'] ) ) { $txt = 'en pausa'; $cod = ''; $min = 999998; }
+		} else { $txt = 'horario por leer'; }
+		if ( ! empty( $t['timbre'] ) && ! empty( $o[ $t['timbre'] ]['token'] ) && empty( $L[ $t['timbre'] ][3] ) ) {
+			$txt = 'al momento' . ( $txt ? ' · respaldo ' . $txt : '' ); $min = 0; $forzar = 'timbre:' . $t['timbre'];
+			foreach ( $log as $e ) { if ( isset( $e[1], $e[2] ) && $e[1] === $t['timbre'] && 'tocado' === $e[2] ) { $tt = (int) strtotime( get_gmt_from_date( $e[0] ) . ' UTC' ); if ( ! $ult || $tt > $ult['ts'] ) { $ult = array( 'txt' => 'Última vez', 'ts' => $tt ); } break; } }
+		}
+		if ( ! empty( $t['timbre'] ) && ! empty( $o[ $t['timbre'] ]['token'] ) && ! empty( $L[ $t['timbre'] ][3] ) ) {
+			$forzar = 'timbre:' . $t['timbre']; $nc = (int) ( $t['ciclo'] ?? 0 );
+			if ( $nc > 0 ) { $txt = cfs_turnos_ciclo_txt( $nc, $t['hora'] ?? '', (int) ( $t['dia'] ?? 0 ) ); $min = $nc * 1440; $due = cfs_turnos_ciclo_toca( $t ); $cod = $due ? 't' . max( $due, time() + 60 ) : ''; }
+			$tt = cfs_turnos_ultimo_toque( (string) $t['timbre'] ); if ( $tt && ( ! $ult || $tt > $ult['ts'] ) ) { $ult = array( 'txt' => 'Última vez', 'ts' => $tt ); }
+		}
+		if ( ! $ult ) { $ult = array( 'txt' => 'Última vez', 'ts' => 0 ); }
+		$out[] = array( (string) $t['nombre'], $txt, $desc, $cod, $min, $ult, $forzar );
+	}
+	return $out;
+}
+}
+add_action( 'cfs_vigia_cambios', function ( $rutas ) {
+	foreach ( (array) $rutas as $r ) { if ( false !== strpos( (string) $r, 'zz_turnos de la nube/horarios.json' ) ) { cfs_turnos_lee_horarios(); return; } }
+} );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_turnos_diario' ) ) { wp_schedule_event( time() + 300, 'daily', 'cfs_turnos_diario' ); } } );
+add_action( 'cfs_turnos_diario', 'cfs_turnos_lee_horarios' );
+/* Editar la lista de turnos (Ajustes › Timbres de la nube, debajo de las llaves). */
+add_action( 'admin_notices', function () {
+	if ( ! isset( $_GET['page'] ) || 'cfs-timbres' !== $_GET['page'] || ! current_user_can( 'manage_options' ) ) { return; }
+	add_action( 'admin_footer', 'cfs_turnos_editor' );
+} );
+function cfs_turnos_editor() {
+	$H = cfs_turnos_horarios(); $lista = function_exists( 'cfs_timbres_lista' ) ? cfs_timbres_lista() : array();
+	echo '<div class="wrap" id="cfs-turnos-ed"><h2>Turnos de la nube que enseña Salud de Madre</h2><p style="max-width:min(var(--cfs-8col),100%)">Lo que aquí se escribe es lo único que la página pinta. El horario no se escribe: se lee de cada tarea de Claude por su nombre (horarios leídos: ' . esc_html( $H['leido'] ?? 'todavía no' ) . '). «Al momento» sale solo cuando el turno tiene timbre y su llave está guardada. Para quitar un turno, deja su nombre vacío. «Ciclo»: si pones un número de días (por ejemplo 30, 90 o 365) y el turno tiene timbre con llave, la web lo despierta sola cuando pasan esos días desde la última vez que trabajó, a partir de la hora indicada (hora de Madrid); «Forzar ahora» reinicia la cuenta.</p>';
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cfs_turnos">';
+	wp_nonce_field( 'cfs_turnos' );
+	echo '<table class="widefat striped" style="max-width:var(--cfs-caja)"><thead><tr><th style="width:16%">Nombre en la página</th><th>Qué hace</th><th style="width:24%">Nombre de la tarea en Claude</th><th style="width:12%">Timbre</th><th style="width:9%">Ciclo: cada N días desde la última vez</th><th style="width:7%">Desde la hora</th><th style="width:9%">Solo en</th></tr></thead><tbody>';
+	$filas = cfs_turnos(); $filas[] = array( 'nombre' => '', 'desc' => '', 'tarea' => '', 'timbre' => '', 'web' => '' );
+	foreach ( $filas as $i => $t ) {
+		$ok = empty( $t['tarea'] ) || isset( $H['tareas'][ $t['tarea'] ] );
+		echo '<tr><td><input name="tn[' . $i . '][nombre]" value="' . esc_attr( $t['nombre'] ) . '" style="width:100%" placeholder="' . ( '' === $t['nombre'] ? 'Turno nuevo' : '' ) . '"><input type="hidden" name="tn[' . $i . '][web]" value="' . esc_attr( $t['web'] ?? '' ) . '"></td>';
+		echo '<td><textarea name="tn[' . $i . '][desc]" rows="2" style="width:100%">' . esc_textarea( $t['desc'] ) . '</textarea></td>';
+		echo '<td>' . ( ! empty( $t['web'] ) ? '<em>Turno propio de la web</em>' : '<input name="tn[' . $i . '][tarea]" value="' . esc_attr( $t['tarea'] ) . '" style="width:100%">' . ( $ok ? '' : '<br><span style="color:var(--ttk-color-enlace-destacado);font-size:var(--ttk-letra-minima)">No aparece entre los horarios leídos</span>' ) ) . '</td>';
+		echo '<td><select name="tn[' . $i . '][timbre]"><option value="">Sin timbre</option>';
+		foreach ( $lista as $k => $l ) { echo '<option value="' . esc_attr( $k ) . '"' . selected( $t['timbre'], $k, false ) . '>' . esc_html( $l[0] ) . '</option>'; }
+		echo '</select></td>';
+		echo '<td><input type="number" min="0" max="3650" name="tn[' . $i . '][ciclo]" value="' . esc_attr( empty( $t['ciclo'] ) ? '' : (string) $t['ciclo'] ) . '" style="width:var(--m560-ancho-2)" placeholder="—"></td><td><input type="number" min="0" max="23" name="tn[' . $i . '][hora]" value="' . esc_attr( (string) ( $t['hora'] ?? '' ) ) . '" style="width:var(--m560-ancho-3)" placeholder="—"></td>';
+		$dn = array( 0 => 'cualquier día', 1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo' );
+		echo '<td><select name="tn[' . $i . '][dia]">'; foreach ( $dn as $dk => $dv ) { echo '<option value="' . $dk . '"' . selected( (int) ( $t['dia'] ?? 0 ), $dk, false ) . '>' . esc_html( $dv ) . '</option>'; } echo '</select></td></tr>';
+	}
+	echo '</tbody></table><p><button class="button button-primary">Guardar turnos</button> <button class="button" name="leer" value="1">Leer ahora los horarios</button></p></form></div>';
+}
+add_action( 'admin_post_cfs_turnos', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'No.' ); }
+	check_admin_referer( 'cfs_turnos' );
+	if ( ! empty( $_POST['leer'] ) ) { $ok = cfs_turnos_lee_horarios(); $msg = $ok ? 'Horarios leídos.' : 'No se han podido leer los horarios (todavía no hay archivo o el Dropbox no responde).'; }
+	else {
+		update_option( 'cfs_turnos_antes', cfs_turnos(), false );
+		$n = array();
+		foreach ( (array) wp_unslash( $_POST['tn'] ?? array() ) as $t ) {
+			$nom = sanitize_text_field( $t['nombre'] ?? '' ); if ( '' === $nom ) { continue; }
+			$n[] = array( 'nombre' => $nom, 'desc' => sanitize_textarea_field( $t['desc'] ?? '' ), 'tarea' => sanitize_text_field( $t['tarea'] ?? '' ), 'timbre' => sanitize_key( $t['timbre'] ?? '' ), 'web' => sanitize_key( $t['web'] ?? '' ), 'ciclo' => absint( $t['ciclo'] ?? 0 ), 'hora' => ( '' === trim( (string) ( $t['hora'] ?? '' ) ) ? '' : min( 23, absint( $t['hora'] ) ) ), 'dia' => min( 7, absint( $t['dia'] ?? 0 ) ) );
+		}
+		update_option( 'cfs_turnos', $n, false ); $msg = 'Turnos guardados (la lista anterior queda guardada como copia).';
+		if ( function_exists( 'cfs_timbres_apunta' ) ) { cfs_timbres_apunta( 'turnos', 'lista de turnos cambiada' ); }
+	}
+	wp_safe_redirect( add_query_arg( array( 'page' => 'cfs-timbres', 'cfs_msg' => rawurlencode( $msg ) ), admin_url( 'options-general.php' ) ) . '#cfs-turnos-ed' );
+	exit;
+} );
+
+/* «Forzar ahora» en todos los turnos con timbre (Frankie, 11-11-2026: «¿y por qué solo puedo forzar Rhino?»). Solo Masters; queda en el registro de timbres. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs/v1', '/timbre-forzar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function ( $req ) {
+			$k = sanitize_key( (string) $req['k'] ); $l = function_exists( 'cfs_timbres_lista' ) ? cfs_timbres_lista() : array();
+			if ( ! isset( $l[ $k ] ) ) { return new WP_Error( 'cfs', 'Ese turno no tiene timbre.', array( 'status' => 400 ) ); }
+			$u = wp_get_current_user();
+			$ok = cfs_timbre( $k, 'Forzado a mano desde Salud de Madre por ' . ( $u ? $u->display_name : 'un Master' ) . '. Haz tus pasos como siempre.' );
+			return array( 'ok' => (bool) $ok );
+		} ) );
+} );
+
+/* Ciclo de Madre (11-11-2026, Frankie: «ciclos de cada 30 días o 90 o 365 desde última vez»): la web toca el timbre cuando pasan N días desde la última vez. */
+function cfs_turnos_ultimo_toque( $k ) {
+	$u = 0;
+	foreach ( (array) get_option( 'cfs_timbres_log', array() ) as $e ) {
+		if ( isset( $e[0], $e[1], $e[2] ) && $e[1] === $k && 'tocado' === $e[2] ) { $tt = (int) strtotime( get_gmt_from_date( $e[0] ) . ' UTC' ); if ( $tt > $u ) { $u = $tt; } }
+	}
+	return $u;
+}
+function cfs_turnos_ciclo_ultima( $t ) {
+	$k = (string) ( $t['timbre'] ?? '' ); $u = cfs_turnos_ultimo_toque( $k );
+	$H = cfs_turnos_horarios();
+	if ( ! empty( $t['tarea'] ) && ! empty( $H['tareas'][ $t['tarea'] ]['ultima'] ) ) { $x = (int) strtotime( $H['tareas'][ $t['tarea'] ]['ultima'] ); if ( $x > $u ) { $u = $x; } }
+	if ( ! $u && '' !== $k ) {
+		$b = (array) get_option( 'cfs_turnos_ciclo_base', array() );
+		if ( empty( $b[ $k ] ) ) { $b[ $k ] = time(); update_option( 'cfs_turnos_ciclo_base', $b, false ); }
+		$u = (int) $b[ $k ];
+	}
+	return $u;
+}
+function cfs_turnos_ciclo_toca( $t ) {
+	$n = (int) ( $t['ciclo'] ?? 0 ); if ( $n < 1 ) { return 0; }
+	$u = cfs_turnos_ciclo_ultima( $t ); if ( ! $u ) { return 0; }
+	$dia = (int) ( $t['dia'] ?? 0 );
+	if ( $dia >= 1 && $dia <= 7 ) {
+		/* Atado a un día de la semana (11-11-2026, Frankie: avisos «lunes a primera hora»): el primer día así, a su hora, pasado el ciclo menos seis días. */
+		$d = new DateTime( '@' . ( $u + max( 1, $n - 6 ) * DAY_IN_SECONDS ) ); $d->setTimezone( wp_timezone() ); $d->setTime( '' !== (string) ( $t['hora'] ?? '' ) ? (int) $t['hora'] : 0, 0 );
+		$g = 0; while ( ( (int) $d->format( 'N' ) !== $dia || $d->getTimestamp() <= $u + HOUR_IN_SECONDS ) && $g < 400 ) { $d->modify( '+1 day' ); $g++; }
+		return $d->getTimestamp();
+	}
+	$d = new DateTime( '@' . ( $u + $n * DAY_IN_SECONDS ) ); $d->setTimezone( wp_timezone() );
+	if ( '' !== (string) ( $t['hora'] ?? '' ) ) { $d->setTime( (int) $t['hora'], 0 ); }
+	return $d->getTimestamp();
+}
+function cfs_turnos_ciclo_txt( $n, $hora = '', $dia = 0 ) {
+	$dn = array( 1 => 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo' );
+	if ( $dia >= 1 && $dia <= 7 ) { $s = 7 === (int) $n ? 'cada ' . $dn[ $dia ] : 'cada ' . (int) $n . ' días desde la última vez, en ' . $dn[ $dia ]; }
+	else { $s = 1 === (int) $n ? 'cada día' : 'cada ' . (int) $n . ' días desde la última vez'; }
+	return $s . ( '' !== (string) $hora ? ', desde las ' . (int) $hora . ':00' : '' );
+}
+function cfs_turnos_ciclo_revisa() {
+	if ( ! function_exists( 'cfs_timbre' ) || ! function_exists( 'cfs_timbres_opt' ) ) { return; }
+	$o = cfs_timbres_opt(); $L = cfs_timbres_lista(); $int = (array) get_option( 'cfs_turnos_ciclo_int', array() );
+	foreach ( cfs_turnos() as $t ) {
+		$k = (string) ( $t['timbre'] ?? '' ); $n = (int) ( $t['ciclo'] ?? 0 );
+		if ( '' === $k || $n < 1 || empty( $o[ $k ]['token'] ) || empty( $L[ $k ][3] ) ) { continue; }
+		$due = cfs_turnos_ciclo_toca( $t ); if ( ! $due || $due > time() ) { continue; }
+		if ( ! empty( $int[ $k ] ) && time() - (int) $int[ $k ] < 6 * HOUR_IN_SECONDS ) { continue; }
+		$int[ $k ] = time(); update_option( 'cfs_turnos_ciclo_int', $int, false );
+		cfs_timbre( $k, 'Te toca por el ciclo de Madre: ' . cfs_turnos_ciclo_txt( $n, '', (int) ( $t['dia'] ?? 0 ) ) . '.' );
+	}
+}
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_turnos_ciclo' ) ) { wp_schedule_event( time() + 120, 'hourly', 'cfs_turnos_ciclo' ); } } );
+add_action( 'cfs_turnos_ciclo', 'cfs_turnos_ciclo_revisa' );
+/* Una sola vez: pasa timbre y ciclo de la lista de fábrica a la lista guardada (la anterior queda en cfs_turnos_antes). */
+add_action( 'init', function () {
+	if ( get_option( 'cfs_turnos_ciclos_v1' ) ) { return; }
+	$g = get_option( 'cfs_turnos' );
+	if ( is_array( $g ) && $g ) {
+		$d = array(); foreach ( cfs_turnos_def() as $x ) { if ( '' !== $x['tarea'] ) { $d[ $x['tarea'] ] = $x; } }
+		$n = $g;
+		foreach ( $n as $i => $t ) { $k = (string) ( $t['tarea'] ?? '' ); if ( isset( $d[ $k ] ) && '' !== $d[ $k ]['timbre'] && empty( $t['timbre'] ) ) { $n[ $i ]['timbre'] = $d[ $k ]['timbre']; $n[ $i ]['ciclo'] = $d[ $k ]['ciclo']; $n[ $i ]['hora'] = $d[ $k ]['hora']; } }
+		update_option( 'cfs_turnos_antes', $g, false ); update_option( 'cfs_turnos', $n, false );
+	}
+	update_option( 'cfs_turnos_ciclos_v1', current_time( 'mysql' ), false );
+}, 20 );
+
+/* Las horas de una programación en palabras: «de 7 a 22 y a las 2, 4 y 5» (11-11-2026: el texto anterior decía «de 2 a 22» aunque había horas sueltas). */
+function cfs_turnos_horas_txt( $hrs ) {
+	$g = array(); foreach ( $hrs as $h ) { $k = count( $g ) - 1; if ( $k >= 0 && end( $g[ $k ] ) === $h - 1 ) { $g[ $k ][] = $h; } else { $g[] = array( $h ); } }
+	$tramos = array(); $sueltas = array();
+	foreach ( $g as $x ) { if ( count( $x ) >= 3 ) { $tramos[] = 'de ' . $x[0] . ' a ' . end( $x ); } else { foreach ( $x as $h ) { $sueltas[] = $h; } } }
+	$y = function ( $l ) { return count( $l ) > 1 ? implode( ', ', array_slice( $l, 0, -1 ) ) . ' y ' . end( $l ) : (string) reset( $l ); };
+	$t = $tramos ? $y( $tramos ) : '';
+	if ( $sueltas ) { $t .= ( $t ? ' y ' : '' ) . ( 1 === count( $sueltas ) ? 'a la' . ( 1 === $sueltas[0] ? ' ' : 's ' ) . $sueltas[0] : 'a las ' . $y( $sueltas ) ); }
+	return $t;
+}
+
+/* Una sola vez: los avisos de pendientes, atados a los lunes (Frankie, 11-11-2026: «lunes a primera hora»). */
+add_action( 'init', function () {
+	if ( get_option( 'cfs_turnos_dia_v1' ) ) { return; }
+	$g = get_option( 'cfs_turnos' );
+	if ( is_array( $g ) && $g ) { update_option( 'cfs_turnos_antes', $g, false ); foreach ( $g as $i => $t ) { if ( 'avisos' === ( $t['timbre'] ?? '' ) ) { $g[ $i ]['dia'] = 1; } } update_option( 'cfs_turnos', $g, false ); }
+	update_option( 'cfs_turnos_dia_v1', current_time( 'mysql' ), false );
+}, 21 );
+
+/* Registro de usos y automatismos (11-11-2026, Frankie: «crea un log de los usos humanos para ver que funciona y un log automático de los automatismos»).
+ * Cada vez que una persona hace algo que despierta un turno (comentario, Panic, chat, aportación, documento, «Forzar ahora», «Probar») queda en «persona»;
+ * lo que Madre hace sola (documento visto por el vigía o avisado por Dropbox, ciclo, pasada de respaldo) queda en «auto».
+ * La columna «¿Trabajó?» se rellena con la última pasada real de la tarea, que el Vigilante lee de Claude cada hora. Revertir: quitar este bloque. */
+function cfs_registro( $k, $que, $tipo = '', $t = 0 ) {
+	if ( '' === $tipo ) { $tipo = ( is_user_logged_in() && ! wp_doing_cron() ) ? 'persona' : 'auto'; }
+	$u = wp_get_current_user();
+	$l = get_option( 'cfs_registro_usos', array() ); if ( ! is_array( $l ) ) { $l = array(); }
+	$l[] = array( 't' => $t ? (int) $t : time(), 'tipo' => $tipo, 'k' => (string) $k, 'quien' => ( 'persona' === $tipo && $u && $u->ID ) ? $u->display_name : 'Madre', 'que' => mb_substr( wp_strip_all_tags( (string) $que ), 0, 200 ) );
+	usort( $l, function ( $a, $b ) { return $b['t'] - $a['t']; } );
+	update_option( 'cfs_registro_usos', array_slice( $l, 0, 500 ), false );
+}
+add_action( 'update_option_cfs_turnos_horarios', function ( $old, $new ) {
+	if ( ! function_exists( 'cfs_registro' ) ) { return; }
+	$o = ( is_array( $old ) && isset( $old['tareas'] ) ) ? $old['tareas'] : array(); $nw = ( is_array( $new ) && isset( $new['tareas'] ) ) ? $new['tareas'] : array();
+	$map = array(); foreach ( cfs_timbres_lista() as $k => $x ) { $map[ $x[2] ] = $k; }
+	foreach ( cfs_turnos() as $t ) { if ( ! empty( $t['tarea'] ) && ! isset( $map[ $t['tarea'] ] ) ) { $map[ $t['tarea'] ] = ! empty( $t['timbre'] ) ? $t['timbre'] : sanitize_key( $t['nombre'] ); } }
+	foreach ( $nw as $nom => $h ) {
+		$u1 = (string) ( $h['ultima'] ?? '' ); $u0 = (string) ( $o[ $nom ]['ultima'] ?? '' );
+		if ( '' !== $u1 && $u1 !== $u0 && isset( $map[ $nom ] ) ) { $ts = (int) strtotime( $u1 ); if ( $ts ) { cfs_registro( $map[ $nom ], 'la tarea trabajó («' . $nom . '»)', 'auto', $ts ); } }
+	}
+}, 10, 2 );
+function cfs_registro_html() {
+	if ( ! current_user_can( 'manage_options' ) ) { return ''; }
+	$l = (array) get_option( 'cfs_registro_usos', array() ); $nom = array();
+	foreach ( cfs_timbres_lista() as $k => $x ) { $nom[ $k ] = $x[0]; }
+	foreach ( cfs_turnos() as $t ) { if ( ! empty( $t['timbre'] ) ) { $nom[ $t['timbre'] ] = $t['nombre']; } }
+	$lista = function ( $tipo, $tit, $expl ) use ( $l, $nom ) {
+		$h = '<section class="cdm-bloque"><h2>' . esc_html( $tit ) . '</h2><p class="cdm-nota">' . esc_html( $expl ) . '</p><ol class="cdm-feed cdm-reg">'; $n = 0;
+		foreach ( $l as $e ) {
+			if ( $e['tipo'] !== $tipo ) { continue; } if ( ++$n > 40 ) { break; }
+			$det = ( 'persona' === $tipo ? $e['quien'] . ' · ' : '' ) . ( $nom[ $e['k'] ] ?? $e['k'] ) . ' · ' . $e['que'];
+			$est = '';
+			if ( 0 !== strpos( $e['que'], 'la tarea trabajó' ) ) {
+				$st = cfs_registro_estado( $e, $l );
+				$m = array( 'ok' => array( 'ok', 'trabajó a las ' . ( $st[1] ? wp_date( 'H:i', $st[1] ) : '' ) ), 'espera' => array( 'pendiente', 'por confirmar' ), 'noconsta' => array( 'aviso', 'no consta que trabajara' ), 'fallo' => array( 'fallo', 'el timbre falló' ) );
+				$est = '<i class="cdm-est" data-e="' . $m[ $st[0] ][0] . '">' . esc_html( $m[ $st[0] ][1] ) . '</i>';
+			}
+			$h .= '<li><time>' . esc_html( wp_date( 'd-m H:i', $e['t'] ) ) . '</time>' . esc_html( $det ) . $est . '</li>';
+		}
+		if ( ! $n ) { $h .= '<li>Todavía no hay nada apuntado.</li>'; }
+		return $h . '</ol></section>';
+	};
+	return $lista( 'persona', 'Registro de usos de las personas', 'Cada vez que alguien hace algo que despierta un turno de la nube: un comentario, una búsqueda de Panic, una petición del chat, una aportación, un documento subido desde Madre o un «Forzar ahora». Si trabajó lo confirma la pasada real de la tarea, que el Vigilante lee en cada pasada (' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( 'vigilante', '' ) : '' ) . ').' )
+		. $lista( 'auto', 'Registro de los automatismos', 'Lo que Madre hace sola: documentos que ve el vigía o que avisa Dropbox, timbres por ciclo y las pasadas reales de cada tarea.' );
+}
+
+/* Una sola vez: pasa al registro los timbres de hoy que ya estaban apuntados. */
+add_action( 'init', function () {
+	if ( get_option( 'cfs_registro_v1' ) || ! function_exists( 'cfs_registro' ) ) { return; }
+	update_option( 'cfs_registro_v1', current_time( 'mysql' ), false );
+	foreach ( array_reverse( (array) get_option( 'cfs_timbres_log', array() ) ) as $e ) {
+		if ( ! isset( $e[0], $e[1], $e[2] ) || ( 0 !== strpos( (string) $e[2], 'tocado' ) && 0 !== strpos( (string) $e[2], 'fallo' ) ) ) { continue; }
+		$ts = (int) strtotime( get_gmt_from_date( $e[0] ) . ' UTC' ); $per = isset( $e[3] ) && 'la web' !== $e[3];
+		$l = get_option( 'cfs_registro_usos', array() ); if ( ! is_array( $l ) ) { $l = array(); }
+		$l[] = array( 't' => $ts, 'tipo' => $per ? 'persona' : 'auto', 'k' => (string) $e[1], 'quien' => $per ? (string) $e[3] : 'Madre', 'que' => ( 'tocado' === $e[2] ? 'timbre tocado' : 'timbre: ' . $e[2] ) . ( ! empty( $e[4] ) ? ' · ' . mb_substr( (string) $e[4], 0, 90 ) : '' ) );
+		usort( $l, function ( $a, $b ) { return $b['t'] - $a['t']; } ); update_option( 'cfs_registro_usos', array_slice( $l, 0, 500 ), false );
+	}
+}, 30 );
+
+/* Pasada real de una tarea según el horario que lee el Vigilante (por si la pasada ya estaba antes de empezar el registro). */
+function cfs_registro_trabajo_h( $k, $t ) {
+	$Hh = cfs_turnos_horarios(); $T = isset( $Hh['tareas'] ) ? $Hh['tareas'] : array(); $L = cfs_timbres_lista(); $noms = array();
+	if ( isset( $L[ $k ][2] ) ) { $noms[] = $L[ $k ][2]; }
+	foreach ( cfs_turnos() as $x ) { if ( ( $x['timbre'] ?? '' ) === $k && ! empty( $x['tarea'] ) ) { $noms[] = $x['tarea']; } }
+	$best = 0; foreach ( array_unique( $noms ) as $nm ) { $u = ! empty( $T[ $nm ]['ultima'] ) ? (int) strtotime( $T[ $nm ]['ultima'] ) : 0; if ( $u && $u >= $t - 120 && ( ! $best || $u < $best ) ) { $best = $u; } }
+	return $best;
+}
+function cfs_registro_estado( $e, $l = null ) {
+	if ( 0 === strpos( $e['que'], 'timbre: fallo' ) ) { return array( 'fallo', 0 ); }
+	if ( null === $l ) { $l = (array) get_option( 'cfs_registro_usos', array() ); }
+	$best = 0; foreach ( $l as $x ) { if ( $x['k'] === $e['k'] && 0 === strpos( $x['que'], 'la tarea trabajó' ) && $x['t'] >= $e['t'] - 120 && ( ! $best || $x['t'] < $best ) ) { $best = $x['t']; } }
+	if ( ! $best ) { $best = cfs_registro_trabajo_h( $e['k'], $e['t'] ); }
+	if ( $best ) { return array( 'ok', $best ); }
+	return array( ( time() - $e['t'] < 2 * HOUR_IN_SECONDS ) ? 'espera' : 'noconsta', 0 );
+}
+
+/* Avisos de fallo por correo y Slack (11-11-2026, Frankie: «si falla me avisas por mail y slack, que ya es una instrucción»).
+ * Un aviso por problema, un recordatorio al día si sigue y un aviso de «resuelto» cuando se arregla. Lo manda la web como Madre. */
+if ( ! defined( 'CFS_ALERTAS_CORREO' ) ) { define( 'CFS_ALERTAS_CORREO', 'fgomez@confirmsign.com' ); }
+function cfs_alertas_problemas() {
+	$p = array(); $l = (array) get_option( 'cfs_registro_usos', array() ); $L = cfs_timbres_lista(); $nom = array();
+	foreach ( $L as $k => $x ) { $nom[ $k ] = $x[0]; } foreach ( cfs_turnos() as $t ) { if ( ! empty( $t['timbre'] ) ) { $nom[ $t['timbre'] ] = $t['nombre']; } }
+	$ult = array(); foreach ( $l as $e ) { if ( 0 === strpos( $e['que'], 'timbre' ) && ! isset( $ult[ $e['k'] ] ) ) { $ult[ $e['k'] ] = $e; } }
+	foreach ( $ult as $k => $e ) {
+		if ( time() - $e['t'] > 2 * DAY_IN_SECONDS ) { continue; }
+		$st = cfs_registro_estado( $e, $l ); $n = $nom[ $k ] ?? $k;
+		if ( 'fallo' === $st[0] ) { $p[ 'fallo_' . $k ] = 'El timbre de «' . $n . '» ha fallado (' . mb_substr( $e['que'], 8, 120 ) . '). Si dice que la llave no vale, hay que sacar una nueva en Claude y pegarla en Ajustes › Timbres de la nube.'; }
+		elseif ( 'noconsta' === $st[0] ) { $p[ 'sintrabajo_' . $k ] = 'Madre despertó «' . $n . '» el ' . wp_date( 'd/m/Y \a \l\a\s H:i', $e['t'] ) . ', pero no consta que la tarea haya trabajado. Conviene mirar la tarea en Claude › Programadas.'; }
+	}
+	$o = cfs_timbres_opt();
+	foreach ( cfs_turnos() as $t ) {
+		$k = (string) ( $t['timbre'] ?? '' ); $nc = (int) ( $t['ciclo'] ?? 0 ); if ( '' === $k || $nc < 1 || empty( $o[ $k ]['token'] ) || empty( $L[ $k ][3] ) ) { continue; }
+		$due = cfs_turnos_ciclo_toca( $t ); if ( $due && $due < time() - 3 * HOUR_IN_SECONDS ) { $p[ 'ciclo_' . $k ] = 'A «' . $t['nombre'] . '» le tocaba trabajar por su ciclo el ' . wp_date( 'd/m/Y \a \l\a\s H:i', $due ) . ' y el timbre no ha sonado.'; }
+	}
+	$dav = (int) get_option( 'cfs_vigia_dbx_aviso', 0 ); $dvc = (int) get_option( 'cfs_vigia_ult_cambio', 0 );
+	if ( $dav && $dvc > $dav + 600 ) { $p['dbx'] = 'El aviso de Dropbox ha dejado de llegar: el vigía ve cambios que Dropbox no ha avisado. Madre sigue al día gracias al vigía, cada 15 minutos. Hay que mirar la aplicación «m-cfs» en la consola de Dropbox.'; }
+	$Hh = cfs_turnos_horarios(); $gen = ! empty( $Hh['generado'] ) ? (int) strtotime( $Hh['generado'] ) : 0;
+	if ( $gen && time() - $gen > 5 * HOUR_IN_SECONDS ) { /* 5 h: de noche el Vigilante no pasa de 22 a 2 */ $p['horarios'] = 'El Vigilante no ha renovado los horarios de las tareas desde el ' . wp_date( 'd/m/Y H:i', $gen ) . ': sin ellos no se puede confirmar qué tareas han trabajado.'; }
+	return $p;
+}
+/* Los Master (administradores de la web) reciben los avisos de fallo; si no hubiera ninguno con correo, el correo de respaldo. */
+function cfs_alertas_destinos() { $o = array(); foreach ( get_users( array( 'role' => 'administrator' ) ) as $u ) { if ( is_email( $u->user_email ) ) { $o[] = $u->user_email; } } if ( ! $o ) { $o[] = CFS_ALERTAS_CORREO; } return array_values( array_unique( $o ) ); }
+function cfs_alerta_envia( $asunto, $texto ) {
+	$ok = false; /* Claude 11-11-2026 (Frankie: «sustituye en todas partes Frankie por el perfil Master»): el aviso va a todos los Master. Revertir: copia previa. */
+foreach ( cfs_alertas_destinos() as $dest ) {
+if ( wp_mail( $dest, '#madre ' . $asunto, $texto . "\n\nSalud de Madre: " . home_url( '/salud-de-madre/' ) ) ) { $ok = true; }
+if ( function_exists( 'cfs_slack_dm' ) ) { cfs_slack_dm( $dest, '*' . $asunto . '*' . "\n" . $texto . "\n" . home_url( '/salud-de-madre/' ) ); }
+}
+	if ( function_exists( 'cfs_cdm_apunta' ) ) { cfs_cdm_apunta( 'Aviso a los Master por correo y Slack: ' . $asunto ); }
+	return $ok;
+}
+function cfs_alertas_revisa() {
+	$p = cfs_alertas_problemas(); $st = (array) get_option( 'cfs_alertas', array() ); $cambio = false;
+	foreach ( $p as $k => $tx ) {
+		if ( ! isset( $st[ $k ] ) ) { cfs_alerta_envia( 'Algo falla en Madre', $tx ); $st[ $k ] = array( 'desde' => time(), 'ult' => time(), 'tx' => $tx ); $cambio = true; }
+		elseif ( time() - (int) $st[ $k ]['ult'] > DAY_IN_SECONDS ) { cfs_alerta_envia( 'Sigue fallando en Madre', $tx . ' (desde el ' . wp_date( 'd/m/Y H:i', (int) $st[ $k ]['desde'] ) . ')' ); $st[ $k ]['ult'] = time(); $cambio = true; }
+	}
+	foreach ( $st as $k => $x ) { if ( ! isset( $p[ $k ] ) ) { cfs_alerta_envia( 'Resuelto en Madre', 'Ya funciona: ' . $x['tx'] ); unset( $st[ $k ] ); $cambio = true; } }
+	if ( $cambio ) { update_option( 'cfs_alertas', $st, false ); }
+}
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_alertas_cron' ) ) { wp_schedule_event( time() + 600, 'hourly', 'cfs_alertas_cron' ); } } );
+add_action( 'cfs_alertas_cron', 'cfs_alertas_revisa' );
+
+/* Al pie de Salud de Madre: gráfica de los timbres de los últimos 14 días y la batería de pruebas con su estado (11-11-2026). */
+function cfs_pruebas_html() {
+	$l = (array) get_option( 'cfs_registro_usos', array() ); $tz = wp_timezone();
+	$dias = array(); for ( $i = 13; $i >= 0; $i-- ) { $d = new DateTime( 'now', $tz ); $d->modify( '-' . $i . ' days' ); $dias[ $d->format( 'Y-m-d' ) ] = array( 'ok' => 0, 'espera' => 0, 'noconsta' => 0, 'fallo' => 0 ); }
+	foreach ( $l as $e ) { if ( 0 !== strpos( $e['que'], 'timbre' ) ) { continue; } $d = new DateTime( '@' . $e['t'] ); $d->setTimezone( $tz ); $dk = $d->format( 'Y-m-d' ); if ( ! isset( $dias[ $dk ] ) ) { continue; } $st = cfs_registro_estado( $e, $l ); $dias[ $dk ][ $st[0] ]++; }
+	$max = 1; foreach ( $dias as $x ) { $max = max( $max, array_sum( $x ) ); }
+	$h = '<section class="cdm-bloque"><h2>Pruebas y resultados</h2><p class="cdm-nota">Los timbres de cada día de las dos últimas semanas y la batería de pruebas, con su estado calculado solo a partir de los registros. Si algo falla, Madre avisa a los Master por correo y Slack.</p><div class="cdm-graf">';
+	foreach ( $dias as $dk => $x ) {
+		$tot = array_sum( $x ); $h .= '<div class="cdm-graf-col" title="' . esc_attr( wp_date( 'd/m/Y', strtotime( $dk . ' 12:00' ) ) . ': ' . $x['ok'] . ' trabajaron, ' . $x['espera'] . ' por confirmar, ' . $x['noconsta'] . ' sin constancia, ' . $x['fallo'] . ' fallaron' ) . '"><span>' . ( $tot ? $tot : '' ) . '</span>';
+		foreach ( array( 'fallo', 'noconsta', 'espera', 'ok' ) as $sk ) { if ( $x[ $sk ] ) { $h .= '<div class="cdm-graf-seg" data-e="' . $sk . '" style="height:' . round( 120 * $x[ $sk ] / $max ) . 'px"></div>'; } }
+		$h .= '</div>';
+	}
+	$h .= '</div><div class="cdm-graf-ej">'; foreach ( $dias as $dk => $x ) { $h .= '<span>' . esc_html( wp_date( 'd/m', strtotime( $dk . ' 12:00' ) ) ) . '</span>'; }
+	$h .= '</div><p class="cdm-leyenda"><i data-e="ok"></i>trabajó <i data-e="espera"></i>por confirmar <i data-e="noconsta"></i>no consta <i data-e="fallo"></i>falló</p>';
+	$b = array(
+		array( 'Panic: búsqueda a fondo', 'panic', 'persona', '' ), array( 'Comentarios en manuales y auditorías', 'comentarios', 'persona', '' ), array( 'Chat de Madre: petición aprobada', 'chat', 'persona', '' ),
+		array( 'Aportaciones y fichas', 'fichas', '', '' ), array( 'Fichas de empresa por documento nuevo', 'fichas_empresa', 'auto', '' ), array( 'En datos por documento nuevo', 'en_datos', 'auto', '' ),
+		array( 'Ciclo diario: reglas de pendientes', 'reglas', 'auto', 'ciclo' ), array( 'Ciclo diario: barrido de certificaciones', 'barrido', 'auto', 'ciclo' ), array( 'Ciclo de los lunes: avisos de pendientes', 'avisos', 'auto', 'ciclo' ),
+		array( 'Ciclo semanal: noticias de competidores', 'noticias', 'auto', 'ciclo' ),
+	);
+	$etq = array( 'ok' => array( 'ok', 'Superada' ), 'espera' => array( 'pendiente', 'Por confirmar' ), 'noconsta' => array( 'aviso', 'No consta' ), 'fallo' => array( 'fallo', 'Falló' ) );
+	$col = array( 'ok' => '#357a38', 'pendiente' => '#dbe64c', 'aviso' => '#c75519', 'fallo' => '#e63539' );
+	$h .= '<div class="cdm-rejilla">';
+	foreach ( $b as $p ) {
+		$hit = null; foreach ( $l as $e ) { if ( $e['k'] !== $p[1] || 0 !== strpos( $e['que'], 'timbre' ) ) { continue; } if ( $p[2] && $e['tipo'] !== $p[2] ) { continue; } if ( $p[3] && false === stripos( $e['que'], $p[3] ) ) { continue; } $hit = $e; break; }
+		if ( $hit ) { $st = cfs_registro_estado( $hit, $l ); $tx = $etq[ $st[0] ]; $pie = 'Última comprobación: ' . wp_date( 'd/m/Y H:i', $hit['t'] ) . '.'; } else { $tx = array( 'pendiente', 'Pendiente' ); $pie = 'Todavía no ha pasado: se comprobará con el primer caso real.'; }
+		$h .= '<div class="cdm-tarj" data-e="' . $tx[0] . '"><i style="color:' . $col[ $tx[0] ] . '">' . esc_html( $tx[1] ) . '</i><b>' . esc_html( $p[0] ) . '</b><p>' . esc_html( $pie ) . '</p></div>';
+	}
+	$dav = (int) get_option( 'cfs_vigia_dbx_aviso', 0 ); $dvc = (int) get_option( 'cfs_vigia_ult_cambio', 0 );
+	$dx = ! $dav ? array( 'pendiente', 'Pendiente', 'Todavía no ha llegado ningún aviso.' ) : ( $dvc > $dav + 600 ? array( 'fallo', 'Falló', 'Dropbox ha dejado de avisar; último aviso: ' . wp_date( 'd/m/Y H:i', $dav ) . '.' ) : array( 'ok', 'Superada', 'Último aviso: ' . wp_date( 'd/m/Y H:i', $dav ) . '.' ) );
+	$h .= '<div class="cdm-tarj" data-e="' . $dx[0] . '"><i style="color:' . $col[ $dx[0] ] . '">' . esc_html( $dx[1] ) . '</i><b>Aviso de Dropbox al momento</b><p>' . esc_html( $dx[2] ) . '</p></div>';
+	return $h . '</div></section>';
+}

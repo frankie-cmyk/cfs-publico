@@ -1,0 +1,151 @@
+/* Reflejo en GitHub del fragmento 467 de Madre («[M0 Salud] Claude - parte de salud de Madre: latido, tareas, copias, Dropbox y avisos a Master»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M0 Salud] Claude 10-11-2026 · Parte de salud de Madre (fase 1 de la auditoría; Frankie: «ok, vamos»).
+ * Cada diez minutos Madre deja un latido y se mira a sí misma: tareas programadas atrasadas o que empezaron y no terminaron,
+ * última copia de seguridad, conexión con Dropbox, archivos del conversor con error, correos que no salieron y fragmentos con error.
+ * El parte se ve en el escritorio (solo Master). Si algo pasa a rojo, avisa por correo a los Master una vez por cada fallo nuevo,
+ * y cada mañana a las 7:40 vuelve a mandarlo mientras siga en rojo. Lo pendiente de la fase 1 (restauración probada, segunda copia)
+ * sale en naranja y no manda correos. Para el vigilante de fuera, https://www.m-cfs.us/?cfs_latido=1 dice solo si Madre está bien
+ * y cuándo latió por última vez, sin más datos; esa visita, de paso, despierta las tareas atrasadas.
+ * Revertir: desactivar este fragmento (no cambia nada más de la web). */
+function cfs_salud_nombre( $h ) {
+	$m = array( 'cfs_rhino_cron' => 'Datos de Rhino', 'cfs_com_hora' => 'Comentarios', 'cfs_ed_diario' => 'En datos', 'cfs_comp_diario' => 'Competidores', 'cfs_compfin_diario' => 'Finanzas de competidores', 'cfs_fa_recoger' => 'Actualizar esta ficha', 'cfs_cres_webs_diario' => 'Webs de competidores', 'cfs_cum_hora' => 'Cumplimiento', 'cfs_vac_dbx_hora' => 'Copia de vacaciones', 'cfs_vac_importar_dia' => 'Equipo y días de vacaciones', 'cfs_inv_diario' => 'Inventario', 'cfs_pend_lunes' => 'Pendientes del lunes', 'cfs_saludo_diario' => 'Saludo de la portada', 'cfs_cola_revisa' => 'Cola de Dropbox', 'cfs_eat_caduca' => 'Limpieza de Eat', 'cfs_normas_diaria' => 'Normas', 'cfs_fact_diario' => 'Facturación', 'cfs_cf_diaria' => 'Cuadro financiero', 'cfs_ps_cert_diaria' => 'Portadas de Certificaciones', 'cfs_sgsi_cron' => 'Registro del SGSI', 'cfs_atlx_cron' => 'Cambios de Jira y Confluence', 'cfs_cev_cron' => 'Evolución del cumplimiento', 'cfs_instr_diaria' => 'Instrucciones', 'cfs_arb_cron' => 'Árbol de instrucciones', 'cfs_pru_cron' => 'Pruebas', 'cfs_conv_tick' => 'Conversor de archivos', 'cfs_salud_manana' => 'Parte de la mañana' );
+	return $m[ $h ] ?? ( 0 === strpos( $h, 'cfs_' ) ? 'Tarea de Madre (' . $h . ')' : 'Tarea de WordPress o de un complemento (' . $h . ')' );
+}
+function cfs_salud_horas( $s ) { $h = $s / 3600; return $h >= 48 ? round( $h / 24 ) . ' días' : ( $h >= 1 ? round( $h ) . ' h' : max( 1, round( $s / 60 ) ) . ' min' ); }
+
+/* Cada tarea de Madre apunta cuándo empieza y cuándo termina: si empieza y no termina, se ha roto por el camino. */
+function cfs_salud_marca( $h, $k ) { $r = (array) get_option( 'cfs_salud_runs', array() ); $r[ $h ][ $k ] = time(); update_option( 'cfs_salud_runs', $r, false ); }
+add_action( 'init', function () {
+	if ( ! wp_doing_cron() ) { return; }
+	$hooks = array();
+	foreach ( (array) _get_cron_array() as $ts => $hs ) { foreach ( (array) $hs as $h => $x ) { if ( 0 === strpos( (string) $h, 'cfs_' ) && 'cfs_salud_tick' !== $h ) { $hooks[ $h ] = 1; } } }
+	foreach ( array_keys( $hooks ) as $h ) {
+		add_action( $h, function () use ( $h ) { cfs_salud_marca( $h, 'ini' ); }, -9999 );
+		add_action( $h, function () use ( $h ) { cfs_salud_marca( $h, 'fin' ); }, 99999 );
+	}
+}, 1 );
+
+add_action( 'wp_mail_failed', function ( $e ) { update_option( 'cfs_salud_correo', array( 't' => time(), 'm' => is_wp_error( $e ) ? $e->get_error_message() : '' ), false ); } );
+
+function cfs_salud_parte( $hondo = false ) {
+	$ahora = time(); $L = array();
+	$add = function ( $k, $n, $e, $t ) use ( &$L ) { $L[ $k ] = array( 'n' => $n, 'e' => $e, 't' => $t ); };
+
+	$lat = (int) get_option( 'cfs_salud_latido', 0 ); $s = $ahora - $lat;
+	if ( ! $lat ) { $add( 'latido', 'Reloj de tareas', 'aviso', 'Recién puesto: aún no ha latido.' ); }
+	elseif ( $s <= 1800 ) { $add( 'latido', 'Reloj de tareas', 'ok', 'Latió hace ' . cfs_salud_horas( $s ) . '. El servidor de cdmon despierta las tareas de la web desde fuera.' ); }
+	elseif ( $s <= 7200 ) { $add( 'latido', 'Reloj de tareas', 'aviso', 'Latió hace ' . cfs_salud_horas( $s ) . ': las tareas van con retraso porque solo corren cuando alguien entra en la web.' ); }
+	else { $add( 'latido', 'Reloj de tareas', 'fallo', 'No late desde hace ' . cfs_salud_horas( $s ) . ': las tareas programadas están paradas.' ); }
+
+	$atr = array();
+	foreach ( (array) _get_cron_array() as $ts => $hs ) { if ( (int) $ts < $ahora - 3600 ) { foreach ( (array) $hs as $h => $x ) { $atr[ $h ] = max( $atr[ $h ] ?? 0, $ahora - (int) $ts ); } } }
+	if ( ! $atr ) { $add( 'atrasadas', 'Tareas programadas', 'ok', 'Ninguna lleva más de una hora de retraso.' ); }
+	else { arsort( $atr ); $t = array(); foreach ( array_slice( $atr, 0, 6, true ) as $h => $x ) { $t[] = cfs_salud_nombre( $h ) . ', ' . cfs_salud_horas( $x ); }
+		$add( 'atrasadas', 'Tareas programadas', max( $atr ) > 6 * 3600 ? 'fallo' : 'aviso', count( $atr ) . ' con retraso: ' . implode( '; ', $t ) . ( count( $atr ) > 6 ? '; y más.' : '.' ) ); }
+
+	$rot = array();
+	foreach ( (array) get_option( 'cfs_salud_runs', array() ) as $h => $r ) { $i = (int) ( $r['ini'] ?? 0 ); $f = (int) ( $r['fin'] ?? 0 ); if ( $i > $f && $i < $ahora - 1800 && $i > $ahora - 3 * 86400 ) { $rot[] = cfs_salud_nombre( $h ); } }
+	$add( 'rotas', 'Tareas que se cortan', $rot ? 'fallo' : 'ok', $rot ? 'Empezaron y no terminaron: ' . implode( ', ', $rot ) . '.' : 'Todas las que han corrido han terminado.' );
+
+	$ub = get_option( 'updraft_last_backup' );
+	if ( ! is_array( $ub ) || empty( $ub['backup_time'] ) ) { $add( 'copia', 'Copia de seguridad', 'fallo', 'No consta ninguna copia hecha.' ); }
+	else { $sb = $ahora - (int) $ub['backup_time']; $okb = ( ! isset( $ub['success'] ) || ! empty( $ub['success'] ) ) && empty( $ub['errors'] );
+		$cu = 'La última es de hace ' . cfs_salud_horas( $sb ) . ' (' . wp_date( 'd-m-Y H:i', (int) $ub['backup_time'] ) . ')';
+		if ( ! $okb ) { $add( 'copia', 'Copia de seguridad', 'fallo', $cu . ' y terminó con errores.' ); }
+		elseif ( $sb > 36 * 3600 ) { $add( 'copia', 'Copia de seguridad', 'fallo', $cu . ': debería hacerse cada día.' ); }
+		else { $add( 'copia', 'Copia de seguridad', 'ok', $cu . ', guardada en Dropbox.' ); } }
+
+	$rs = (string) get_option( 'cfs_salud_restaurada', '' );
+	$add( 'restaura', 'Restauración probada', $rs ? 'ok' : 'pendiente', $rs ? 'Se probó a restaurar una copia entera el ' . $rs . '.' : 'Nunca se ha probado a restaurar una copia entera: hasta hacerlo, no se sabe si sirve.' );
+	$sc = (string) get_option( 'cfs_salud_segunda', 'Además de la de Dropbox, cdmon guarda una copia diaria de toda la web durante 15 días y se puede restaurar desde su panel (comprobado en el panel de cdmon el 10-11-2026).' );
+	$add( 'segunda', 'Segunda copia', $sc ? 'ok' : 'pendiente', $sc ? $sc : 'Solo hay una copia, en Dropbox. Si se pierde la conexión con Dropbox, no hay otra.' );
+
+	if ( $hondo ) {
+		if ( function_exists( 'cfs_comp_api' ) ) { $r = cfs_comp_api( 'files/get_metadata', array( 'path' => '/MKT_Drop/99_cfs.us' ) );
+			$add( 'dropbox', 'Conexión con Dropbox', ( is_array( $r ) && ! empty( $r['ok'] ) ) ? 'ok' : 'fallo', ( is_array( $r ) && ! empty( $r['ok'] ) ) ? 'Responde.' : 'No responde: Madre no puede leer ni guardar en Dropbox.' ); }
+		else { $add( 'dropbox', 'Conexión con Dropbox', 'fallo', 'Falta la pieza que conecta con Dropbox.' ); }
+	} else { $v = get_option( 'cfs_salud_parte' ); if ( ! empty( $v['l']['dropbox'] ) ) { $L['dropbox'] = $v['l']['dropbox']; } }
+
+	$ce = 0; $hoy = current_time( 'timestamp' );
+	foreach ( (array) get_option( 'cfs_conv_hist', array() ) as $x ) { if ( empty( $x['hecho'] ) && ! empty( $x['fecha'] ) && strtotime( $x['fecha'] ) > $hoy - 86400 ) { $ce++; } }
+	$add( 'conversor', 'Archivos que prepara la revisión en la nube', $ce ? 'aviso' : 'ok', $ce ? $ce . ' no se pudieron guardar en las últimas 24 h (están en «Con error», con el motivo).' : 'Sin errores en las últimas 24 h.' );
+
+	$co = get_option( 'cfs_salud_correo' );
+	$cf = is_array( $co ) && (int) $co['t'] > $ahora - 86400;
+	$add( 'correo', 'Correos de Madre', $cf ? 'aviso' : 'ok', $cf ? 'Un correo no salió el ' . wp_date( 'd-m-Y H:i', (int) $co['t'] ) . '.' : 'Sin correos fallidos en las últimas 24 h.' );
+
+	global $wpdb; $tb = $wpdb->prefix . 'snippets';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM `' . $tb . '` LIKE %s', 'code_error' ) ) ) {
+		$er = $wpdb->get_col( 'SELECT name FROM `' . $tb . "` WHERE active = 1 AND code_error IS NOT NULL AND code_error NOT IN ('', 'a:0:{}', 'null')" );
+		$add( 'fragmentos', 'Piezas de programación', $er ? 'fallo' : 'ok', $er ? count( $er ) . ' activas con error.' : 'Ninguna activa con error.' );
+	}
+
+	if ( function_exists( 'cfs_frescura_todas' ) ) { $todas = cfs_frescura_todas(); $mal = array(); $peor = 'ok';
+		foreach ( $todas as $x ) { if ( 'al_dia' !== $x['e'] ) { $mal[] = $x['n'] . ': ' . $x['texto']; $peor = 'fallo' === $x['e'] ? 'fallo' : ( 'fallo' === $peor ? 'fallo' : 'aviso' ); } }
+		$add( 'datos', 'Datos al día', $peor, $mal ? implode( '; ', $mal ) . '.' : 'Las ' . count( $todas ) . ' fuentes de datos están al día.' ); }
+
+	$dav = (int) get_option( 'cfs_vigia_dbx_aviso', 0 ); $dvc = (int) get_option( 'cfs_vigia_ult_cambio', 0 );
+	if ( ! $dav ) { $add( 'dbx_aviso', 'Aviso de Dropbox', 'aviso', 'Todavía no ha llegado ningún aviso de Dropbox: los cambios solo los ve el vigía en su repaso.' ); }
+	elseif ( $dvc > $dav + 600 ) { $add( 'dbx_aviso', 'Aviso de Dropbox', 'aviso', 'El vigía ha visto cambios que Dropbox no ha avisado (último aviso hace ' . cfs_salud_horas( $ahora - $dav ) . '): el aviso puede haber dejado de funcionar. Mirar la aplicación «m-cfs» en la consola de Dropbox.' ); }
+	else { $add( 'dbx_aviso', 'Aviso de Dropbox', 'ok', 'Dropbox avisa al momento de cada cambio; el último aviso llegó hace ' . cfs_salud_horas( $ahora - $dav ) . '.' ); }
+	$L = apply_filters( 'cfs_salud_piezas', $L, $ahora ); /* otras piezas añaden su parte (25-11-2026) */
+	$g = 'ok'; foreach ( $L as $x ) { if ( 'fallo' === $x['e'] ) { $g = 'fallo'; break; } if ( 'aviso' === $x['e'] ) { $g = 'aviso'; } }
+	$p = array( 'g' => $g, 't' => $ahora, 'l' => $L );
+	if ( $hondo ) { update_option( 'cfs_salud_parte', $p, false ); }
+	return $p;
+}
+
+function cfs_salud_avisa( $p, $manana ) {
+	$f = array(); foreach ( $p['l'] as $k => $x ) { if ( 'fallo' === $x['e'] ) { $f[ $k ] = $x; } }
+	$ya = (array) get_option( 'cfs_salud_avisados', array() );
+	$nuevos = array_diff_key( $f, $ya );
+	update_option( 'cfs_salud_avisados', array_fill_keys( array_keys( $f ), 1 ), false );
+	if ( ! $nuevos && ! ( $manana && $f ) ) { return; }
+	$para = array(); foreach ( get_users( array( 'role' => 'administrator', 'fields' => array( 'user_email' ) ) ) as $u ) { if ( is_email( $u->user_email ) ) { $para[] = $u->user_email; } }
+	if ( ! $para ) { return; }
+	$filas = array(); foreach ( $f as $x ) { $filas[ $x['n'] ] = esc_html( $x['t'] ); }
+	$tit = 1 === count( $f ) ? 'Madre tiene una cosa que falla' : 'Madre tiene ' . count( $f ) . ' cosas que fallan';
+	$a = array( 'pre' => 'Salud de Madre', 'titulo' => $tit, 'texto' => 'Esto es lo que está en rojo ahora mismo. El parte completo está en el escritorio de la web.', 'filas' => $filas, 'estado' => 'aviso', 'boton' => 'Ver el parte', 'url' => admin_url( 'index.php' ) );
+	$hd = array( 'Content-Type: text/html; charset=UTF-8', 'From: Madre <madre@confirmsign.com>' );
+	wp_mail( $para, '#madre ' . $tit, function_exists( 'cfs_mail_plantilla' ) ? cfs_mail_plantilla( $a ) : $tit . "\n\n" . implode( "\n", array_map( function ( $k, $v ) { return $k . ': ' . $v; }, array_keys( $filas ), $filas ) ), $hd );
+}
+
+add_filter( 'cron_schedules', function ( $s ) { if ( ! isset( $s['cfs_10min'] ) ) { $s['cfs_10min'] = array( 'interval' => 600, 'display' => 'Cada diez minutos' ); } return $s; } );
+add_action( 'init', function () {
+	if ( ! wp_next_scheduled( 'cfs_salud_tick' ) ) { wp_schedule_event( time() + 60, 'cfs_10min', 'cfs_salud_tick' ); }
+	if ( ! wp_next_scheduled( 'cfs_salud_manana' ) ) { $d = new DateTime( 'tomorrow 07:40', wp_timezone() ); wp_schedule_event( $d->getTimestamp(), 'daily', 'cfs_salud_manana' ); }
+} );
+add_action( 'cfs_salud_tick', function () { update_option( 'cfs_salud_latido', time(), false ); cfs_salud_avisa( cfs_salud_parte( true ), false ); } );
+add_action( 'cfs_salud_manana', function () { cfs_salud_avisa( cfs_salud_parte( true ), true ); } );
+
+/* Para el vigilante de fuera: solo el estado general y el último latido. */
+add_action( 'wp_loaded', function () {
+	if ( is_admin() || ! isset( $_GET['cfs_latido'] ) ) { return; }
+	$p = get_option( 'cfs_salud_parte' ); $lat = (int) get_option( 'cfs_salud_latido', 0 );
+	$nf = 0; if ( is_array( $p ) ) { foreach ( (array) $p['l'] as $x ) { if ( 'fallo' === $x['e'] ) { $nf++; } } }
+	nocache_headers(); header( 'Content-Type: application/json; charset=utf-8' );
+	echo wp_json_encode( array( 'madre' => is_array( $p ) ? $p['g'] : 'sin parte', 'fallos' => $nf, 'latido' => $lat ? wp_date( 'Y-m-d H:i', $lat ) : '', 'hace_min' => $lat ? (int) floor( ( time() - $lat ) / 60 ) : null ) );
+	exit;
+}, 99 );
+
+/* El parte completo, para Master. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-salud/v1', '/parte', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $r ) { return cfs_salud_parte( (bool) $r->get_param( 'ahora' ) ); } ) );
+} );
+
+/* En el escritorio, el parte con su semáforo (solo Master). */
+add_action( 'wp_dashboard_setup', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	wp_add_dashboard_widget( 'cfs_salud', 'Salud de Madre', function () {
+		if ( isset( $_POST['cfs_salud_ya'] ) && check_admin_referer( 'cfs_salud_ya' ) ) { cfs_salud_parte( true ); }
+		$p = get_option( 'cfs_salud_parte' ); if ( ! is_array( $p ) ) { $p = cfs_salud_parte( true ); }
+		$c = array( 'ok' => array( '#d7e4d7', '#357a38', 'Bien' ), 'aviso' => array( '#f8fadb', '#d27747', 'Atención' ), 'pendiente' => array( '#f8fadb', '#d27747', 'Pendiente' ), 'fallo' => array( '#f4ddd1', '#ec686a', 'Falla' ) );
+		$gt = array( 'ok' => 'Todo funciona.', 'aviso' => 'Funciona, con algo que mirar.', 'fallo' => 'Hay algo que falla.' );
+		$np = 0; foreach ( $p['l'] as $x ) { if ( 'pendiente' === $x['e'] ) { $np++; } }
+		echo '<p style="margin:0 0 var(--ttk-espacio-8)"><strong>' . esc_html( ( $gt[ $p['g'] ] ?? '' ) . ( $np ? ' Quedan ' . $np . ' cosas pendientes de la fase 1.' : '' ) ) . '</strong> Mirado el ' . esc_html( wp_date( 'd-m-Y H:i', (int) $p['t'] ) ) . '.</p><table style="width:100%;border-collapse:collapse">';
+		foreach ( $p['l'] as $x ) { $k = $c[ $x['e'] ] ?? $c['aviso'];
+			echo '<tr><td style="padding:var(--ttk-espacio-8) var(--ttk-espacio-8) var(--ttk-espacio-8) 0;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave);vertical-align:top;white-space:nowrap"><span style="display:inline-block;padding:2px 9px;border-radius:999px;background:' . $k[0] . ';color:' . $k[1] . ';font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-minima)">' . $k[2] . '</span></td><td style="padding:var(--ttk-espacio-8) 0;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)"><strong>' . esc_html( $x['n'] ) . '.</strong> ' . esc_html( $x['t'] ) . '</td></tr>'; }
+		echo '</table><form method="post" style="margin-top:var(--ttk-espacio-12)">'; wp_nonce_field( 'cfs_salud_ya' ); echo '<button class="button" name="cfs_salud_ya" value="1">Volver a mirar ahora</button></form>';
+	} );
+} );

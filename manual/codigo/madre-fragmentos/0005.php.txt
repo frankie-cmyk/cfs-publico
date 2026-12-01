@@ -1,0 +1,83 @@
+/* Reflejo en GitHub del fragmento 5 de Madre («[M1 Página] Pantalla de acceso con estilo Confirmsign (creado por Claude)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M1 Página] Pantalla de acceso con el aspecto de m-cfs.us (Claude; rediseñada el 17-10-2026, Frankie: «esto apesta a que es una intro de WordPress»).
+ * Misma cabecera azul con el logo, banda crema, fondo con una foto de la portada y su velo azul, tarjeta blanca como las de la web y pie de la web.
+ * Las fotos son las de la cabecera de la portada (fragmento 37). Revertir: copiar en este fragmento el código del fragmento de copia del 17-10-2026.
+ */
+function cfs_login_foto() {
+	$f = array( 'portada-espaldas-velero', 'portada-camisetas', 'portada-espalda-2937', 'portada-espalda-2931', 'portada-espalda-2935', 'portada-espalda-puerto', 'portada-espalda-3035', 'portada-espalda-3034', 'portada-espalda-3047', 'portada-espalda-3077', 'portada-espalda-2987', 'portada-espalda-2940' );
+	return content_url( 'uploads/2026/10/' . $f[ array_rand( $f ) ] . '.jpg' );
+}
+add_action( 'login_enqueue_scripts', function () {
+	$foto = esc_url( cfs_login_foto() );
+	?>
+<style id="cfs-acceso">:root{--m5-acc-cab-alto:64px;--m5-acc-in-columnas:minmax(0,1fr) 400px;--m5-acc-logo-alto:96px;--m5-acc-logo-alto-2:68px;--m5-wp-hide-pw-alto:42px;--m5-login-subrayado:3px;--m5-acc-pie-alto:44px;--m5-acc-cab-alto-2:48px}
+html, body.login { background:var(--ttk-color-fondo-oscuro) !important; }
+body.login { font-family:Arial, Helvetica, sans-serif; color:var(--ttk-color-texto); min-height:100vh; display:flex !important; flex-direction:column; margin:0; padding:0 !important; }
+body.login::before { display:none !important; content:none !important; }
+/* Cabecera y banda como las de la web */
+.cfs-acc-cab { background:var(--ttk-color-fondo-oscuro); padding:var(--ttk-espacio-24) 0 var(--ttk-espacio-24) !important; }
+.cfs-acc-cab .cfs-acc-in, .cfs-acc-banda .cfs-acc-in, .cfs-acc-pie .cfs-acc-in { max-width:min(var(--cfs-11col),100%); margin:0 auto; padding:0 var(--ttk-espacio-24); box-sizing:border-box; }
+.cfs-acc-cab img { height:var(--m5-acc-cab-alto); width:auto; display:block; }
+.cfs-acc-banda { background:var(--ttk-color-fondo-suave); color:var(--ttk-color-texto-secundario); font-size:var(--cfs-letra-peque,14px); padding:var(--ttk-espacio-12) 0 !important; }
+/* Zona central con foto y velo, como la cabecera de la portada */
+.cfs-acc-hero { position:relative; isolation:isolate; flex:1; display:flex; align-items:center; overflow:hidden; background:var(--ttk-color-fondo-oscuro) url('<?php echo $foto; ?>') center/cover no-repeat; }
+.cfs-acc-hero::after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,color-mix(in srgb,var(--ttk-color-texto) 92%,transparent) 0%,color-mix(in srgb,var(--ttk-color-texto) 74%,transparent) 55%,color-mix(in srgb,var(--ttk-color-texto) 45%,transparent) 100%),linear-gradient(0deg,color-mix(in srgb,var(--ttk-color-texto) 50%,transparent) 0%,transparent 50%); }
+.cfs-acc-hero > .cfs-acc-in { width:100%; max-width:min(var(--cfs-11col),100%); margin:0 auto; padding:var(--ttk-espacio-64) var(--ttk-espacio-24); box-sizing:border-box; display:grid; grid-template-columns:var(--m5-acc-in-columnas); gap:var(--ttk-espacio-48); align-items:center; }
+.cfs-acc-txt, .cfs-acc-txt h1, .cfs-acc-txt p { color:var(--ttk-color-texto-sobre-oscuro); text-align:left !important; }
+.cfs-acc-logo { display:block; height:var(--m5-acc-logo-alto); width:auto; max-width:100%; margin:0 0 var(--ttk-espacio-32) !important; }
+@media (max-width:1023px) { .cfs-acc-logo { height:var(--m5-acc-logo-alto-2); margin-bottom:var(--ttk-espacio-24) !important; } }
+.cfs-acc-txt h1 { margin:0 0 var(--ttk-espacio-12) !important; font-size:var(--cfs-letra-titulo,28px); line-height:1.2; color:var(--ttk-color-texto-sobre-oscuro); border-left:var(--ttk-acento-grueso) solid var(--ttk-color-acento); padding-left:var(--ttk-espacio-16) !important; }
+.cfs-acc-txt p { margin:0 !important; font-size:var(--cfs-letra-grande,20px); line-height:1.55; color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 86%,transparent); max-width:min(var(--cfs-5col),100%); }
+#login { width:auto !important; padding:0 !important; margin:0 !important; }
+#login h1 { display:none !important; }
+.login form { background:var(--ttk-color-fondo) !important; border:0 !important; border-radius:var(--ttk-radio-grande) !important; box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25)) !important; padding:var(--ttk-espacio-24) var(--ttk-espacio-24) var(--ttk-espacio-32) !important; margin:0 !important; }
+.login form::before { content:"Entrar"; display:block; font-size:var(--cfs-letra-grande,20px); font-weight:var(--cfs-peso-negrita,700); color:var(--ttk-color-texto); margin:0 0 var(--ttk-espacio-16); }
+.login label { color:var(--ttk-color-texto) !important; font-size:var(--cfs-letra-peque,14px) !important; font-weight:var(--cfs-peso-negrita,700); }
+.login form .input, .login input[type=text], .login input[type=password] { width:100%; border:var(--ttk-borde) solid var(--ttk-color-linea) !important; border-radius:var(--ttk-radio-grande) !important; box-shadow:none !important; font-size:var(--cfs-letra-normal,16px) !important; padding:var(--ttk-espacio-8) var(--ttk-espacio-12) !important; background:var(--ttk-color-fondo-suave) !important; color:var(--ttk-color-texto) !important; margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-16) !important; min-height:0 !important; }
+.login form .input:focus, .login input:focus { border-color:var(--ttk-color-control-borde-activo) !important; background:var(--ttk-color-fondo) !important; outline:none !important; box-shadow:none !important; }
+.login .user-pass-wrap .wp-pwd { position:relative; }
+.login .button.wp-hide-pw { top:var(--ttk-espacio-4) !important; height:var(--m5-wp-hide-pw-alto) !important; }
+.login .button.wp-hide-pw .dashicons { color:var(--ttk-color-texto-secundario) !important; }
+.login .forgetmenot { float:none !important; margin:0 0 var(--ttk-espacio-16) !important; }
+.login .forgetmenot label { font-weight:var(--cfs-peso-normal,400); color:var(--ttk-color-texto-suave) !important; }
+.login .forgetmenot input[type=checkbox] { border-radius:var(--ttk-radio-grande) !important; border-color:var(--ttk-color-linea) !important; }
+.login .forgetmenot [class*="help"], .login .forgetmenot .dashicons, .login .forgetmenot a, .login .forgetmenot span[title] { display:none !important; }
+.login .submit { float:none !important; clear:both; }
+.wp-core-ui .button-primary { width:100% !important; float:none !important; background:var(--ttk-color-fondo-oscuro) !important; color:var(--ttk-color-texto-sobre-oscuro) !important; border:0 !important; border-radius:var(--ttk-radio-pildora) !important; box-shadow:none !important; text-shadow:none !important; font-size:var(--cfs-letra-normal,16px) !important; font-weight:var(--cfs-peso-negrita,700) !important; text-transform:none !important; letter-spacing:0 !important; padding:var(--ttk-espacio-12) var(--ttk-espacio-24) !important; height:auto !important; min-height:0 !important; line-height:1.2 !important; }
+.wp-core-ui .button-primary:hover, .wp-core-ui .button-primary:focus { background:var(--ttk-color-fondo-al-pasar) !important; }
+.login #nav, .login #backtoblog { padding:0 !important; margin:var(--ttk-espacio-16) 0 0 var(--ttk-espacio-4) !important; text-align:left; }
+.login #nav a, .login #backtoblog a { color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 80%,transparent) !important; font-size:var(--cfs-letra-peque,14px); text-decoration:underline; text-underline-offset:var(--m5-login-subrayado); }
+.login #nav a:hover, .login #backtoblog a:hover { color:var(--ttk-color-acento) !important; }
+.login .message, .login .notice, .login #login_error { border:0 !important; border-left:var(--ttk-acento-fino) solid var(--ttk-color-acento) !important; border-radius:var(--ttk-radio-grande) !important; box-shadow:none !important; background:var(--ttk-color-fondo) !important; color:var(--ttk-color-texto) !important; margin:0 0 var(--ttk-espacio-12) !important; }
+.language-switcher, .privacy-policy-page-link, .cfs-login-tag { display:none !important; }
+/* Pie como el de la web */
+.cfs-acc-pie { background:var(--ttk-color-fondo-oscuro); color:var(--ttk-color-texto-sobre-oscuro-suave); font-size:var(--cfs-letra-peque,14px); padding:var(--ttk-espacio-24) 0 !important; border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 12%,transparent); }
+.cfs-acc-pie .cfs-acc-in { display:flex; align-items:center; justify-content:space-between; gap:var(--ttk-espacio-16); flex-wrap:wrap; }
+.cfs-acc-pie img { height:var(--m5-acc-pie-alto); width:auto; display:block; }
+@media (max-width:1023px) {
+	.cfs-acc-hero > .cfs-acc-in { grid-template-columns:1fr; gap:var(--ttk-espacio-24); padding:var(--ttk-espacio-40) var(--ttk-espacio-16); }
+	.cfs-acc-cab .cfs-acc-in, .cfs-acc-banda .cfs-acc-in, .cfs-acc-pie .cfs-acc-in { padding:0 var(--ttk-espacio-16); }
+	.cfs-acc-cab img { height:var(--m5-acc-cab-alto-2); }
+	.cfs-acc-txt h1 { font-size:var(--cfs-letra-titulo,28px); }
+	.cfs-acc-txt p { font-size:var(--cfs-letra-normal,16px); }
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+	var login = document.getElementById('login'); if (!login) return;
+	var hero = document.querySelector('.cfs-acc-hero .cfs-acc-in');
+	if (hero) { hero.appendChild(login); }
+	var b = document.getElementById('wp-submit'); if (b && b.value === 'Acceder') { b.value = 'Entrar'; }
+});
+</script>
+	<?php
+} );
+/* Cabecera, banda, zona central y pie (el formulario de WordPress se coloca dentro de la zona central). */
+add_action( 'login_header', function () {
+	$logo = esc_url( home_url( '/wp-content/uploads/2026/10/cfs-logo-correo.png' ) ); // Frankie, 17-10-2026: sin cabecera ni pie; encima del título, el logo simplificado v4 (cuarta versión de Parches_26_.ai, en blanco; el mismo de los correos).
+	echo '<main class="cfs-acc-hero"><div class="cfs-acc-in"><div class="cfs-acc-txt"><img class="cfs-acc-logo" src="' . $logo . '" alt="Confirmsign"><h1>Madre</h1><p>Interfaz lista para tu consulta. Madre guarda lo que sabe el equipo Confirmsign. Identifícate con tu usuario del equipo.</p></div></div></main>';
+} );
+add_filter( 'login_headerurl', function () { return home_url( '/' ); } );
+add_filter( 'login_headertext', function () { return 'Confirmsign Docs'; } );

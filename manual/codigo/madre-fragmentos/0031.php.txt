@@ -1,0 +1,80 @@
+/* Reflejo en GitHub del fragmento 31 de Madre («[M7 Manual] Claude - Manuales: plantilla de manual (capturas, indice, notas y lista de la seccion)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+// Claude (15-10-2026), pedido por Frankie: aspecto de la seccion Manuales.
+// Manuales lleva la misma plantilla que las fichas (titulos numerados, colores y tipografia de la web)
+// y ademas: capturas enmarcadas con pie numerado que se amplian al pulsar, indice al principio,
+// notas destacadas y, en la pagina de la seccion, la lista de manuales en vez de mostrar uno entero.
+// Revertir: desactivar este fragmento.
+// 20-10-2026 (Frankie: «te doy permiso y no vuelvas a usar ese modelo de índice»): el índice de componentes vale para toda ficha con índice, no solo Manuales, En datos y Competidores; también en la página de una subsección de entrada única cuya ficha lleva índice (20-10-2026, 14:15). Para volver atrás, la condición era: is_singular( 'docs' ) && has_term( array( 48, 50, 53 ), 'doc_category', get_queried_object_id() ).
+// 17-10-2026: figuras, notas, tablas, cuadro para desarrolladores y ampliación de capturas pasan al fragmento 75 (una sola fuente). Copia anterior: fragmento 76.
+function cfs_manual_aplica() {
+	if ( ( is_singular( 'docs' ) && ( has_term( array( 48, 50, 53 ), 'doc_category', get_queried_object_id() ) || false !== strpos( (string) get_post_field( 'post_content', get_queried_object_id() ), 'cfs-indice' ) ) ) ) { return true; }
+	/* Página de una sección o subsección de entrada única (modelo M2): si su ficha lleva índice, se pinta igual que la ficha. */
+	if ( is_tax( 'doc_category' ) ) {
+		$t = get_queried_object(); if ( ! $t || empty( $t->term_id ) ) { return false; }
+		if ( in_array( (int) $t->term_id, array( 48, 50 ), true ) ) { return true; }
+		foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 5, 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => (int) $t->term_id, 'include_children' => false ) ) ) ) as $p ) {
+			if ( false !== strpos( (string) $p->post_content, 'cfs-indice' ) ) { return true; }
+		}
+	}
+	return false;
+}
+add_filter( 'body_class', function ( $c ) {
+	if ( cfs_manual_aplica() ) { $c[] = 'cfs-manual'; } /* 53 = Competidores: sus fichas usan el mismo índice que los manuales (Frankie, 18-10-2026) */ /* 50 = En datos: usa el índice y los apartados numerados del manual (Frankie, 17-10-2026) */
+	return $c;
+} );
+add_action( 'wp_head', function () {
+	if ( ! cfs_manual_aplica() ) { return; }
+	?>
+<style id="cfs-manual">:root{--m31-indice-subrayado:3px;--m31-indice-ancho-min:22px;--m31-indice-mueve:translateX(-4px);--m31-title-logo-ancho:160px;--m31-title-logo-alto:120px;--m31-betterdocs-title-excerpt-list-columnas:160px 1fr;--m31-card-logo-ancho:160px;--m31-card-logo-alto:120px}
+.cfs-manual .betterdocs-content .cfs-indice{max-width:min(var(--cfs-7col),100%);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-left:var(--ttk-acento-fino) solid var(--cfs-lime);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16) var(--ttk-espacio-12);margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-8)}
+.cfs-manual .betterdocs-content .cfs-indice ol{margin:0;padding-left:var(--ttk-espacio-24);columns:2;column-gap:var(--ttk-espacio-24)}
+.cfs-manual .betterdocs-content .cfs-indice li{font-size:var(--cfs-letra-normal,16px);line-height:1.5;margin:0 0 var(--ttk-espacio-4);break-inside:avoid}
+.cfs-manual .betterdocs-content .cfs-indice a{color:var(--cfs-noir);text-decoration:none}
+.cfs-manual .betterdocs-content .cfs-indice a:hover{color:var(--ttk-color-enlace-destacado);text-decoration:underline}
+/* [M7 Manual] índice (Frankie, 16-10-2026: «esto es soso»; luego «ya flipaste»): cuadro blanco, número como el de los apartados, fondo suave y flecha al pasar */
+.cfs-manual .betterdocs-content .cfs-indice p{margin:0 0 var(--ttk-espacio-8) var(--ttk-espacio-8);font-size:var(--cfs-letra-grande,20px)!important;font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-noir)!important;letter-spacing:normal}
+.cfs-manual .betterdocs-content .cfs-indice a{color:var(--ttk-color-texto-suave)!important}
+.cfs-manual .betterdocs-content .cfs-indice a::after{content:"↓"!important;opacity:.35!important;transform:none!important}
+.cfs-manual .betterdocs-content .cfs-indice a:hover::after,.cfs-manual .betterdocs-content .cfs-indice a:focus::after{opacity:1!important}
+.cfs-manual .betterdocs-content .cfs-indice a:hover span,.cfs-manual .betterdocs-content .cfs-indice a:hover{text-decoration:underline!important;text-underline-offset:var(--m31-indice-subrayado)}
+.cfs-manual .betterdocs-content .cfs-indice ol{list-style:none;padding:0;margin:0;columns:2;column-gap:var(--ttk-espacio-16);counter-reset:ind}
+.cfs-manual .betterdocs-content .cfs-indice li{counter-increment:ind;margin:0 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-normal,16px);line-height:1.35;break-inside:avoid}
+.cfs-manual .betterdocs-content .cfs-indice a{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande);color:var(--cfs-noir);text-decoration:none;transition:background var(--ttk-tiempo-rapido)}
+.cfs-manual .betterdocs-content .cfs-indice a::before{content:counter(ind);flex:0 0 auto;min-width:var(--m31-indice-ancho-min);text-align:center;background:var(--ttk-color-acento);color:var(--ttk-color-texto);font-family:"Courier New",Courier,monospace;font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);border-radius:var(--ttk-radio-grande)}
+.cfs-manual .betterdocs-content .cfs-indice a::after{content:"→";margin-left:auto;color:var(--ttk-color-texto-suave);opacity:0;transform:var(--m31-indice-mueve);transition:opacity var(--ttk-tiempo-rapido),transform var(--ttk-tiempo-rapido)}
+.cfs-manual .betterdocs-content .cfs-indice a:hover,.cfs-manual .betterdocs-content .cfs-indice a:focus{background:var(--ttk-color-fondo-suave);color:var(--cfs-noir);text-decoration:none}
+.cfs-manual .betterdocs-content .cfs-indice a:hover::after,.cfs-manual .betterdocs-content .cfs-indice a:focus::after{opacity:1;transform:none}
+@media (max-width:767px){.cfs-manual .betterdocs-content .cfs-indice ol{columns:1}}
+.cfs-manual .betterdocs-content h2{scroll-margin-top:var(--m31-ancla-1)}
+.cfs-manual .betterdocs-content ul li,.cfs-manual .betterdocs-content ol li{margin-bottom:var(--ttk-espacio-4)}
+@media (max-width:767px){.cfs-manual .betterdocs-content .cfs-indice ol{columns:1}}
+/* [M3/M4] 16-10-2026 (Frankie): un manual de un producto lleva el logo del producto, al mismo tamaño que en Entornos */
+.cfs-manual .wp-block-post-title:has(.cfs-title-logo){align-items:center;gap:var(--ttk-espacio-24)!important}
+.cfs-manual .wp-block-post-title .cfs-title-logo{width:var(--m31-title-logo-ancho) !important;height:var(--m31-title-logo-alto) !important;max-width:none!important;object-fit:contain!important;background:var(--ttk-color-fondo)!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
+.term-manuales .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list{grid-template-columns:var(--m31-betterdocs-title-excerpt-list-columnas);column-gap:var(--ttk-espacio-24);align-items:center;align-content:center;display:grid!important;padding-bottom:var(--ttk-espacio-24)!important}
+.term-manuales .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list .betterdocs-entry-title{display:contents!important}
+.term-manuales .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list .betterdocs-entry-title > span,.term-manuales .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list .update-date{display:none!important}
+.term-manuales .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list .betterdocs-entry-title img.cfs-card-logo{grid-area:1/1/span 3;box-sizing:border-box;width:var(--m31-card-logo-ancho) !important;height:var(--m31-card-logo-alto) !important;max-width:none!important;object-fit:contain!important;background:var(--ttk-color-fondo)!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
+.term-manuales .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list .betterdocs-entry-title a{grid-area:1/2;align-self:end;margin:0}
+.term-manuales .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list p{grid-area:2/2;align-self:start;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:var(--ttk-espacio-4) 0 0!important;display:-webkit-box!important}
+.term-manuales .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list::after{grid-area:3/2;align-self:start;margin-top:var(--ttk-espacio-12);position:static!important}
+</style>
+	<?php
+}, 99 );
+add_action( 'wp_footer', function () {
+	/* Claude 17-10-2026: la ampliación de capturas y el aspecto de figuras, notas y tablas están ahora en el fragmento 75 (familia «Figura, nota, tabla…»). */
+	if ( is_tax( 'doc_category', 48 ) ) {
+		?>
+<script id="cfs-manuales-lista">
+(function(){
+  function fix(){
+    var u = document.querySelector('.cfs-unica'); if (u) { u.remove(); }
+    var l = document.querySelector('.betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-lists'); if (l) { l.style.display = ''; }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function(){ setTimeout(fix, 0); }); } else { setTimeout(fix, 0); }
+})();
+</script>
+		<?php
+	}
+}, 20 );

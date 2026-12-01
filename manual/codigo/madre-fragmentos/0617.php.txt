@@ -1,0 +1,20 @@
+/* Reflejo en GitHub del fragmento 617 de Madre («[M50 Accesibilidad] Claude - salto al contenido, región principal, título de nivel 1 en fichas y buscador con teclado»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M50] Accesibilidad básica en toda la web (lo señaló la auditoría externa del 11-11-2026; Frankie: «hay muchas más»).
+ * 1) Enlace «Saltar al contenido» donde el tema no lo pone. 2) Región principal (role=main) en las plantillas sin <main> (las de BetterDocs).
+ * 3) En las fichas de documentación, el título pasa a nivel 1 (venían empezando en nivel 2). 4) Los abridores del buscador sin semántica pasan a botón con foco y teclado.
+ * Revertir: desactivar este fragmento. */
+add_action( 'wp_footer', function () {
+	if ( is_admin() ) { return; }
+	echo '<style>.cfs-salto{position:fixed;left:calc(-1 * var(--ttk-espacio-80));top:var(--ttk-espacio-8);z-index:99999;background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);border-radius:var(--ttk-radio-grande);font-size:var(--cfs-letra-normal,16px);text-decoration:none}.cfs-salto:focus{left:var(--ttk-espacio-8);outline:var(--ttk-foco) solid var(--ttk-color-acento)}</style>';
+	echo '<script>(function(){
+var main=document.querySelector("main");
+if(!main){var g=document.querySelector(".wp-site-blocks > div.wp-block-group")||document.querySelector(".wp-site-blocks > div");if(g){g.setAttribute("role","main");main=g;}}
+if(main&&!main.id){main.id="cfs-contenido";}
+var tieneSalto=false;var enls=document.querySelectorAll("a[href^=\\"#\\"]");for(var i=0;i<enls.length;i++){if(/saltar|skip/i.test(enls[i].textContent||"")){tieneSalto=true;break;}}
+if(!tieneSalto&&main){if(!main.hasAttribute("tabindex")){main.setAttribute("tabindex","-1");}var a=document.createElement("a");a.className="cfs-salto";a.href="#"+main.id;a.textContent="Saltar al contenido";a.addEventListener("click",function(){setTimeout(function(){main.focus();},0);});document.body.insertBefore(a,document.body.firstChild);}
+if(document.body.classList.contains("single-docs")&&!document.querySelector("h1")){var t=document.querySelector("h2.wp-block-post-title");if(t){var h=document.createElement("h1");h.className=t.className;while(t.firstChild){h.appendChild(t.firstChild);}t.parentNode.replaceChild(h,t);}}
+var abr=document.querySelectorAll(".betterdocs-search-modal-trigger,.betterdocs-search-modal-sidebar .betterdocs-search-form-inner,[class*=search-modal][class*=trigger]");
+for(var j=0;j<abr.length;j++){var e=abr[j];var tg=e.tagName.toLowerCase();if(tg!=="button"&&tg!=="a"&&tg!=="input"&&!e.hasAttribute("tabindex")){e.setAttribute("role","button");e.setAttribute("tabindex","0");e.setAttribute("aria-label","Abrir el buscador");e.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();this.click();}});}}
+})();</scr' . 'ipt>';
+}, 20 );

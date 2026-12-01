@@ -27,7 +27,7 @@ add_action( 'wp_footer', function () {
 .cfs-listado .reticula.cfs-sin-filtros>.col-9{grid-column:1/-1}
 .cfs-listado .col-9 .betterdocs-title-excerpt-lists{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 .cfs-listado .cfs-listado-oculta{display:none!important}
-.cfs-listado .cfs-listado-nada{margin:var(--ttk-espacio-24) 0;font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-pequena);color:var(--ttk-paleta-noche-600)}
+.cfs-listado .cfs-listado-nada{margin:var(--ttk-espacio-24) 0;font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-suave)}
 @media (max-width:1024px){.cfs-listado .col-9 .betterdocs-title-excerpt-lists{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media (max-width:599px){.cfs-listado .col-9 .betterdocs-title-excerpt-lists{grid-template-columns:1fr!important}.cfs-listado .resultados{flex-wrap:wrap}}
 </style>

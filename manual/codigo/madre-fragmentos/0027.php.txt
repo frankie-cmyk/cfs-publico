@@ -1,0 +1,125 @@
+/* Reflejo en GitHub del fragmento 27 de Madre («[M6 Persona] Claude - número de empleado y capa de socio (delante del nombre y orden)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* Claude 15-10-2026 (pedido por Frankie): número de empleado o de capa de socio.
+   Cada ficha puede llevar el dato «cfs_num» (por ejemplo 3.14 o 0.1*). Se ve delante del nombre,
+   en las tarjetas y en la cabecera de la ficha. En Equipo, Antiguos compañeros y Socios las fichas
+   se ordenan por ese número (capa y luego número) y las que no lo tienen van después, por orden alfabético.
+   Revertir: desactivar este fragmento (los datos se quedan guardados y no se ven). */
+add_action( 'init', function () {
+	add_post_type_support( 'docs', 'custom-fields' );
+	$a = array( 'type' => 'string', 'single' => true, 'show_in_rest' => true,
+		'auth_callback' => function () { return current_user_can( 'edit_posts' ); } );
+	register_post_meta( 'docs', 'cfs_num', $a );
+	register_post_meta( 'docs', 'cfs_orden', $a );
+	if ( ! get_option( 'cfs_orden_v6' ) ) {
+		$ids = get_posts( array( 'post_type' => 'docs', 'post_status' => array( 'publish', 'draft', 'pending', 'private', 'future' ), 'numberposts' => -1, 'fields' => 'ids',
+			'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => cfs_num_cats() ) ) ) );
+		foreach ( $ids as $id ) { cfs_num_recalc( $id ); }
+		update_option( 'cfs_orden_v6', 1, false );
+	}
+} );
+if ( ! function_exists( 'cfs_num_cats' ) ) { function cfs_num_cats() { return array( 32, 33, 47 ); } }
+if ( ! function_exists( 'cfs_num_recalc' ) ) { function cfs_num_recalc( $id ) {
+	$n = trim( str_replace( '*', '', (string) get_post_meta( $id, 'cfs_num', true ) ) );
+	$o = preg_match( '/^(\d+)\.(\d+)$/', $n, $m ) ? sprintf( '%04d.%04d', $m[1], $m[2] ) : 'zzzz';
+	/* Socios (15-10-2026, Frankie): separados por capas (0.0, 1.0, 2.0...), sin separar personas de sociedades.
+	   Dentro de cada capa, primero los socios que hoy trabajan en Confirmsign (su ficha de socio enlaza a una ficha
+	   de Equipo) y luego los demás; en cada grupo, por porcentaje de mayor a menor. */
+	if ( 'zzzz' !== $o && has_term( 47, 'doc_category', $id ) ) {
+		$p = get_post( $id );
+		$w = 1;
+		if ( $p && preg_match_all( '#href="(https?://[^"]+/docs/[^"]+)"#', $p->post_content, $hh ) ) {
+			foreach ( $hh[1] as $u ) { $x = url_to_postid( $u ); if ( $x && $x !== $id && has_term( 32, 'doc_category', $x ) ) { $w = 0; break; } }
+		}
+		$pc = ( $p && preg_match( '/(\d+(?:[.,]\d+)?)\s*%/', $p->post_excerpt, $mm ) ) ? (float) str_replace( ',', '.', $mm[1] ) : 0;
+		/* Claude 15-10-2026 (Frankie): desempate por número de participaciones del cuadro de la ficha, no por el porcentaje redondeado. */
+		$pa = ( $p && preg_match( '#Participaciones</span></td><td>([\d\.]+)#', $p->post_content, $mp ) ) ? (int) str_replace( '.', '', $mp[1] ) : (int) round( $pc * 90989.15 );
+		$o  = sprintf( '%04d.%d.%010d', $m[1], $w, 9999999999 - $pa );
+	}
+	if ( get_post_meta( $id, 'cfs_orden', true ) !== $o ) { update_post_meta( $id, 'cfs_orden', $o ); }
+} }
+foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $h ) {
+	add_action( $h, function ( $mid, $pid, $key ) { if ( 'cfs_num' === $key && 'docs' === get_post_type( $pid ) ) { cfs_num_recalc( $pid ); } }, 10, 3 );
+}
+add_action( 'save_post_docs', function ( $pid ) { cfs_num_recalc( $pid ); }, 20 );
+add_action( 'set_object_terms', function ( $oid, $t, $tt, $tax ) {
+	if ( 'doc_category' !== $tax || 'docs' !== get_post_type( $oid ) ) { return; }
+	foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => 47 ) ) ) ) as $sid ) { cfs_num_recalc( $sid ); }
+}, 20, 4 );
+
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || $q->is_singular() || $q->get( 's' ) ) { return; }
+	$pt = $q->get( 'post_type' );
+	if ( ! ( 'docs' === $pt || ( is_array( $pt ) && in_array( 'docs', $pt, true ) ) || $q->is_tax( 'doc_category' ) ) ) { return; }
+	$ids = array();
+	if ( $q->is_main_query() && $q->is_tax( 'doc_category' ) ) { $o = get_queried_object(); if ( $o && isset( $o->term_id ) ) { $ids[] = (int) $o->term_id; } }
+	$walk = function ( $tq ) use ( &$walk, &$ids ) {
+		if ( ! is_array( $tq ) ) { return; }
+		if ( isset( $tq['taxonomy'] ) && 'doc_category' === $tq['taxonomy'] && isset( $tq['terms'] ) ) {
+			$f = isset( $tq['field'] ) ? $tq['field'] : 'term_id';
+			foreach ( (array) $tq['terms'] as $t ) {
+				if ( 'slug' === $f || ( ! is_numeric( $t ) ) ) { $x = get_term_by( 'slug', $t, 'doc_category' ); if ( $x ) { $ids[] = (int) $x->term_id; } }
+				else { $ids[] = (int) $t; }
+			}
+			return;
+		}
+		foreach ( $tq as $k => $v ) { if ( 'relation' !== $k ) { $walk( $v ); } }
+	};
+	$walk( $q->get( 'tax_query' ) );
+	$dc = $q->get( 'doc_category' );
+	if ( $dc ) { foreach ( (array) $dc as $s ) { $x = get_term_by( 'slug', $s, 'doc_category' ); if ( $x ) { $ids[] = (int) $x->term_id; } } }
+	if ( ! array_intersect( $ids, cfs_num_cats() ) ) { return; }
+	$mq  = $q->get( 'meta_query' );
+	$mio = array( 'relation' => 'OR', 'cfs_o' => array( 'key' => 'cfs_orden', 'compare' => 'EXISTS' ), 'cfs_x' => array( 'key' => 'cfs_orden', 'compare' => 'NOT EXISTS' ) );
+	$q->set( 'meta_query', ( is_array( $mq ) && $mq ) ? array( 'relation' => 'AND', $mq, $mio ) : $mio );
+	$q->set( 'meta_key', '' );
+	$q->set( 'orderby', array( 'cfs_o' => 'ASC', 'title' => 'ASC' ) );
+}, 100 );
+
+add_action( 'wp_footer', function () {
+	if ( ! is_tax( 'doc_category' ) && ! is_singular( 'docs' ) ) { return; }
+	$ids = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids',
+		'meta_query' => array( array( 'key' => 'cfs_num', 'value' => '', 'compare' => '!=' ) ) ) );
+	if ( ! $ids ) { return; }
+	$m = array();
+	foreach ( $ids as $id ) { $m[ untrailingslashit( get_permalink( $id ) ) ] = (string) get_post_meta( $id, 'cfs_num', true ); }
+	$yo = is_singular( 'docs' ) ? untrailingslashit( get_permalink( get_queried_object_id() ) ) : '';
+	?>
+<style id="cfs-num-css">.cfs-num,body.term-47.term-47 .betterdocs-title-excerpt-lists::before,body.term-47.term-47 .betterdocs-title-excerpt-lists::after{content:none !important;display:none !important}body.term-47.term-47 .betterdocs-title-excerpt-lists>.betterdocs-title-excerpt-list:has(a[href]){order:1 !important}.cfs-capa-t{grid-column:1/-1;order:1;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-debil);padding:var(--ttk-espacio-12) 0 var(--ttk-espacio-4)}.cfs-capa-t:first-child{padding-top:var(--ttk-espacio-4)}.betterdocs-entry-title a .cfs-num{display:inline !important;margin:0 .3em 0 0 !important;padding:0 !important;background:none !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;color:inherit !important;font:inherit !important;letter-spacing:inherit !important;text-transform:inherit !important;width:auto !important;height:auto !important}</style>
+<script id="cfs-num">
+(function(){
+  var M = <?php echo wp_json_encode( $m ); ?>, YO = <?php echo wp_json_encode( $yo ); ?>;
+  function sp(n){ var s = document.createElement('span'); s.className = 'cfs-num'; s.textContent = n; return s; }
+  function pon(){
+    document.querySelectorAll('.betterdocs-entry-title a[href]').forEach(function(a){
+      var u = a.href.replace(/\/$/, ''); if (!M[u] || a.querySelector('.cfs-num')) { return; }
+      a.insertBefore(sp(M[u]), a.firstChild);
+    });
+    if (YO && M[YO]) {
+      var h = document.querySelector('.wp-block-post-title');
+      if (h && !h.querySelector('.cfs-num')) {
+        var t = null; h.childNodes.forEach(function(x){ if (!t && x.nodeType === 3 && x.textContent.trim()) { t = x; } });
+        h.insertBefore(sp(M[YO]), t || h.firstChild);
+      }
+    }
+  }
+  function capas(){
+    if (!document.body.classList.contains('term-47')) { return; }
+    var L = document.querySelector('.betterdocs-title-excerpt-lists'); if (!L || L.querySelector('.cfs-capa-t')) { return; }
+    var prev = null;
+    L.querySelectorAll(':scope > .betterdocs-title-excerpt-list').forEach(function(card){
+      var n = card.querySelector('.cfs-num'); if (!n) { return; }
+      var cap = n.textContent.split('.')[0];
+      if (cap === prev) { return; } prev = cap;
+      var p = card.querySelector('p'), tx = p ? p.textContent : '', y = tx.match(/desde (\d{4})/);
+      var t = document.createElement('div'); t.className = 'cfs-capa-t';
+      t.textContent = 'Capa ' + cap + '.0' + (/fundador/i.test(tx) ? ' · fundadores' : (y ? ' · desde ' + y[1] : ''));
+      L.insertBefore(t, card);
+    });
+  }
+  function todo(){ pon(); capas(); }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', todo); } else { todo(); }
+})();
+</script>
+	<?php
+}, 40 );

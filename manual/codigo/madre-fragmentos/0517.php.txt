@@ -1,0 +1,200 @@
+/* Reflejo en GitHub del fragmento 517 de Madre («[M3 Tarjeta] Noticias y hitos de las fichas de empresa»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M3 Tarjeta] Claude 10-11-2026 · Noticias y hitos de las fichas de empresa, en tarjetas.
+ * Frankie: «esto también hay que convertirlo en un componente: uno las noticias relevantes de medios de la empresa y otro los eventos con Confirmsign;
+ * hay que crear también un modelo de tarjetas que linkan a lo que corresponda»; «hazlo».
+ * - Cada noticia o hito se guarda una sola vez («Noticias y hitos» en el escritorio, solo Master) y dice en qué fichas sale.
+ * - [cfs_noticias]: «En los medios», noticias de prensa; la tarjeta abre el artículo. La ve todo el que ve la ficha.
+ * - [cfs_hitos]: «Con Confirmsign», contratos, adendas, homologaciones…; la tarjeta abre el documento o la ficha. Componente con fila propia
+ *   en la Tabla de accesos (fe_hitos); de partida, los mismos perfiles que «Condiciones económicas».
+ * - Las tarjetas son la tarjeta única de la web (M3, cfs-vinc-card) con dos variantes: Noticia y Hito.
+ * Revertir: desactivar este fragmento y volver a poner la lista de texto de la ficha (revisiones de WordPress).
+ */
+add_action( 'init', function () {
+	register_post_type( 'cfs_hecho', array(
+		'labels'             => array( 'name' => 'Noticias y hitos', 'singular_name' => 'Noticia o hito', 'menu_name' => 'Noticias y hitos', 'edit_item' => 'Editar noticia o hito' ),
+		'public'             => false, 'publicly_queryable' => false, 'exclude_from_search' => true,
+		'show_ui'            => true, 'show_in_menu' => true, 'show_in_rest' => false, 'menu_icon' => 'dashicons-megaphone',
+		'supports'           => array( 'title' ),
+		'capabilities'       => array( 'edit_post' => 'manage_options', 'read_post' => 'manage_options', 'delete_post' => 'manage_options', 'edit_posts' => 'manage_options', 'edit_others_posts' => 'manage_options', 'publish_posts' => 'manage_options', 'read_private_posts' => 'manage_options', 'delete_posts' => 'manage_options', 'create_posts' => 'manage_options' ),
+		'map_meta_cap'       => false,
+	) );
+}, 5 );
+
+/* Fila propia en la Tabla de accesos y, una sola vez, los mismos perfiles que «Condiciones económicas». */
+add_filter( 'cfs_componentes_acceso', function ( $b ) {
+	$b['fe_hitos'] = array( 'n' => 'Componente «Con Confirmsign»: hitos de la relación (contratos, adendas, homologaciones) con su documento', 'padre' => 'fichas', 'c' => true );
+	return $b;
+} );
+add_action( 'init', function () {
+	if ( get_option( 'cfs_hitos_iniciado' ) ) { return; }
+	foreach ( array_keys( wp_roles()->roles ) as $rk ) {
+		if ( 'administrator' === $rk ) { continue; }
+		$r = get_role( $rk );
+		if ( $r && $r->has_cap( 'cfs_ver_fe_condiciones' ) ) { $r->add_cap( 'cfs_ver_fe_hitos' ); }
+	}
+	update_option( 'cfs_hitos_iniciado', time(), false );
+}, 25 );
+
+function cfs_hec_fecha( $f ) {
+	$m = array( 1 => 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' );
+	if ( '' === trim( (string) $f ) || '0' === trim( (string) $f ) ) { return 'Sin fecha'; } /* documento sin fecha legible: no se inventa */
+	$p = array_map( 'intval', explode( '-', (string) $f ) );
+	if ( 3 === count( $p ) && $p[2] ) { return $p[2] . ' de ' . $m[ $p[1] ] . ' de ' . $p[0]; }
+	if ( count( $p ) >= 2 && $p[1] ) { return $m[ $p[1] ] . ' de ' . $p[0]; }
+	return (string) $p[0];
+}
+function cfs_hec_icono( $tipo ) {
+	$o = (array) get_option( 'cfs_hec_iconos', array() );
+	return ! empty( $o[ $tipo ] ) ? wp_get_attachment_image_url( (int) $o[ $tipo ], 'thumbnail' ) : '';
+}
+function cfs_hec_lista( $post, $tipo ) {
+	$ids = get_posts( array( 'post_type' => 'cfs_hecho', 'post_status' => 'private', 'numberposts' => 100, 'fields' => 'ids',
+		'meta_query' => array( 'relation' => 'AND', array( 'key' => '_cfs_h_ficha', 'value' => (string) (int) $post ), array( 'key' => '_cfs_h_tipo', 'value' => $tipo ) ) ) );
+	$o = array();
+	foreach ( $ids as $id ) { $d = (array) get_post_meta( $id, '_cfs_h', true ); $d['id'] = $id; $d['texto'] = get_post_field( 'post_title', $id ); $o[] = $d; }
+	usort( $o, function ( $a, $b ) { return strcmp( (string) ( $b['fecha'] ?? '' ), (string) ( $a['fecha'] ?? '' ) ); } );
+	return $o;
+}
+function cfs_hec_tarjeta( $d, $tipo ) {
+	if ( 'noticia' === $tipo ) { return cfs_hec_tarjeta_noticia( $d ); }
+	$url = '';
+	if ( ! empty( $d['ficha'] ) && 'publish' === get_post_status( (int) $d['ficha'] ) ) { $url = get_permalink( (int) $d['ficha'] ); }
+	if ( '' === $url && ! empty( $d['url'] ) ) { $url = $d['url']; }
+	$fuera = $url && 0 !== strpos( $url, home_url() );
+	$sub   = cfs_hec_fecha( $d['fecha'] ?? '' ) . ( ! empty( $d['medio'] ) ? ' · ' . $d['medio'] : '' );
+	$ico   = cfs_hec_icono( $tipo );
+	$h  = $url ? '<a class="cfs-vinc-card cfs-hecho cfs-hecho-' . esc_attr( $tipo ) . '" href="' . esc_url( $url ) . '"' . ( $fuera ? ' target="_blank" rel="noopener"' : '' ) . '>' : '<div class="cfs-vinc-card cfs-hecho cfs-hecho-' . esc_attr( $tipo ) . '">';
+	$h .= $ico ? '<img class="cfs-vinc-logo" src="' . esc_url( $ico ) . '" alt="" loading="lazy">' : '';
+	$h .= '<span class="cfs-vinc-txt"><strong>' . esc_html( $d['texto'] ) . '</strong><span>' . esc_html( $sub ) . '</span></span>';
+	return $h . ( $url ? '</a>' : '</div>' );
+}
+function cfs_hec_bloque( $tipo, $titulo, $lista = null ) {
+	/* Claude 12-11-2026 · $lista: tarjetas ya hechas (modo de ejemplo de las hojas de plantilla, Frankie: «CÁMBIALO»). Sin ella, lee las de la ficha como siempre. */
+	if ( is_array( $lista ) ) { $l = $lista; } else {
+	$post = (int) get_the_ID(); if ( ! empty( $GLOBALS['cfs_comp_id'] ) ) { $post = (int) $GLOBALS['cfs_comp_id']; }
+	$l = cfs_hec_lista( $post, $tipo ); if ( 'noticia' === $tipo ) { $l = cfs_hec_recorta( $l ); }
+	}
+	if ( ! $l ) { return ''; }
+	$c = ''; foreach ( $l as $d ) { $c .= cfs_hec_tarjeta( $d, $tipo ); }
+	return '<h3 class="wp-block-heading">' . esc_html( $titulo ) . '</h3><div class="cfs-vinc cfs-hechos">' . $c . '</div>';
+}
+add_shortcode( 'cfs_noticias', function () { return cfs_hec_bloque( 'noticia', 'En los medios' ); } );
+add_shortcode( 'cfs_hitos', function () {
+	if ( function_exists( 'cfs_ve_componente' ) && ! cfs_ve_componente( 'fe_hitos' ) ) { return ''; }
+	return cfs_hec_bloque( 'hito', 'Con Confirmsign' );
+} );
+/* Modo de ejemplo para las hojas de plantilla (Hoja Empresa_00 y sus hijas): los mismos bloques y tarjetas, con datos de pega; no lee ni guarda nada. */
+add_shortcode( 'cfs_noticias_ejemplo', function () {
+	return cfs_hec_bloque( 'noticia', 'En los medios', array(
+		array( 'texto' => 'Empresa Ejemplo cierra una ronda de lorem ipsum para crecer en Dolor', 'fecha' => '1111-10-15', 'medio' => 'Diario Ejemplo', 'url' => 'https://diario-ejemplo.example/' ),
+		array( 'texto' => 'Entrevista a la dirección de Empresa Ejemplo sobre sit amet', 'fecha' => '1111-06-03', 'medio' => 'Revista Ejemplo', 'url' => 'https://revista-ejemplo.example/', 'cfs' => 1 ),
+		array( 'texto' => 'Empresa Ejemplo abre oficina en Ipsum', 'fecha' => '1111-02-20', 'medio' => 'Agencia Ejemplo', 'url' => 'https://agencia-ejemplo.example/' ),
+	) );
+} );
+add_shortcode( 'cfs_hitos_ejemplo', function () {
+	if ( function_exists( 'cfs_ve_componente' ) && ! cfs_ve_componente( 'fe_hitos' ) ) { return ''; }
+	return cfs_hec_bloque( 'hito', 'Con Confirmsign', array(
+		array( 'texto' => 'Adenda de dolor sit amet al contrato marco', 'fecha' => '1111-03-01', 'url' => '' ),
+		array( 'texto' => 'Firma del contrato marco de lorem ipsum', 'fecha' => '1111-01-20', 'url' => '' ),
+	) );
+} );
+
+/* Alta o cambio desde Madre o desde Claude (solo Master). Se reconoce por tipo y enlace, o por tipo, fecha y texto. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs/v1', '/hecho', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		$tipo = 'hito' === $q['tipo'] ? 'hito' : 'noticia';
+		$tx   = sanitize_text_field( (string) $q['texto'] );
+		$fe   = preg_replace( '/[^0-9-]/', '', (string) $q['fecha'] );
+		$url  = esc_url_raw( (string) $q['url'] );
+		if ( '' === $tx || '' === $fe ) { return new WP_Error( 'cfs_hec', 'Faltan el texto o la fecha', array( 'status' => 400 ) ); }
+		$busca = array( 'post_type' => 'cfs_hecho', 'post_status' => 'private', 'numberposts' => 1, 'fields' => 'ids', 'meta_query' => array( array( 'key' => '_cfs_h_tipo', 'value' => $tipo ) ) );
+		$busca['meta_query'][] = $url ? array( 'key' => '_cfs_h_url', 'value' => $url ) : array( 'key' => '_cfs_h_clave', 'value' => $fe . '|' . sanitize_title( $tx ) );
+		$id = (int) ( get_posts( $busca )[0] ?? 0 );
+		if ( $id ) { wp_update_post( array( 'ID' => $id, 'post_title' => $tx ) ); } else { $id = (int) wp_insert_post( array( 'post_type' => 'cfs_hecho', 'post_status' => 'private', 'post_title' => $tx ) ); }
+		if ( ! $id ) { return new WP_Error( 'cfs_hec', 'No se pudo guardar', array( 'status' => 500 ) ); }
+		update_post_meta( $id, '_cfs_h', array( 'tipo' => $tipo, 'fecha' => $fe, 'medio' => sanitize_text_field( (string) $q['medio'] ), 'url' => $url, 'ficha' => (int) $q['ficha'], 'cfs' => empty( $q['cfs'] ) ? 0 : 1 ) );
+		update_post_meta( $id, '_cfs_h_tipo', $tipo );
+		update_post_meta( $id, '_cfs_h_url', $url );
+		update_post_meta( $id, '_cfs_h_clave', $fe . '|' . sanitize_title( $tx ) );
+		$ya = array_map( 'intval', (array) get_post_meta( $id, '_cfs_h_ficha' ) );
+		foreach ( array_map( 'intval', (array) $q['fichas'] ) as $f ) { if ( $f && ! in_array( $f, $ya, true ) ) { add_post_meta( $id, '_cfs_h_ficha', (string) $f ); } }
+		return array( 'ok' => true, 'id' => $id );
+	} ) );
+	register_rest_route( 'cfs/v1', '/hecho-iconos', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		update_option( 'cfs_hec_iconos', array( 'noticia' => (int) $q['noticia'], 'hito' => (int) $q['hito'] ), false );
+		return array( 'ok' => true );
+	} ) );
+} );
+
+/* Su página en el escritorio: datos y en qué fichas sale. */
+add_action( 'add_meta_boxes_cfs_hecho', function () {
+	add_meta_box( 'cfs_hec', 'Datos', function ( $post ) {
+		$d = (array) get_post_meta( $post->ID, '_cfs_h', true );
+		wp_nonce_field( 'cfs_hec', 'cfs_hec_n' );
+		echo '<p>El título es el texto de la tarjeta.</p><table class="form-table">';
+		echo '<tr><th>Tipo</th><td><select name="cfs_hec[tipo]"><option value="noticia"' . selected( $d['tipo'] ?? '', 'noticia', false ) . '>Noticia de prensa</option><option value="hito"' . selected( $d['tipo'] ?? '', 'hito', false ) . '>Hito con Confirmsign</option></select></td></tr>';
+		foreach ( array( 'fecha' => 'Fecha (AAAA-MM-DD, AAAA-MM o AAAA)', 'medio' => 'Medio (noticias)', 'url' => 'Enlace (artículo o documento)', 'ficha' => 'Ficha de Madre a la que lleva (número; manda sobre el enlace)' ) as $k => $l ) {
+			echo '<tr><th>' . esc_html( $l ) . '</th><td><input class="regular-text" name="cfs_hec[' . esc_attr( $k ) . ']" value="' . esc_attr( (string) ( $d[ $k ] ?? '' ) ) . '"></td></tr>';
+		}
+		$en = array(); foreach ( (array) get_post_meta( $post->ID, '_cfs_h_ficha' ) as $f ) { $en[] = '<a href="' . esc_url( get_permalink( (int) $f ) ) . '">' . esc_html( preg_replace( '/^(Privado|Protegido):\s*/u', '', get_the_title( (int) $f ) ) ) . '</a>'; }
+		echo '<tr><th>Nombra a Confirmsign</th><td><label><input type="checkbox" name="cfs_hec[cfs]" value="1"' . checked( ! empty( $d['cfs'] ), true, false ) . '> Sí (las noticias que nombran a Confirmsign salen siempre)</label></td></tr>';
+		echo '<tr><th>Sale en</th><td>' . ( $en ? implode( ', ', $en ) : 'ninguna ficha' ) . '</td></tr></table>';
+	}, 'cfs_hecho', 'normal', 'high' );
+} );
+add_action( 'save_post_cfs_hecho', function ( $id ) {
+	if ( ! isset( $_POST['cfs_hec_n'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['cfs_hec_n'] ) ), 'cfs_hec' ) || ! current_user_can( 'manage_options' ) ) { return; }
+	$in = isset( $_POST['cfs_hec'] ) ? (array) wp_unslash( $_POST['cfs_hec'] ) : array();
+	$tipo = 'hito' === ( $in['tipo'] ?? '' ) ? 'hito' : 'noticia';
+	$d = array( 'tipo' => $tipo, 'fecha' => preg_replace( '/[^0-9-]/', '', (string) ( $in['fecha'] ?? '' ) ), 'medio' => sanitize_text_field( $in['medio'] ?? '' ), 'url' => esc_url_raw( $in['url'] ?? '' ), 'ficha' => (int) ( $in['ficha'] ?? 0 ), 'cfs' => empty( $in['cfs'] ) ? 0 : 1 );
+	update_post_meta( $id, '_cfs_h', $d );
+	update_post_meta( $id, '_cfs_h_tipo', $tipo );
+	update_post_meta( $id, '_cfs_h_url', $d['url'] );
+} );
+add_filter( 'manage_cfs_hecho_posts_columns', function ( $c ) { return array( 'cb' => $c['cb'] ?? '', 'title' => 'Texto', 'cfs_t' => 'Tipo', 'cfs_f' => 'Fecha', 'cfs_m' => 'Medio' ); } );
+add_action( 'manage_cfs_hecho_posts_custom_column', function ( $col, $id ) {
+	$d = (array) get_post_meta( $id, '_cfs_h', true );
+	if ( 'cfs_t' === $col ) { echo 'hito' === ( $d['tipo'] ?? '' ) ? 'Hito con Confirmsign' : 'Noticia de prensa'; }
+	if ( 'cfs_f' === $col ) { echo esc_html( (string) ( $d['fecha'] ?? '' ) ); }
+	if ( 'cfs_m' === $col ) { echo esc_html( (string) ( $d['medio'] ?? '' ) ); }
+}, 10, 2 );
+
+/* Noticias (Frankie, 11-11-2026: «estas tarjetas deben tener otro formato y mostrar la cabecera del medio, no un icono genérico; máximo las 6 últimas noticias relevantes, y si sale Confirmsign, todas»).
+ * Tarjeta de noticia: arriba la cabecera (logotipo) del medio, guardada una sola vez por medio; debajo el titular y la fecha.
+ * Se ven todas las que nombran a Confirmsign y, del resto, las 6 más recientes. */
+function cfs_hec_recorta( $l ) {
+	$o = array(); $n = 0;
+	foreach ( $l as $d ) { if ( ! empty( $d['cfs'] ) ) { $o[] = $d; } elseif ( $n < 6 ) { $o[] = $d; $n++; } }
+	return $o;
+}
+function cfs_hec_medio( $m ) {
+	$o = (array) get_option( 'cfs_hec_medios', array() );
+	return (array) ( $o[ sanitize_title( (string) $m ) ] ?? array() );
+}
+function cfs_hec_tarjeta_noticia( $d ) {
+	$m     = cfs_hec_medio( $d['medio'] ?? '' );
+	$img   = ! empty( $m['id'] ) ? wp_get_attachment_image_url( (int) $m['id'], 'medium' ) : '';
+	$cab   = $img ? '<img src="' . esc_url( $img ) . '" alt="' . esc_attr( (string) ( $d['medio'] ?? '' ) ) . '" loading="lazy">' : '<span class="cfs-hecho-cab-txt">' . esc_html( (string) ( $d['medio'] ?? '' ) ) . '</span>';
+	$fondo = ! empty( $m['fondo'] ) ? ' style="background:' . esc_attr( $m['fondo'] ) . '"' : '';
+	$h  = '<a class="cfs-vinc-card cfs-hecho cfs-hecho-noticia" href="' . esc_url( (string) ( $d['url'] ?? '' ) ) . '" target="_blank" rel="noopener">';
+	$h .= '<span class="cfs-hecho-cab"' . $fondo . '>' . $cab . '</span>';
+	$h .= '<span class="cfs-vinc-txt"><strong>' . esc_html( $d['texto'] ) . '</strong><span>' . esc_html( cfs_hec_fecha( $d['fecha'] ?? '' ) ) . ( ! empty( $d['cfs'] ) ? ' · <b class="cfs-hecho-cfs">Sale Confirmsign</b>' : '' ) . '</span></span>';
+	return $h . '</a>';
+}
+add_action( 'wp_head', function () {
+	echo '<style id="cfs-hechos-css">:root{--m517-hecho-cab-alto:44px;--m517-hecho-cab-alto-max:26px;--m517-hecho-cab-ancho-max:170px}.cfs-vinc-card.cfs-hecho-noticia{display:flex;flex-direction:column;align-items:stretch;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-12)}.cfs-hecho-cab{display:flex;align-items:center;height:var(--m517-hecho-cab-alto);padding:0 var(--ttk-espacio-4) var(--ttk-espacio-8);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);background:var(--ttk-color-fondo)}.cfs-hecho-cab img{display:block;max-height:var(--m517-hecho-cab-alto-max);max-width:var(--m517-hecho-cab-ancho-max);width:auto;height:auto;object-fit:contain}.cfs-hecho-cab-txt{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave)}.cfs-hecho-noticia .cfs-vinc-txt{padding:0 var(--ttk-espacio-4) var(--ttk-espacio-4)}.cfs-hecho-cfs{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave)}</style>';
+} );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs/v1', '/hecho-medio', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		$m = sanitize_text_field( (string) $q['medio'] ); $u = esc_url_raw( (string) $q['url'] );
+		if ( '' === $m || '' === $u ) { return new WP_Error( 'cfs_hec', 'Faltan el medio o la dirección', array( 'status' => 400 ) ); }
+		require_once ABSPATH . 'wp-admin/includes/media.php'; require_once ABSPATH . 'wp-admin/includes/file.php'; require_once ABSPATH . 'wp-admin/includes/image.php';
+		$id = media_sideload_image( $u, 0, 'Cabecera de ' . $m, 'id' );
+		if ( is_wp_error( $id ) ) { return $id; }
+		$o = (array) get_option( 'cfs_hec_medios', array() );
+		$o[ sanitize_title( $m ) ] = array( 'n' => $m, 'id' => (int) $id, 'fondo' => sanitize_hex_color( (string) $q['fondo'] ) ?: '' );
+		update_option( 'cfs_hec_medios', $o, false );
+		return array( 'ok' => true, 'id' => (int) $id );
+	} ) );
+} );

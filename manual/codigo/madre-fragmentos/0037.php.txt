@@ -1,0 +1,38 @@
+/* Reflejo en GitHub del fragmento 37 de Madre («[M8 Portada] Claude - portada: cabecera con fotos de actos del equipo»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+add_action('wp_head', function(){ if (!is_front_page()) return;
+  // Fotos de la cabecera: lista curada segun la norma 16 de la instruccion de la web. Para anadir una, se anade su nombre aqui.
+  $f = ['portada-1027-m','portada-1033-m','portada-1067-m','portada-2933-m','portada-2935-m','portada-2937-m','portada-2940-m','portada-2994-m','portada-3035-m','portada-3047-m','portada-3078-m','portada-6233-m','portada-1016-n','portada-1020-n','portada-1072-n','portada-2927-n','portada-2987-n','portada-2997-n','portada-3018-n','portada-3089-n','portada-6415-n','portada-6790-n','portada-2936-n','portada-2988-n','portada-2992-n','portada-2996-n','portada-2998-n','portada-2999-n','portada-3003-n','portada-3073-n','portada-3080-n']; // Claude 22-10-2026: 31 fotos, nuevo modelo (espalda con número y confirmsign.com en primer plano), recortadas a lo ancho del original con la forma de la cabecera (Frankie: «salen demasiado cerca»; «todas y mantén el 8%»). Lista anterior en el fragmento de copia.
+  shuffle($f); $base = content_url('uploads/2026/10/'); $L = array_map(function($x) use ($base){ return $base.$x.'.jpg'; }, $f);
+  echo '<link rel="preload" as="image" href="'.esc_url($L[0]).'">';
+  ?>
+<style>
+.home .cfs-hero{position:relative;isolation:isolate;overflow:hidden;background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));padding-top:var(--ttk-espacio-80) !important;padding-bottom:var(--ttk-espacio-80) !important;margin-bottom:var(--ttk-espacio-48) !important}
+.home .cfs-hero > .cfs-hero-bg{position:absolute !important;inset:0 !important;width:auto !important;max-width:none !important;margin:0 !important;z-index:-2}
+.cfs-hero-bg span{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transform:scale(1.02);transition:opacity 1.6s ease,transform 9s linear;will-change:opacity,transform}
+.cfs-hero-bg span.on{opacity:1;transform:scale(1.08)}
+.home .cfs-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,color-mix(in srgb,var(--ttk-color-texto) 90%,transparent) 0%,color-mix(in srgb,var(--ttk-color-texto) 72%,transparent) 55%,color-mix(in srgb,var(--ttk-color-texto) 40%,transparent) 100%),linear-gradient(0deg,color-mix(in srgb,var(--ttk-color-texto) 50%,transparent) 0%,transparent 50%)}
+.home .cfs-hero h1{color:var(--ttk-color-texto-sobre-oscuro) !important}
+.home .cfs-hero p{color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 86%,transparent) !important;font-size:var(--cfs-letra-grande,20px);line-height:1.55;max-width:min(var(--cfs-6col),100%)}
+.home .cfs-hero .betterdocs-searchbox-wrapper,.home .cfs-hero .betterdocs-search-form-wrapper{background:transparent !important;margin-bottom:0 !important}
+.home .cfs-hero .betterdocs-live-search input,.home .cfs-hero .betterdocs-searchform{background:var(--ttk-color-fondo) !important;border-color:transparent !important;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.home .cfs-home-wrap{margin-top:0 !important}
+.home .cfs-home{padding-top:0}
+@media (max-width:767px){.home .cfs-hero{padding-top:var(--ttk-espacio-64) !important;padding-bottom:var(--ttk-espacio-48) !important}.home .cfs-hero p{font-size:var(--cfs-letra-normal,16px)}.home .cfs-hero::after{background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) 80%,transparent)}}
+@media (prefers-reduced-motion:reduce){.cfs-hero-bg span{transition:none;transform:none}.cfs-hero-bg span.on{transform:none}}
+</style>
+<?php
+  add_action('wp_footer', function() use ($L){ ?>
+<script>
+(function(){var h=document.querySelector('.cfs-hero'); if(!h) return;
+<?php echo 'var L='.wp_json_encode($L).';'; ?>
+var d=document.createElement('div'); d.className='cfs-hero-bg'; d.setAttribute('aria-hidden','true');
+var a=document.createElement('span'), b=document.createElement('span'); d.appendChild(a); d.appendChild(b); h.insertBefore(d,h.firstChild);
+var i=0, cur=a, nxt=b; cur.style.backgroundImage='url("'+L[0]+'")'; requestAnimationFrame(function(){cur.classList.add('on');});
+if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+function paso(){ i=(i+1)%L.length; var u=L[i], im=new Image(); im.onload=function(){ nxt.style.backgroundImage='url("'+u+'")'; nxt.classList.remove('on'); void nxt.offsetWidth; nxt.classList.add('on'); cur.classList.remove('on'); var t=cur; cur=nxt; nxt=t; }; im.src=u; }
+setInterval(paso, 7000);
+})();
+</script>
+<?php });
+});

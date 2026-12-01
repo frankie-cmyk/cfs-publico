@@ -1,0 +1,409 @@
+/* Reflejo en GitHub del fragmento 245 de Madre («[M17 Pendientes · Centro] Claude - centro de control de pendientes (página Pendientes): cifras, por persona, listas y reglas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M17 Pendientes · Centro] Claude 21-10-2026 · Centro de control de pendientes (página «Pendientes» de la banda de Inicio).
+ * Pedido por Frankie: «un entorno que recoja a modo de dashboard todos los pendientes», «un centro de control de todo lo que está definido como pendiente»,
+ * y que se actualicen «cada x tiempo revisando por qué y en base a qué se generan». Versión 2 (Frankie: «poco funcional y poco desktop»): panel ancho,
+ * filtros a la izquierda (búsqueda, sección, a quién le toca, tipo y antigüedad), todos los pendientes en una tabla que se abre para resolverlos ahí mismo,
+ * pestañas Por persona, Reglas y Resueltos.
+ * No guarda datos propios: lee las listas del componente «[M17 Pendientes]» (fragmento 215) y, de cada lista, su «Reglas de pendientes.csv» (misma carpeta
+ * de Dropbox que su Pendientes.csv). Las reglas las repasa cada madrugada la revisión en la nube «Pendientes · revisar las reglas».
+ * Quién ve qué: Master y Administración todo; cada persona, solo lo suyo. Uso: [cfs_pendientes_centro].
+ * Revertir: copiar el código de la copia previa (versión 1) o desactivar este fragmento y quitar 'pendientes' de cfs_comunes() (fragmento 45). */
+
+function cfs_pc_reglas( $l ) {
+	$L = function_exists( 'cfs_pend_lista' ) ? cfs_pend_lista( $l ) : null; if ( ! $L ) { return array(); }
+	$k = 'cfs_pc_r_' . md5( $l ); $c = get_transient( $k ); if ( is_array( $c ) ) { return $c; }
+	$t = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( $L['dir'] . '/Reglas de pendientes.csv' ) : false;
+	if ( false === $t || '' === $t || ! function_exists( 'cfs_comp_csv' ) ) { return (array) get_option( $k . '_u', array() ); }
+	$r = array_values( array_filter( (array) cfs_comp_csv( $t ), function ( $x ) { return '' !== trim( (string) ( $x['regla'] ?? '' ) ); } ) );
+	set_transient( $k, $r, 10 * MINUTE_IN_SECONDS ); update_option( $k . '_u', $r, false );
+	return $r;
+}
+function cfs_pc_dias( $f ) { $c = (string) ( $f['creado'] ?? '' ); if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}/', $c ) ) { return 0; } return max( 0, (int) floor( ( current_time( 'timestamp' ) - strtotime( substr( $c, 0, 10 ) ) ) / DAY_IN_SECONDS ) ); }
+function cfs_pc_fecha( $d ) { return preg_match( '/^(\d{4})-(\d{2})-(\d{2})/', (string) $d, $m ) ? $m[3] . '-' . $m[2] . '-' . $m[1] : (string) $d; }
+function cfs_pc_ini( $n ) { $p = preg_split( '/[\s()]+/u', trim( (string) $n ), -1, PREG_SPLIT_NO_EMPTY ); $i = ''; foreach ( array_slice( $p, 0, 2 ) as $x ) { $i .= mb_strtoupper( mb_substr( $x, 0, 1 ) ); } return $i ? $i : '?'; }
+function cfs_pc_desde( $d ) { return 0 === $d ? 'hoy' : ( 1 === $d ? 'ayer' : 'hace ' . $d . ' días' ); }
+function cfs_pc_tpl( $h = null ) { static $t = array(); if ( null === $h ) { return $t; } $t[] = $h; }
+add_action( 'wp_footer', function () { $t = cfs_pc_tpl(); if ( ! $t ) { return; } if ( function_exists( 'cfs_esp_dialogo' ) ) { echo cfs_esp_dialogo(); } foreach ( $t as $h ) { echo $h; } }, 45 );
+
+add_shortcode( 'cfs_pendientes_centro', function () {
+	if ( ! is_user_logged_in() || ! function_exists( 'cfs_pend_listas' ) ) { return ''; }
+	if ( function_exists( 'cfs_esp_usar' ) ) { cfs_esp_usar(); }
+	$GLOBALS['cfs_pend_usado'] = true; $GLOBALS['cfs_pc_usado'] = true;
+	$ico = function ( $n, $x = '' ) { return function_exists( 'cfs_esp_icono' ) ? cfs_esp_icono( $n, $x ) : ''; };
+	$todo = false; $ls = array();
+	foreach ( cfs_pend_listas() as $k => $L ) {
+		$g = cfs_pend_gestiona( $k ); $todo = $todo || $g;
+		$filas = (array) cfs_pend_lee( $k );
+		$vis = $g ? $filas : array_values( array_filter( $filas, 'cfs_pend_es_mio' ) );
+		$rg = $g ? cfs_pc_reglas( $k ) : array(); $de = array();
+		foreach ( $rg as $r ) { foreach ( array_filter( array_map( 'trim', explode( '|', (string) ( $r['pendientes'] ?? '' ) ) ) ) as $p ) { $de[ $p ] = $r; } }
+		$ls[ $k ] = array( 'L' => $L, 'g' => $g, 'filas' => $vis, 'ab' => cfs_pend_abiertos( $vis ), 'reglas' => $rg, 'de' => $de );
+	}
+	/* Filas abiertas y recuentos para los filtros. */
+	$abiertas = array(); $res = array(); $cnt = array( 'l' => array(), 'p' => array(), 't' => array(), 'a' => array() );
+	$tipos = array( 'pregunta' => 'Pregunta', 'documento' => 'Documento', 'dato' => 'Dato', 'tarea' => 'Tarea' );
+	$ant = array( 'a1' => 'Esta semana', 'a2' => 'De 1 a 2 semanas', 'a3' => 'Más de 2 semanas' );
+	foreach ( $ls as $k => $x ) {
+		foreach ( $x['filas'] as $f ) {
+			if ( 'resuelto' === ( $f['estado'] ?? '' ) ) { $res[] = array( 'k' => $k, 'f' => $f ); continue; } $em = cfs_pc_en_marcha(); $ek = cfs_pc_ref_clave( $x['L']['dir'] ?? '', $f['id'] ?? '' ); if ( isset( $em[ $ek ] ) ) { $f['respuesta'] = ( 'hecha' === $em[ $ek ]['estado'] ? 'Hecho' : 'En marcha' ) . ': «' . $em[ $ek ]['titulo'] . '»'; $f['resuelto por'] = 'Aprobado en el chat' . ( $em[ $ek ]['quien'] ? ' por ' . $em[ $ek ]['quien'] : '' ); $f['fecha'] = $em[ $ek ]['fecha']; $res[] = array( 'k' => $k, 'f' => $f ); continue; } /* Claude 10-11-2026: lo aprobado en el chat sale de los abiertos */
+			$d = cfs_pc_dias( $f ); $a = $d >= 14 ? 'a3' : ( $d >= 7 ? 'a2' : 'a1' );
+			$p = trim( (string) ( $f['responsable'] ?? '' ) ); $p = '' === $p ? 'Sin responsable' : cfs_pc_nombre( $p ); $t = isset( $tipos[ $f['tipo'] ?? '' ] ) ? $f['tipo'] : 'tarea';
+			$abiertas[] = array( 'k' => $k, 'f' => $f, 'd' => $d, 'a' => $a, 'p' => $p, 't' => $t );
+			foreach ( array( 'l' => $k, 'p' => $p, 't' => $t, 'a' => $a ) as $c => $v ) { $cnt[ $c ][ $v ] = ( $cnt[ $c ][ $v ] ?? 0 ) + 1; }
+		}
+	}
+	usort( $abiertas, function ( $a, $b ) { return $b['d'] - $a['d']; } );
+	arsort( $cnt['p'] );
+	if ( ! $todo && ! $abiertas ) { return '<div class="cfs-pc">' . cfs_esp_banner( array( 'titulo' => 'No tienes nada pendiente', 'texto' => 'Cuando haya algo que te toque, aparecerá aquí y te avisaremos el lunes.', 'signo' => '✓' ) ) . '</div>'; }
+
+	/* Filtros. */
+	$fil = function ( $c, $titulo, $op ) use ( $cnt ) {
+		if ( ! $op ) { return ''; }
+		$h = '<div class="cfs-pc-fg"><p class="cfs-pc-ft">' . esc_html( $titulo ) . '</p>';
+		foreach ( $op as $v => $n ) { $h .= '<button type="button" class="cfs-pc-f" data-c="' . esc_attr( $c ) . '" data-v="' . esc_attr( $v ) . '"><span>' . esc_html( $n ) . '</span><b>' . (int) ( $cnt[ $c ][ $v ] ?? 0 ) . '</b></button>'; }
+		return $h . '</div>';
+	};
+	$opL = array(); foreach ( $ls as $k => $x ) { if ( ! empty( $cnt['l'][ $k ] ) ) { $opL[ $k ] = $x['L']['nombre']; } }
+	$opP = array(); foreach ( $cnt['p'] as $p => $n ) { $opP[ $p ] = $p; }
+	$opT = array(); foreach ( $tipos as $t => $n ) { if ( ! empty( $cnt['t'][ $t ] ) ) { $opT[ $t ] = $n; } }
+	$opA = array(); foreach ( $ant as $a => $n ) { if ( ! empty( $cnt['a'][ $a ] ) ) { $opA[ $a ] = $n; } }
+	$aside = '<aside class="cfs-pc-fil"><input type="search" class="cfs-pc-q" placeholder="Buscar un pendiente…" aria-label="Buscar">' . $fil( 'l', 'Sección', $opL ) . ( $todo ? $fil( 'p', 'Le toca', $opP ) : '' ) . $fil( 't', 'Qué hay que hacer', $opT ) . $fil( 'a', 'Desde cuándo', $opA ) . '<button type="button" class="cfs-pc-limpia" hidden>Quitar filtros</button></aside>';
+
+	/* Tabla de pendientes abiertos: cada fila se abre para resolverla. */
+	$tipo_ico = array( 'pregunta' => 'practica', 'documento' => 'licencia', 'dato' => 'tarjeta', 'tarea' => 'acceso' );
+	$filas = '';
+	foreach ( $abiertas as $i => $x ) {
+		$f = $x['f']; $L = $ls[ $x['k'] ]; $r = $L['de'][ (string) $f['id'] ] ?? null;
+		$item = cfs_pend_item( $x['k'], $f, $L['g'] );
+		$url = (string) ( $L['L']['url'] ?? '' );
+		$item = preg_replace( '#<button type="button" class="cfs-pend-ver" data-cfs-esp-abre="[^"]*">Ver ficha</button>#', '', $item );
+		$txt = mb_strtolower( remove_accents( $f['pendiente'] . ' ' . ( $f['por qué'] ?? '' ) . ' ' . $x['p'] . ' ' . $L['L']['nombre'] ) );
+		$filas .= '<div class="cfs-pc-fila" data-i="' . (int) $i . '" data-l="' . esc_attr( $x['k'] ) . '" data-p="' . esc_attr( $x['p'] ) . '" data-t="' . esc_attr( $x['t'] ) . '" data-a="' . esc_attr( $x['a'] ) . '" data-txt="' . esc_attr( $txt ) . '">'
+			. '<button type="button" class="cfs-pc-r" aria-expanded="false"><span class="c1">' . $ico( $tipo_ico[ $x['t'] ], 's' ) . '<span><strong>' . esc_html( $f['pendiente'] ) . '</strong>' . ( ! empty( $f['por qué'] ) ? '<small>' . esc_html( $f['por qué'] ) . '</small>' : '' ) . '</span></span>'
+			. '<span class="c2"><span class="cfs-pc-pill">' . esc_html( $L['L']['nombre'] ) . '</span></span>'
+			. ( $todo ? '<span class="c3"><span class="cfs-esp-av s">' . esc_html( cfs_pc_ini( $x['p'] ) ) . '</span>' . esc_html( $x['p'] ) . '</span>' : '' )
+			. '<span class="c4">' . esc_html( $tipos[ $x['t'] ] ) . '</span><span class="c5' . ( 'a3' === $x['a'] ? ' viejo' : '' ) . '">' . esc_html( cfs_pc_desde( $x['d'] ) ) . '</span></button>'
+			. '<div class="cfs-pc-det" hidden><dl class="cfs-pc-info">'
+			. ( $r ? '<div><dt>Regla</dt><dd><b>' . esc_html( $r['regla'] ) . '</b> · ' . esc_html( $r['qué se comprueba'] ?? '' ) . '</dd></div><div><dt>Se basa en</dt><dd>' . esc_html( $r['en qué se basa'] ?? '' ) . '</dd></div><div><dt>Se comprueba</dt><dd>' . esc_html( ucfirst( (string) ( $r['cada cuánto'] ?? '' ) ) ) . ' · última vez, el ' . esc_html( cfs_pc_fecha( $r['última comprobación'] ?? '' ) ) . '</dd></div><div><dt>Se da por cumplido</dt><dd>' . esc_html( $r['se cierra cuando'] ?? '' ) . '</dd></div>' : '<div><dt>Por qué</dt><dd>' . esc_html( $f['por qué'] ?? '' ) . '</dd></div>' )
+			. ( $url ? '<div><dt>Página</dt><dd><a href="' . esc_url( $url ) . '">' . esc_html( $L['L']['nombre'] ) . '</a></dd></div>' : '' )
+			. '</dl><div class="cfs-pc-acc"><p class="cfs-pc-acc-t">' . esc_html( $r && ! empty( $r['cómo se resuelve'] ) ? $r['cómo se resuelve'] : 'Para resolverlo' ) . '</p>' . $item . '</div></div></div>';
+	}
+	/* Tablero (Frankie, 22-10-2026: «ordenarlo por lo que es de cada uno, y de más sencillo a más complejo; hay cosas que son de rol y otras de particular; verlo en modo tablero, no una lista infinita»).
+	 * Una columna por responsable: primero los roles (el puesto, sea quien sea quien lo ocupe), después las personas y al final lo que aún no tiene dueño.
+	 * Dentro de cada columna, de lo más sencillo a lo más complejo: contestar eligiendo, dar un dato, subir un documento, hacer una tarea; a igualdad, el más antiguo primero.
+	 * Cada tarjeta abre el detalle de su pendiente (el mismo de la lista) en una ventana, y se resuelve ahí. */
+	$pb_roles = array( 'Administración', 'Dirección', 'Técnicos', 'Master', 'Socios' );
+	$pb_rank = array( 'pregunta' => 1, 'dato' => 2, 'documento' => 3, 'tarea' => 4 );
+	$pb_tn = array( 'pregunta' => 'Contestar', 'dato' => 'Dar un dato', 'documento' => 'Subir un documento', 'tarea' => 'Hacer una tarea' );
+	$pb_col = array();
+	foreach ( $abiertas as $i => $x ) {
+		$p = $x['p']; $sub = '';
+		if ( in_array( $p, array( 'Sin responsable', 'Pendiente de asignar', '' ), true ) ) { $ck = 'sin'; $cn = 'Sin asignar'; $ct = 'sin'; }
+		elseif ( preg_match( '/^(.+?)\s*\((.+)\)$/u', $p, $m ) ) { $ck = 'rol:' . trim( $m[1] ); $cn = trim( $m[1] ); $ct = 'rol'; $sub = trim( $m[2] ); }
+		elseif ( in_array( $p, $pb_roles, true ) ) { $ck = 'rol:' . $p; $cn = $p; $ct = 'rol'; }
+		else { $ck = 'per:' . $p; $cn = $p; $ct = 'per'; }
+		if ( ! isset( $pb_col[ $ck ] ) ) { $pb_col[ $ck ] = array( 'n' => $cn, 't' => $ct, 'quien' => array(), 'it' => array() ); }
+		if ( '' !== $sub ) { $pb_col[ $ck ]['quien'][ $sub ] = 1; }
+		$pb_col[ $ck ]['it'][] = $i;
+	}
+	uasort( $pb_col, function ( $a, $b ) { $o = array( 'rol' => 0, 'per' => 1, 'sin' => 2 ); return ( $o[ $a['t'] ] <=> $o[ $b['t'] ] ) ?: ( count( $b['it'] ) <=> count( $a['it'] ) ); } );
+	$pb = '';
+	foreach ( $pb_col as $ck => $c ) {
+		usort( $c['it'], function ( $a, $b ) use ( $abiertas, $pb_rank ) { return ( $pb_rank[ $abiertas[ $a ]['t'] ] <=> $pb_rank[ $abiertas[ $b ]['t'] ] ) ?: ( $abiertas[ $b ]['d'] <=> $abiertas[ $a ]['d'] ); } );
+		$nt = array(); foreach ( $c['it'] as $i ) { $nt[ $abiertas[ $i ]['t'] ] = ( $nt[ $abiertas[ $i ]['t'] ] ?? 0 ) + 1; }
+		$mini = ''; foreach ( $pb_tn as $t => $n ) { if ( ! empty( $nt[ $t ] ) ) { $mini .= '<span class="cfs-pb-m t-' . $t . '" title="' . esc_attr( $n ) . '">' . esc_html( $n ) . ' <b>' . (int) $nt[ $t ] . '</b></span>'; } }
+		$k = array( 'rol' => 'Rol', 'per' => 'Persona', 'sin' => 'Sin dueño' )[ $c['t'] ];
+		$sub = $c['quien'] ? '<small>Ahora: ' . esc_html( ( function ( $l ) { $n = array(); foreach ( $l as $q ) { foreach ( preg_split( '/\s*,\s*|\s+y\s+/u', trim( preg_replace( '/[\s\x{00A0}]+/u', ' ', (string) $q ) ) ) as $x ) { if ( '' !== $x ) { $n[ $x ] = 1; } } } $n = array_keys( $n ); $u = array_pop( $n ); return $n ? implode( ', ', $n ) . ' y ' . $u : (string) $u; } )( array_keys( $c['quien'] ) ) /* Claude 10-11-2026: cada nombre una sola vez */ ) . '</small>' : ( 'sin' === $c['t'] ? '<small>Falta decidir a quién le toca</small>' : '' );
+		$body = ''; $g = '';
+		foreach ( $c['it'] as $i ) {
+			$x = $abiertas[ $i ]; $f = $x['f'];
+			if ( $g !== $x['t'] ) { $g = $x['t']; $body .= '<p class="cfs-pb-gh" data-g="' . esc_attr( $g ) . '">' . esc_html( $pb_tn[ $g ] ) . ' <b>' . (int) $nt[ $g ] . '</b></p>'; }
+			$txt = mb_strtolower( remove_accents( $f['pendiente'] . ' ' . ( $f['por qué'] ?? '' ) . ' ' . $x['p'] . ' ' . $ls[ $x['k'] ]['L']['nombre'] ) );
+			$body .= '<button type="button" class="cfs-pb-card t-' . esc_attr( $x['t'] ) . '" data-i="' . (int) $i . '" data-l="' . esc_attr( $x['k'] ) . '" data-t="' . esc_attr( $x['t'] ) . '" data-txt="' . esc_attr( $txt ) . '"><span class="tt">' . esc_html( $f['pendiente'] ) . '</span><span class="mm"><span class="cfs-pc-pill">' . esc_html( $ls[ $x['k'] ]['L']['nombre'] ) . '</span><span class="dd' . ( 'a3' === $x['a'] ? ' viejo' : '' ) . '">' . esc_html( cfs_pc_desde( $x['d'] ) ) . '</span></span></button>';
+		}
+		$pb .= '<section class="cfs-pb-col c-' . $c['t'] . '" data-col="' . esc_attr( $ck ) . '"><header class="cfs-pb-ch"><span class="cfs-esp-av s">' . esc_html( 'sin' === $c['t'] ? '?' : cfs_pc_ini( $c['n'] ) ) . '</span><span class="nn"><span class="k">' . $k . '</span><strong>' . esc_html( $c['n'] ) . '</strong>' . $sub . '</span><b class="cfs-pb-n">' . count( $c['it'] ) . '</b></header><div class="cfs-pb-mini">' . $mini . '</div><div class="cfs-pb-body">' . $body . '<p class="cfs-pb-vacio" hidden>Nada con estos filtros.</p></div></section>';
+	}
+	$opS = ''; foreach ( $ls as $k => $x ) { if ( ! empty( $cnt['l'][ $k ] ) ) { $opS .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $x['L']['nombre'] ) . ' (' . (int) $cnt['l'][ $k ] . ')</option>'; } }
+	$opT2 = ''; foreach ( $pb_tn as $t => $n ) { if ( ! empty( $cnt['t'][ $t ] ) ) { $opT2 .= '<option value="' . esc_attr( $t ) . '">' . esc_html( $n ) . ' (' . (int) $cnt['t'][ $t ] . ')</option>'; } }
+	$panel0 = '<div class="cfs-pb-bar"><input type="search" class="cfs-pb-q" placeholder="Buscar en el tablero…" aria-label="Buscar en el tablero"><select class="cfs-pb-s" aria-label="Sección"><option value="">Todas las secciones</option>' . $opS . '</select><select class="cfs-pb-t" aria-label="Qué hay que hacer"><option value="">Todo lo que hay que hacer</option>' . $opT2 . '</select><span class="cfs-pb-nota">De lo más sencillo a lo más complejo · pulsa una tarjeta para resolverla</span></div><div class="cfs-pb">' . $pb . '</div><div class="cfs-pb-modal" hidden><div class="cfs-pb-box" role="dialog" aria-modal="true"><button type="button" class="cfs-pb-x" aria-label="Cerrar">×</button><div class="cfs-pb-mb"></div></div></div>';
+	$cols = '<div class="cfs-pc-h' . ( $todo ? '' : ' sin-p' ) . '"><span>Pendiente</span><span>Sección</span>' . ( $todo ? '<span>Le toca</span>' : '' ) . '<span class="c4h">Qué hay que hacer</span><span>Desde</span></div>';
+	$panel1 = '<div class="cfs-pc-dash">' . $aside . '<div class="cfs-pc-main"><div class="cfs-pc-tit"><span class="cfs-pc-n">' . count( $abiertas ) . ' pendientes</span><span class="cfs-pc-orden">Los más antiguos, primero</span></div><div class="cfs-pc-tabla' . ( $todo ? '' : ' sin-p' ) . '">' . $cols . $filas . '<p class="cfs-pc-vacio" hidden>Nada coincide con esos filtros.</p></div></div></div>';
+	if ( ! $todo ) { return '<div class="cfs-pc"><div class="cfs-esp-grupo cfs-pc-tabs" data-cfs-esp-grupo><div class="cfs-esp-sel" role="tablist"><button type="button" role="tab" class="cfs-esp-chip on" data-p="cfs-pc-t0" aria-selected="true"><span class="nm">Tablero</span></button><button type="button" role="tab" class="cfs-esp-chip" data-p="cfs-pc-t1" aria-selected="false"><span class="nm">Lista</span></button></div><div class="cfs-esp-pan" id="cfs-pc-t0">' . $panel0 . '</div><div class="cfs-esp-pan" id="cfs-pc-t1" hidden>' . $panel1 . '</div></div></div>'; }
+
+	/* Por persona: al pulsar, se ve la tabla filtrada por esa persona. */
+	$panel2 = '<div class="cfs-esp-rejilla cfs-pc-per">';
+	foreach ( $cnt['p'] as $p => $n ) {
+		$v = count( array_filter( $abiertas, function ( $x ) use ( $p ) { return $x['p'] === $p && 'a3' === $x['a']; } ) );
+		$sec = array(); foreach ( $abiertas as $x ) { if ( $x['p'] === $p ) { $sec[ $ls[ $x['k'] ]['L']['nombre'] ] = 1; } }
+		$panel2 .= '<button type="button" class="cfs-esp-tarjeta" data-pc-persona="' . esc_attr( $p ) . '"><span class="cfs-esp-tarjeta-cab"><span class="cfs-esp-av s">' . esc_html( cfs_pc_ini( $p ) ) . '</span><span class="tt"><span class="cfs-esp-k">Le toca</span><strong>' . esc_html( $p ) . '</strong></span></span><span class="cfs-esp-d">' . esc_html( implode( ' · ', array_keys( $sec ) ) ) . '</span><span class="cfs-esp-tarjeta-pie"><span class="cfs-esp-fe">' . $n . ( 1 === $n ? ' pendiente' : ' pendientes' ) . '</span>' . ( $v ? '<span class="cfs-esp-ns falta">' . $v . ' con más de dos semanas</span>' : '<span class="cfs-esp-e conf">Al día</span>' ) . '</span><span class="cfs-esp-ver">Ver sus pendientes</span></button>';
+	}
+	$panel2 .= '</div>';
+
+	/* Reglas de todas las listas. */
+	$nr = 0;
+	$panel3 = '<p class="cfs-pc-intro">Cada pendiente sale de una regla: qué se comprueba, en qué norma se basa y dónde se mira. La revisión en la nube las repasa cada madrugada, crea los pendientes que falten y cierra los que ya se cumplen. Pulsa una regla para ver su ficha.</p><div class="cfs-pc-tabla"><div class="cfs-pc-h rg"><span>Regla</span><span>Qué se comprueba</span><span>Sección</span><span>Cada cuánto</span><span>Comprobada</span><span>Estado</span></div>';
+	foreach ( $ls as $k => $x ) {
+		if ( ! $x['g'] ) { continue; }
+		$abid = array(); foreach ( $x['ab'] as $f ) { $abid[ (string) $f['id'] ] = 1; }
+		if ( ! $x['reglas'] ) { $panel3 .= '<div class="cfs-pc-r rg sinregla"><span>—</span><span>Esta lista todavía no tiene reglas escritas: sus pendientes no se revisan solos.</span><span><span class="cfs-pc-pill">' . esc_html( $x['L']['nombre'] ) . '</span></span><span></span><span></span><span><span class="cfs-esp-ns falta">Sin reglas</span></span></div>'; continue; }
+		foreach ( $x['reglas'] as $r ) {
+			$nr++;
+			$ids = array_filter( array_map( 'trim', explode( '|', (string) ( $r['pendientes'] ?? '' ) ) ) );
+			$ab = count( array_filter( $ids, function ( $p ) use ( $abid ) { return isset( $abid[ $p ] ); } ) );
+			$tid = 'pc-r-' . sanitize_html_class( $k . '-' . $r['regla'] );
+			$panel3 .= '<button type="button" class="cfs-pc-r rg" data-cfs-esp-abre="' . $tid . '"><span><b>' . esc_html( $r['regla'] ) . '</b></span><span><strong>' . esc_html( $r['qué se comprueba'] ?? '' ) . '</strong><small>' . esc_html( $r['en qué se basa'] ?? '' ) . '</small></span><span><span class="cfs-pc-pill">' . esc_html( $x['L']['nombre'] ) . '</span></span><span>' . esc_html( ucfirst( (string) ( $r['cada cuánto'] ?? '' ) ) ) . '</span><span>' . esc_html( cfs_pc_fecha( $r['última comprobación'] ?? '' ) ) . '</span><span>' . ( $ab ? '<span class="cfs-esp-ns falta">' . $ab . ( 1 === $ab ? ' abierto' : ' abiertos' ) . '</span>' : '<span class="cfs-esp-e uso">Se cumple</span>' ) . '</span></button>';
+			$dl = '';
+			foreach ( array( 'en qué se basa' => 'En qué se basa', 'dónde se mira' => 'Dónde se mira', 'cada cuánto' => 'Cada cuánto se comprueba', 'responsable' => 'A quién le toca', 'cómo se resuelve' => 'Cómo se resuelve', 'se cierra cuando' => 'Se da por cumplida cuando', 'pendientes' => 'Pendientes que ha creado', 'última comprobación' => 'Última comprobación', 'resultado' => 'Resultado' ) as $c => $t ) {
+				$v = trim( (string) ( $r[ $c ] ?? '' ) ); if ( '' === $v ) { continue; }
+				if ( 'pendientes' === $c ) { $v = str_replace( '|', ', ', $v ); } if ( 'última comprobación' === $c ) { $v = cfs_pc_fecha( $v ); }
+				$dl .= '<div><dt>' . esc_html( $t ) . '</dt><dd>' . esc_html( $v ) . '</dd></div>';
+			}
+			cfs_pc_tpl( '<template data-cfs-esp-tpl="' . $tid . '"><div class="cfs-esp-fh">' . $ico( 'practica' ) . '<div><span class="cfs-esp-k">Regla ' . esc_html( $r['regla'] ) . ' · ' . esc_html( $x['L']['nombre'] ) . '</span><strong>' . esc_html( $r['qué se comprueba'] ?? '' ) . '</strong></div></div><dl class="cfs-esp-dl">' . $dl . '</dl><p class="cfs-esp-n">Para cambiar una regla, pídeselo a un Master o a Madre.</p></template>' );
+		}
+	}
+	$panel3 .= '</div>';
+
+	/* Resueltos, del más reciente al más antiguo. */
+	usort( $res, function ( $a, $b ) { return strcmp( (string) ( $b['f']['fecha'] ?? '' ), (string) ( $a['f']['fecha'] ?? '' ) ); } );
+	$panel4 = '<div class="cfs-pc-tabla"><div class="cfs-pc-h rs"><span>Pendiente</span><span>Sección</span><span>Respuesta</span><span>Quién</span><span>Cuándo</span></div>';
+	foreach ( $res as $x ) { $f = $x['f']; $panel4 .= '<div class="cfs-pc-r rs"><span><strong>' . esc_html( $f['pendiente'] ) . '</strong></span><span><span class="cfs-pc-pill">' . esc_html( $ls[ $x['k'] ]['L']['nombre'] ) . '</span></span><span>' . esc_html( (string) ( $f['respuesta'] ?? '' ) ) . '</span><span>' . esc_html( (string) ( $f['resuelto por'] ?? '' ) ) . '</span><span>' . esc_html( cfs_pc_fecha( $f['fecha'] ?? '' ) ) . '</span></div>'; }
+	$panel4 .= ( $res ? '' : '<p class="cfs-pc-vacio">Todavía no se ha resuelto nada.</p>' ) . '</div>';
+
+	$viejos = (int) ( $cnt['a']['a3'] ?? 0 );
+	$kp = array( array( 'Abiertos', count( $abiertas ), 'en ' . count( $cnt['l'] ) . ' secciones' ), array( 'Resueltos', count( $res ), 'desde que se crearon las listas' ), array( 'Más de dos semanas', $viejos, 'abiertos desde hace 14 días o más' ), array( 'Reglas', $nr, 'se repasan ' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( 'reglas', '' ) : '' ) ) );
+	$GLOBALS['cfs_graf_usado'] = true;
+	$caja = function_exists( 'cfs_graf_caja' ) ? cfs_graf_caja( 'Centro de control de pendientes', 'Todo lo que falta en Madre, de dónde sale y a quién le toca', $kp, '' ) : '';
+	$tab = function ( $id, $n, $c, $on ) { return '<button type="button" role="tab" class="cfs-esp-chip' . ( $on ? ' on' : '' ) . '" data-p="' . $id . '" aria-selected="' . ( $on ? 'true' : 'false' ) . '"><span class="nm">' . esc_html( $n ) . '</span>' . ( null !== $c ? '<span class="ct">' . (int) $c . '</span>' : '' ) . '</button>'; };
+	$sel = $tab( 'cfs-pc-t0', 'Tablero', count( $abiertas ), true ) . $tab( 'cfs-pc-t1', 'Lista', count( $abiertas ), false ) . $tab( 'cfs-pc-t2', 'Por persona', count( $cnt['p'] ), false ) . $tab( 'cfs-pc-t3', 'Reglas', $nr, false ) . $tab( 'cfs-pc-t4', 'Resueltos', count( $res ), false );
+	return '<div class="cfs-pc">' . $caja . '<div class="cfs-esp-grupo cfs-pc-tabs" data-cfs-esp-grupo><div class="cfs-esp-sel" role="tablist">' . $sel . '</div><div class="cfs-esp-pan" id="cfs-pc-t0">' . $panel0 . '</div><div class="cfs-esp-pan" id="cfs-pc-t1" hidden>' . $panel1 . '</div><div class="cfs-esp-pan" id="cfs-pc-t2" hidden>' . $panel2 . '</div><div class="cfs-esp-pan" id="cfs-pc-t3" hidden>' . $panel3 . '</div><div class="cfs-esp-pan" id="cfs-pc-t4" hidden>' . $panel4 . '</div></div></div>';
+} );
+
+/* «Pendientes» va a la derecha de la banda de Inicio (Frankie, 21-10-2026) y el aspecto del centro de control. */
+add_action( 'wp_head', function () {
+	echo '<style id="cfs-pc-css">.cfs-subnav:has(.cfs-sub-der){flex:1 1 auto;width:100%}.cfs-subnav li.cfs-sub-der{margin-left:auto!important}</style>';
+	if ( ! is_page( 'pendientes' ) ) { return; }
+	?>
+<style id="cfs-pc-panel">:root{--m245-pc-dash-columnas:240px minmax(0,1fr);--m245-pc-fil-alto-max:calc(100vh - 60px);--m245-pc-f-ancho-min:22px;--m245-pc-r-columnas:minmax(0,1fr) 150px 170px 84px;--m245-pc-r-columnas-2:minmax(0,1fr) 150px 84px;--m245-pc-info-columnas:130px minmax(0,1fr);--m245-pc-r-sombra:inset 4px 0 0 var(--ttk-paleta-verde-600);--m245-rs-sombra:inset 4px 0 0 var(--ttk-paleta-verde-600);--m245-rg-columnas:80px minmax(0,1fr) 190px 110px 110px 120px;--m245-rs-columnas:minmax(0,1fr) 190px minmax(0,.8fr) 150px 100px;--m245-pb-q-base:1 1 240px;--m245-pb-q-ancho-max:340px;--m245-pb-columna:270px;--m245-pb-col-alto-max:min(640px,72vh);--m245-pb-n-ancho-min:30px;--m245-pb-card-mueve:translateY(-1px);--m245-pc-pill-ancho-max:170px;--m245-pb-x-ancho:36px;--m245-pb-x-alto:36px}
+.cfs-pc{width:100%;max-width:var(--cfs-caja);margin-left:auto;margin-right:auto}
+.cfs-pc .cfs-caja{margin-bottom:var(--ttk-espacio-24)}
+.cfs-pc-tabs>.cfs-esp-sel{margin-bottom:var(--ttk-espacio-16)}
+.cfs-pc-dash{display:grid;grid-template-columns:var(--m245-pc-dash-columnas);gap:var(--ttk-espacio-16);align-items:start}
+.cfs-pc-fil{position:sticky;top:calc(var(--wp-admin--admin-bar--height,0px) + var(--ttk-espacio-16));background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-16);max-height:var(--m245-pc-fil-alto-max);overflow:auto}
+.cfs-pc-q{width:100%;box-sizing:border-box;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-grande);font:inherit;font-size:var(--cfs-letra-peque,14px);margin-bottom:var(--ttk-espacio-4)}
+.cfs-pc-fg{margin-top:var(--ttk-espacio-12)}
+.cfs-pc-ft{margin:0 0 var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-text,var(--ttk-color-texto-secundario));letter-spacing:var(--ttk-espaciado-mayusculas)}
+.cfs-pc-f{display:flex;justify-content:space-between;align-items:center;gap:var(--ttk-espacio-8);width:100%;border:0;background:none;padding:var(--ttk-espacio-8) var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande);font:inherit;font-size:var(--cfs-letra-peque,14px);line-height:1.3;color:var(--cfs-noir,var(--ttk-color-texto));cursor:pointer;text-align:left}
+.cfs-pc-f:hover{background:var(--cfs-aside,var(--ttk-color-fondo-suave))}
+.cfs-pc-f.on{background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-pc-f b{flex:none;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);min-width:var(--m245-pc-f-ancho-min);text-align:center;padding:var(--ttk-espacio-4) var(--ttk-espacio-4);border-radius:var(--ttk-radio-pildora);background:var(--cfs-aside,var(--ttk-color-fondo-suave));color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-pc-f.on b{background:var(--cfs-lime,var(--ttk-color-acento))}
+.cfs-pc-f.cero{opacity:.38;cursor:default}.cfs-pc-f.cero:hover{background:none}
+.cfs-pc-limpia{margin-top:var(--ttk-espacio-12);border:0;background:none;color:var(--cfs-navy,var(--ttk-color-texto-suave));text-decoration:underline;cursor:pointer;font:inherit;font-size:var(--cfs-letra-peque,14px);padding:var(--ttk-espacio-4) var(--ttk-espacio-8)}
+.cfs-pc-tit{display:flex;justify-content:space-between;align-items:baseline;margin:var(--ttk-espacio-4) var(--ttk-espacio-4) var(--ttk-espacio-8)}
+.cfs-pc-n{font-size:var(--cfs-letra-grande,20px);font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-pc-orden{font-size:var(--cfs-letra-peque,14px);color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.cfs-pc-tabla{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-grande);overflow:hidden}
+.cfs-pc-h,.cfs-pc-r{display:grid;grid-template-columns:var(--m245-pc-r-columnas);gap:var(--ttk-espacio-16);align-items:center;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);box-sizing:border-box}
+.cfs-pc-tabla.sin-p .cfs-pc-h,.cfs-pc-tabla.sin-p .cfs-pc-r{grid-template-columns:var(--m245-pc-r-columnas-2)}.cfs-pc-r .c4,.cfs-pc-h .c4h{display:none}.cfs-pc-det .cfs-pend-cab{display:none}.cfs-pc-det .cfs-pend-f{margin-top:0}
+.cfs-pc-h{font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-text,var(--ttk-color-texto-secundario));background:var(--cfs-aside,var(--ttk-color-fondo-suave))}
+.cfs-pc-r{width:100%;border:0;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave);background:var(--ttk-color-fondo);text-align:left;font:inherit;font-size:var(--cfs-letra-peque,14px);color:var(--cfs-noir,var(--ttk-color-texto))}
+button.cfs-pc-r{cursor:pointer}
+button.cfs-pc-r:hover{background:var(--ttk-color-fondo-suave)}
+.cfs-pc-r .c1{display:flex;gap:var(--ttk-espacio-12);align-items:center;min-width:0}
+.cfs-pc-r .c1>span:last-child{min-width:0}
+.cfs-pc-r strong{display:block;font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);line-height:1.35}
+.cfs-pc-r small{display:block;margin-top:var(--ttk-espacio-4);color:var(--cfs-text,var(--ttk-color-texto-secundario));font-size:var(--cfs-letra-mini,12px);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfs-pc-r[aria-expanded="true"] small{white-space:normal}
+.cfs-pc-r .c3{display:flex;gap:var(--ttk-espacio-8);align-items:center;font-size:var(--cfs-letra-peque,14px)}
+.cfs-pc-r .c4,.cfs-pc-r .c5{font-size:var(--cfs-letra-peque,14px);color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.cfs-pc-r .c5.viejo{color:var(--ttk-color-enlace-destacado);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-pc-pill{display:inline-block;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);background:var(--cfs-cream,var(--ttk-color-fondo-suave));font-size:var(--cfs-letra-mini,12px);line-height:1.4}
+.cfs-pc-det{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--ttk-espacio-24);padding:var(--ttk-espacio-16) var(--ttk-espacio-16) var(--ttk-espacio-16) var(--ttk-espacio-64);background:var(--ttk-color-fondo-suave);border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-pc-info{margin:0;display:grid;gap:var(--ttk-espacio-8);align-content:start}
+.cfs-pc-info div{display:grid;grid-template-columns:var(--m245-pc-info-columnas);gap:var(--ttk-espacio-12)}
+.cfs-pc-info dt{margin:0;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-text,var(--ttk-color-texto-secundario));line-height:1.5}
+.cfs-pc-info dd{margin:0;font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-pc-info a{color:var(--cfs-navy,var(--ttk-color-texto-suave))}
+.cfs-pc-acc{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);align-self:start}
+.cfs-pc-acc-t{margin:0 0 var(--ttk-espacio-8)!important;font-size:var(--cfs-letra-peque,14px)!important;font-weight:var(--cfs-peso-negrita,700);line-height:1.4;color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-pc-det .cfs-pend-it{border:0!important;background:none!important;padding:0!important;margin:0!important;box-shadow:none!important}
+.cfs-pc-det .cfs-pend-f{margin:0!important;padding:0!important}
+.cfs-pc-det .cfs-pend-ops{margin:0!important;flex-wrap:wrap}
+.cfs-pc-det .cfs-pend-fila{margin:0!important}
+@media (max-width:1023px){.cfs-pc-det{grid-template-columns:1fr;padding-left:var(--ttk-espacio-16)}.cfs-pc-info div{grid-template-columns:1fr;gap:var(--ttk-espacio-4)}}
+.cfs-pc-det .cfs-pend-it{background:var(--ttk-color-fondo);margin:0}
+.cfs-pc-regla{font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--cfs-text,var(--ttk-color-texto-secundario));margin:var(--ttk-espacio-12) 0}
+/* Resuelto = verde (escala de colores de Madre: verde lo que está ok). Frankie, 22-10-2026: «si es ok, ¿será verde?» */
+.cfs-pc-fila.ok>.cfs-pc-r{box-shadow:var(--m245-pc-r-sombra);background:var(--ttk-color-fondo-suave)}
+.cfs-pc-fila.ok>.cfs-pc-r .c5::before{content:"Resuelto · ";color:var(--ttk-color-correcto);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-pc-r.rs{box-shadow:var(--m245-rs-sombra)}
+.cfs-pc-r.rg .cfs-esp-e.uso{background:var(--ttk-paleta-verde-600);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-pc-r.rs>span:nth-child(3)::before{content:"✓ ";color:var(--ttk-color-correcto);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-pc-vacio{padding:var(--ttk-espacio-16);color:var(--cfs-text,var(--ttk-color-texto-secundario));margin:0}
+.cfs-pc-h.rg,.cfs-pc-r.rg{grid-template-columns:var(--m245-rg-columnas)}
+.cfs-pc-h.rs,.cfs-pc-r.rs{grid-template-columns:var(--m245-rs-columnas)}
+.cfs-pc-r.sinregla{color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.cfs-pc-intro{max-width:min(var(--cfs-8col),100%);color:var(--cfs-text,var(--ttk-color-texto-secundario));font-size:var(--cfs-letra-normal,16px);margin:0 0 var(--ttk-espacio-12)}
+.cfs-pc-per{grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-3col),100%),1fr))}
+.cfs-pb-bar{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8);align-items:center;margin:0 0 var(--ttk-espacio-12)}
+.cfs-pb-q{flex:var(--m245-pb-q-base);max-width:var(--m245-pb-q-ancho-max);box-sizing:border-box;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-grande);font:inherit;font-size:var(--cfs-letra-peque,14px)}
+.cfs-pb-s,.cfs-pb-t{padding:var(--ttk-espacio-8) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-grande);font:inherit;font-size:var(--cfs-letra-peque,14px);background:var(--ttk-color-fondo);color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-pb-nota{margin-left:auto;font-size:var(--cfs-letra-peque,14px);color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.cfs-pb{column-width:var(--m245-pb-columna);column-gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-4) var(--ttk-espacio-4) 0}
+.cfs-pb-col{break-inside:avoid;margin:0 0 var(--ttk-espacio-12);width:100%;display:flex;flex-direction:column;max-height:var(--m245-pb-col-alto-max);background:var(--cfs-aside,var(--ttk-color-fondo-suave));border-radius:var(--ttk-radio-grande);border-top:var(--ttk-acento-fino) solid var(--ttk-color-linea-fuerte)}
+.cfs-pb-col.c-rol{border-top-color:var(--cfs-navy,var(--ttk-color-texto-suave))}.cfs-pb-col.c-per{border-top-color:var(--cfs-lime,var(--ttk-color-acento))}
+.cfs-pb-col[hidden]{display:none}
+.cfs-pb-ch{display:flex;gap:var(--ttk-espacio-8);align-items:center;padding:var(--ttk-espacio-12) var(--ttk-espacio-12) var(--ttk-espacio-4)}
+.cfs-pb-ch .nn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.cfs-pb-ch .k{font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.cfs-pb-ch strong{font-size:var(--cfs-letra-normal,16px);color:var(--cfs-noir,var(--ttk-color-texto));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfs-pb-ch small{font-size:var(--cfs-letra-mini,12px);color:var(--cfs-text,var(--ttk-color-texto-secundario));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfs-pb-n{flex:none;min-width:var(--m245-pb-n-ancho-min);text-align:center;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo);font-size:var(--cfs-letra-peque,14px);color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-pb-mini{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);padding:0 var(--ttk-espacio-12) var(--ttk-espacio-8)}
+.cfs-pb-m{font-size:var(--cfs-letra-mini,12px);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo);color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.cfs-pb-m b{color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-pb-body{overflow-y:auto;padding:0 var(--ttk-espacio-8) var(--ttk-espacio-12);display:flex;flex-direction:column;gap:var(--ttk-espacio-8)}
+.cfs-pb-gh{margin:var(--ttk-espacio-4) var(--ttk-espacio-4) 0!important;font-size:var(--cfs-letra-mini,12px)!important;font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-text,var(--ttk-color-texto-secundario));display:flex;justify-content:space-between}
+.cfs-pb-gh[hidden]{display:none}
+.cfs-pb-card{display:flex;flex-direction:column;gap:var(--ttk-espacio-8);width:100%;text-align:left;border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-left:var(--ttk-acento-fino) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font:inherit;color:var(--cfs-noir,var(--ttk-color-texto));cursor:pointer;transition:box-shadow var(--ttk-tiempo-rapido) ease,transform var(--ttk-tiempo-rapido) ease}
+.cfs-pb-card:hover{box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transform:var(--m245-pb-card-mueve)}
+.cfs-pb-card.t-pregunta{border-left-color:var(--ttk-paleta-verde-600)}.cfs-pb-card.t-dato{border-left-color:var(--ttk-color-acento)}.cfs-pb-card.t-documento{border-left-color:var(--ttk-color-atencion)}.cfs-pb-card.t-tarea{border-left-color:var(--ttk-color-control-borde)}
+.cfs-pb-card[hidden]{display:none}
+.cfs-pb-card .tt{font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cfs-pb-card .mm{display:flex;justify-content:space-between;align-items:center;gap:var(--ttk-espacio-8)}
+.cfs-pb-card .cfs-pc-pill{font-size:var(--cfs-letra-mini,12px);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);max-width:var(--m245-pc-pill-ancho-max);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfs-pb-card .dd{font-size:var(--cfs-letra-mini,12px);color:var(--cfs-text,var(--ttk-color-texto-secundario));white-space:nowrap}.cfs-pb-card .dd.viejo{color:var(--ttk-color-enlace-destacado);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-pb-card.ok{border-left-color:var(--ttk-paleta-verde-600);background:var(--ttk-color-fondo-suave)}.cfs-pb-card.ok .dd::before{content:"Resuelto · ";color:var(--ttk-color-correcto);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-pb-vacio{margin:var(--ttk-espacio-4) var(--ttk-espacio-4)!important;font-size:var(--cfs-letra-peque,14px)!important;color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.wp-site-blocks>main:has(.cfs-pb-modal:not([hidden])){z-index:var(--ttk-capa-ventana)} /* 30-11-2026 (Frankie: CAMBIALO): Ventana del manual: velo noche del manual, radio y sombra de tarjeta, y por encima de la cabecera. Volver atrás: copia 1242. */ .cfs-pb-modal{position:fixed;inset:0;z-index:var(--ttk-capa-ventana);background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) var(--ttk-velo),transparent);display:flex;align-items:flex-start;justify-content:center;padding:6vh var(--ttk-espacio-16);overflow:auto}
+.cfs-pb-modal[hidden]{display:none}
+.cfs-pb-box{position:relative;width:100%;max-width:min(var(--cfs-9col),100%);background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-pequeno);box-shadow:var(--ttk-sombra-tarjeta);padding:var(--ttk-espacio-24) var(--ttk-espacio-24)}
+.cfs-pb-x{position:absolute;top:var(--ttk-espacio-8);right:var(--ttk-espacio-12);width:var(--m245-pb-x-ancho);height:var(--m245-pb-x-alto);border:0;border-radius:50%;background:var(--cfs-aside,var(--ttk-color-fondo-suave));font-size:var(--cfs-letra-grande,20px);line-height:1;cursor:pointer;color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-pb-mt{margin:0 var(--ttk-espacio-40) var(--ttk-espacio-4) 0!important;font-size:var(--cfs-letra-grande,20px)!important;font-weight:var(--cfs-peso-negrita,700);line-height:1.35;color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-pb-ms{margin:0 0 var(--ttk-espacio-12)!important;font-size:var(--cfs-letra-peque,14px)!important;color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.cfs-pb-mb .cfs-pc-det{display:grid!important;padding:0!important;background:none!important;border:0!important}
+.cfs-pb-cl{display:flex;justify-content:flex-end;margin-top:var(--ttk-espacio-16);padding-top:var(--ttk-espacio-12);border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+@media (max-width:767px){.cfs-pb-col{max-height:none}.cfs-pb-nota{margin-left:0}.cfs-pb-box{padding:var(--ttk-espacio-16) var(--ttk-espacio-16)}}
+@media (max-width:1023px){.cfs-pc-dash{grid-template-columns:1fr}.cfs-pc-fil{position:static;max-height:none}.cfs-pc-h{display:none}.cfs-pc-r,.cfs-pc-tabla.sin-p .cfs-pc-r,.cfs-pc-r.rg,.cfs-pc-r.rs{grid-template-columns:1fr;gap:var(--ttk-espacio-4)}}
+</style>
+	<?php
+} );
+
+add_action( 'wp_footer', function () {
+	if ( empty( $GLOBALS['cfs_pc_usado'] ) ) { return; }
+	?>
+<script id="cfs-pc-js">
+(function(){
+ var raiz=document.querySelector('.cfs-pc'); if(!raiz) return;
+ var tabla=raiz.querySelector('#cfs-pc-t1')||raiz, filas=[].slice.call(raiz.querySelectorAll('.cfs-pc-fila')), q=raiz.querySelector('.cfs-pc-q'), limpia=raiz.querySelector('.cfs-pc-limpia'), n=raiz.querySelector('.cfs-pc-n'), vacio=raiz.querySelector('.cfs-pc-vacio');
+ var sel={};
+ function norm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+ /* Filtros encadenados: cada número dice cuántos quedarían al elegir esa opción con los demás filtros puestos; las opciones que darían cero se apagan. */
+ function pasa(f,t,salvo){for(var c in sel){if(c!==salvo&&sel[c]&&f.getAttribute('data-'+c)!==sel[c])return false;}return !(t&&f.getAttribute('data-txt').indexOf(t)<0);}
+ function aplica(){
+  var t=norm(q?q.value:''), vis=0, hay=!!t; for(var c in sel){if(sel[c])hay=true;}
+  filas.forEach(function(f){var ok=pasa(f,t,null);f.hidden=!ok;if(ok)vis++;});
+  raiz.querySelectorAll('.cfs-pc-f').forEach(function(x){var c=x.getAttribute('data-c'),v=x.getAttribute('data-v'),k=0;filas.forEach(function(f){if(f.getAttribute('data-'+c)===v&&pasa(f,t,c))k++;});x.querySelector('b').textContent=k;var on=sel[c]===v;x.disabled=!k&&!on;x.classList.toggle('cero',!k&&!on);});
+  if(n)n.textContent=vis+(vis===1?' pendiente':' pendientes');
+  if(vacio)vacio.hidden=vis>0; if(limpia)limpia.hidden=!hay;
+ }
+ raiz.addEventListener('click',function(e){
+  var b=e.target.closest('.cfs-pc-f');
+  if(b){var c=b.getAttribute('data-c'),v=b.getAttribute('data-v');sel[c]=sel[c]===v?'':v;raiz.querySelectorAll('.cfs-pc-f[data-c="'+c+'"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-v')===sel[c]);});aplica();return;}
+  if(e.target.closest('.cfs-pc-limpia')){sel={};raiz.querySelectorAll('.cfs-pc-f.on').forEach(function(x){x.classList.remove('on');});if(q)q.value='';aplica();return;}
+  var r=e.target.closest('button.cfs-pc-r:not([data-cfs-esp-abre])');
+  if(r){var d=r.nextElementSibling;if(d&&d.classList.contains('cfs-pc-det')){d.hidden=!d.hidden;r.setAttribute('aria-expanded',d.hidden?'false':'true');}return;}
+  var p=e.target.closest('[data-pc-persona]');
+  if(p){var who=p.getAttribute('data-pc-persona');var ch=raiz.querySelector('.cfs-esp-chip[data-p="cfs-pc-t1"]');if(ch)ch.click();sel={p:who};raiz.querySelectorAll('.cfs-pc-f').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-c')==='p'&&x.getAttribute('data-v')===who);});aplica();window.scrollTo({top:raiz.querySelector('.cfs-pc-tabs').getBoundingClientRect().top+window.scrollY-80,behavior:'smooth'});}
+ });
+ if(q)q.addEventListener('input',aplica);
+ /* Cuando el componente de pendientes da algo por resuelto, la fila se tacha. */
+ new MutationObserver(function(){filas.forEach(function(f){if(!f.classList.contains('ok')&&f.querySelector('.cfs-pend-hecho'))f.classList.add('ok');});}).observe(tabla,{childList:true,subtree:true});
+})();
+(function(){
+ var raiz=document.querySelector('.cfs-pc'); if(!raiz||!raiz.querySelector('.cfs-pb')) return;
+ var cards=[].slice.call(raiz.querySelectorAll('.cfs-pb-card')), cols=[].slice.call(raiz.querySelectorAll('.cfs-pb-col'));
+ var q=raiz.querySelector('.cfs-pb-q'), s=raiz.querySelector('.cfs-pb-s'), t=raiz.querySelector('.cfs-pb-t');
+ var modal=raiz.querySelector('.cfs-pb-modal'), mb=raiz.querySelector('.cfs-pb-mb'), abierto=null;
+ function norm(x){return (x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+ function filtra(){
+  var tx=norm(q.value), sv=s.value, tv=t.value;
+  cards.forEach(function(c){c.hidden=!((!tx||c.getAttribute('data-txt').indexOf(tx)>-1)&&(!sv||c.getAttribute('data-l')===sv)&&(!tv||c.getAttribute('data-t')===tv));});
+  cols.forEach(function(col){
+   var vis=col.querySelectorAll('.cfs-pb-card:not([hidden])').length, hay=!!(tx||sv||tv);
+   col.querySelector('.cfs-pb-n').textContent=vis;
+   col.querySelectorAll('.cfs-pb-gh').forEach(function(g){var k=col.querySelectorAll('.cfs-pb-card[data-t="'+g.getAttribute('data-g')+'"]:not([hidden])').length;g.hidden=!k;g.querySelector('b').textContent=k;});
+   col.hidden=hay&&!vis;
+  });
+ }
+ [q,s,t].forEach(function(el){el.addEventListener(el===q?'input':'change',filtra);});
+ function cierra(){
+  if(abierto){var d=mb.querySelector('.cfs-pc-det');if(d){d.hidden=true;abierto.fila.appendChild(d);}if(abierto.fila.querySelector('.cfs-pend-hecho'))abierto.card.classList.add('ok');abierto.card.focus();}
+  abierto=null;mb.innerHTML='';modal.hidden=true;document.documentElement.style.overflow='';
+ }
+ raiz.addEventListener('click',function(e){
+  var c=e.target.closest('.cfs-pb-card');
+  if(c){var i=c.getAttribute('data-i'),fila=raiz.querySelector('.cfs-pc-fila[data-i="'+i+'"]');if(!fila)return;var d=fila.querySelector('.cfs-pc-det');if(!d)return;
+   var tt=fila.querySelector('.cfs-pc-r strong'),pq=fila.querySelector('.cfs-pc-r small'),sec=c.querySelector('.cfs-pc-pill');
+   mb.innerHTML='<p class="cfs-pb-mt"></p><p class="cfs-pb-ms"></p>';mb.querySelector('.cfs-pb-mt').textContent=tt?tt.textContent:'';mb.querySelector('.cfs-pb-ms').textContent=(sec?sec.textContent:'')+(pq?' · '+pq.textContent:'');
+   d.hidden=false;mb.appendChild(d);abierto={card:c,fila:fila};
+   /* Contestar en texto: en las preguntas, la caja de respuesta libre sale ya abierta (Frankie, 22-10-2026: «debe permitirme contestar en texto»). */
+   var oc=d.querySelector('.cfs-pend-otra-c');if(oc){oc.hidden=false;var ob=d.querySelector('.cfs-pend-otra');if(ob)ob.hidden=true;var oi=oc.querySelector('input');if(oi)oi.placeholder='O escribe tu respuesta';}
+   /* Consultar a Claude: abre el chat de Madre (solo Master) situado en este pendiente. */
+   if(window.cfsChatAbrir){var cl=document.createElement('div');cl.className='cfs-pb-cl';var cb=document.createElement('button');cb.type='button';cb.className='cfs-esp-btn cfs-pb-claude';cb.textContent='Preguntar a Madre';cl.appendChild(cb);mb.appendChild(cl);
+    cb.addEventListener('click',function(){var asunto='Pendiente «'+(tt?tt.textContent:'')+'» · '+(sec?sec.textContent:'')+(pq?' · '+pq.textContent:'');var corto=tt?tt.textContent:'';cierra();setTimeout(function(){window.cfsChatAbrir(asunto,'Ayúdame con este pendiente: «'+corto+'»'+(sec?' ('+sec.textContent+')':'')+(pq?'. Por qué: '+pq.textContent.trim().replace(/[.\s]+$/,''):'')+'. ¿Qué sabes de esto y cómo lo resolvemos?',true);},60);});}modal.hidden=false;document.documentElement.style.overflow='hidden';raiz.querySelector('.cfs-pb-x').focus();return;}
+  if(e.target.closest('.cfs-pb-x')||e.target===modal){cierra();}
+ });
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!modal.hidden)cierra();});
+ new MutationObserver(function(){if(abierto&&mb.querySelector('.cfs-pend-hecho'))abierto.card.classList.add('ok');}).observe(mb,{childList:true,subtree:true});
+})();
+</script>
+	<?php
+}, 50 );
+
+
+/* Claude 10-11-2026 (Frankie: «yo salgo dos veces»; «tres veces»): en el centro, cada persona sale con su nombre de la web aunque su lista la nombre
+ * por su usuario o solo por el nombre de pila (Frankie GMZ, Frankie → Frankie Gómez). Solo cambia cómo se agrupa y se ve; quién ve qué no cambia. */
+function cfs_pc_nombre( $p ) {
+	static $A = null;
+	if ( null === $A ) {
+		$A = array(); $pila = array();
+		foreach ( get_users( array( 'fields' => array( 'ID', 'user_login', 'display_name' ) ) ) as $u ) {
+			$d = trim( (string) $u->display_name ); if ( '' === $d ) { continue; }
+			foreach ( array( $d, $u->user_login, str_replace( '_', ' ', $u->user_login ), get_user_meta( $u->ID, 'nickname', true ), trim( get_user_meta( $u->ID, 'first_name', true ) . ' ' . get_user_meta( $u->ID, 'last_name', true ) ) ) as $x ) { $x = mb_strtolower( trim( (string) $x ) ); if ( '' !== $x ) { $A[ $x ] = $d; } }
+			$f = mb_strtolower( trim( (string) get_user_meta( $u->ID, 'first_name', true ) ) ); if ( '' !== $f ) { $pila[ $f ][ $d ] = 1; }
+		}
+		foreach ( $pila as $f => $ds ) { if ( 1 === count( $ds ) && ! isset( $A[ $f ] ) ) { $A[ $f ] = (string) key( $ds ); } }
+	}
+	$uno = function ( $x ) use ( $A ) { $x = trim( preg_replace( '/[\s\x{00A0}]+/u', ' ', (string) $x ) ); $k = mb_strtolower( $x ); return $A[ $k ] ?? $x; };
+	$p = trim( (string) $p );
+	if ( preg_match( '/^(.+?)\s*\((.+)\)$/u', $p, $m ) ) {
+		$n = array(); foreach ( preg_split( '/\s*,\s*|\s+y\s+/u', $m[2] ) as $x ) { $x = $uno( $x ); if ( '' !== $x ) { $n[ $x ] = 1; } }
+		$n = array_keys( $n ); $u = array_pop( $n );
+		return trim( $m[1] ) . ' (' . ( $n ? implode( ', ', $n ) . ' y ' . $u : $u ) . ')';
+	}
+	return $uno( $p );
+}
+
+
+/* Claude 10-11-2026 (Frankie: «si se aprueba o completa una tarea, este debe cambiar a su sitio o salir de pendientes»).
+ * Pendientes que una propuesta del chat aprobada (o ya hecha) deja resueltos: salen de los abiertos y van a Resueltos como «en marcha»
+ * hasta que su lista los da por resueltos. Si la propuesta no se pudo hacer, vuelven a los abiertos. */
+function cfs_pc_ref_clave( $dir, $id ) {
+	$dir = strtolower( rtrim( preg_replace( '#/[^/]*\.csv$#i', '', trim( (string) $dir ) ), '/' ) );
+	return $dir . '|' . strtoupper( trim( (string) $id ) );
+}
+function cfs_pc_en_marcha() {
+	static $m = null; if ( null !== $m ) { return $m; }
+	$m = array(); $p = get_option( 'cfs_chat_props', array() ); if ( ! is_array( $p ) ) { return $m; }
+	foreach ( $p as $pp ) {
+		if ( empty( $pp['pendientes'] ) || ! in_array( $pp['estado'] ?? '', array( 'aprobada', 'hecha' ), true ) ) { continue; }
+		$quien = ! empty( $pp['uid'] ) && ( $u = get_userdata( (int) $pp['uid'] ) ) ? $u->display_name : '';
+		foreach ( (array) $pp['pendientes'] as $r ) {
+			$x = explode( '|', (string) $r ); $id = array_pop( $x ); $dir = implode( '|', $x );
+			$m[ cfs_pc_ref_clave( $dir, $id ) ] = array( 'titulo' => (string) ( $pp['titulo'] ?? '' ), 'estado' => (string) $pp['estado'], 'fecha' => (string) ( $pp['aprobada'] ?? $pp['creado'] ?? '' ), 'quien' => $quien );
+		}
+	}
+	return $m;
+}

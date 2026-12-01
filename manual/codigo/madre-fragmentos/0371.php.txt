@@ -1,0 +1,150 @@
+/* Reflejo en GitHub del fragmento 371 de Madre («[M0 Accesos] Claude - página «Accesos» del escritorio: quién entra, qué páginas y cuánto tiempo (datos de Matomo, solo Master)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* Claude 22-10-2026 (Frankie: «quiero un log de accesos por usuario y tiempo en página… solo se debe ver en el CMS de WP y dar gráficas»;
+ * eligió Matomo y luego pidió verlo dentro del escritorio, sin la pantalla propia de Matomo).
+ * Página «Accesos» en el menú del escritorio, solo para Master: cifras, gráficas, una fila por persona y el registro de cada visita con
+ * las páginas y el tiempo en cada una. Lee los datos que guarda Matomo en la propia web (no salen a ningún sitio).
+ * Revertir: desactivar este fragmento (Matomo sigue registrando; sus informes siguen en su menú). */
+function cfs_acc_t( $s ) {
+	$s = (int) $s;
+	if ( $s < 60 ) { return $s . ' s'; }
+	if ( $s < 3600 ) { return floor( $s / 60 ) . ' min' . ( $s % 60 && $s < 600 ? ' ' . ( $s % 60 ) . ' s' : '' ); }
+	return floor( $s / 3600 ) . ' h ' . floor( ( $s % 3600 ) / 60 ) . ' min';
+}
+function cfs_acc_titulo( $a ) {
+	$t = trim( (string) ( $a['pageTitle'] ?? '' ) );
+	$t = preg_replace( '/\s*[–-]\s*Madre · Confirmsign\s*$/u', '', $t );
+	if ( '' === $t ) { $t = (string) wp_parse_url( (string) ( $a['url'] ?? '' ), PHP_URL_PATH ); }
+	return '' === $t ? 'Página sin título' : $t;
+}
+function cfs_acc_nombre( $login ) {
+	static $c = array();
+	if ( ! isset( $c[ $login ] ) ) { $u = get_user_by( 'login', $login ); $c[ $login ] = $u ? $u->display_name : $login; }
+	return $c[ $login ];
+}
+/* Visitas con usuario entre dos fechas, de la más reciente a la más antigua. Se leen directamente de las tablas de Matomo en la base de datos
+ * de la web (la vía de su API cambiaba la página entera a datos). El tiempo en cada página es el que pasa hasta la siguiente; en la última,
+ * hasta el último aviso de que la página sigue abierta (cada 15 segundos), como hace Matomo. */
+function cfs_acc_visitas( $desde, $hasta ) {
+	global $wpdb;
+	$tv = $wpdb->prefix . 'matomo_log_visit'; $ta = $wpdb->prefix . 'matomo_log_link_visit_action'; $tn = $wpdb->prefix . 'matomo_log_action';
+	if ( $tv !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tv ) ) ) { return new WP_Error( 'cfs_acc', 'No se encuentran los datos de Matomo.' ); }
+	$ini = get_gmt_from_date( $desde . ' 00:00:00' ); $fin = get_gmt_from_date( $hasta . ' 23:59:59' );
+	$vs = $wpdb->get_results( $wpdb->prepare( "SELECT idvisit, user_id, visit_first_action_time, visit_last_action_time, visit_total_time FROM $tv WHERE idsite = 1 AND user_id IS NOT NULL AND user_id <> '' AND visit_last_action_time >= %s AND visit_first_action_time <= %s ORDER BY visit_first_action_time DESC LIMIT 5000", $ini, $fin ), ARRAY_A );
+	if ( ! $vs ) { return array(); }
+	$ids = implode( ',', array_map( 'intval', array_column( $vs, 'idvisit' ) ) );
+	$acc = $wpdb->get_results( "SELECT a.idvisit, a.server_time, u.name AS url, u.url_prefix, t.name AS titulo FROM $ta a INNER JOIN $tn u ON u.idaction = a.idaction_url AND u.type = 1 LEFT JOIN $tn t ON t.idaction = a.idaction_name WHERE a.idvisit IN ($ids) ORDER BY a.idvisit, a.server_time, a.idlink_va", ARRAY_A );
+	$pre = array( 0 => 'http://', 1 => 'http://www.', 2 => 'https://', 3 => 'https://www.' );
+	$por = array();
+	foreach ( (array) $acc as $x ) { $por[ (int) $x['idvisit'] ][] = $x; }
+	$o = array();
+	foreach ( $vs as $v ) {
+		$ult = strtotime( $v['visit_last_action_time'] . ' UTC' );
+		$lista = $por[ (int) $v['idvisit'] ] ?? array(); $acts = array();
+		foreach ( $lista as $i => $x ) {
+			$ts = strtotime( $x['server_time'] . ' UTC' );
+			$sig = isset( $lista[ $i + 1 ] ) ? strtotime( $lista[ $i + 1 ]['server_time'] . ' UTC' ) : $ult;
+			$acts[] = array( 'type' => 'action', 'url' => ( $pre[ (int) $x['url_prefix'] ] ?? '' ) . $x['url'], 'pageTitle' => (string) $x['titulo'], 'timestamp' => $ts, 'timeSpent' => max( 0, $sig - $ts ) );
+		}
+		$o[] = array( 'userId' => (string) $v['user_id'], 'firstActionTimestamp' => strtotime( $v['visit_first_action_time'] . ' UTC' ), 'lastActionTimestamp' => $ult, 'visitDuration' => (int) $v['visit_total_time'], 'actionDetails' => $acts );
+	}
+	return $o;
+}
+add_action( 'admin_menu', function () {
+	if ( ! is_plugin_active( 'matomo/matomo.php' ) ) { return; }
+	add_menu_page( 'Accesos', 'Accesos', 'manage_options', 'cfs-accesos', 'cfs_acc_pagina', 'dashicons-visibility', 3 );
+} );
+function cfs_acc_pagina() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$pers = array( 'hoy' => 'Hoy', '7' => 'Últimos 7 días', '30' => 'Últimos 30 días', '90' => 'Últimos 90 días' );
+	$per = sanitize_key( $_GET['per'] ?? '7' ); if ( ! isset( $pers[ $per ] ) ) { $per = '7'; }
+	$quien = sanitize_user( wp_unslash( $_GET['quien'] ?? '' ) );
+	$hasta = wp_date( 'Y-m-d' );
+	$dias = 'hoy' === $per ? 1 : (int) $per;
+	$desde = wp_date( 'Y-m-d', time() - ( $dias - 1 ) * DAY_IN_SECONDS );
+	$url = function ( $p, $q ) { return esc_url( add_query_arg( array_filter( array( 'page' => 'cfs-accesos', 'per' => $p, 'quien' => $q ) ), admin_url( 'admin.php' ) ) ); };
+	$V = cfs_acc_visitas( $desde, $hasta );
+	echo '<div class="wrap cfs-acc"><h1>Accesos</h1>';
+	echo '<p class="cfs-acc-sub">Quién entra en Madre, qué páginas abre y cuánto tiempo pasa en cada una. Solo lo ven los usuarios Master. Datos de Matomo, guardados en la propia web.</p>';
+	echo '<div class="cfs-acc-fil">';
+	foreach ( $pers as $k => $n ) { echo '<a class="' . ( $k === $per ? 'on' : '' ) . '" href="' . $url( $k, $quien ) . '">' . esc_html( $n ) . '</a>'; }
+	if ( $quien ) { echo '<span class="cfs-acc-q">Solo ' . esc_html( cfs_acc_nombre( $quien ) ) . ' · <a href="' . $url( $per, '' ) . '">ver a todos</a></span>'; }
+	echo '</div>';
+	if ( is_wp_error( $V ) ) { echo '<div class="notice notice-error"><p>' . esc_html( $V->get_error_message() ) . '</p></div></div>'; return; }
+	/* Cuentas */
+	$P = array(); $pag = array(); $dia = array();
+	for ( $i = $dias - 1; $i >= 0; $i-- ) { $dia[ wp_date( 'Y-m-d', time() - $i * DAY_IN_SECONDS ) ] = 0; }
+	foreach ( $V as $v ) {
+		$u = (string) $v['userId'];
+		$acts = array_values( array_filter( (array) ( $v['actionDetails'] ?? array() ), function ( $a ) { return 'action' === ( $a['type'] ?? '' ); } ) );
+		$t = (int) ( $v['visitDuration'] ?? 0 );
+		if ( ! isset( $P[ $u ] ) ) { $P[ $u ] = array( 'v' => 0, 'p' => 0, 't' => 0, 'u' => 0 ); }
+		$P[ $u ]['v']++; $P[ $u ]['p'] += count( $acts ); $P[ $u ]['t'] += $t; $P[ $u ]['u'] = max( $P[ $u ]['u'], (int) ( $v['lastActionTimestamp'] ?? 0 ) );
+		if ( $quien && $u !== $quien ) { continue; }
+		$d = wp_date( 'Y-m-d', (int) ( $v['firstActionTimestamp'] ?? 0 ) ); if ( isset( $dia[ $d ] ) ) { $dia[ $d ] += $t; }
+		foreach ( $acts as $a ) {
+			$k = (string) wp_parse_url( (string) ( $a['url'] ?? '' ), PHP_URL_PATH );
+			if ( ! isset( $pag[ $k ] ) ) { $pag[ $k ] = array( 'n' => cfs_acc_titulo( $a ), 'url' => (string) ( $a['url'] ?? '' ), 'v' => 0, 't' => 0 ); }
+			$pag[ $k ]['v']++; $pag[ $k ]['t'] += (int) ( $a['timeSpent'] ?? 0 );
+		}
+	}
+	uasort( $P, function ( $a, $b ) { return $b['t'] <=> $a['t']; } );
+	uasort( $pag, function ( $a, $b ) { return $b['t'] <=> $a['t']; } );
+	$sel = $quien ? array_intersect_key( $P, array( $quien => 1 ) ) : $P;
+	$tv = array_sum( array_column( $sel, 'v' ) ); $tp = array_sum( array_column( $sel, 'p' ) ); $tt = array_sum( array_column( $sel, 't' ) );
+	/* Cifras */
+	echo '<div class="cfs-acc-k">';
+	foreach ( array( array( $quien ? 'Persona' : 'Personas', $quien ? cfs_acc_nombre( $quien ) : (string) count( $P ) ), array( 'Visitas', number_format_i18n( $tv ) ), array( 'Páginas vistas', number_format_i18n( $tp ) ), array( 'Tiempo en Madre', cfs_acc_t( $tt ) ) ) as $k ) {
+		echo '<div><span>' . esc_html( $k[0] ) . '</span><strong>' . esc_html( $k[1] ) . '</strong></div>';
+	}
+	echo '</div>';
+	if ( ! $V ) { echo '<p>Todavía no hay visitas con usuario en este periodo.</p></div>'; return; }
+	/* Gráficas */
+	echo '<div class="cfs-acc-g">';
+	if ( ! $quien ) {
+		$m = max( 1, max( array_column( $P, 't' ) ) );
+		echo '<section><h2>Tiempo por persona</h2>';
+		foreach ( $P as $u => $x ) { echo '<a class="cfs-acc-b" href="' . $url( $per, $u ) . '"><span class="n">' . esc_html( cfs_acc_nombre( $u ) ) . '</span><span class="r"><i style="width:' . round( 100 * $x['t'] / $m, 1 ) . '%"></i></span><span class="v">' . esc_html( cfs_acc_t( $x['t'] ) ) . '</span></a>'; }
+		echo '</section>';
+	}
+	if ( $dias > 1 ) {
+		$m = max( 1, max( $dia ) );
+		echo '<section><h2>Tiempo por día</h2><div class="cfs-acc-c">';
+		foreach ( $dia as $d => $t ) { echo '<div title="' . esc_attr( wp_date( 'j M', strtotime( $d . ' 12:00' ) ) . ': ' . cfs_acc_t( $t ) ) . '"><i style="height:' . round( 100 * $t / $m, 1 ) . '%"></i><span>' . esc_html( $dias <= 31 ? wp_date( 'j', strtotime( $d . ' 12:00' ) ) : '' ) . '</span></div>'; }
+		echo '</div></section>';
+	}
+	$top = array_slice( $pag, 0, 10, true ); $m = max( 1, max( array_column( $top, 't' ) ?: array( 1 ) ) );
+	echo '<section><h2>Páginas con más tiempo</h2>';
+	foreach ( $top as $x ) { echo '<a class="cfs-acc-b" href="' . esc_url( $x['url'] ) . '" target="_blank" rel="noopener"><span class="n">' . esc_html( $x['n'] ) . '</span><span class="r"><i style="width:' . round( 100 * $x['t'] / $m, 1 ) . '%"></i></span><span class="v">' . esc_html( cfs_acc_t( $x['t'] ) ) . '</span></a>'; }
+	echo '</section></div>';
+	/* Por persona */
+	if ( ! $quien ) {
+		echo '<h2>Por persona</h2><table class="widefat striped cfs-acc-t"><thead><tr><th>Persona</th><th>Visitas</th><th>Páginas</th><th>Tiempo</th><th>Última vez</th></tr></thead><tbody>';
+		foreach ( $P as $u => $x ) { echo '<tr><td><a href="' . $url( $per, $u ) . '">' . esc_html( cfs_acc_nombre( $u ) ) . '</a></td><td>' . (int) $x['v'] . '</td><td>' . (int) $x['p'] . '</td><td>' . esc_html( cfs_acc_t( $x['t'] ) ) . '</td><td>' . esc_html( wp_date( 'j M, H:i', $x['u'] ) ) . '</td></tr>'; }
+		echo '</tbody></table>';
+	}
+	/* Registro */
+	echo '<h2>Registro de visitas</h2><p class="cfs-acc-sub">De la más reciente a la más antigua; cada página con el tiempo que estuvo abierta.</p><div class="cfs-acc-r">';
+	$n = 0;
+	foreach ( $V as $v ) {
+		if ( $quien && (string) $v['userId'] !== $quien ) { continue; }
+		if ( ++$n > 100 ) { echo '<p class="cfs-acc-sub">Se muestran las 100 visitas más recientes.</p>'; break; }
+		$acts = array_values( array_filter( (array) ( $v['actionDetails'] ?? array() ), function ( $a ) { return 'action' === ( $a['type'] ?? '' ); } ) );
+		echo '<details' . ( $n <= 3 ? ' open' : '' ) . '><summary><strong>' . esc_html( cfs_acc_nombre( (string) $v['userId'] ) ) . '</strong> · ' . esc_html( wp_date( 'j M, H:i', (int) $v['firstActionTimestamp'] ) ) . ' · ' . count( $acts ) . ' ' . ( 1 === count( $acts ) ? 'página' : 'páginas' ) . ' · ' . esc_html( cfs_acc_t( (int) ( $v['visitDuration'] ?? 0 ) ) ) . '</summary><ol>';
+		foreach ( $acts as $a ) { echo '<li><span>' . esc_html( wp_date( 'H:i', (int) ( $a['timestamp'] ?? 0 ) ) ) . '</span> <a href="' . esc_url( (string) ( $a['url'] ?? '' ) ) . '" target="_blank" rel="noopener">' . esc_html( cfs_acc_titulo( $a ) ) . '</a> <em>' . esc_html( cfs_acc_t( (int) ( $a['timeSpent'] ?? 0 ) ) ) . '</em></li>'; }
+		echo '</ol></details>';
+	}
+	echo '</div></div>';
+}
+add_action( 'admin_head', function () {
+	if ( 'toplevel_page_cfs-accesos' !== ( get_current_screen()->id ?? '' ) ) { return; }
+	echo '<style id="cfs-acc-css">:root{--m371-acc-ancho-max:1200px;--m371-acc-k-columnas:repeat(auto-fit,minmax(180px,1fr));--m371-acc-g-columnas:repeat(auto-fit,minmax(340px,1fr));--m371-acc-b-columnas:minmax(90px,38%) 1fr auto;--m371-r-alto:12px;--m371-v-ancho-min:70px;--m371-acc-c-alto:170px;--m371-acc-c-alto-min:1px;--m371-acc-c-alto-2:14px}
+.cfs-acc{max-width:var(--m371-acc-ancho-max)}.cfs-acc h1{font-weight:var(--cfs-peso-negrita,700)}.cfs-acc h2{font-size:var(--cfs-letra-normal,16px);margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-8)}.cfs-acc-sub{color:var(--ttk-color-texto-suave);margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-12)}
+.cfs-acc-fil{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8);align-items:center;margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-16)}.cfs-acc-fil a{padding:var(--ttk-espacio-4) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);text-decoration:none;color:var(--ttk-color-texto);background:var(--ttk-color-fondo)}.cfs-acc-fil a.on{background:var(--ttk-color-fondo-oscuro);border-color:var(--ttk-color-control-borde-activo);color:var(--ttk-color-texto-sobre-oscuro)}.cfs-acc-q{margin-left:var(--ttk-espacio-4)}
+.cfs-acc-k{display:grid;grid-template-columns:var(--m371-acc-k-columnas);gap:var(--ttk-espacio-12)}.cfs-acc-k div{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}.cfs-acc-k span{display:block;color:var(--ttk-color-texto-suave);font-size:var(--cfs-letra-mini,12px)}.cfs-acc-k strong{display:block;font-size:var(--cfs-letra-titulo,28px);margin-top:var(--ttk-espacio-4);color:var(--ttk-color-texto)}
+.cfs-acc-g{display:grid;grid-template-columns:var(--m371-acc-g-columnas);gap:var(--ttk-espacio-16);margin-top:var(--ttk-espacio-16)}.cfs-acc-g section{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-16) var(--ttk-espacio-16)}.cfs-acc-g h2{margin-top:var(--ttk-espacio-12)}
+.cfs-acc-b{display:grid;grid-template-columns:var(--m371-acc-b-columnas);gap:var(--ttk-espacio-8);align-items:center;padding:var(--ttk-espacio-4) 0;text-decoration:none;color:var(--ttk-color-texto)}.cfs-acc-b .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfs-acc-b .r{background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);height:var(--m371-r-alto);overflow:hidden}.cfs-acc-b .r i{display:block;height:100%;background:var(--ttk-color-fondo-al-pasar);border-radius:var(--ttk-radio-grande)}.cfs-acc-b .v{font-variant-numeric:tabular-nums;color:var(--ttk-color-texto-suave);min-width:var(--m371-v-ancho-min);text-align:right}
+.cfs-acc-c{display:flex;align-items:flex-end;gap:var(--ttk-espacio-4);height:var(--m371-acc-c-alto);padding-top:var(--ttk-espacio-8)}.cfs-acc-c div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.cfs-acc-c i{display:block;width:100%;background:var(--ttk-color-fondo-al-pasar);border-radius:var(--ttk-radio-grande) var(--ttk-radio-grande) 0 0;min-height:var(--m371-acc-c-alto-min)}.cfs-acc-c span{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);height:var(--m371-acc-c-alto-2);margin-top:var(--ttk-espacio-4)}
+.cfs-acc-t td,.cfs-acc-t th{padding:var(--ttk-espacio-8) var(--ttk-espacio-8)}.cfs-acc-r details{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);margin:0 0 var(--ttk-espacio-8);padding:var(--ttk-espacio-8) var(--ttk-espacio-12)}.cfs-acc-r summary{cursor:pointer}.cfs-acc-r ol{margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-4) var(--ttk-espacio-24)}.cfs-acc-r li span{color:var(--ttk-color-texto-secundario);font-variant-numeric:tabular-nums}.cfs-acc-r li em{color:var(--ttk-color-texto-suave);font-style:normal;margin-left:var(--ttk-espacio-4)}
+</style>';
+} );

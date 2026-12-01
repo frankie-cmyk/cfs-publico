@@ -1,0 +1,230 @@
+/* Reflejo en GitHub del fragmento 48 de Madre («[M8 Portada] Claude - portada: actividad de la plataforma (datos de Rhino)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * Claude 16-10-2026 · Portada: «Actividad de la plataforma» con los datos de Rhino.
+ * Los datos los sube Claude desde la sesión de Rhino de Frankie (no hay conexión directa web-Rhino).
+ * Se guardan en la opción cfs_rhino_stats. Revertir: desactivar este fragmento.
+ */
+
+/* Guardar datos (solo administradores). */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-rhino/v1', '/datos', array(
+		'methods'             => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback'            => function ( WP_REST_Request $req ) { return cfs_rhino_guardar( (array) $req->get_json_params() ); },
+	) );
+} );
+
+/* Guarda un paquete de datos de Rhino (lo usan la ruta de arriba y el acceso automático del fragmento 49). */
+if ( ! function_exists( 'cfs_rhino_guardar' ) ) { function cfs_rhino_guardar( $d ) {
+			if ( empty( $d['serie'] ) || ! is_array( $d['serie'] ) || empty( $d['tot'] ) ) {
+				return new WP_Error( 'cfs_datos', 'Faltan datos', array( 'status' => 400 ) );
+			}
+			$limpio = array(
+				'actualizado' => (int) ( isset( $d['actualizado'] ) ? $d['actualizado'] : time() ),
+				'serie'       => array(),
+				'tot'         => array_map( 'floatval', (array) $d['tot'] ),
+				'tipos'       => array_map( 'intval', (array) ( isset( $d['tipos'] ) ? $d['tipos'] : array() ) ),
+				'ops'         => array(),
+			);
+			foreach ( $d['serie'] as $p ) {
+				if ( ! is_array( $p ) || count( $p ) < 5 ) { continue; }
+				$limpio['serie'][] = array( (int) $p[0], null === $p[1] ? null : (int) $p[1], null === $p[2] ? null : (int) $p[2], null === $p[3] ? null : (int) $p[3], null === $p[4] ? null : (int) $p[4] );
+			}
+			foreach ( (array) ( isset( $d['ops'] ) ? $d['ops'] : array() ) as $o ) {
+				$limpio['ops'][] = array(
+					'n'    => sanitize_text_field( $o['n'] ),
+					'hoy'  => (int) $o['hoy'],
+					'ayer' => (int) $o['ayer'],
+					'm30'  => (float) $o['m30'],
+					'm7'   => (float) $o['m7'],
+				);
+			}
+			$prev = get_option( 'cfs_rhino_stats', array() );
+			$hist = isset( $prev['hist'] ) && is_array( $prev['hist'] ) ? $prev['hist'] : array();
+			$dia  = wp_date( 'Y-m-d', $limpio['actualizado'] );
+			$hist[ $dia ] = (int) $limpio['tot']['hoy'];
+			ksort( $hist );
+			$limpio['hist'] = array_slice( $hist, -60, null, true );
+			update_option( 'cfs_rhino_stats', $limpio, false );
+			return array( 'ok' => true, 'puntos' => count( $limpio['serie'] ), 'dia' => $dia );
+} }
+
+if ( ! function_exists( 'cfs_actividad_html' ) ) { function cfs_actividad_html() {
+	$d = get_option( 'cfs_rhino_stats' );
+	if ( empty( $d['serie'] ) ) { return ''; }
+	$fmt  = function ( $n, $dec = 0 ) { return number_format_i18n( $n, $dec ); };
+	$tipos = array(
+		array( 'k' => 1, 'n' => 'Directos', 'c' => '#5d9560' ),
+		array( 'k' => 3, 'n' => 'Web services', 'c' => '#86af88' ),
+		array( 'k' => 4, 'n' => 'Reiteraciones', 'c' => '#dbe64c' ),
+	);
+	$hayftp = false;
+	foreach ( $d['serie'] as $p ) { if ( $p[2] ) { $hayftp = true; break; } }
+	if ( $hayftp ) { array_splice( $tipos, 1, 0, array( array( 'k' => 2, 'n' => 'FTP', 'c' => '#99a1a7' ) ) ); }
+
+	/* Claude 17-10-2026 (Frankie): la gráfica usa el patrón único de gráficas (fragmento 52, [M10]). Versión original: fragmento 51. */
+	$serie = $d['serie'];
+	$graf_series = array();
+	foreach ( $tipos as $t ) { $graf_series[] = array( 'n' => $t['n'], 'v' => array_map( function ( $p ) use ( $t ) { return (int) $p[ $t['k'] ]; }, $serie ) ); }
+	$pref  = array( 'Reiteraciones', 'Directos', 'FTP', 'Web services' );
+	$orden = array_keys( $tipos );
+	usort( $orden, function ( $a, $b ) use ( $tipos, $pref ) { return (int) array_search( $tipos[ $a ]['n'], $pref, true ) - (int) array_search( $tipos[ $b ]['n'], $pref, true ); } );
+
+	/* Tabla por horas (para leer los datos sin la gráfica). */
+	$horas = array();
+	foreach ( $serie as $p ) {
+		$k = wp_date( 'H', $p[0] ) . ':00';
+		if ( ! isset( $horas[ $k ] ) ) { $horas[ $k ] = array_fill( 0, count( $tipos ), 0 ); }
+		foreach ( $tipos as $j => $t ) { $horas[ $k ][ $j ] += (int) $p[ $t['k'] ]; }
+	}
+	$tabla = '<details class="cfs-act-tabla"><summary>Ver los datos por horas</summary><table><thead><tr><th>Hora</th>';
+	foreach ( $tipos as $t ) { $tabla .= '<th>' . esc_html( $t['n'] ) . '</th>'; }
+	$tabla .= '<th>Total</th></tr></thead><tbody>';
+	foreach ( $horas as $k => $vals ) {
+		$tabla .= '<tr><td>' . esc_html( $k ) . '</td>';
+		foreach ( $vals as $v ) { $tabla .= '<td>' . $fmt( $v ) . '</td>'; }
+		$tabla .= '<td><strong>' . $fmt( array_sum( $vals ) ) . '</strong></td></tr>';
+	}
+	$tabla .= '</tbody></table></details>';
+	$graf = function_exists( 'cfs_graf' ) ? cfs_graf( array( 'titulo' => 'Actividad de las últimas 24 horas', 'sub' => 'Envíos de Rhino (procesos y reiteraciones) cada 15 minutos, últimas 24 horas (hora de Madrid)', 'fuente' => 'Fuente: estadísticas de Rhino · pasa el ratón por la gráfica para ver cada tramo', 'ts' => array_column( $serie, 0 ), 'series' => $graf_series, 'apilado' => true, 'total' => true, 'auto' => true, 'unidad' => 'envíos', 'orden' => $orden, 'hasta' => (int) $d['actualizado'] ) ) : '';
+	/* Debajo de la gráfica, tres anillos de reparto del 100 % (Frankie, 17-10-2026): 24 horas por tipo, hoy por tipo y hoy por operador. */
+	if ( function_exists( 'cfs_graf_dona' ) ) {
+		$ord_ley = array_reverse( $orden ); $r24 = array();
+		foreach ( $ord_ley as $j ) { $r24[] = array( $graf_series[ $j ]['n'], array_sum( $graf_series[ $j ]['v'] ) ); }
+		$r24_rei = 0; $r24_pro = 0; foreach ( $r24 as $it ) { if ( 'Reiteraciones' === $it[0] ) { $r24_rei += $it[1]; } else { $r24_pro += $it[1]; } }
+		$trio = cfs_graf_dona( 'Reparto en 24 horas', $r24, 'envíos', $fmt( $r24_pro ) . ' procesos y ' . $fmt( $r24_rei ) . ' reiteraciones' );
+		$ex = get_option( 'cfs_rhino_extra' );
+		if ( is_array( $ex ) && ! empty( $ex['barra']['total'] ) ) { $b = $ex['barra']; $trio .= cfs_graf_dona( 'Hoy por tipo de envío', array( array( 'Web services', $b['ws'] ?? 0 ), array( 'FTP', $b['ftp'] ?? 0 ), array( 'Directos', $b['d'] ?? 0 ), array( 'Reiteraciones', $b['r'] ?? 0 ) ), 'envíos', $fmt( ( $b['ws'] ?? 0 ) + ( $b['ftp'] ?? 0 ) + ( $b['d'] ?? 0 ) ) . ' procesos y ' . $fmt( $b['r'] ?? 0 ) . ' reiteraciones' ); }
+		$por_op = array(); foreach ( (array) $d['ops'] as $op ) { if ( (int) $op['hoy'] > 0 ) { $por_op[] = array( $op['n'], (int) $op['hoy'] ); } }
+		if ( $por_op ) { $trio .= cfs_graf_dona( 'Hoy por operador', $por_op, 'procesos', 'Procesos sin reiteraciones, como la cifra de «Hoy»' ); }
+		$graf .= '<div class="cfs-graf-trio">' . $trio . '</div>';
+	}
+	$graf .= $tabla;
+
+	$tot = $d['tot'];
+	/* «Sobre ayer» compara con ayer hasta la misma hora (Frankie, 17-10-2026): ayer completo menos lo que la serie de 24 horas tiene de ayer, sin reiteraciones, como «Hoy». */
+	$dia_hoy = wp_date( 'Y-m-d', $d['actualizado'] ); $ayer_tarde = 0; $hay_ayer = false;
+	foreach ( (array) $d['serie'] as $p ) { if ( wp_date( 'Y-m-d', $p[0] ) !== $dia_hoy ) { $hay_ayer = true; $ayer_tarde += (int) $p[1] + (int) $p[2] + (int) $p[3]; } }
+	$ayer_igual = $hay_ayer ? max( 0, $tot['ayer'] - $ayer_tarde ) : 0;
+	$var = $ayer_igual > 0 ? ( $tot['hoy'] - $ayer_igual ) / $ayer_igual * 100 : null;
+	/* Claude 17-10-2026: las cifras se pintan con la caja común (fragmento 52, variante «portada»). Copia anterior: fragmento 73. */
+	$kpi = function ( $et, $val, $sub = '' ) { return array( $et, $val, $sub ); };
+	$kpis = array( $kpi( 'Hoy', $fmt( $tot['hoy'] ), null === $var ? '' : ( $var >= 0 ? '+' : '' ) . $fmt( $var, 0 ) . ' % sobre ayer a esta hora (' . $fmt( $ayer_igual ) . ')' )
+		, $kpi( 'Ayer', $fmt( $tot['ayer'] ) )
+		/* Claude, 17-10-2026: Rhino da los 7 y los 30 días cerrados hasta ayer (comprobado día a día), no la semana ni el mes naturales. */
+		, $kpi( 'Últimos 7 días', $fmt( $tot['semana'] ), 'hasta ayer · media ' . $fmt( $tot['media_semana'], 0 ) . ' al día' )
+		, $kpi( 'Últimos 30 días', $fmt( $tot['mes'] ), 'hasta ayer · media ' . $fmt( $tot['media_mes'], 0 ) . ' al día' ) );
+
+	$ops = '';
+	foreach ( $d['ops'] as $o ) {
+		if ( ! $o['hoy'] && ! $o['ayer'] && ! $o['m30'] ) { continue; }
+		$ops .= '<tr><th>' . esc_html( $o['n'] ) . '</th><td><strong>' . $fmt( $o['hoy'] ) . '</strong></td><td>' . $fmt( $o['ayer'] ) . '</td><td>' . $fmt( $o['m30'], 0 ) . '</td></tr>';
+	}
+	$ops = $ops ? '<table class="cfs-act-ops"><thead><tr><th>Operador</th><th>Hoy</th><th>Ayer</th><th>Media 30 días</th></tr></thead><tbody>' . $ops . '</tbody></table>' : '';
+
+	$css = '<style>:root{--m48-act-tip-ancho-min:170px;--m48-act-tip-ancho:8px;--m48-act-tip-alto:8px;--m48-act-ley-ancho:10px;--m48-act-ley-alto:10px}
+' . ( function_exists( 'cfs_caja_css' ) ? cfs_caja_css( 'portada' ) : '' ) . '	.cfs-act-graf h3{margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);line-height:1.35;color:var(--ttk-color-texto-suave)}
+	.cfs-act-sub{margin:0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--ttk-color-texto-secundario)}
+	.cfs-act-graf svg{width:100%;height:auto;display:block}
+	.cfs-act-lienzo{position:relative}
+	.cfs-act-zona{cursor:crosshair}
+	.cfs-act-tip{display:none;position:absolute;top:var(--ttk-espacio-32);min-width:var(--m48-act-tip-ancho-min);background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-8);font-size:var(--cfs-letra-mini,12px);line-height:1.6;pointer-events:none;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));z-index:2}
+	.cfs-act-tip b{display:block;font-size:var(--cfs-letra-peque,14px);margin-bottom:var(--ttk-espacio-4)}
+	.cfs-act-tip i{display:inline-block;width:var(--m48-act-tip-ancho);height:var(--m48-act-tip-alto);border-radius:var(--ttk-radio-grande);margin-right:var(--ttk-espacio-4)}
+	.cfs-act-tip span{float:right;margin-left:var(--ttk-espacio-12);font-weight:var(--cfs-peso-negrita,700)}
+	.cfs-act-tip .t{border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 25%,transparent);margin-top:var(--ttk-espacio-4);padding-top:var(--ttk-espacio-4)}
+	.cfs-act-nota{color:var(--ttk-color-texto-debil);font-size:var(--cfs-letra-mini,12px)}
+	.cfs-act-tabla{margin:var(--ttk-espacio-12) 0 0;font-size:var(--cfs-letra-peque,14px)}
+	.cfs-act-tabla summary{cursor:pointer;color:var(--ttk-color-texto);font-weight:var(--cfs-peso-negrita,700)}
+	.cfs-act-tabla table{width:100%;border-collapse:collapse;margin:var(--ttk-espacio-8) 0 0}
+	.cfs-act-tabla th,.cfs-act-tabla td{padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);text-align:right}
+	.cfs-act-tabla th:first-child,.cfs-act-tabla td:first-child{text-align:left}
+	.cfs-act-tabla thead th{color:var(--ttk-color-texto-secundario);font-weight:var(--cfs-peso-normal,400)}
+	.cfs-act-leyenda{display:flex;gap:var(--ttk-espacio-16);flex-wrap:wrap;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave);margin:var(--ttk-espacio-4) 0 0}
+	.cfs-act-ley i{display:inline-block;width:var(--m48-act-ley-ancho);height:var(--m48-act-ley-alto);border-radius:var(--ttk-radio-grande);margin-right:var(--ttk-espacio-4);vertical-align:middle}
+	.cfs-act-ops{width:100%;border-collapse:collapse;margin:var(--ttk-espacio-16) 0 0;font-size:var(--cfs-letra-peque,14px)}
+	.cfs-act-ops th,.cfs-act-ops td{padding:var(--ttk-espacio-8) var(--ttk-espacio-8);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);text-align:right}
+	.cfs-act-ops th:first-child{text-align:left}
+	.cfs-act-ops thead th{color:var(--ttk-color-texto-secundario);font-weight:var(--cfs-peso-normal,400);font-size:var(--cfs-letra-mini,12px);text-transform:uppercase}
+' . ( function_exists( 'cfs_caja_css' ) ? cfs_caja_css( 'portada-movil' ) : '' ) . '	</style>';
+
+	return $css . ( function_exists( 'cfs_graf_caja' ) ? cfs_graf_caja( 'Actividad de la plataforma', 'Procesos en Rhino · actualizado el ' . wp_date( 'j \d\e F, H:i', $d['actualizado'] ), $kpis,
+		$graf
+		. apply_filters( 'cfs_actividad_ops', $ops, $d )
+		. apply_filters( 'cfs_actividad_extra', '', $d ), 'portada' ) : '' );
+} }
+add_shortcode( 'cfs_actividad', 'cfs_actividad_html' );
+
+/* En la portada: el bloque va al principio de [cfs_home], entre el buscador y «Empieza aquí» (Frankie 16-10). */
+add_filter( 'do_shortcode_tag', function ( $out, $tag ) {
+	if ( 'cfs_home' !== $tag || ! is_front_page() ) { return $out; }
+	/* Claude 18-10-2026: con el fragmento 80 activo, la portada enseña un esqueleto y carga el bloque aparte. */
+	return ( function_exists( 'cfs_act_diferida' ) ? cfs_act_diferida() : cfs_actividad_html() ) . $out;
+}, 10, 2 );
+
+/* Claude 16-10 · Forzar actualización a mano (solo administradores):
+   botón «Actualizar ahora» → abre las estadísticas de Rhino → marcador «Enviar a m-cfs.us» → la portada recibe los datos y pide «Guardar». */
+if ( ! function_exists( 'cfs_act_marcador' ) ) { function cfs_act_marcador() {
+	$js = <<<'JS'
+(async function(){
+if(location.host!=='app.confirmsign.com'||!window.$||!$.stats){alert('Abre primero las estadísticas de Rhino (app.confirmsign.com/rh1no/stats/1) y vuelve a pulsar este botón.');return;}
+var g=await new Promise(function(res){var t=setTimeout(function(){res(null)},15000);$.stats.callAjax($.settings.stats.routes.obtenerDatosGrafica,$.stats.paramsFechas,function(r){clearTimeout(t);res(r)});});
+if(!g||!g.data||!g.data.values){alert('Rhino no ha devuelto los datos de la gráfica. Prueba otra vez en un momento.');return;}
+var hoy=new Date(),Y=hoy.getUTCFullYear(),M=hoy.getUTCMonth()+1;
+var serie=g.data.values.map(function(o){var m=o.tiempo.match(/(\d+)\/(\d+) (\d+):(\d+)/),y=(+m[2]>M+1)?Y-1:Y;var n=function(v){return v===null||v===undefined||v===''?null:+v};return [Date.UTC(y,+m[2]-1,+m[1],+m[3],+m[4])/1000,n(o.progressDirectosNumber),n(o.progressFTPNumber),n(o.progressWebServiceNumber),n(o.progressReiteracionesNumber)];});
+var t=document.body.innerText.split('\n').map(function(s){return s.trim()}).filter(Boolean);
+var num=function(s){return +String(s).replace(/\./g,'').replace(',','.')||0};
+var tras=function(et,k){var i=t.indexOf(et);return i<0?0:num(t[i+(k||1)])};
+var tot={hoy:tras('HOY'),ayer:tras('AYER'),mes:tras('MES'),media_mes:tras('MES',2),semana:tras('SEMANA'),media_semana:tras('SEMANA',2)};
+var nombres=['Confirmsign','MRW','Correos','Certisimo'],ops=[],k=0;
+for(var i=0;i<t.length&&k<4;i++){if(t[i]==='visitas'){var o={n:nombres[k],hoy:num(t[i-1]),m30:0,m7:0,ayer:0};for(var j=i+1;j<i+12&&j<t.length;j++){if(/^Media Diaria 30/i.test(t[j]))o.m30=num(t[j+1]);if(/^Media diar.a 7/i.test(t[j]))o.m7=num(t[j+1]);if(t[j]==='Ayer'){o.ayer=num(t[j+1]);break;}}ops.push(o);k++;}}
+var d={actualizado:Math.floor(Date.now()/1000),serie:serie,tot:tot,tipos:{},ops:ops};
+window.open('https://www.m-cfs.us/#cfs-datos='+encodeURIComponent(JSON.stringify(d)),'_blank');
+})();
+JS;
+	return 'javascript:' . rawurlencode( $js );
+} }
+add_filter( 'cfs_actividad_admin', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { return ''; }
+	return '<div class="cfs-act-admin"><a class="cfs-act-btn" href="https://app.confirmsign.com/rh1no/stats/1" target="_blank" rel="noopener">Actualizar ahora</a>'
+		. '<details><summary>¿Cómo?</summary><div class="cfs-act-ayuda"><p>1. «Actualizar ahora» abre las estadísticas de Rhino (tienes que tener la sesión abierta en ese navegador).<br>2. Allí pulsa el marcador <strong>Enviar a m-cfs.us</strong>.<br>3. Se abre la portada con los datos nuevos: pulsa «Guardar».</p>'
+		. '<p>Para tener el marcador, arrastra este botón a la barra de marcadores de tu navegador (una sola vez): <a class="cfs-act-marcador" href="' . esc_attr( cfs_act_marcador() ) . '" onclick="alert(\'Arrástralo a la barra de marcadores; se usa desde la página de Rhino.\');return false;">Enviar a m-cfs.us</a></p></div></details></div>';
+} );
+add_action( 'wp_footer', function () {
+	if ( ! is_front_page() || ! current_user_can( 'manage_options' ) ) { return; }
+	?>
+<style>:root{--m48-act-ayuda-ancho:330px}
+.cfs-act-admin{display:flex;align-items:center;gap:var(--ttk-espacio-8);margin-left:auto}
+.cfs-act-btn{display:inline-block;background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro)!important;text-decoration:none!important;border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-act-admin details{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-suave);position:relative}
+.cfs-act-admin summary{cursor:pointer;color:var(--ttk-color-texto-secundario)}
+.cfs-act-ayuda{position:absolute;right:0;width:var(--m48-act-ayuda-ancho);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));z-index:5;margin:var(--ttk-espacio-4) 0 0;line-height:1.5}
+.cfs-act-marcador{display:inline-block;background:var(--ttk-color-acento);color:var(--ttk-color-texto)!important;border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-weight:var(--cfs-peso-negrita,700);text-decoration:none!important;cursor:grab}
+#cfs-act-recibe{position:fixed;left:50%;top:var(--ttk-espacio-64);transform:translateX(-50%);z-index:99999;background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));font:var(--cfs-letra-peque,14px)/1.5 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);display:flex;gap:var(--ttk-espacio-12);align-items:center}
+#cfs-act-recibe button{border:0;border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font-weight:var(--cfs-peso-negrita,700);cursor:pointer}
+#cfs-act-recibe .si{background:var(--ttk-color-acento);color:var(--ttk-color-texto)}
+#cfs-act-recibe .no{background:transparent;color:var(--ttk-color-texto-sobre-oscuro);border:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 40%,transparent)}
+</style>
+<script>
+(function(){
+	var h=location.hash; if(h.indexOf('#cfs-datos=')!==0) return;
+	var d; try{ d=JSON.parse(decodeURIComponent(h.slice(11))); }catch(e){ return; }
+	if(!d||!d.serie||!d.serie.length||!d.tot) return;
+	var n=function(x){return (+x||0).toLocaleString('es-ES');};
+	var hora=new Date(d.actualizado*1000).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'});
+	var b=document.createElement('div'); b.id='cfs-act-recibe';
+	b.innerHTML='<div>Datos de Rhino de las <b>'+hora+'</b>: hoy <b>'+n(d.tot.hoy)+'</b> procesos.</div><button class="si">Guardar</button><button class="no">Descartar</button>';
+	document.body.appendChild(b);
+	var limpia=function(){history.replaceState(null,'',location.pathname+location.search);};
+	b.querySelector('.no').onclick=function(){limpia();b.remove();};
+	b.querySelector('.si').onclick=function(){
+		this.disabled=true; this.textContent='Guardando…';
+		fetch('<?php echo esc_url_raw( rest_url( 'cfs-rhino/v1/datos' ) ); ?>',{method:'POST',credentials:'same-origin',headers:{'X-WP-Nonce':'<?php echo esc_js( wp_create_nonce( 'wp_rest' ) ); ?>','Content-Type':'application/json'},body:JSON.stringify(d)})
+		.then(function(r){return r.json();}).then(function(j){ if(j&&j.ok){ limpia(); location.reload(); } else { b.firstChild.textContent='No se ha podido guardar: '+((j&&j.message)||'error'); } })
+		.catch(function(){ b.firstChild.textContent='No se ha podido guardar (sin conexión).'; });
+	};
+})();
+</script>
+	<?php
+} );

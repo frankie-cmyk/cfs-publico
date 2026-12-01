@@ -1,0 +1,251 @@
+/* Reflejo en GitHub del fragmento 205 de Madre («[M7 Vacaciones] Claude - permisos: los pide cada persona, tipos de la ley y del convenio, justificante a Dropbox, aviso de dos meses»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* ---------- Permisos: los pide cada persona, con los tipos de la ley y del convenio y su justificante ----------
+ * Frankie, 20-10-2026 («hazlo»): cada persona pide su permiso eligiendo el tipo (Estatuto de los Trabajadores, artículos 37, 48 y 48 bis;
+ * XIX Convenio de consultoría y tecnologías de la información, artículos 22 y 23), con sus fechas y su justificante. Dirección o
+ * Administración lo aprueban o lo rechazan en el panel «Bajas y permisos» y a la persona le llega un correo. La página calcula los días
+ * de cada tipo y no deja pedir más. El justificante va directo a Dropbox (RRHH) y no se queda en la web.
+ * Usa los datos de bajas y permisos del fragmento 183 (opción cfs_bajas). También avisa a quien aprueba vacaciones si empiezan en menos
+ * de dos meses (artículo 38.3 del Estatuto). */
+define( 'CFS_PM_DBX', '/ADM_Drop/50_RRHH/50.4_Jornada y ausencias/Justificantes de permisos (carpeta de Claude)' );
+
+/* Tipos. d = días; dx = días con desplazamiento; u = cómo se cuentan (lab laborables, nat naturales, anual días al año,
+ * nat_anual naturales al año, h por horas o el tiempo indispensable, sem semanas). */
+function cfs_pm_tipos() {
+	return array(
+		'matrimonio' => array( 'n' => 'Matrimonio o registro de pareja de hecho', 'c' => 'Permiso por matrimonio', 'd' => 15, 'u' => 'nat', 'i' => '15 días naturales. Si el día de la boda o del registro no es laborable, empieza el siguiente día laborable.', 'j' => 'Certificado de matrimonio o del registro de parejas de hecho.' ),
+		'familiar'   => array( 'n' => 'Accidente, enfermedad grave, hospitalización u operación con reposo de un familiar o de quien conviva contigo', 'c' => 'Permiso por un familiar', 'd' => 5, 'u' => 'lab', 'i' => '5 días laborables. Cónyuge, pareja de hecho, familiares hasta segundo grado (también los de la pareja de hecho) o quien conviva contigo y necesite tus cuidados. Si hay hospitalización, puedes cogerlos salteados mientras dure.', 'j' => 'Justificante del ingreso, de la intervención o del reposo. No hace falta el diagnóstico.' ),
+		'fallec1'    => array( 'n' => 'Fallecimiento de cónyuge, padre, madre, hijo o hija', 'c' => 'Permiso por fallecimiento', 'd' => 4, 'u' => 'lab', 'i' => '4 días laborables, desplazamientos incluidos.', 'j' => 'Certificado de defunción o esquela.' ),
+		'fallec2'    => array( 'n' => 'Fallecimiento de la pareja de hecho o de otro familiar hasta segundo grado', 'c' => 'Permiso por fallecimiento', 'd' => 2, 'dx' => 4, 'u' => 'lab', 'i' => '2 días laborables; 4 si tienes que desplazarte.', 'j' => 'Certificado de defunción o esquela.' ),
+		'mudanza'    => array( 'n' => 'Mudanza de tu domicilio habitual', 'c' => 'Permiso por mudanza', 'd' => 1, 'u' => 'lab', 'i' => '1 día laborable.', 'j' => 'Empadronamiento, contrato o factura del nuevo domicilio.' ),
+		'deber'      => array( 'n' => 'Deber público inexcusable (citación judicial, mesa electoral…)', 'c' => 'Permiso por deber público', 'd' => 0, 'u' => 'h', 'i' => 'El tiempo indispensable. Si son horas, indícalas en la nota.', 'j' => 'Citación o certificado de asistencia.' ),
+		'prenatal'   => array( 'n' => 'Exámenes prenatales, preparación al parto o trámites de adopción o acogida', 'c' => 'Permiso prenatal o de adopción', 'd' => 0, 'u' => 'h', 'i' => 'El tiempo indispensable, cuando tenga que ser en horario de trabajo. Indica las horas en la nota.', 'j' => 'Justificante de la cita.' ),
+		'fuerza'     => array( 'n' => 'Fuerza mayor familiar urgente', 'c' => 'Permiso por fuerza mayor', 'd' => 4, 'u' => 'anual', 'i' => 'Hasta 4 días al año, también por horas, cuando una enfermedad o un accidente de un familiar exige que estés allí de inmediato.', 'j' => 'Cualquier documento que lo acredite.' ),
+		'catastrofe' => array( 'n' => 'No poder trabajar por una catástrofe o una prohibición de desplazarse', 'c' => 'Permiso por catástrofe', 'd' => 4, 'u' => 'lab', 'i' => 'Hasta 4 días laborables y, si sigue la situación, hasta que pase. Si se puede trabajar en remoto, se trabaja en remoto.', 'j' => 'Aviso oficial de la autoridad, si lo hay.' ),
+		'lactancia'  => array( 'n' => 'Lactancia', 'c' => 'Permiso de lactancia', 'd' => 0, 'u' => 'h', 'i' => 'Una hora al día hasta que el bebé cumpla 9 meses, o esas horas juntas en jornadas completas si se acuerda con la empresa.', 'j' => 'Libro de familia o certificado de nacimiento.' ),
+		'nacimiento' => array( 'n' => 'Nacimiento y cuidado del menor', 'c' => 'Permiso por nacimiento', 'd' => 0, 'u' => 'sem', 'i' => '19 semanas por progenitor: 6 seguidas justo después del nacimiento, 11 que se pueden repartir por semanas completas hasta que cumpla 12 meses y 2 más hasta que cumpla 8 años. Cada tramo se avisa con 15 días de antelación.', 'j' => 'Justificante del nacimiento del Registro Civil.' ),
+		'parental'   => array( 'n' => 'Permiso parental (sin sueldo)', 'c' => 'Permiso parental', 'd' => 0, 'u' => 'sem', 'i' => 'Hasta 8 semanas sin sueldo, hasta que el menor cumpla 8 años. Se avisa con 10 días de antelación.', 'j' => 'Libro de familia o certificado de nacimiento.' ),
+		'sinsueldo'  => array( 'n' => 'Permiso sin sueldo', 'c' => 'Permiso sin sueldo', 'd' => 31, 'u' => 'nat_anual', 'i' => 'Con al menos un año en la empresa: hasta un mes al año, o dos tramos de 15 días, uno en cada semestre. Como somos menos de 21 personas, la empresa puede negarlo si ya hay otra persona con este permiso en esas fechas.', 'j' => '' ),
+		'otro'       => array( 'n' => 'Otro permiso', 'c' => 'Otro permiso', 'd' => 0, 'u' => 'h', 'i' => 'Explica en la nota de qué se trata.', 'j' => '' ),
+	);
+}
+function cfs_pm_corto( $t ) { $x = cfs_pm_tipos(); return isset( $x[ $t ] ) ? $x[ $t ]['c'] : 'Permiso'; }
+function cfs_pm_opciones() { $o = ''; foreach ( cfs_pm_tipos() as $k => $t ) { $o .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $t['n'] ) . '</option>'; } return $o; }
+function cfs_pm_rango( $x ) {
+	$f = function ( $d ) { return date_i18n( 'j M Y', strtotime( $d ) ); };
+	return ( ! $x['hasta'] || $x['hasta'] === $x['desde'] ) ? 'el ' . $f( $x['desde'] ) : 'del ' . $f( $x['desde'] ) . ' al ' . $f( $x['hasta'] );
+}
+function cfs_pm_nombre( $k ) { $q = cfs_eq(); return isset( $q[ $k ] ) ? $q[ $k ]['n'] : $k; }
+/* Lo que se añade a cada permiso en el panel de Dirección y Administración. */
+function cfs_pm_extra( $x ) {
+	$t = $x['tipo'] ?? ''; if ( '' === $t ) { return ''; }
+	$o = ! empty( $x['sol'] ) ? ' · pedido por la persona' : '';
+	$o .= ! empty( $x['just'] ) ? ' · justificante entregado' : ' · sin justificante';
+	if ( 'sinsueldo' === $t && ! empty( $x['pend'] ) ) {
+		foreach ( cfs_bajas() as $y ) {
+			if ( (int) $y['id'] === (int) $x['id'] || 'sinsueldo' !== ( $y['tipo'] ?? '' ) || ! empty( $y['anulada'] ) || ! empty( $y['pend'] ) ) { continue; }
+			if ( $y['desde'] <= ( $x['hasta'] ? $x['hasta'] : $x['desde'] ) && ( $y['hasta'] ? $y['hasta'] : $y['desde'] ) >= $x['desde'] ) { $o .= ' · ya hay otra persona con permiso sin sueldo en esas fechas: el convenio permite negarlo'; break; }
+		}
+	}
+	return esc_html( $o );
+}
+function cfs_pm_nat( $d, $h ) { return (int) round( ( strtotime( $h ) - strtotime( $d ) ) / DAY_IN_SECONDS ) + 1; }
+function cfs_pm_usado( $k, $tipo, $anio, $nat ) {
+	$n = 0;
+	foreach ( cfs_bajas() as $b ) {
+		if ( $b['k'] !== $k || ( $b['tipo'] ?? '' ) !== $tipo || ! empty( $b['anulada'] ) || substr( $b['desde'], 0, 4 ) !== (string) $anio ) { continue; }
+		$h = $b['hasta'] ? $b['hasta'] : $b['desde'];
+		$n += $nat ? cfs_pm_nat( $b['desde'], $h ) : count( cfs_vac_lab( $b['desde'], $h ) );
+	}
+	return $n;
+}
+/* Comprueba las fechas según el tipo. Devuelve un error o los días. */
+function cfs_pm_valida( $k, $tipo, $d, $h, $desplaz ) {
+	$tt = cfs_pm_tipos(); if ( ! isset( $tt[ $tipo ] ) ) { return new WP_Error( 'cfs_mal', 'Elige el tipo de permiso.' ); }
+	$t = $tt[ $tipo ];
+	if ( $h < $d ) { return new WP_Error( 'cfs_mal', '«Hasta» no puede ser anterior a «Desde».' ); }
+	if ( $d < gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -60 days' ) ) ) { return new WP_Error( 'cfs_mal', 'Ese permiso es de hace más de dos meses: pídeselo directamente a Administración.' ); }
+	$lab = count( cfs_vac_lab( $d, $h ) ); $nat = cfs_pm_nat( $d, $h );
+	if ( in_array( $t['u'], array( 'lab', 'anual' ), true ) && ! $lab ) { return new WP_Error( 'cfs_mal', 'En esas fechas no hay ningún día laborable.' ); }
+	if ( 'lab' === $t['u'] && $t['d'] ) {
+		$max = ( $desplaz && ! empty( $t['dx'] ) ) ? $t['dx'] : $t['d'];
+		if ( $lab > $max ) { return new WP_Error( 'cfs_mal', 'Este permiso es de ' . $max . ( 1 === $max ? ' día laborable' : ' días laborables' ) . ' y las fechas suman ' . $lab . '.' ); }
+	}
+	if ( 'nat' === $t['u'] && $nat > $t['d'] ) { return new WP_Error( 'cfs_mal', 'Este permiso es de ' . $t['d'] . ' días naturales y las fechas suman ' . $nat . '.' ); }
+	if ( 'anual' === $t['u'] ) {
+		$ya = cfs_pm_usado( $k, $tipo, substr( $d, 0, 4 ), false );
+		if ( $ya + $lab > $t['d'] ) { return new WP_Error( 'cfs_mal', 'Este permiso es de hasta ' . $t['d'] . ' días al año; ya llevas ' . $ya . ' y estas fechas suman ' . $lab . '.' ); }
+	}
+	if ( 'nat_anual' === $t['u'] ) {
+		$ya = cfs_pm_usado( $k, $tipo, substr( $d, 0, 4 ), true );
+		if ( $ya + $nat > $t['d'] ) { return new WP_Error( 'cfs_mal', 'El permiso sin sueldo es de hasta un mes al año; ya llevas ' . $ya . ' días y estas fechas suman ' . $nat . '.' ); }
+	}
+	return array( 'lab' => $lab, 'nat' => $nat );
+}
+/* Justificante: se comprueba y se sube a Dropbox (RRHH). En la web no se guarda: PHP borra solo el archivo temporal. */
+function cfs_pm_archivo_ok( $f ) {
+	if ( empty( $f ) || ! is_array( $f ) || UPLOAD_ERR_NO_FILE === (int) ( $f['error'] ?? UPLOAD_ERR_NO_FILE ) ) { return false; }
+	if ( UPLOAD_ERR_OK !== (int) $f['error'] ) { return new WP_Error( 'cfs_mal', 'El justificante no llegó bien. Prueba otra vez o con un archivo más pequeño.' ); }
+	if ( (int) $f['size'] > 10 * MB_IN_BYTES ) { return new WP_Error( 'cfs_mal', 'El justificante pasa de 10 MB.' ); }
+	$ext = strtolower( pathinfo( (string) $f['name'], PATHINFO_EXTENSION ) );
+	if ( ! in_array( $ext, array( 'pdf', 'jpg', 'jpeg', 'png', 'heic' ), true ) ) { return new WP_Error( 'cfs_mal', 'El justificante tiene que ser un PDF o una foto (JPG, PNG o HEIC).' ); }
+	if ( ! is_uploaded_file( $f['tmp_name'] ) ) { return new WP_Error( 'cfs_mal', 'No llegó el archivo.' ); }
+	return true;
+}
+function cfs_pm_sube( $x, $f ) {
+	$ext = strtolower( pathinfo( (string) $f['name'], PATHINFO_EXTENSION ) );
+	$n = trim( preg_replace( '#[^\p{L}\p{N} ._-]+#u', ' ', cfs_pm_nombre( $x['k'] ) ) );
+	$ruta = CFS_PM_DBX . '/' . substr( $x['desde'], 0, 4 ) . '/' . $n . '/Permiso ' . (int) $x['id'] . ' - ' . cfs_pm_corto( $x['tipo'] ) . ' - ' . $x['desde'] . '.' . $ext;
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) ) { return new WP_Error( 'cfs_ed', 'No hay conexión con Dropbox.' ); }
+	$ok = cfs_ed_dbx_sube( $ruta, file_get_contents( $f['tmp_name'] ) );
+	return is_wp_error( $ok ) ? $ok : $ruta;
+}
+/* Correos. */
+function cfs_pm_aprobadores() {
+	$o = array();
+	foreach ( get_users( array( 'role__in' => array( 'administrator', 'cfs_administracion' ) ) ) as $u ) { if ( is_email( $u->user_email ) ) { $o[] = $u->user_email; } }
+	return array_values( array_unique( $o ) );
+}
+function cfs_pm_avisa_aprobadores( $x ) {
+	$para = cfs_pm_aprobadores(); if ( ! $para ) { return; }
+	$n = cfs_pm_nombre( $x['k'] );
+	$txt = $n . ' pide un permiso: ' . cfs_pm_corto( $x['tipo'] ) . ', ' . cfs_pm_rango( $x ) . '.' . ( ! empty( $x['nota'] ) ? "\nNota: " . $x['nota'] : '' )
+		. "\n" . ( ! empty( $x['just'] ) ? 'Ha adjuntado el justificante; está en Dropbox, en RRHH.' : 'Todavía no ha adjuntado el justificante.' )
+		. "\n\nPara aprobarlo o rechazarlo, en el panel «Bajas y permisos»: " . home_url( '/vacaciones/' );
+	wp_mail( $para, '#madre Permiso: ' . $n . ' pide ' . mb_strtolower( cfs_pm_corto( $x['tipo'] ) ), $txt );
+}
+function cfs_pm_avisa_persona( $x, $acc ) {
+	if ( '' === ( $x['tipo'] ?? '' ) ) { return; }
+	$u = ! empty( $x['sol'] ) ? get_userdata( (int) $x['sol'] ) : false; $mail = $u ? $u->user_email : '';
+	if ( ! $mail ) { $q = cfs_eq(); $mail = $q[ $x['k'] ]['e'] ?? ''; }
+	if ( ! is_email( $mail ) ) { return; }
+	$ok = 'aprobar' === $acc;
+	$txt = 'Tu permiso (' . cfs_pm_corto( $x['tipo'] ) . ', ' . cfs_pm_rango( $x ) . ') ' . ( $ok ? 'está aprobado.' : 'no se ha aprobado.' . ( ! empty( $x['motivo'] ) ? "\nMotivo: " . $x['motivo'] : '' ) ) . "\n\n" . home_url( '/vacaciones/#permisos' );
+	wp_mail( $mail, '#madre Tu permiso ' . ( $ok ? 'está aprobado' : 'no se ha aprobado' ), $txt );
+}
+
+add_action( 'rest_api_init', function () {
+	$fecha = function ( $v ) { return preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $v ) ? (string) $v : ''; };
+	$quien = function () { return function_exists( 'cfs_vac_dbx_quien' ) ? cfs_vac_dbx_quien( get_current_user_id() ) : wp_get_current_user()->display_name; };
+	/* Pedir un permiso (la propia persona). */
+	register_rest_route( 'cfs-vac/v1', '/permisos', array( 'methods' => 'POST', 'permission_callback' => 'is_user_logged_in', 'callback' => function ( $r ) use ( $fecha, $quien ) {
+		$k = function_exists( 'cfs_eq_de_usuario' ) ? cfs_eq_de_usuario( get_current_user_id() ) : '';
+		if ( ! $k ) { return new WP_Error( 'cfs_mal', 'Tu usuario no está unido a ninguna persona del equipo. Avisa a Administración.', array( 'status' => 400 ) ); }
+		$tipo = sanitize_key( (string) $r['tipo'] ); $d = $fecha( $r['desde'] ); $h = $fecha( $r['hasta'] ); if ( ! $h ) { $h = $d; }
+		if ( ! $d ) { return new WP_Error( 'cfs_mal', 'Pon la fecha de inicio.', array( 'status' => 400 ) ); }
+		$v = cfs_pm_valida( $k, $tipo, $d, $h, ! empty( $r['desplaz'] ) ); if ( is_wp_error( $v ) ) { $v->add_data( array( 'status' => 400 ) ); return $v; }
+		$files = $r->get_file_params(); $f = $files['justificante'] ?? null;
+		$fok = cfs_pm_archivo_ok( $f ); if ( is_wp_error( $fok ) ) { $fok->add_data( array( 'status' => 400 ) ); return $fok; }
+		$b = cfs_bajas(); $id = 1 + array_reduce( $b, function ( $m, $x ) { return max( $m, (int) $x['id'] ); }, 0 );
+		$x = array( 'id' => $id, 'k' => $k, 'desde' => $d, 'hasta' => $h, 'nota' => sanitize_text_field( (string) $r['nota'] ), 'tipo' => $tipo, 'pend' => 1, 'sol' => get_current_user_id(), 'desplaz' => ! empty( $r['desplaz'] ) ? 1 : 0, 'just' => '', 'hist' => array( array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Pedido por la persona', 'quien' => $quien() ) ) );
+		$aviso = '';
+		if ( true === $fok ) {
+			$j = cfs_pm_sube( $x, $f );
+			if ( is_wp_error( $j ) ) { $aviso = 'El permiso queda pedido, pero el justificante no se pudo guardar (' . $j->get_error_message() . '). Puedes añadirlo después.'; }
+			else { $x['just'] = $j; $x['hist'][] = array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Justificante entregado', 'quien' => $quien() ); }
+		}
+		$b[] = $x; update_option( 'cfs_bajas', $b, false );
+		if ( function_exists( 'cfs_bajas_dbx' ) ) { cfs_bajas_dbx( $x ); }
+		cfs_pm_avisa_aprobadores( $x );
+		return array( 'ok' => true, 'id' => $id, 'aviso' => $aviso );
+	} ) );
+	/* Añadir el justificante después (la persona, o Dirección y Administración). */
+	register_rest_route( 'cfs-vac/v1', '/permisos/justificante', array( 'methods' => 'POST', 'permission_callback' => 'is_user_logged_in', 'callback' => function ( $r ) use ( $quien ) {
+		$k = function_exists( 'cfs_eq_de_usuario' ) ? cfs_eq_de_usuario( get_current_user_id() ) : '';
+		$files = $r->get_file_params(); $f = $files['justificante'] ?? null;
+		$fok = cfs_pm_archivo_ok( $f ); if ( is_wp_error( $fok ) ) { $fok->add_data( array( 'status' => 400 ) ); } if ( true !== $fok ) { return is_wp_error( $fok ) ? $fok : new WP_Error( 'cfs_mal', 'Elige el archivo del justificante.', array( 'status' => 400 ) ); }
+		$b = cfs_bajas();
+		foreach ( $b as $i => $x ) {
+			if ( (int) $x['id'] !== (int) $r['id'] ) { continue; }
+			if ( '' === ( $x['tipo'] ?? '' ) || ( $x['k'] !== $k && ! cfs_bajas_puede() ) ) { return new WP_Error( 'cfs_mal', 'No puedes añadir un justificante a este permiso.', array( 'status' => 403 ) ); }
+			$j = cfs_pm_sube( $x, $f ); if ( is_wp_error( $j ) ) { return new WP_Error( 'cfs_mal', 'No se pudo guardar el justificante: ' . $j->get_error_message(), array( 'status' => 500 ) ); }
+			$b[ $i ]['just'] = $j; $b[ $i ]['hist'][] = array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Justificante entregado', 'quien' => $quien() );
+			update_option( 'cfs_bajas', $b, false ); if ( function_exists( 'cfs_bajas_dbx' ) ) { cfs_bajas_dbx( $b[ $i ] ); }
+			return array( 'ok' => true, 'aviso' => 'Justificante guardado.' );
+		}
+		return new WP_Error( 'cfs_mal', 'No existe ese permiso.', array( 'status' => 404 ) );
+	} ) );
+} );
+
+/* Pedir un permiso y ver los tuyos: [cfs_permisos]. */
+add_shortcode( 'cfs_permisos', function () {
+	if ( ! is_user_logged_in() ) { return ''; }
+	$k = function_exists( 'cfs_eq_de_usuario' ) ? cfs_eq_de_usuario( get_current_user_id() ) : '';
+	$tt = cfs_pm_tipos();
+	$o = '<div class="cfs-pm"><p class="cfs-pm-in">Los permisos son ausencias pagadas que dan la ley y el convenio: una boda, un familiar en el hospital, un fallecimiento, una mudanza… Elige el tipo y las fechas y adjunta el justificante; si aún no lo tienes, puedes añadirlo después. Dirección o Administración lo aprueban y te llega un correo. Una baja médica no se pide aquí: la comunica la Seguridad Social, y basta con avisar a Administración.</p>';
+	if ( ! $k ) {
+		$o .= '<p class="cfs-vac-vacio">Para pedir permisos, tu usuario tiene que estar unido a tu ficha del equipo. Avisa a Administración.</p>';
+	} else {
+		$o .= '<form class="cfs-bj-n cfs-pm-f"><div class="cfs-bj-f cfs-pm-ft"><label for="cfs-pm-t">Tipo de permiso</label><select id="cfs-pm-t" name="tipo" required><option value="">Elige el tipo</option>';
+		foreach ( $tt as $kk => $t ) { $o .= '<option value="' . esc_attr( $kk ) . '" data-i="' . esc_attr( $t['i'] ) . '" data-j="' . esc_attr( $t['j'] ) . '" data-dx="' . ( empty( $t['dx'] ) ? '' : '1' ) . '">' . esc_html( $t['n'] ) . '</option>'; }
+		$o .= '</select><p class="cfs-pm-r" hidden></p></div>';
+		$o .= '<div class="cfs-bj-f"><label for="cfs-pm-d">Desde</label><input id="cfs-pm-d" type="date" name="desde" required></div>';
+		$o .= '<div class="cfs-bj-f"><label for="cfs-pm-h">Hasta <span>(si es más de un día)</span></label><input id="cfs-pm-h" type="date" name="hasta"></div>';
+		$o .= '<div class="cfs-bj-f"><label for="cfs-pm-j">Justificante <span>(PDF o foto)</span></label><input id="cfs-pm-j" type="file" name="justificante" accept=".pdf,.jpg,.jpeg,.png,.heic"></div>';
+		$o .= '<div class="cfs-bj-f cfs-pm-dx" hidden><label class="cfs-pm-ck"><input type="checkbox" name="desplaz" value="1"> Tengo que desplazarme</label></div>';
+		$o .= '<div class="cfs-bj-f cfs-bj-fn"><label for="cfs-pm-n">Nota <span>(opcional: las horas, si es por horas; nunca diagnósticos)</span></label><input id="cfs-pm-n" type="text" name="nota"></div>';
+		$o .= '<div class="cfs-bj-f cfs-bj-fb"><button type="submit" class="cfs-bj-b">Pedir permiso</button></div></form><p class="cfs-pm-m" role="status"></p>';
+		$anio = current_time( 'Y' );
+		$mis = array_filter( array_reverse( cfs_bajas() ), function ( $x ) use ( $k, $anio ) { return $x['k'] === $k && '' !== ( $x['tipo'] ?? '' ) && substr( $x['hasta'] ? $x['hasta'] : $x['desde'], 0, 4 ) >= $anio; } );
+		$o .= '<h3 class="wp-block-heading" id="mis-permisos">Mis permisos</h3>';
+		if ( ! $mis ) { $o .= '<p class="cfs-vac-vacio">No tienes permisos pedidos este año.</p>'; }
+		foreach ( $mis as $x ) {
+			$est = ! empty( $x['anulada'] ) ? ( ! empty( $x['rechazado'] ) ? 'No aprobado' : 'Anulado' ) : ( ! empty( $x['pend'] ) ? 'Pendiente de aprobar' : 'Aprobado' );
+			$cl = ! empty( $x['anulada'] ) ? 'no' : ( ! empty( $x['pend'] ) ? 'pe' : 'ok' );
+			$o .= '<div class="cfs-bj-i" data-id="' . (int) $x['id'] . '"><div><strong>' . esc_html( cfs_pm_corto( $x['tipo'] ) ) . '</strong> · ' . esc_html( cfs_pm_rango( $x ) ) . ' <span class="cfs-pm-st ' . $cl . '">' . $est . '</span>' . ( ! empty( $x['motivo'] ) ? '<div class="cfs-bj-nt">' . esc_html( $x['motivo'] ) . '</div>' : '' ) . '</div>';
+			if ( empty( $x['anulada'] ) ) { $o .= '<div class="cfs-bj-a">' . ( ! empty( $x['just'] ) ? '<span class="cfs-bj-d">Justificante entregado</span>' : '<label class="cfs-bj-x cfs-pm-sj">Añadir justificante<input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic" hidden></label>' ) . '</div>'; }
+			$o .= '</div>';
+		}
+	}
+	$o .= '<details class="cfs-pm-tabla"><summary>Qué permisos hay y cuántos días son</summary><table><tbody>';
+	foreach ( $tt as $t ) { $o .= '<tr><th>' . esc_html( $t['n'] ) . '</th><td>' . esc_html( $t['i'] ) . '</td></tr>'; }
+	$o .= '</tbody></table><p class="cfs-pm-fu">Según el Estatuto de los Trabajadores (artículos 37, 48 y 48 bis) y el XIX Convenio de consultoría y tecnologías de la información (artículos 22 y 23). Todos se avisan con antelación y se justifican.</p></details></div>';
+	if ( ! has_action( 'wp_footer', 'cfs_pm_pie' ) ) { add_action( 'wp_footer', 'cfs_pm_pie', 50 ); }
+	return $o;
+} );
+function cfs_pm_pie() {
+	echo '<script>(function(){var R=document.querySelector(".cfs-pm");if(!R)return;var url="' . esc_url_raw( rest_url( 'cfs-vac/v1/permisos' ) ) . '",urlj="' . esc_url_raw( rest_url( 'cfs-vac/v1/permisos/justificante' ) ) . '",nonce="' . esc_js( wp_create_nonce( 'wp_rest' ) ) . '",m=R.querySelector(".cfs-pm-m"),F=R.querySelector(".cfs-pm-f");'
+		. 'function di(t){if(m)m.textContent=t}'
+		. 'function env(u,fd){di("Enviando…");return fetch(u,{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":nonce},body:fd}).then(function(x){return x.json()}).then(function(j){if(j&&j.ok){try{sessionStorage.setItem("cfs_pm_msg",j.aviso||"Permiso pedido. Te llegará un correo cuando se apruebe.")}catch(e){}location.hash="permisos";location.reload()}else{di((j&&j.message)||"No se pudo enviar.")}}).catch(function(){di("No se pudo enviar.")})}'
+		. 'try{var s=sessionStorage.getItem("cfs_pm_msg");if(s){di(s);sessionStorage.removeItem("cfs_pm_msg")}}catch(e){}'
+		. 'if(F){var T=F.querySelector("#cfs-pm-t"),P=F.querySelector(".cfs-pm-r"),X=F.querySelector(".cfs-pm-dx");T.addEventListener("change",function(){var o=T.options[T.selectedIndex],t=o.getAttribute("data-i")||"",jj=o.getAttribute("data-j")||"";P.textContent=t+(jj?" Justificante: "+jj:"");P.hidden=!t;X.hidden=o.getAttribute("data-dx")!=="1";if(X.hidden){X.querySelector("input").checked=false}});'
+		. 'F.addEventListener("submit",function(e){e.preventDefault();env(url,new FormData(F))})}'
+		. 'R.addEventListener("change",function(e){var i=e.target.closest(".cfs-pm-sj input");if(!i||!i.files.length)return;var fd=new FormData();fd.append("id",i.closest(".cfs-bj-i").dataset.id);fd.append("justificante",i.files[0]);env(urlj,fd)})})();</script>';
+}
+add_action( 'wp_head', function () {
+	if ( ! is_page( 'vacaciones' ) ) { return; }
+	echo '<style id="cfs-pm-css">:root{--m205-pm-ck-alto:38px;--m205-pm-st-alineado:1px;--m205-pe-sombra:inset 0 0 0 1px var(--ttk-color-acento)}
+.cfs-pm-in{color:var(--ttk-color-texto-suave);font-size:var(--ttk-letra-campo);margin:0 0 var(--ttk-espacio-12)}
+.cfs-pm-ft{grid-column:1/-1}
+.cfs-pm-r{margin:var(--ttk-espacio-4) 0 0;font-size:var(--ttk-letra-pequena);line-height:1.45;color:var(--ttk-color-texto);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-fino) solid var(--ttk-acento-color);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-acento-aire)}
+.cfs-pm-r[hidden],.cfs-pm-dx[hidden]{display:none !important}
+.cfs-pm-f .cfs-pm-ck{display:flex;align-items:center;gap:var(--ttk-espacio-8);font-weight:var(--ttk-peso-normal);height:var(--m205-pm-ck-alto);margin:0;cursor:pointer}
+.cfs-pm-f .cfs-pm-ck input{width:auto;height:auto;margin:0}
+.cfs-pm-m{font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto);margin:calc(-1 * var(--ttk-espacio-4)) 0 var(--ttk-espacio-12);min-height:1em}
+.cfs-pm-st{display:inline-block;font-size:var(--ttk-letra-minima);font-weight:var(--ttk-peso-negrita);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);margin-left:var(--ttk-espacio-4);vertical-align:var(--m205-pm-st-alineado)}
+.cfs-pm-st.ok{background:var(--ttk-paleta-lima-400);color:var(--ttk-color-correcto)}.cfs-pm-st.pe{background:var(--ttk-color-fondo);box-shadow:var(--m205-pe-sombra);color:var(--ttk-color-correcto)}.cfs-pm-st.no{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-secundario)}
+.cfs-pm-sj{display:inline-flex;align-items:center;cursor:pointer}
+.cfs-pm-tabla{margin:var(--ttk-espacio-16) 0 0;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-color-fondo)}
+.cfs-pm-tabla summary{cursor:pointer;font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto)}
+.cfs-pm-tabla table{width:100%;border-collapse:collapse;margin-top:var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena)}
+.cfs-pm-tabla th,.cfs-pm-tabla td{text-align:left;vertical-align:top;padding:var(--ttk-espacio-8) var(--ttk-espacio-8);border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-pm-tabla th{width:38%;color:var(--ttk-color-texto);font-weight:var(--ttk-peso-negrita)}
+.cfs-pm-fu{font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-secundario);margin:var(--ttk-espacio-8) 0 0}
+@media (max-width:767px){.cfs-pm .cfs-bj-n{grid-template-columns:1fr}.cfs-pm .cfs-bj-fn{grid-column:auto}}
+</style>';
+} );
+
+/* Vacaciones: aviso a quien aprueba si empiezan en menos de dos meses (artículo 38.3 del Estatuto de los Trabajadores). */
+add_filter( 'cfs_vac_gest_extra', function ( $html, $x ) {
+	$d = (string) rgar( $x, '2' );
+	if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $d ) || false === stripos( (string) rgar( $x, '1' ), 'vacacion' ) ) { return $html; }
+	if ( $d >= gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' +2 months' ) ) ) { return $html; }
+	return $html . '<div class="cfs-vac-aviso">Empiezan en menos de dos meses. La ley pide que cada persona conozca sus fechas de vacaciones al menos dos meses antes; si las ha pedido ella misma, se pueden aprobar igual, mejor cuanto antes.</div>';
+}, 20, 2 );
+
+
+/* Pendientes de la página Vacaciones (componente «[M17 Pendientes]»): datos en la carpeta de Vacaciones de RRHH, documentos en «Pendientes». */
+add_filter( 'cfs_pend_listas', function ( $l ) {
+	$l['vacaciones'] = array( 'nombre' => 'Vacaciones, permisos y bajas', 'dir' => '/ADM_Drop/50_RRHH/50.4_Jornada y ausencias/Vacaciones/Pendientes de Madre (carpeta de Claude)', 'docs' => '/ADM_Drop/50_RRHH/50.4_Jornada y ausencias/Vacaciones/Pendientes de Madre (carpeta de Claude)/Documentos', 'url' => '/vacaciones/#pendientes', 'puede' => 'cfs_bajas_puede' );
+	return $l;
+} );

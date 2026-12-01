@@ -1,0 +1,293 @@
+/* Reflejo en GitHub del fragmento 167 de Madre («[M7 Cumplimiento] Claude - familia «Evaluación de cumplimiento»: cifra, barra, filtros y filas desde la tabla»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M7 Cumplimiento] Claude 20-10-2026 · Familia «Evaluación de cumplimiento» (registro central, fragmento 64). Versión 2 (14:50).
+ * Pedido por Frankie: «"Cuánto cumplimos": este cuadro también tiene que tener su componente y mejorar el estilo»; y después:
+ * «mejóralo para que sea más una auditoría real y aplicable, que tome los datos de las fuentes de Dropbox, los guarde y que sea enriquecible;
+ * debe barrer datos por si hay novedades o que puedan ser añadidas desde Madre».
+ * Fuente: un archivo por certificación en Dropbox, CFS_CUM_DIR/<clave>.json (obligaciones con requisito, papel, estado, hallazgo, pruebas, acción,
+ * verificación e historial; barrido y novedades; aportaciones). La web lo guarda en su base (opción cfs_cum_<clave>) y lo vuelve a leer cada hora,
+ * al pulsar «Actualizar esta ficha» y cuando la revisión en la nube deja versión nueva. No lo cambia nunca: lo cambia la revisión.
+ * Comentarios desde Madre: cada obligación lleva su hilo del componente general «Comentarios» (fragmento 56), con el punto de anclaje
+ *   «ID · título»; los atiende Claude desde la nube y, si se confirman, cambian la auditoría (20-10-2026, sustituye al botón «Aportar»).
+ * Uso: [cfs_cumplimiento clave="proteccion-de-datos"] (componente entero) y [cfs_cumplimiento clave="…" parte="resumen"] (fecha y porcentaje, para el cuadro blanco).
+ * Si Dropbox no responde y no hay copia guardada, pinta la tabla que lleve dentro el atajo (versión 1).
+ * Revertir: desactivar este fragmento.
+ */
+define( 'CFS_CUM_DIR', '/MKT_Drop/99_cfs.us/Certificaciones/Auditorías (datos para la web)' );
+function cfs_cum_datos( $clave, $forzar = false ) {
+	$clave = sanitize_key( $clave ); $op = 'cfs_cum_' . $clave; $g = get_option( $op, array() );
+	if ( ! $forzar && ! empty( $g['d'] ) && ( time() - (int) ( $g['leido'] ?? 0 ) ) < HOUR_IN_SECONDS ) { return $g['d']; }
+	if ( function_exists( 'cfs_ed_dbx_baja' ) ) {
+		$r = cfs_ed_dbx_baja( CFS_CUM_DIR . '/' . $clave . '.json' );
+		if ( ! is_wp_error( $r ) ) { $d = json_decode( preg_replace( '/^\xEF\xBB\xBF/', '', $r['cuerpo'] ), true ); if ( is_array( $d ) && ! empty( $d['obligaciones'] ) ) { update_option( $op, array( 'd' => $d, 'leido' => time(), 'rev' => $r['meta']['rev'] ?? '' ), false ); return $d; } }
+	}
+	if ( ! empty( $g['d'] ) ) { $g['leido'] = time() - HOUR_IN_SECONDS + 600; update_option( $op, $g, false ); return $g['d']; }
+	return null;
+}
+function cfs_cum_pct( $d ) { $n = array( 'si' => 0, 'medias' => 0, 'no' => 0 ); foreach ( $d['obligaciones'] as $o ) { if ( isset( $n[ $o['estado'] ] ) ) { $n[ $o['estado'] ]++; } } $t = array_sum( $n ); return array( $n, $t, $t ? round( ( $n['si'] + $n['medias'] / 2 ) / $t * 100 ) : 0 ); }
+function cfs_cum_fecha( $f ) { return preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', (string) $f, $m ) ? $m[3] . '-' . $m[2] . '-' . $m[1] : (string) $f; }
+function cfs_cum_enlace( $e ) {
+	if ( ! empty( $e['url'] ) ) { $u = $e['url']; }
+	elseif ( ! empty( $e['ruta'] ) ) { $r = $e['ruta']; $dir = dirname( $r ); $base = basename( $r ); $u = 'https://www.dropbox.com/work' . implode( '/', array_map( 'rawurlencode', explode( '/', ( pathinfo( $base, PATHINFO_EXTENSION ) ? $dir : $r ) ) ) ) . ( pathinfo( $base, PATHINFO_EXTENSION ) ? '?preview=' . rawurlencode( $base ) : '' ); }
+	else { return esc_html( $e['titulo'] ?? '' ); }
+	return '<a href="' . esc_url( $u ) . '" target="_blank" rel="noopener">' . esc_html( $e['titulo'] ?? $u ) . '</a>' . ( ! empty( $e['fecha'] ) ? ' <span>(' . esc_html( cfs_cum_fecha( $e['fecha'] ) ) . ')</span>' : '' );
+}
+function cfs_cumpl_html( $a, $content = '' ) {
+	$a = shortcode_atts( array( 'clave' => '', 'parte' => '', 'fecha' => '' ), $a, 'cfs_cumplimiento' );
+	if ( '' === $a['clave'] ) { return cfs_cumpl_tabla_html( $a, $content ); }
+	$d = cfs_cum_datos( $a['clave'] );
+	if ( ! $d ) { return $content ? cfs_cumpl_tabla_html( $a, $content ) : ( current_user_can( 'manage_options' ) ? '<p class="cfs-nota">No se ha podido leer la auditoría «' . esc_html( $a['clave'] ) . '» de Dropbox.</p>' : '' ); }
+	list( $n, $tot, $pct ) = cfs_cum_pct( $d );
+	if ( 'resumen' === $a['parte'] ) { return esc_html( cfs_cum_fecha( $d['fecha_auditoria'] ?? '' ) . ': cumplimiento estimado del ' . $pct . ' %' ); }
+	$GLOBALS['cfs_cumpl_usado'] = true;
+	$nna = count( array_filter( $d['obligaciones'], function ( $x ) { return 'na' === ( $x['estado'] ?? '' ); } ) );
+	$ca = array( 'si' => 0, 'parcial' => 0, 'no' => 0 ); $hay_au = false; foreach ( $d['obligaciones'] as $x ) { if ( is_array( $x['auditado'] ?? null ) && 'na' !== ( $x['estado'] ?? '' ) ) { $hay_au = true; $k = $x['auditado']['estado'] ?? 'no'; $ca[ isset( $ca[ $k ] ) ? $k : 'no' ]++; } }
+	$w = function ( $x ) use ( $tot ) { return $tot ? round( $x / $tot * 100, 2 ) : 0; };
+	$et = array( 'si' => 'Sí', 'medias' => 'A medias', 'no' => 'No', 'na' => 'No aplica' );
+	$nov = array_filter( (array) ( $d['barrido']['novedades'] ?? array() ), function ( $x ) { return 'pendiente' === ( $x['estado'] ?? 'pendiente' ); } );
+	$apd = array_filter( (array) ( $d['aportaciones'] ?? array() ), function ( $x ) { return 'pendiente' === ( $x['estado'] ?? 'pendiente' ); } );
+	$loc = array();
+	$o  = '<div class="cfs-cum" data-clave="' . esc_attr( $d['clave'] ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '">';
+	$o .= '<div class="cfs-cum-cab"><div class="cfs-cum-cifra"><strong>' . (int) $pct . ' %</strong><span>Cumplimiento estimado</span></div><div class="cfs-cum-res">';
+	$o .= '<div class="cfs-cum-barra" role="img" aria-label="' . esc_attr( $n['si'] . ' sí, ' . $n['medias'] . ' a medias y ' . $n['no'] . ' no' ) . '"><i class="si" style="width:' . $w( $n['si'] ) . '%"></i><i class="medias" style="width:' . $w( $n['medias'] ) . '%"></i><i class="no" style="width:' . $w( $n['no'] ) . '%"></i></div>';
+	$o .= '<div class="cfs-cum-filtros" role="group" aria-label="Filtrar por estado"><button type="button" class="on" data-f="todas">Todas <b>' . $tot . '</b></button><button type="button" data-f="si"><span class="p si"></span>Sí <b>' . $n['si'] . '</b></button><button type="button" data-f="medias"><span class="p medias"></span>A medias <b>' . $n['medias'] . '</b></button><button type="button" data-f="no"><span class="p no"></span>No <b>' . $n['no'] . '</b></button>' . ( $nna ? '<button type="button" data-f="na">No aplica <b>' . $nna . '</b></button>' : '' ) . '</div>';
+	$o .= '<p class="cfs-cum-nota">' . esc_html( ( $d['tipo'] ?? 'Auditoría' ) . ' del ' . cfs_cum_fecha( $d['fecha_auditoria'] ?? '' ) . ' · versión ' . ( $d['version'] ?? '1.0' ) . ' · último barrido de Dropbox: ' . cfs_cum_fecha( $d['barrido']['ultimo'] ?? '' ) . '. ' . ( $d['metodo'] ?? '' ) . ( ! empty( $d['texto_oficial_nota'] ) ? ' ' . $d['texto_oficial_nota'] : '' ) ) . '</p>' . ( $hay_au ? '<p class="cfs-cum-nota cfs-cum-aunota">' . esc_html( '¿Auditado por un tercero? Sí en ' . $ca['si'] . ', en parte en ' . $ca['parcial'] . ' y sin auditar en ' . $ca['no'] . ' de los ' . $tot . ' puntos que aplican.' ) . '</p>' : '' );
+	if ( $nov || $apd || $loc ) { $o .= '<div class="cfs-cum-avisos">' . ( $nov ? '<span class="cfs-cum-aviso">' . count( $nov ) . ' novedades por revisar</span>' : '' ) . ( ( $apd || $loc ) ? '<span class="cfs-cum-aviso">' . ( count( $apd ) + count( $loc ) ) . ' aportaciones pendientes</span>' : '' ) . '</div>'; }
+	$o .= '</div></div><div class="cfs-cum-lista">';
+	$chev = '<svg class="cfs-cum-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+	$i = 0;
+	$aut = array( 'si' => 'Auditado', 'parcial' => 'Auditado en parte', 'no' => 'Sin auditar' );
+	foreach ( $d['obligaciones'] as $ob ) {
+		$i++; $e = $ob['estado'] ?? 'na';
+		$au = is_array( $ob['auditado'] ?? null ) ? $ob['auditado'] : null; $ae = $au ? ( isset( $aut[ $au['estado'] ?? '' ] ) ? $au['estado'] : 'no' ) : '';
+		$o .= '<details class="cfs-cum-fila" data-e="' . esc_attr( $e ) . '" id="' . esc_attr( strtolower( $ob['id'] ?? ( 'ob-' . $i ) ) ) . '"><summary><span class="cfs-cum-num">' . $i . '</span><div class="cfs-cum-ob"><strong>' . esc_html( $ob['titulo'] ) . '</strong><span class="cfs-cum-art">' . esc_html( $ob['articulos'] ?? '' ) . ( ! empty( $ob['papel'] ) ? '<span class="cfs-cum-papel">' . esc_html( $ob['papel'] ) . '</span>' : '' ) . ( $ae ? '<span class="cfs-cum-audt a-' . esc_attr( $ae ) . '">' . esc_html( $aut[ $ae ] ) . '</span>' : '' ) . '<span class="cfs-com-n" data-apartado="' . esc_attr( ( $ob['id'] ?? '' ) . ' · ' . $ob['titulo'] ) . '" hidden></span></span></div><span class="cfs-cum-est ' . esc_attr( $e . ( $e === 'no' && empty( $ob['declarado'] ) && empty( $ob['hallazgo'] ) && empty( $ob['evidencias'] ) ? ' cero' : '' ) ) . '">' . esc_html( $et[ $e ] ?? $e ) . '</span>' . $chev . '</summary><div class="cfs-cum-det">';
+		if ( ! empty( $ob['requisito'] ) ) { $o .= '<div><p class="cfs-cum-h">Qué exige</p><p>' . esc_html( $ob['requisito'] ) . '</p></div>'; }
+		if ( ! empty( $ob['declarado'] ) ) { $o .= '<div><p class="cfs-cum-h">Lo que decimos que hacemos</p><ul>'; foreach ( (array) $ob['declarado'] as $dc ) { $jv = is_array( $dc['justificacion'] ?? null ) ? $dc['justificacion'] : null; $jt = array( 'valida' => array( 'jverde', 'Excepción válida' ), 'proveedor' => array( 'lima', 'Válida con el papel del proveedor' ), 'no' => array( 'naranja', 'No justifica' ) ); /* colores: Frankie 21-10-2026, «lo que está ok es verde, lo que en parte lima, luego naranja y rojo solo de cero» */ /* Claude 21-10-2026 (Frankie: «ok» a valorar las justificaciones; norma 29): */ $o .= '<li>' . esc_html( $dc['texto'] ?? '' ) . ( ! empty( $dc['fuente'] ) ? ' <span>(' . cfs_cum_enlace( $dc['fuente'] ) . ')</span>' : '' ) . ( $jv && isset( $jt[ $jv['valor'] ?? '' ] ) ? '<br><span class="cfs-cum-pri ' . $jt[ $jv['valor'] ][0] . '" style="margin-left:0">' . esc_html( $jt[ $jv['valor'] ][1] ) . '</span> <span>' . esc_html( $jv['motivo'] ?? '' ) . '</span>' : '' ) . '</li>'; } $o .= '</ul></div>'; }
+		if ( ! empty( $ob['hallazgo'] ) ) { $o .= '<div><p class="cfs-cum-h">' . ( ! empty( $ob['declarado'] ) ? 'Qué lo demuestra' : 'Qué hemos encontrado' ) . '</p><p>' . esc_html( $ob['hallazgo'] ) . '</p></div>'; }
+		if ( ! empty( $ob['evidencias'] ) ) { $o .= '<div><p class="cfs-cum-h">Pruebas</p><ul>'; foreach ( $ob['evidencias'] as $ev ) { $o .= '<li>' . cfs_cum_enlace( $ev ) . '</li>'; } $o .= '</ul></div>'; }
+		if ( $au ) { $o .= '<div><p class="cfs-cum-h">¿Está auditado?</p><p>' . esc_html( $aut[ $ae ] . ( ! empty( $au['por'] ) ? ', por ' . $au['por'] : '' ) . ( ! empty( $au['fecha'] ) ? ' (' . cfs_cum_fecha( $au['fecha'] ) . ')' : '' ) . ( ! empty( $au['detalle'] ) ? '. ' . $au['detalle'] : '' ) ) . '</p></div>'; }
+		if ( ! empty( $ob['accion']['que'] ) ) { $ac = $ob['accion']; $o .= '<div class="cfs-cum-acc"><p class="cfs-cum-h">Qué toca hacer' . ( ! empty( $ac['prioridad'] ) ? '<span class="cfs-cum-pri ' . esc_attr( $ac['prioridad'] ) . '">Prioridad ' . esc_html( $ac['prioridad'] ) . '</span>' : '' ) . '</p><p>' . esc_html( $ac['que'] ) . '</p><p>Responsable: ' . esc_html( $ac['responsable'] ?: 'Pendiente de asignar' ) . ' · Plazo: ' . esc_html( $ac['plazo'] ? cfs_cum_fecha( $ac['plazo'] ) : 'Pendiente de fijar' ) . '</p></div>'; }
+		$hi = (array) ( $ob['historial'] ?? array() );
+		$o .= '<div><p class="cfs-cum-h">Comprobado</p><p>' . esc_html( cfs_cum_fecha( $ob['verificado'] ?? '' ) ) . ( count( $hi ) > 1 ? ' · Historial: ' . esc_html( implode( '; ', array_map( function ( $x ) use ( $et ) { return cfs_cum_fecha( $x['fecha'] ) . ' ' . ( $et[ $x['estado'] ] ?? $x['estado'] ) . ( ! empty( $x['nota'] ) ? ' (' . $x['nota'] . ')' : '' ); }, $hi ) ) ) : '' ) . '</p></div>';
+		$o .= '<div class="cfs-com-ancla" data-apartado="' . esc_attr( ( $ob['id'] ?? '' ) . ' · ' . $ob['titulo'] ) . '"></div></div></details>';
+	}
+	$o .= '</div>';
+	if ( $nov ) { $o .= '<details class="cfs-cum-panel"><summary>Novedades encontradas en Dropbox, por revisar (' . count( $nov ) . ')</summary><ul>'; foreach ( $nov as $x ) { $o .= '<li>' . cfs_cum_enlace( array( 'titulo' => $x['titulo'] ?? basename( $x['ruta'] ?? '' ), 'ruta' => $x['ruta'] ?? '', 'fecha' => $x['fecha'] ?? '' ) ) . ( ! empty( $x['nota'] ) ? ' · ' . esc_html( $x['nota'] ) : '' ) . '</li>'; } $o .= '</ul></details>'; }
+	if ( $apd || $loc ) { $o .= '<details class="cfs-cum-panel"><summary>Aportaciones pendientes de atender (' . ( count( $apd ) + count( $loc ) ) . ')</summary><ul>'; foreach ( array_merge( $apd, $loc ) as $x ) { $o .= '<li>' . esc_html( cfs_cum_fecha( substr( (string) ( $x['fecha'] ?? '' ), 0, 10 ) ) . ' · ' . ( $x['obligacion'] ?? '' ) . ' · ' . ( $x['tipo'] ?? '' ) . ': ' . wp_trim_words( (string) ( $x['texto'] ?? '' ), 30 ) . ( ! empty( $x['quien'] ) ? ' (' . $x['quien'] . ')' : '' ) ) . '</li>'; } $o .= '</ul></details>'; }
+	return $o . '</div>';
+}
+add_action( 'init', function () { add_shortcode( 'cfs_cumplimiento', 'cfs_cumpl_html' ); } );
+/* Releer la auditoría de Dropbox a mano (administradores). */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-cum/v1', '/releer', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( WP_REST_Request $r ) { return cfs_cum_releer( sanitize_key( (string) $r['clave'] ) ); } ) );
+} );
+/* Al releer, las aportaciones que ya figuran en el archivo (por su nombre de archivo) dejan de contarse como recibidas en la web. */
+function cfs_cum_releer( $clave ) {
+	$d = cfs_cum_datos( $clave, true ); if ( ! $d ) { return array( 'ok' => false ); }
+	$hechas = array(); foreach ( (array) ( $d['aportaciones'] ?? array() ) as $x ) { if ( ! empty( $x['archivo'] ) ) { $hechas[] = $x['archivo']; } }
+	$l = array_values( array_filter( (array) get_option( 'cfs_cum_aport_' . $clave, array() ), function ( $x ) use ( $hechas ) { return ! in_array( $x['archivo'] ?? '', $hechas, true ); } ) );
+	update_option( 'cfs_cum_aport_' . $clave, $l, false );
+	if ( function_exists( 'cfs_cev_apunta' ) ) { cfs_cev_apunta( false ); } /* la evolución diaria se apunta en el mismo momento en que se relee la auditoría, para que la cifra sea la misma en todas partes (Frankie, 11-11-2026) */
+	return array( 'ok' => true, 'version' => $d['version'] ?? '', 'fecha' => $d['fecha_auditoria'] ?? '' );
+}
+function cfs_cum_claves_de( $html ) { preg_match_all( '#\[cfs_cumplimiento[^\]]*clave="([a-z0-9-]+)"#', (string) $html, $m ); return array_unique( $m[1] ); }
+add_filter( 'cfs_ficha_actualizar', function ( $h, $p ) { if ( $p ) { foreach ( cfs_cum_claves_de( $p->post_content ) as $k ) { $x = cfs_cum_releer( $k ); $h[] = 'Auditoría «' . $k . '»: ' . ( ! empty( $x['ok'] ) ? 'leída de Dropbox (versión ' . $x['version'] . ').' : 'no se pudo leer de Dropbox.' ); } } return $h; }, 10, 2 );
+add_action( 'cfs_cum_hora', function () { global $wpdb; foreach ( $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'cfs\\_cum\\_%' AND option_name NOT LIKE 'cfs\\_cum\\_aport\\_%'" ) as $op ) { cfs_cum_releer( substr( $op, 8 ) ); } } );
+add_action( 'init', function () { $t = wp_next_scheduled( 'cfs_cum_hora' ); if ( $t ) { wp_unschedule_event( $t, 'cfs_cum_hora' ); } } ); /* el repaso horario lo dispara el vigía (M45), reloj único de la web (Frankie, 11-11-2026) */
+function cfs_cumpl_estado( $t ) {
+	$t = mb_strtolower( trim( wp_strip_all_tags( $t ) ) );
+	if ( 0 === mb_strpos( $t, 'a medias' ) ) { return 'medias'; }
+	if ( 0 === mb_strpos( $t, 'no' ) ) { return 'no'; }
+	if ( 0 === mb_strpos( $t, 'sí' ) || 0 === mb_strpos( $t, 'si' ) || 0 === mb_strpos( $t, 'cumple' ) ) { return 'si'; }
+	return 'na';
+}
+function cfs_cumpl_tabla_html( $a, $content = '' ) {
+	$a = shortcode_atts( array( 'fecha' => '' ), $a, 'cfs_cumplimiento' );
+	if ( ! preg_match_all( '#<tr[^>]*>(.*?)</tr>#s', (string) $content, $trs ) ) { return do_shortcode( $content ); }
+	$filas = array(); $n = array( 'si' => 0, 'medias' => 0, 'no' => 0, 'na' => 0 );
+	foreach ( $trs[1] as $tr ) {
+		if ( false !== strpos( $tr, '<th' ) ) { continue; }
+		if ( ! preg_match_all( '#<td[^>]*>(.*?)</td>#s', $tr, $td ) || count( $td[1] ) < 3 ) { continue; }
+		$ob = $td[1][0]; $art = '';
+		if ( preg_match( '#<small>(.*?)</small>#s', $ob, $m ) ) { $art = $m[1]; $ob = preg_replace( '#<br\s*/?>\s*<small>.*?</small>#s', '', $ob ); $ob = preg_replace( '#<small>.*?</small>#s', '', $ob ); }
+		$num = ''; if ( preg_match( '#^\s*(\d+)\.\s*(.*)$#s', $ob, $m ) ) { $num = $m[1]; $ob = $m[2]; }
+		$est_txt = trim( wp_strip_all_tags( $td[1][1] ) ); $e = cfs_cumpl_estado( $est_txt ); $n[ $e ]++;
+		$filas[] = array( 'num' => $num, 'ob' => trim( $ob ), 'art' => $art, 'e' => $e, 'et' => $est_txt, 'com' => trim( $td[1][2] ) );
+	}
+	$tot = $n['si'] + $n['medias'] + $n['no']; if ( ! $tot ) { return do_shortcode( $content ); }
+	$pct = round( ( $n['si'] + $n['medias'] / 2 ) / $tot * 100 );
+	$w = function ( $x ) use ( $tot ) { return round( $x / $tot * 100, 2 ); };
+	$o  = '<div class="cfs-cum">';
+	$o .= '<div class="cfs-cum-cab"><div class="cfs-cum-cifra"><strong>' . (int) $pct . ' %</strong><span>Cumplimiento estimado</span></div><div class="cfs-cum-res">';
+	$o .= '<div class="cfs-cum-barra" role="img" aria-label="' . esc_attr( $n['si'] . ' sí, ' . $n['medias'] . ' a medias y ' . $n['no'] . ' no' ) . '"><i class="si" style="width:' . $w( $n['si'] ) . '%"></i><i class="medias" style="width:' . $w( $n['medias'] ) . '%"></i><i class="no" style="width:' . $w( $n['no'] ) . '%"></i></div>';
+	$o .= '<div class="cfs-cum-filtros" role="group" aria-label="Filtrar por estado"><button type="button" class="on" data-f="todas">Todas <b>' . $tot . '</b></button><button type="button" data-f="si"><span class="p si"></span>Sí <b>' . $n['si'] . '</b></button><button type="button" data-f="medias"><span class="p medias"></span>A medias <b>' . $n['medias'] . '</b></button><button type="button" data-f="no"><span class="p no"></span>No <b>' . $n['no'] . '</b></button></div>';
+	$o .= '<p class="cfs-cum-nota">' . esc_html( $tot . ' obligaciones. Sí vale un punto, a medias medio y no, cero.' . ( $a['fecha'] ? ' Evaluado el ' . $a['fecha'] . '.' : '' ) ) . '</p></div></div>';
+	$o .= '<ol class="cfs-cum-lista">';
+	foreach ( $filas as $f ) {
+		$o .= '<li class="cfs-cum-fila" data-e="' . esc_attr( $f['e'] ) . '"><span class="cfs-cum-num">' . esc_html( $f['num'] ) . '</span><div class="cfs-cum-ob"><strong>' . wp_kses_post( $f['ob'] ) . '</strong>' . ( $f['art'] ? '<span class="cfs-cum-art">' . wp_kses_post( $f['art'] ) . '</span>' : '' ) . '<p>' . wp_kses_post( $f['com'] ) . '</p></div><span class="cfs-cum-est ' . esc_attr( $f['e'] ) . '">' . esc_html( $f['et'] ) . '</span></li>';
+	}
+	$o .= '</ol></div>';
+	$GLOBALS['cfs_cumpl_usado'] = true;
+	return $o;
+}
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	$b = 'body .betterdocs-content ';
+	echo '<style id="cfs-cumplimiento">:root{--m167-cum-res-base:1 1 260px;--m167-cum-barra-alto:10px;--m167-p-ancho:8px;--m167-p-alto:8px;--m167-cum-fila-columnas:34px 1fr auto;--m167-cum-num-ancho-min:24px;--m167-cum-fila-columnas-2:30px 1fr;--m167-cum-fila-columnas-3:34px 1fr auto 16px;--m167-cum-chev-ancho:16px;--m167-cum-chev-alto:16px;--m167-cum-papel-alineado:1px;--m167-cum-form-alto-min:84px;--m167-cum-fila-columnas-4:30px 1fr 16px;--m167-cum-audt-alineado:1px}'
+		. $b . '.cfs-cum{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-left:var(--ttk-acento-fino) solid var(--cfs-lime,var(--ttk-color-acento));border-radius:var(--ttk-radio-grande);margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-24);overflow:hidden;max-width:none}'
+		. $b . '.cfs-cum-cab{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-16) var(--ttk-espacio-24);align-items:center;padding:var(--ttk-espacio-16) var(--ttk-espacio-16);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave)}'
+		. $b . '.cfs-cum-cifra{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start}'
+		. $b . '.cfs-cum-cifra strong{font-size:var(--cfs-letra-enorme,40px);line-height:1;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto);letter-spacing:-.02em}'
+		. $b . '.cfs-cum-cifra span{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);margin-top:var(--ttk-espacio-4)}'
+		. $b . '.cfs-cum-res{flex:var(--m167-cum-res-base);min-width:0}'
+		. $b . '.cfs-cum-barra{display:flex;height:var(--m167-cum-barra-alto);border-radius:var(--ttk-radio-pildora);overflow:hidden;background:var(--ttk-color-fondo-suave);margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-12)}'
+		. $b . '.cfs-cum-barra i{display:block;height:100%}'
+		. $b . '.cfs-cum-barra .si,' . $b . '.cfs-cum .p.si{background:var(--ttk-color-correcto)}'
+		. $b . '.cfs-cum-barra .medias,' . $b . '.cfs-cum .p.medias{background:var(--ttk-color-acento)}'
+		. $b . '.cfs-cum-barra .no,' . $b . '.cfs-cum .p.no{background:var(--ttk-paleta-naranja-800)}'
+		. $b . '.cfs-cum-filtros{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4)}'
+		. $b . '.cfs-cum-filtros button{appearance:none;display:inline-flex;align-items:center;gap:var(--ttk-espacio-4);border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);color:var(--ttk-color-texto-suave);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font-size:var(--cfs-letra-mini,12px);line-height:1.2;cursor:pointer;transition:background-color var(--ttk-tiempo-rapido),color var(--ttk-tiempo-rapido),border-color var(--ttk-tiempo-rapido)}'
+		. $b . '.cfs-cum-filtros button b{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}'
+		. $b . '.cfs-cum-filtros button:hover{border-color:var(--ttk-color-texto-suave)}'
+		. $b . '.cfs-cum-filtros button.on{background:var(--ttk-color-fondo-al-pasar);border-color:var(--ttk-color-texto-suave);color:var(--ttk-color-texto-sobre-oscuro)}'
+		. $b . '.cfs-cum-filtros button.on b{color:var(--ttk-color-texto-sobre-oscuro)}'
+		. $b . '.cfs-cum .p{display:inline-block;width:var(--m167-p-ancho);height:var(--m167-p-alto);border-radius:50%}'
+		. $b . '.cfs-cum-nota{margin:var(--ttk-espacio-8) 0 0!important;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario)}'
+		. $b . '.cfs-cum-lista{list-style:none;margin:0!important;padding:0!important}'
+		. $b . '.cfs-cum-fila{display:grid;grid-template-columns:var(--m167-cum-fila-columnas);gap:var(--ttk-espacio-4) var(--ttk-espacio-12);align-items:start;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave);margin:0!important}'
+		. $b . '.cfs-cum-fila:first-child{border-top:0}'
+		. $b . '.cfs-cum-fila[hidden]{display:none}'
+		. $b . '.cfs-cum-num{display:inline-block;min-width:var(--m167-cum-num-ancho-min);text-align:center;background:var(--ttk-color-acento);color:var(--ttk-color-texto);font-family:"Courier New",Courier,monospace;font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);border-radius:var(--ttk-radio-grande);margin-top:var(--ttk-espacio-4)}'
+		. $b . '.cfs-cum-ob strong{display:block;font-size:var(--cfs-letra-normal,16px);line-height:1.35;color:var(--ttk-color-texto)}'
+		. $b . '.cfs-cum-art{display:block;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);margin-top:var(--ttk-espacio-4)}'
+		. $b . '.cfs-cum-ob p{margin:var(--ttk-espacio-4) 0 0!important;font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--ttk-color-texto-suave)}'
+		. $b . '.cfs-cum-est{justify-self:end;white-space:nowrap;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);margin-top:var(--ttk-espacio-4)}'
+		. $b . '.cfs-cum-est.si{' . ( function_exists( 'cfs_estado_css' ) ? cfs_estado_css( 'ok' ) : 'background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)' ) . '}'
+		. $b . '.cfs-cum-est.medias{' . ( function_exists( 'cfs_estado_css' ) ? cfs_estado_css( 'parte' ) : 'background:var(--ttk-color-acento-claro);color:var(--ttk-color-correcto)' ) . '}'
+		. $b . '.cfs-cum-est.no{' . ( function_exists( 'cfs_estado_css' ) ? cfs_estado_css( 'pend' ) : 'background:var(--ttk-color-atencion-fondo);color:var(--ttk-paleta-naranja-800)' ) . '}' . $b . '.cfs-cum-est.no.cero{' . ( function_exists( 'cfs_estado_css' ) ? cfs_estado_css( 'nada' ) : 'background:var(--ttk-color-atencion-fondo);color:var(--ttk-color-enlace-destacado)' ) . '}'
+		. $b . '.cfs-cum-est.na{' . ( function_exists( 'cfs_estado_css' ) ? cfs_estado_css( 'na' ) : 'background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-suave)' ) . '}'
+		. '@media (max-width:767px){' . $b . '.cfs-cum-cab{flex-direction:column;align-items:stretch;gap:var(--ttk-espacio-12)}' . $b . '.cfs-cum-fila{grid-template-columns:var(--m167-cum-fila-columnas-2);padding:var(--ttk-espacio-12) var(--ttk-espacio-12)}' . $b . '.cfs-cum-est{grid-column:2;justify-self:start}}'
+		. $b . '.cfs-cum-meta{margin:var(--ttk-espacio-4) 0 0!important;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario)}'. $b . '.cfs-cum-avisos{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);margin-top:var(--ttk-espacio-8)}'. $b . '.cfs-cum-aviso{font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion);border:var(--ttk-borde) solid var(--ttk-color-acento-claro)}'. $b . 'details.cfs-cum-fila{display:block;padding:0}'. $b . 'details.cfs-cum-fila > summary{list-style:none;display:grid;grid-template-columns:var(--m167-cum-fila-columnas-3);gap:var(--ttk-espacio-4) var(--ttk-espacio-12);align-items:start;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);cursor:pointer}'. $b . 'details.cfs-cum-fila > summary::-webkit-details-marker{display:none}'. $b . 'details.cfs-cum-fila > summary:hover{background:var(--ttk-color-fondo-suave)}'. $b . '.cfs-cum-chev{width:var(--m167-cum-chev-ancho);height:var(--m167-cum-chev-alto);margin-top:var(--ttk-espacio-4);color:var(--ttk-color-texto-debil);transition:transform var(--ttk-tiempo-rapido)}'. $b . 'details[open] > summary .cfs-cum-chev{transform:rotate(180deg)}'. $b . '.cfs-cum-papel{display:inline-block;margin-left:var(--ttk-espacio-4);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);vertical-align:var(--m167-cum-papel-alineado)}'. $b . '.cfs-cum-det{padding:0 var(--ttk-espacio-16) var(--ttk-espacio-16) var(--ttk-espacio-64);display:grid;gap:var(--ttk-espacio-12)}'. $b . '.cfs-cum-det .cfs-cum-h{margin:0 0 var(--ttk-espacio-4)!important;font-size:var(--cfs-letra-mini,12px)!important;font-weight:var(--cfs-peso-negrita,700);letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-color-texto-secundario);text-transform:none}'. $b . '.cfs-cum-det p{margin:0!important;font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--ttk-color-texto-suave)}'. $b . '.cfs-cum-det ul{margin:0!important;padding-left:var(--ttk-espacio-16)!important}'. $b . '.cfs-cum-det li{font-size:var(--cfs-letra-peque,14px);line-height:1.45;margin:0 0 var(--ttk-espacio-4)!important}'. $b . '.cfs-cum-det li span{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px)}'. $b . '.cfs-cum-acc{background:var(--ttk-color-fondo-suave);border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12)}'. $b . '.cfs-cum-pri{display:inline-block;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);margin-left:var(--ttk-espacio-4)}'. $b . '.cfs-cum-pri.alta{background:var(--ttk-color-atencion-fondo);color:var(--ttk-color-enlace-destacado)}' . $b . '.cfs-cum-pri.media{background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion)}' . $b . '.cfs-cum-pri.baja{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}' . $b . '.cfs-cum-pri.lima{background:var(--ttk-color-acento-claro);color:var(--ttk-color-correcto)}' . $b . '.cfs-cum-pri.jverde{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}' . $b . '.cfs-cum-pri.naranja{background:var(--ttk-color-atencion-fondo);color:var(--ttk-paleta-naranja-800)}'. $b . '.cfs-cum-aportar{justify-self:start;appearance:none;border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);color:var(--ttk-color-texto-suave);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font-size:var(--cfs-letra-mini,12px);cursor:pointer}'. $b . '.cfs-cum-aportar:hover{background:var(--ttk-color-fondo-al-pasar);border-color:var(--ttk-color-texto-suave);color:var(--ttk-color-texto-sobre-oscuro)}'. $b . '.cfs-cum-form{display:grid;gap:var(--ttk-espacio-8);background:var(--ttk-color-fondo-suave);border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12)}'. $b . '.cfs-cum-form select,' . $b . '.cfs-cum-form textarea,' . $b . '.cfs-cum-form input{width:100%;font:inherit;font-size:var(--cfs-letra-peque,14px);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-8);background:var(--ttk-color-fondo)}'. $b . '.cfs-cum-form textarea{min-height:var(--m167-cum-form-alto-min)}'. $b . '.cfs-cum-form .ok{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-correcto)}' . $b . '.cfs-cum-form .mal{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-enlace-destacado)}'. $b . '.cfs-cum-panel{border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave);padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}' . $b . '.cfs-cum-panel summary{cursor:pointer;font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}'. '@media (max-width:767px){' . $b . 'details.cfs-cum-fila > summary{grid-template-columns:var(--m167-cum-fila-columnas-4);padding:var(--ttk-espacio-12) var(--ttk-espacio-12)}' . $b . 'details.cfs-cum-fila > summary .cfs-cum-est{grid-column:2;grid-row:2;justify-self:start}' . $b . '.cfs-cum-det{padding:0 var(--ttk-espacio-12) var(--ttk-espacio-12) var(--ttk-espacio-12)}}'. $b . '.cfs-cum-est.na{' . ( function_exists( 'cfs_estado_css' ) ? cfs_estado_css( 'na' ) : 'background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-secundario)' ) . '}' . $b . '.cfs-cum-audt{display:inline-block;margin-left:var(--ttk-espacio-4);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);vertical-align:var(--m167-cum-audt-alineado)}' . $b . '.cfs-cum-audt.a-si{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}' . $b . '.cfs-cum-audt.a-parcial{background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion)}' . $b . '.cfs-cum-audt.a-no{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-secundario)}' . $b . '.cfs-cum-aunota{margin-top:var(--ttk-espacio-4)!important;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave)!important}' . $b . '.cfs-cum-det li > span{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px)}' . '</style>';
+} );
+add_action( 'wp_footer', function () {
+	if ( empty( $GLOBALS['cfs_cumpl_usado'] ) ) { return; }
+	?>
+<script id="cfs-cumplimiento-js">
+document.addEventListener('click', function(e){
+  var b = e.target.closest('.cfs-cum-filtros button');
+  if (b) { var c = b.closest('.cfs-cum'), f = b.getAttribute('data-f'); Array.prototype.forEach.call(c.querySelectorAll('.cfs-cum-filtros button'), function(x){ x.classList.toggle('on', x === b); }); Array.prototype.forEach.call(c.querySelectorAll('.cfs-cum-fila'), function(r){ r.hidden = !(f === 'todas' || r.getAttribute('data-e') === f); }); return; }
+});
+</script>
+	<?php
+}, 30 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['evaluacion-cumplimiento'] = array( 'nombre' => 'Evaluación de cumplimiento (M7)', 'actual' => 'Tabla escrita en el texto con el porcentaje puesto a mano', 'destino' => 'Auditoría leída de Dropbox: cifra, barra, filtros, obligaciones desplegables con pruebas y acciones, y aportaciones (fragmento «[M7 Cumplimiento]»)',
+		'apariciones' => function ( $html ) {
+			$o = array();
+			if ( preg_match_all( '#\[cfs_cumplimiento\b([^\]]*)\]#', (string) $html, $m, PREG_SET_ORDER ) ) { foreach ( $m as $x ) { $res = false !== strpos( $x[1], 'resumen' ); $o[] = array( 'variante' => $res ? 'resumen en el cuadro blanco' : 'auditoría completa', 'local' => trim( $x[1] ), 'texto' => 'Cuánto cumplimos', 'estado' => 'migrado' ); } }
+			return $o;
+		} );
+	return $f;
+} );
+
+/* ==== Claude 20-10-2026 · Modelo de valoración «cumplimiento» (Recursos › Modelos de valoración, fragmento M15).
+ * Pedido por Frankie: «¿esto está reflejado en Modelos de valoración? ¿Y tiene un plan de revisión periódica?» y «hazlo».
+ * Al cambiar el modelo: subir CFS_CUM_MODELO y añadir su línea en cfs_cum_modelo_versiones(). La regla de vigencia la aplica el barrido de cada madrugada.
+ */
+define( 'CFS_CUM_MODELO', '1.4' );
+define( 'CFS_CUM_VIGENCIA_MESES', 12 );
+function cfs_cum_modelo_versiones() {
+	return array(
+		array( '1.0', '20 de octubre de 2026', 'Primera versión escrita. Tres capas por punto (lo declarado, lo que lo demuestra y si está auditado), sí, a medias, no y no aplica con valor 1, 0,5, 0 y fuera del cálculo, y regla de vigencia: una prueba está al día si se ha revisado en los últimos 12 meses o en el plazo que marque la norma o el propio documento.' ),
+		array( '1.1', '21 de octubre de 2026', 'Se valoran las justificaciones de lo que contestamos que no: excepción válida, válida con el papel del proveedor o no justifica (norma 29). No cambian el estado del punto.' ),
+		array( '1.2', '21 de octubre de 2026', 'Escala de colores (Master, norma 31.9): sí en verde, a medias en lima, no en naranja y en rojo solo el punto en el que no hay nada (ni lo que decimos, ni hallazgo, ni pruebas). Justificaciones: excepción válida en verde, válida con el papel del proveedor en lima y no justifica en naranja. No cambia ningún valor ni el porcentaje.' ),
+		array( '1.3', '22 de octubre de 2026', 'Una auditoría externa en vigor es la base (Master: «¿eres tú el auditor?»): lo que el auditor da por correcto es sí; lo que él mismo deja pendiente es a medias hasta que se haga; lo que la revisión interna ve y el auditor no revisó se apunta como observación, sin bajar el estado. La auditoría está en vigor hasta la próxima revisión que ella misma fije. Primera norma rehecha así: Protección de datos, con la auditoría de Sercongal de 01-03-2026.' ),
+		array( '1.4', '5 de noviembre de 2026', 'Jira y Confluence cuentan como fuente (Master: «debe barrer todo y mantenerse al día, piensa que es donde el auditor va a ver nuestro cumplimiento»): una tarea cerrada o una página actualizada en los últimos 12 meses es prueba, con su enlace al original; una idea o tarea abierta es intención, no prueba; lo que un auditor apuntaría allí (claves escritas en claro, revisiones vencidas, mejoras abiertas desde hace más de un año) es observación y, si pide hacer algo, pendiente aunque el punto se cumpla. No cambia ningún valor.' ),
+	);
+}
+function cfs_cum_modelo_reglas() {
+	return array(
+		'Cada norma se divide en puntos: lo que exige su texto oficial, agrupado en obligaciones que se puedan comprobar.',
+		'En cada punto se miran tres cosas por separado: lo que decimos que hacemos (lo contestado a clientes, proveedores, aseguradoras o autoridades), si hay un documento en Dropbox que lo demuestre y si alguien independiente lo ha auditado.',
+		'Una respuesta a un cliente vale para todas las normas a las que corresponda: un cuestionario no es de una norma concreta.',
+		'Sí: lo declaramos y lo demuestra una prueba al día.',
+		'Si hay una auditoría externa en vigor (hasta la próxima revisión que ella misma fije), manda ella: lo que el auditor da por correcto es sí; lo que deja pendiente en sus acciones correctivas es a medias hasta que se haga; lo que la revisión interna ve y el auditor no revisó se apunta como observación y no baja el estado. Que la consultora no esté acreditada se dice en «auditado», pero no le quita valor como prueba.',
+		'A medias: lo declaramos, pero la prueba no existe o no está al día; o existe la prueba antigua aunque nadie lo haya declarado.',
+		'No: no se hace, se contestó que no, o una prueba desmiente lo declarado.',
+		'No aplica: la norma solo lo exige en un caso que no es el nuestro (por ejemplo, a los prestadores cualificados). No cuenta en el porcentaje.',
+		'Una prueba está al día si se ha revisado o emitido en los últimos ' . CFS_CUM_VIGENCIA_MESES . ' meses, o dentro del plazo que fije la propia norma (por ejemplo, la auditoría cada dos años del ENS) o el propio documento (la caducidad de un certificado). Un nombramiento o una inscripción oficial vale mientras siga vigente.',
+		'Cuando una prueba deja de estar al día, el barrido de las auditorías baja el punto de «sí» a «a medias», lo apunta en su historial y avisa.',
+		'Quién lo ha auditado se muestra aparte, como «auditado», «auditado en parte» (por un cliente, una consultora no acreditada o dentro de una certificación ya caducada) o «sin auditar». Si esa auditoría está en vigor, su resultado marca el estado (regla de arriba).',
+		'Cuando contestamos que no o en parte, la justificación se valora aparte: excepción válida (la norma permite excluirlo y lo explicamos), válida con el papel del proveedor (lo hace un proveedor y hace falta su certificado y su respuesta por escrito) o no justifica (es una carencia). Una excepción solo queda respaldada si consta en la declaración de aplicabilidad y en el análisis de riesgos aprobados por dirección. La valoración no sube ni baja el estado.',
+		'Jira y Confluence de Confirmsign cuentan como fuente, igual que Dropbox: una tarea cerrada o una página actualizada en los últimos 12 meses es prueba, con el enlace al original; una idea o una tarea abierta es una intención, no una prueba. Lo que un auditor apuntaría allí (claves escritas en claro, revisiones vencidas, mejoras abiertas desde hace más de un año, tareas sin responsable) se apunta como observación; si pide hacer algo, sale como pendiente aunque el punto se cumpla.',
+		'Lo que no se puede comprobar no cuenta como prueba, y lo que dice una aportación o un comentario tampoco hasta que se encuentre el documento.',
+		'Colores: sí en verde, a medias en lima, no en naranja, y en rojo solo el punto en el que no tenemos nada de nada; no aplica en gris. En las justificaciones, excepción válida en verde, válida con el papel del proveedor en lima y no justifica en naranja.',
+	);
+}
+function cfs_cum_claves() {
+	$out = array();
+	global $wpdb;
+	foreach ( $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'cfs\\_cum\\_%' AND option_name NOT LIKE 'cfs\\_cum\\_aport\\_%'" ) as $op ) { $out[] = substr( $op, 8 ); }
+	return $out;
+}
+add_filter( 'cfs_modelos_valoracion', function ( $m ) {
+	$m['cumplimiento'] = array(
+		'nombre'     => 'Evaluación del cumplimiento de las normas',
+		'que'        => 'Dice cuánto cumple Confirmsign cada norma que se le exige o se le podría exigir, punto por punto, separando lo que decimos que hacemos, lo que lo demuestra y si está auditado.',
+		'estado'     => 'Vigente. Se aplica a las ' . ( function_exists( 'cfs_normas_n' ) ? cfs_num_letra( cfs_normas_n() ) : '' ) . ' normas de Certificaciones.',
+		'version'    => CFS_CUM_MODELO,
+		'versiones'  => cfs_cum_modelo_versiones(),
+		'ejes_texto' => 'El cumplimiento de cada norma va de 0 a 100: es la media del valor de sus puntos, sin contar los que no aplican. Cada punto vale:',
+		'ejes'       => array( 'c' => 'Valor de cada punto' ),
+		'criterios'  => array(
+			array( 'id' => 'si', 'eje' => 'c', 'n' => 'Sí (declarado y demostrado con prueba al día)', 'peso' => 100 ),
+			array( 'id' => 'medias', 'eje' => 'c', 'n' => 'A medias (sin prueba o con prueba antigua)', 'peso' => 50 ),
+			array( 'id' => 'no', 'eje' => 'c', 'n' => 'No (no se hace o se desmiente)', 'peso' => 0 ),
+		),
+		'reglas'     => cfs_cum_modelo_reglas(),
+		'notas'      => array( 'Si se declara algo que ningún documento respalda, el punto queda a medias como mucho; si un documento lo desmiente, queda en no.', 'El porcentaje es una estimación interna para saber dónde estamos y qué falta; no equivale a estar certificado.' ),
+		'datos'      => 'Dropbox: 99_cfs.us › Certificaciones › Auditorías (datos para la web), un archivo por norma. La web los lee con el repaso horario del vigía y cuando cambian en el Dropbox.',
+		'consulta'   => '',
+		'evaluada'   => function () { $t = 0; foreach ( cfs_cum_claves() as $k ) { $g = get_option( 'cfs_cum_' . $k ); $f = strtotime( (string) ( $g['d']['fecha_auditoria'] ?? '' ) ); if ( $f > $t ) { $t = $f; } } return $t; },
+		'pruebas'    => function () {
+			$o = array();
+			foreach ( cfs_cum_claves() as $k ) {
+				$g = get_option( 'cfs_cum_' . $k ); $d = $g['d'] ?? null; if ( ! $d ) { continue; }
+				list( $n, $tot, $pct ) = cfs_cum_pct( $d );
+				$a = array( 'si' => 0, 'parcial' => 0, 'no' => 0 ); foreach ( $d['obligaciones'] as $x ) { if ( 'na' !== ( $x['estado'] ?? '' ) && is_array( $x['auditado'] ?? null ) ) { $a[ $x['auditado']['estado'] ?? 'no' ] = ( $a[ $x['auditado']['estado'] ?? 'no' ] ?? 0 ) + 1; } }
+				$o[] = array( 'n' => preg_replace( '/,.*$/', '', (string) $d['norma'] ), 'r' => $pct . ' % (' . $n['si'] . ' sí, ' . $n['medias'] . ' a medias y ' . $n['no'] . ' no; auditados en parte ' . $a['parcial'] . ' de ' . $tot . ')', 'alerta' => false );
+			}
+			usort( $o, function ( $p, $q ) { return strcmp( $p['n'], $q['n'] ); } );
+			return $o;
+		},
+	);
+	return $m;
+} );
+
+/* Claude 10-11-2026: los colores base de los estados salen de la familia «Etiqueta de estado» (M41, fragmento 444), la misma de Pruebas y Análisis. */
+/* Gestor web (norma 17 y 27.7, 22-10-2026): los colores de la escala de la norma 31.9 se registran como piezas para cambiarlos desde Gestor web › Componentes, no a mano. */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['estados_cumplimiento'] = array( 'nombre' => 'Colores de los estados de cumplimiento y de las justificaciones (escala de la norma 31.9: verde, lima, naranja, rojo solo de cero y gris)', 'actual' => 'Fragmento «[M7 Cumplimiento]»', 'destino' => 'Igual (fuente única desde el 22-10-2026)',
+		'apariciones' => function ( $html ) { $o = array(); if ( preg_match_all( '#\[cfs_cumplimiento\b(?![^\]]*resumen)[^\]]*clave="([a-z0-9-]+)"#', (string) $html, $m ) ) { foreach ( $m[1] as $k ) { $o[] = array( 'variante' => 'estados de «Cuánto cumplimos» (' . $k . ')', 'local' => '', 'texto' => 'Cuánto cumplimos', 'estado' => 'migrado' ); } } return $o; } );
+	return $f;
+}, 20 );
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$c = function ( $n, $prop, $sub = '' ) { return array( 'n' => $n, 'prop' => $prop, 'sub' => $sub, 'ops' => null ); };
+	$par = array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'texto' => $c( 'Color del texto', 'color' ) );
+	$solo = array( 'fondo' => $c( 'Color', 'background-color' ) );
+	$p = function ( $n, $sel, $ctrl, $nota ) { return array( 'n' => $n, 'ver' => $sel, 'sel' => $sel, 'ej' => '/docs/certificacion-iso-27001/', 'inv' => '', 'ctrl' => $ctrl, 'acceso' => array( 'filas' => array( array( 'Verlo', 'todos' ) ), 'nota' => $nota ) ); };
+	$P['estados_cumplimiento'] = array( 'v' => array(
+		'si'       => $p( 'Estado «Sí» (verde)', '.cfs-cum-est.si', $par, 'Claude, 22-10-2026: punto declarado y demostrado. Norma 31.9.' ),
+		'medias'   => $p( 'Estado «A medias» (lima)', '.cfs-cum-est.medias', $par, 'Claude, 22-10-2026: lo hacemos en parte o sin prueba al día. Norma 31.9.' ),
+		'no'       => $p( 'Estado «No» con algo (naranja)', '.cfs-cum-est.no', $par, 'Claude, 22-10-2026: no se cumple, pero hay algo (lo que decimos, un hallazgo o pruebas). Norma 31.9.' ),
+		'cero'     => $p( 'Estado «No» sin nada (rojo)', '.cfs-cum-est.no.cero', $par, 'Claude, 22-10-2026: rojo solo cuando no hay nada de nada. Norma 31.9.' ),
+		'na'       => $p( 'Estado «No aplica» (gris)', '.cfs-cum-est.na', $par, 'Claude, 22-10-2026: no cuenta en el porcentaje.' ),
+		'barra_si' => $p( 'Barra y filtro: sí', '.cfs-cum-barra .si', $solo, 'Claude, 22-10-2026: tramo verde de la barra y punto del filtro «Sí».' ),
+		'barra_me' => $p( 'Barra y filtro: a medias', '.cfs-cum-barra .medias', $solo, 'Claude, 22-10-2026: tramo lima de la barra y punto del filtro «A medias».' ),
+		'barra_no' => $p( 'Barra y filtro: no', '.cfs-cum-barra .no', $solo, 'Claude, 22-10-2026: tramo naranja de la barra y punto del filtro «No».' ),
+		'j_valida' => $p( 'Justificación: excepción válida (verde)', '.cfs-cum-pri.jverde', $par, 'Claude, 22-10-2026: norma 29.' ),
+		'j_prov'   => $p( 'Justificación: válida con el papel del proveedor (lima)', '.cfs-cum-pri.lima', $par, 'Claude, 22-10-2026: norma 29.' ),
+		'j_no'     => $p( 'Justificación: no justifica (naranja)', '.cfs-cum-pri.naranja', $par, 'Claude, 22-10-2026: norma 29.' ),
+	) );
+	return $P;
+} );

@@ -1,0 +1,84 @@
+/* Reflejo en GitHub del fragmento 23 de Madre («[M4 Ficha] Claude - panel de administración al final de cada ficha (solo administradores)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* Claude 17-10-2026 (Frankie: «fecha de salida, mejor un selector de mes año»): lista de mes y lista de año, por defecto el mes actual. */
+function cfs_mov_selector(){$m=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];$cm=(int)current_time('n');$cy=(int)current_time('Y');$h='<select name="fmes" aria-label="Mes de salida">';foreach($m as $i=>$n){$h.='<option value="'.($i+1).'"'.selected($cm,$i+1,false).'>'.ucfirst($n).'</option>';}$h.='</select><select name="fano" aria-label="Año de salida">';for($y=$cy;$y>=2009;$y--){$h.='<option value="'.$y.'"'.selected($cy,$y,false).'>'.$y.'</option>';}return $h.'</select>';}
+function cfs_mov_mes(){$m=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];return $m[(int)current_time('n')-1].' de '.current_time('Y');}
+function cfs_panel_filas($c){$f=[];if(preg_match('/<div class="app-card app-admin">.*?<tbody>(.*?)<\/tbody>/s',$c,$m)){preg_match_all('/<tr><td><span class="lbl">(.*?)<\/span><\/td><td>(.*?)<\/td><\/tr>/s',$m[1],$rr,PREG_SET_ORDER);foreach($rr as $r)$f[]=[html_entity_decode(wp_strip_all_tags($r[1])),$r[2]];}return $f;}
+add_filter('the_content',function($html){
+  static $hecho=false;if($hecho||is_admin()||!is_singular('docs')||!current_user_can('manage_options'))return $html;
+  $id=(int)get_queried_object_id();if((int)get_the_ID()!==$id)return $html;$hecho=true;$p=get_post($id);if(!$p)return $html;
+  $u=esc_url(admin_url('admin-post.php'));
+  $base=function($a)use($id){return '<input type="hidden" name="action" value="'.$a.'"><input type="hidden" name="id" value="'.$id.'">'.wp_nonce_field('cfs_panel_'.$id,'_cfsn',true,false);};
+  $rev=get_post_meta($id,'_cfs_revisar',true);
+  $o='<details class="cfs-adm"><summary><span class="cfs-adm-ico">⚙</span>Administrar'.($rev?' <b>· revisar entradilla</b>':'').'</summary><div class="cfs-adm-in">';
+  if($rev){$o.='<form method="post" action="'.$u.'" class="cfs-adm-aviso">'.$base('cfs_mover').'<input type="hidden" name="dir" value="revisado"><span>Revisa la frase de entrada: puede seguir en presente o en pasado.</span><button type="submit" class="cfs-b2">Ya está revisada</button></form>';}
+  $o.='<form method="post" action="'.$u.'" class="cfs-adm-f">'.$base('cfs_panel');
+  $cats=get_terms(['taxonomy'=>'doc_category','hide_empty'=>false]);$cur=wp_get_object_terms($id,'doc_category',['fields'=>'ids']);$curc=$cur?(int)$cur[0]:0;
+  $byp=[];foreach($cats as $t)$byp[(int)$t->parent][]=$t;
+  $opts='';$walk=function($par,$d)use(&$walk,&$opts,$byp,$curc){if(empty($byp[$par]))return;foreach($byp[$par] as $t){$opts.='<option value="'.$t->term_id.'"'.selected($t->term_id,$curc,false).'>'.str_repeat('    ',$d).esc_html($t->name).'</option>';$walk((int)$t->term_id,$d+1);}};$walk(0,0);
+  $o.='<div class="cfs-adm-sec"><p class="cfs-adm-h">General</p><div class="cfs-adm-g">';
+  $o.='<label class="cfs-adm-l"><span>Sección</span><select name="cat">'.$opts.'</select></label>';
+  $o.='<label class="cfs-adm-l"><span>Estado</span><select name="estado"><option value="publish"'.selected($p->post_status,'publish',false).'>Publicada</option><option value="draft"'.selected($p->post_status,'draft',false).'>Borrador</option></select></label>';
+  $o.='<label class="cfs-adm-l cfs-adm-w"><span>Resumen de la tarjeta</span><input type="text" name="resumen" value="'.esc_attr($p->post_excerpt).'"></label></div></div>';
+  $tags=get_terms(['taxonomy'=>'doc_tag','hide_empty'=>false]);$curt=wp_get_object_terms($id,'doc_tag',['fields'=>'ids']);
+  $o.='<div class="cfs-adm-sec"><p class="cfs-adm-h">Etiquetas</p><div class="cfs-adm-chips">';foreach($tags as $t)$o.='<label><input type="checkbox" name="tags[]" value="'.$t->term_id.'"'.checked(in_array($t->term_id,$curt),true,false).'><span>'.esc_html($t->name).'</span></label>';$o.='</div></div>';
+  $o.='<div class="cfs-adm-sec"><p class="cfs-adm-h">Datos del cuadro <em>Deja el nombre vacío para quitar una fila</em></p><div class="cfs-adm-filas">';
+  $filas=cfs_panel_filas($p->post_content);$i=0;
+  foreach($filas as $f){$txt=html_entity_decode(wp_strip_all_tags($f[1]));$o.='<input type="text" class="cfs-k" name="lbl['.$i.']" value="'.esc_attr($f[0]).'"><input type="text" name="val['.$i.']" value="'.esc_attr($txt).'"><input type="hidden" name="orig['.$i.']" value="'.esc_attr(base64_encode($f[1])).'">';$i++;}
+  for($k=0;$k<2;$k++){$o.='<input type="text" class="cfs-k" name="lbl['.$i.']" placeholder="Nuevo dato"><input type="text" name="val['.$i.']" placeholder="Valor">';$i++;}
+  $o.='</div></div><div class="cfs-adm-pie"><button type="submit" class="cfs-b1">Guardar cambios</button><a href="'.esc_url(get_edit_post_link($id)).'">Editar texto o foto en el editor →</a></div></form>';
+  $eq=has_term(32,'doc_category',$id);$ant=has_term([33,35],'doc_category',$id);
+  if($eq)$o.='<form method="post" action="'.$u.'" class="cfs-adm-mov">'.$base('cfs_mover').'<input type="hidden" name="dir" value="antiguo"><p class="cfs-adm-h">Mover a antiguos</p><div class="cfs-adm-l"><span>Fecha de salida</span><span class="cfs-adm-mesano">'.cfs_mov_selector().'</span></div><button type="submit" class="cfs-b2">Pasar a antiguos</button></form>';
+  if($ant)$o.='<form method="post" action="'.$u.'" class="cfs-adm-mov">'.$base('cfs_mover').'<input type="hidden" name="dir" value="equipo"><p class="cfs-adm-h">Mover a Compañeros</p><button type="submit" class="cfs-b2">Volver a Compañeros</button></form>';
+  $o.='</div></details>';
+  $o.='<style>:root{--m23-adm-g-columnas:1fr 160px;--m23-adm-filas-columnas:180px 1fr;--m23-adm-l-ancho:220px}.cfs-adm{margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-peque,14px);line-height:1.4}.cfs-adm *{box-sizing:border-box}.cfs-adm>summary{display:inline-flex;align-items:center;gap:var(--ttk-espacio-4);cursor:pointer;font-size:var(--cfs-letra-mini,12px)!important;color:var(--ttk-color-texto-debil);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo);list-style:none;user-select:none}.cfs-adm>summary::-webkit-details-marker{display:none}.cfs-adm>summary b{color:var(--ttk-color-atencion);font-weight:var(--cfs-peso-negrita,700)}.cfs-adm>summary:hover,.cfs-adm[open]>summary{color:var(--ttk-color-texto);border-color:var(--ttk-color-control-borde-activo)}.cfs-adm-ico{font-size:var(--cfs-letra-peque,14px)}.cfs-adm-in{margin-top:var(--ttk-espacio-12);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-fino) solid var(--ttk-color-acento);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));padding:var(--ttk-espacio-16) var(--ttk-espacio-24);display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}.cfs-adm form{margin:0}.cfs-adm-f{display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}.cfs-adm .cfs-adm-h{margin:0 0 var(--ttk-espacio-8)!important;font-size:var(--cfs-letra-mini,12px)!important;font-weight:var(--cfs-peso-negrita,700)!important;color:var(--ttk-color-texto-debil)!important;line-height:1.4!important}.cfs-adm-h em{font-style:normal;font-weight:var(--cfs-peso-normal,400);letter-spacing:0;text-transform:none;margin-left:var(--ttk-espacio-8);color:var(--ttk-color-texto-debil)}.cfs-adm-g{display:grid;grid-template-columns:var(--m23-adm-g-columnas);gap:var(--ttk-espacio-12)}.cfs-adm-w{grid-column:1/-1}.cfs-adm-l{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);margin:0}.cfs-adm-l>span{font-size:var(--cfs-letra-mini,12px)!important;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave)}.cfs-adm-mesano{display:flex;gap:var(--ttk-espacio-8)}.cfs-adm-mesano select:first-child{flex:2}.cfs-adm-mesano select:last-child{flex:1}.cfs-adm input[type=text],.cfs-adm select{width:100%;padding:var(--ttk-espacio-8) var(--ttk-espacio-8)!important;border:var(--ttk-borde) solid var(--ttk-color-linea)!important;border-radius:var(--ttk-radio-grande)!important;font-size:var(--cfs-letra-peque,14px)!important;line-height:1.3!important;background:var(--ttk-color-fondo-suave)!important;color:var(--ttk-color-texto);margin:0;height:auto}.cfs-adm input[type=text]:focus,.cfs-adm select:focus{outline:none;border-color:var(--ttk-color-control-borde-activo)!important;background:var(--ttk-color-fondo)!important}.cfs-adm-chips{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4)}.cfs-adm-chips label{position:relative;margin:0}.cfs-adm-chips input{position:absolute;opacity:0;pointer-events:none}.cfs-adm-chips span{display:inline-block;padding:var(--ttk-espacio-4) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);font-size:var(--cfs-letra-mini,12px)!important;color:var(--ttk-color-texto-suave);background:var(--ttk-color-fondo);cursor:pointer;transition:all var(--ttk-tiempo-rapido)}.cfs-adm-chips span:hover{border-color:var(--ttk-color-control-borde-activo)}.cfs-adm-chips input:checked+span{background:var(--ttk-color-fondo-oscuro);border-color:var(--ttk-color-control-borde-activo);color:var(--ttk-color-texto-sobre-oscuro)}.cfs-adm-filas{display:grid;grid-template-columns:var(--m23-adm-filas-columnas);gap:var(--ttk-espacio-4) var(--ttk-espacio-8)}.cfs-adm .cfs-k{font-size:var(--cfs-letra-mini,12px)!important;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-secundario)!important;background:var(--ttk-color-fondo-suave)!important}.cfs-adm-pie{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-16)}.cfs-adm button{border:0;border-radius:var(--ttk-radio-pildora);font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-peque,14px)!important;cursor:pointer;padding:var(--ttk-espacio-8) var(--ttk-espacio-16);line-height:1.2}.cfs-b1{background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro)}.cfs-b1:hover{background:var(--ttk-color-fondo-oscuro)}.cfs-b2{background:var(--ttk-color-acento);color:var(--ttk-color-texto)}.cfs-b2:hover{background:var(--ttk-color-acento)}.cfs-adm-pie a{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);text-decoration:none}.cfs-adm-pie a:hover{color:var(--ttk-color-enlace-destacado)}.cfs-adm-mov{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--ttk-espacio-12);padding-top:var(--ttk-espacio-16);border-top:var(--ttk-borde) dashed var(--ttk-color-linea)}.cfs-adm-mov .cfs-adm-h{flex:1 1 100%;margin-bottom:0!important}.cfs-adm-mov .cfs-adm-l{width:var(--m23-adm-l-ancho)}.cfs-adm-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-paleta-lima-400);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave);color:var(--ttk-color-atencion);font-size:var(--cfs-letra-peque,14px)}@media(max-width:767px){.cfs-adm-g,.cfs-adm-filas{grid-template-columns:1fr}}</style>';
+  return $html.$o;
+},99);
+add_action('admin_post_cfs_panel',function(){
+  $id=(int)($_POST['id']??0);if(!$id||!current_user_can('manage_options'))wp_die('No permitido');
+  check_admin_referer('cfs_panel_'.$id,'_cfsn');$p=get_post($id);if(!$p||$p->post_type!=='docs')wp_die('Ficha no encontrada');
+  $cat=(int)($_POST['cat']??0);if($cat&&term_exists($cat,'doc_category'))wp_set_object_terms($id,[$cat],'doc_category');
+  $tags=array_map('intval',(array)($_POST['tags']??[]));wp_set_object_terms($id,$tags,'doc_tag');
+  $est=($_POST['estado']??'')==='draft'?'draft':'publish';
+  $res=sanitize_text_field(wp_unslash($_POST['resumen']??''));
+  $lbl=(array)($_POST['lbl']??[]);$val=(array)($_POST['val']??[]);$orig=(array)($_POST['orig']??[]);
+  $rows='';foreach($lbl as $i=>$l){$l=sanitize_text_field(wp_unslash($l));if($l==='')continue;$v=sanitize_text_field(wp_unslash($val[$i]??''));$o=isset($orig[$i])?base64_decode($orig[$i]):null;
+    if($o!==null&&html_entity_decode(wp_strip_all_tags($o))===$v)$h=$o;elseif(is_email($v))$h='<a href="mailto:'.esc_attr($v).'">'.esc_html($v).'</a>';else $h=esc_html($v);
+    $rows.='<tr><td><span class="lbl">'.esc_html($l).'</span></td><td>'.$h."</td></tr>\n";}
+  $c=$p->post_content;
+  if(preg_match('/<div class="app-card app-admin">.*?<tbody>.*?<\/tbody>/s',$c))$c=preg_replace_callback('/(<div class="app-card app-admin">.*?<tbody>)(.*?)(<\/tbody>)/s',function($m)use($rows){return $m[1]."\n".$rows.$m[3];},$c,1);
+  elseif($rows!=='')$c=rtrim($c)."\n".'<div class="app-card app-admin"><p class="app-admin-t">Ficha</p><table><tbody>'."\n".$rows.'</tbody></table></div>';
+  wp_update_post(wp_slash(['ID'=>$id,'post_content'=>$c,'post_excerpt'=>$res,'post_status'=>$est]));
+  wp_safe_redirect(get_permalink($id));exit;
+});
+add_action('admin_post_cfs_mover',function(){
+  $id=(int)($_POST['id']??0);
+  if(!$id||!current_user_can('manage_options'))wp_die('No permitido');
+  check_admin_referer('cfs_panel_'.$id,'_cfsn');
+  $p=get_post($id);if(!$p||$p->post_type!=='docs')wp_die('Ficha no encontrada');
+  $dir=sanitize_key($_POST['dir']??'');
+  if($dir==='revisado'){delete_post_meta($id,'_cfs_revisar');wp_safe_redirect(get_permalink($id));exit;}
+  $c=$p->post_content;$ex=$p->post_excerpt;$lab='(En Confirmsign|Con nosotros)';
+  if($dir==='antiguo'){
+    $fecha=sanitize_text_field(wp_unslash($_POST['fecha']??''));$fm=(int)($_POST['fmes']??0);$fa=(int)($_POST['fano']??0);if($fm>=1&&$fm<=12&&$fa>=2000&&$fa<=2100){$mm=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];$fecha=$mm[$fm-1].' de '.$fa;}if($fecha==='')$fecha=cfs_mov_mes();
+    $col=has_term('colaborador-externo','doc_tag',$id);
+    wp_set_object_terms($id,[$col?35:33],'doc_category');
+    if($col)wp_remove_object_terms($id,'colaborador-externo','doc_tag');
+    update_post_meta($id,'_cfs_era_colaborador',$col?1:0);
+    $done=false;
+    $c=preg_replace_callback('/(<span class="lbl">'.$lab.'<\/span><\/td><td>)(.*?)(<\/td>)/u',function($m)use($fecha,&$done){$done=true;$v=trim($m[3]);if(preg_match('/^desde\s+(.*)$/iu',$v,$d))$v='De '.$d[1].' a '.$fecha;else $v=$v.' (hasta '.$fecha.')';return $m[1].$v.$m[4];},$c,1);
+    if(!$done){$row='<tr><td><span class="lbl">'.($col?'Con nosotros':'En Confirmsign').'</span></td><td>Hasta '.esc_html($fecha).'</td></tr>';$pos=strrpos($c,'</tbody>');if($pos!==false)$c=substr_replace($c,$row."\n",$pos,0);}
+    $ex=trim($ex).' · hasta '.$fecha;
+    update_post_meta($id,'_cfs_revisar',1);
+  }elseif($dir==='equipo'){
+    $col=(int)get_post_meta($id,'_cfs_era_colaborador',true)||has_term(35,'doc_category',$id);
+    wp_set_object_terms($id,[32],'doc_category');
+    if($col)wp_set_object_terms($id,['colaborador-externo'],'doc_tag',true);
+    $c=preg_replace('/(<span class="lbl">'.$lab.'<\/span><\/td><td>)De (.*?) a [^<]*(<\/td>)/u','$1Desde $3$4',$c,1);
+    $c=preg_replace('/ \(hasta [^)<]*\)(<\/td>)/u','$1',$c,1);
+    $ex=preg_replace('/ · hasta .*$/u','',$ex);
+    update_post_meta($id,'_cfs_revisar',1);
+  }else wp_die('Acción no válida');
+  wp_update_post(wp_slash(['ID'=>$id,'post_content'=>$c,'post_excerpt'=>$ex]));
+  wp_safe_redirect(get_permalink($id));exit;
+});

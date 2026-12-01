@@ -1,0 +1,350 @@
+/* Reflejo en GitHub del fragmento 425 de Madre («[M38 Pruebas] Claude - Sección Pruebas: datos de Jira (TEST) y Confluence, portada y fichas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M38 Pruebas] Claude 05-11-2026 · Sección «Pruebas»: lo que se prueba de la plataforma, leído de Jira (proyecto TEST) y de Confluence.
+ * Pedido por Frankie (05-11-2026): «¿podemos crear un menú principal Pruebas?»; «después de Certificaciones»; «debe haber un deck de todas las
+ * pruebas y luego un deck por cada una de sus naturalezas»; «empieza».
+ * Datos: cada madrugada (5:55) la web lee con su cuenta de servicio de solo lectura todo el proyecto TEST de Jira (por tandas cortas) y lo deja
+ * resumido en «MKT_Drop/99_cfs.us/Pruebas/Datos para la web/Pruebas desde Jira.json»: ejecuciones de regresión con sus casos, avisos de fallo
+ * (paso, navegador y entorno, sacados del aviso de BrowserStack) y las pruebas sueltas por naturaleza. Nunca copia claves ni datos de clientes.
+ * Naturalezas: regresión de la plataforma, integración con Signicat, continuidad y recuperación, controles ISO 27001 y pruebas de CFS 4.0
+ * (estas solo en Confluence, sin resultados en Atlassian). Consulta CON-12. Norma 34 de Madre.
+ * Revertir: desactivar este fragmento (la sección se queda sin datos; lo guardado en Dropbox se queda).
+ */
+
+define( 'CFS_PRU_DIR', '/MKT_Drop/99_cfs.us/Pruebas/Datos para la web' );
+
+function cfs_pru_estado( $ok, $msg ) { update_option( 'cfs_pru_estado', array( 't' => time(), 'ok' => (bool) $ok, 'msg' => $msg ), false ); }
+function cfs_pru_idx() { $i = get_option( 'cfs_pru_idx' ); return is_array( $i ) ? $i : array(); }
+function cfs_pru_es( $x, $q ) { $t = mb_strtolower( (string) ( is_array( $x ) ? ( $x['ty'] ?? '' ) : $x ) ); return 'sub' === $q ? in_array( $t, array( 'subtarea', 'subtask', 'sub-task' ), true ) : in_array( $t, array( 'error', 'bug' ), true ); } /* la cuenta de servicio ve los tipos en inglés */
+function cfs_pru_sitio() { return function_exists( 'cfs_atlx_sitio' ) ? cfs_atlx_sitio() : 'https://confirmsign.atlassian.net'; }
+
+/* Naturaleza de una prueba suelta (tarea) o de una ejecución. */
+function cfs_pru_nat( $titulo, $tipo, $padre = '' ) {
+	$t = (string) $titulo;
+	if ( cfs_pru_es( $tipo, 'sub' ) || preg_match( '/^Regresi[oó]n/iu', $t ) || preg_match( '/^Regresi[oó]n/iu', (string) $padre ) ) { return 'regresion'; }
+	if ( cfs_pru_es( $tipo, 'err' ) ) { return 'regresion'; }
+	if ( preg_match( '/SIGNICAT|VideoId/iu', $t ) ) { return 'signicat'; }
+	if ( preg_match( '/ISO\s*27001/iu', $t ) ) { return 'iso'; }
+	if ( preg_match( '/redundan|esclavo|restauraci|copias de seguridad|bajo carga|SOAP|Panel de Control tras|API tras|continuidad del servicio|Batch|tr[aá]fico SMS|proveedor externo/iu', $t ) ) { return 'continuidad'; }
+	return 'regresion';
+}
+function cfs_pru_naturalezas() {
+	return array(
+		'regresion'   => array( 'Regresión de la plataforma', 'Las pruebas automáticas que repasan, en cada versión, que lo de siempre sigue funcionando: envíos, adjuntos, formularios, usuarios, móvil y sandbox.', 'pruebas-regresion' ),
+		'signicat'    => array( 'Integración con Signicat', 'Las pruebas de la identificación por vídeo (VideoID) de Signicat: respuestas, evidencias, estados del hilo y panel de Fennec.', 'pruebas-signicat' ),
+		'continuidad' => array( 'Continuidad y recuperación', 'Las pruebas de que el servicio aguanta y se recupera: copias de seguridad, base de datos con carga, servicios, procesos por lotes y líneas redundantes.', 'pruebas-continuidad' ),
+		'iso'         => array( 'Controles de ISO 27001', 'Las pruebas de los controles de seguridad que pide la ISO 27001: cuentas, firewalls, proveedores, formación, permisos y continuidad.', 'pruebas-iso' ),
+		'cfs4'        => array( 'Pruebas de CFS 4.0', 'Cómo se prueba la nueva plataforma CFS 4.0: los conjuntos de pruebas, cada cuánto se pasan y la estrategia de la API. Sus resultados no están en Atlassian.', 'pruebas-cfs4' ),
+	);
+}
+
+/* ---------- Lectura de Jira por tandas ---------- */
+function cfs_pru_empieza( $completo = false ) {
+	$ult = (int) get_option( 'cfs_pru_ultima', 0 );
+	update_option( 'cfs_pru_trabajo', array( 'fase' => 'tareas', 'tok' => '', 'desde' => ( $completo || ! $ult ) ? 0 : $ult, 'ini' => time(), 'n' => 0 ), false );
+	cfs_pru_paso();
+}
+function cfs_pru_paso() {
+	$st = get_option( 'cfs_pru_trabajo' ); if ( ! is_array( $st ) || ! function_exists( 'cfs_atl_get' ) ) { return; }
+	$idx = cfs_pru_idx(); $sitio = cfs_pru_sitio(); $fin = time() + 20; $err = '';
+	while ( 'tareas' === $st['fase'] && time() < $fin ) {
+		$jql = 'project = TEST' . ( $st['desde'] ? ' AND updated >= -' . ( (int) ceil( ( time() - $st['desde'] ) / 60 ) + 60 ) . 'm' : '' ) . ' ORDER BY created ASC';
+		$r = cfs_atl_get( 'jira', '/rest/api/3/search/jql?jql=' . rawurlencode( $jql ) . '&maxResults=100&fields=summary,issuetype,status,created,updated,resolutiondate,parent,labels' . ( $st['tok'] ? '&nextPageToken=' . rawurlencode( $st['tok'] ) : '' ) );
+		if ( ! $r['ok'] || ! isset( $r['datos']['issues'] ) ) { $err = 'Jira no ha respondido (código ' . $r['codigo'] . ').'; break; }
+		foreach ( $r['datos']['issues'] as $i ) {
+			$f = $i['fields']; $k = $i['key'];
+			$idx[ $k ] = array_merge( $idx[ $k ] ?? array(), array( 'k' => $k, 't' => (string) $f['summary'], 'ty' => (string) ( $f['issuetype']['name'] ?? '' ), 'e' => (string) ( $f['status']['name'] ?? '' ), 'c' => substr( (string) $f['created'], 0, 10 ), 'r' => substr( (string) ( $f['resolutiondate'] ?? '' ), 0, 10 ), 'p' => (string) ( $f['parent']['key'] ?? '' ), 'l' => array_values( (array) ( $f['labels'] ?? array() ) ) ) );
+			$st['n']++;
+		}
+		$st['tok'] = $r['datos']['nextPageToken'] ?? '';
+		if ( ! $st['tok'] || ! empty( $r['datos']['isLast'] ) ) { $st['fase'] = 'fallos'; $st['tok'] = ''; }
+	}
+	/* Detalle de los avisos de fallo (lo que dice BrowserStack): solo los que aún no lo tienen. */
+	while ( 'fallos' === $st['fase'] && time() < $fin ) {
+		$pend = array(); foreach ( $idx as $k => $x ) { if ( cfs_pru_es( $x, 'err' ) && ! preg_match( '/^Regresi/iu', $x['t'] ) && 3 > (int) ( $x['d']['v'] ?? 0 ) ) { $pend[] = $k; } }
+		if ( ! $pend ) { $st['fase'] = 'fin'; break; }
+		$lote = array_slice( $pend, 0, 50 );
+		$r = cfs_atl_get( 'jira', '/rest/api/3/search/jql?jql=' . rawurlencode( 'key in (' . implode( ',', $lote ) . ')' ) . '&maxResults=50&fields=summary,description&expand=renderedFields' );
+		if ( ! $r['ok'] || ! isset( $r['datos']['issues'] ) ) { $err = 'Jira no ha dado el detalle de los fallos (código ' . $r['codigo'] . ').'; break; }
+		foreach ( $r['datos']['issues'] as $i ) {
+			$txt = html_entity_decode( wp_strip_all_tags( str_replace( array( '<br', '</p>', '</td>', '</th>', '</li>' ), array( "\n<br", "\n</p>", ' </td>', ' </th>', "\n</li>" ), (string) ( $i['renderedFields']['description'] ?? '' ) ) ), ENT_QUOTES, 'UTF-8' );
+			$g = function ( $re ) use ( $txt ) { return preg_match( $re, $txt, $m ) ? trim( preg_replace( '/\s+/u', ' ', $m[1] ) ) : ''; };
+			$url = $g( '/Start url\s*(https?:\/\/\S+)/iu' );
+			$idx[ $i['key'] ]['d'] = array(
+				'test'  => mb_substr( $g( '/Test Name\s*(.+?)\s*(?:Test Execution|Browser|$)/isu' ), 0, 120 ),
+				'nav'   => mb_substr( $g( '/Execution Browser\s*(.+?)\s*(?:Resolution|$)/isu' ), 0, 60 ),
+				'paso'  => mb_substr( $g( '/Failed Step Details\s*(.+?)\s*(?:Please ensure|<a|Retries|$)/isu' ), 0, 160 ),
+				'motivo'=> mb_substr( $g( '/(Could not .+?|Timed out.+?|Element .+? not .+?|Assertion .+?)(?:\.|$)/iu' ), 0, 160 ),
+				'ent'   => $url ? (string) wp_parse_url( $url, PHP_URL_HOST ) : '', 'v' => 3,
+				'obj'   => mb_substr( trim( preg_replace( '/\s+/u', ' ', $txt ) ), 0, 160 ),
+			);
+		}
+		foreach ( $lote as $k ) { if ( 3 > (int) ( $idx[ $k ]['d']['v'] ?? 0 ) ) { $idx[ $k ]['d'] = array( 'v' => 3 ); } }
+	}
+	update_option( 'cfs_pru_idx', $idx, false );
+	if ( $err ) { update_option( 'cfs_pru_trabajo', $st, false ); cfs_pru_estado( false, $err ); wp_schedule_single_event( time() + 600, 'cfs_pru_paso_ev' ); return; }
+	if ( 'fin' !== $st['fase'] ) { update_option( 'cfs_pru_trabajo', $st, false ); wp_schedule_single_event( time() + 60, 'cfs_pru_paso_ev' ); return; }
+	delete_option( 'cfs_pru_trabajo' ); update_option( 'cfs_pru_ultima', (int) $st['ini'], false );
+	$R = cfs_pru_resumen( $idx );
+	update_option( 'cfs_pru_datos', $R, false );
+	if ( function_exists( 'cfs_ed_dbx_sube' ) ) { cfs_ed_dbx_sube( CFS_PRU_DIR . '/Pruebas desde Jira.json', wp_json_encode( $R, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT ) ); }
+	cfs_pru_estado( true, 'Leídas ' . count( $idx ) . ' entradas de TEST.' );
+}
+add_action( 'cfs_pru_paso_ev', 'cfs_pru_paso' );
+add_action( 'cfs_pru_cron', function () { cfs_pru_empieza( false ); } );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_pru_cron' ) ) { $t = new DateTime( 'tomorrow 05:55', wp_timezone() ); wp_schedule_event( $t->getTimestamp(), 'daily', 'cfs_pru_cron' ); } } );
+
+/* ---------- Resumen ---------- */
+function cfs_pru_fecha_reg( $t, $c ) { return preg_match( '/(\d{1,2})\/(\d{1,2})\/(\d{4})/', $t, $m ) ? sprintf( '%04d-%02d-%02d', $m[3], $m[2], $m[1] ) : $c; }
+function cfs_pru_caso( $t ) { return trim( preg_replace( '/^tcd_/u', '', preg_replace( '/_\d{3,}$/u', '', (string) $t ) ) ); }
+function cfs_pru_resumen( $idx ) {
+	$sitio = cfs_pru_sitio(); $u = function ( $k ) use ( $sitio ) { return $sitio . '/browse/' . $k; };
+	$regs = array(); $hijos = array(); $casos = array(); $fallos = array(); $sueltas = array(); $mes = array(); $definidos = array();
+	foreach ( $idx as $k => $x ) { if ( '' !== $x['p'] ) { $hijos[ $x['p'] ][] = $k; } }
+	foreach ( $idx as $k => $x ) {
+		if ( preg_match( '/^Regresi/iu', $x['t'] ) ) {
+			$f = cfs_pru_fecha_reg( $x['t'], $x['c'] ); $n = count( $hijos[ $k ] ?? array() );
+			$regs[] = array( 'clave' => $k, 'fecha' => $f, 'casos' => $n, 'estado' => $x['e'], 'url' => $u( $k ) );
+			$m = substr( $f, 0, 7 ); $mes[ $m ]['ej'] = ( $mes[ $m ]['ej'] ?? 0 ) + 1; $mes[ $m ]['casos'] = ( $mes[ $m ]['casos'] ?? 0 ) + $n;
+		} elseif ( cfs_pru_es( $x, 'sub' ) ) {
+			$c = cfs_pru_caso( $x['t'] ); $casos[ $c ] = ( $casos[ $c ] ?? 0 ) + 1;
+		} elseif ( cfs_pru_es( $x, 'err' ) && empty( $x['d']['nav'] ) && empty( $x['d']['motivo'] ) ) { /* en Jira como «Error», pero es la definición de un caso (lo que se prueba), no un fallo */
+			$definidos[] = array( 'clave' => $k, 'fecha' => $x['c'], 'prueba' => preg_replace( '/^TAST\s*-\s*/u', '', $x['t'] ), 'que' => (string) ( $x['d']['obj'] ?? '' ), 'url' => $u( $k ) );
+		} elseif ( cfs_pru_es( $x, 'err' ) ) {
+			$d = (array) ( $x['d'] ?? array() ); $t = preg_replace( '/^TAST\s*-\s*/u', '', $x['t'] );
+			$ent = preg_match( '/sandbox/iu', $x['t'] . ' ' . ( $d['ent'] ?? '' ) ) ? 'Sandbox' : ( preg_match( '/dev/iu', $d['ent'] ?? '' ) ? 'Desarrollo' : 'Producción' );
+			$fallos[] = array( 'clave' => $k, 'fecha' => $x['c'], 'prueba' => $t, 'movil' => (bool) preg_match( '/m[oó]vil|vmovil/iu', $x['t'] ), 'entorno' => $ent, 'producto' => implode( ', ', $x['l'] ), 'navegador' => $d['nav'] ?? '', 'paso' => $d['paso'] ?? '', 'motivo' => $d['motivo'] ?? '', 'estado' => $x['e'], 'url' => $u( $k ) );
+			$m = substr( $x['c'], 0, 7 ); $mes[ $m ]['fallos'] = ( $mes[ $m ]['fallos'] ?? 0 ) + 1;
+		} else {
+			$n = cfs_pru_nat( $x['t'], $x['ty'] );
+			$sueltas[ $n ][] = array( 'clave' => $k, 'titulo' => trim( preg_replace( '/^\[PRUEBA\]\s*/u', '', $x['t'] ) ), 'fecha' => $x['c'], 'estado' => $x['e'], 'hecha' => '' !== $x['r'], 'url' => $u( $k ) );
+		}
+	}
+	usort( $regs, function ( $a, $b ) { return strcmp( $a['fecha'], $b['fecha'] ); } );
+	usort( $fallos, function ( $a, $b ) { return strcmp( $b['fecha'], $a['fecha'] ); } );
+	arsort( $casos ); ksort( $mes );
+	/* Meses sin nada entre el primero y hoy, para que el hueco se vea. */
+	if ( $mes ) { $d = new DateTime( array_key_first( $mes ) . '-01' ); $h = new DateTime( wp_date( 'Y-m-01' ) ); while ( $d <= $h ) { $m = $d->format( 'Y-m' ); $mes[ $m ] = $mes[ $m ] ?? array(); $d->modify( '+1 month' ); } ksort( $mes ); }
+	foreach ( $mes as $m => $v ) { $mes[ $m ] = array( 'ej' => (int) ( $v['ej'] ?? 0 ), 'casos' => (int) ( $v['casos'] ?? 0 ), 'fallos' => (int) ( $v['fallos'] ?? 0 ) ); }
+	$ult = $regs ? end( $regs )['fecha'] : '';
+	return array( 'generado' => current_time( 'c' ), 'nota' => 'Resumen hecho por la web Madre (fragmento 425) leyendo el proyecto TEST de Jira con su cuenta de servicio de solo lectura. No se edita a mano.', 'total' => count( $idx ), 'ultima_ejecucion' => $ult, 'regresiones' => $regs, 'casos' => $casos, 'fallos' => $fallos, 'definidos' => $definidos, 'sueltas' => $sueltas, 'por_mes' => $mes );
+}
+function cfs_pru_datos() {
+	$d = get_option( 'cfs_pru_datos' ); if ( is_array( $d ) && ! empty( $d['por_mes'] ) ) { return $d; }
+	if ( function_exists( 'cfs_ed_dbx_baja' ) ) { $r = cfs_ed_dbx_baja( CFS_PRU_DIR . '/Pruebas desde Jira.json' ); if ( ! is_wp_error( $r ) ) { $d = json_decode( (string) $r['cuerpo'], true ); if ( is_array( $d ) ) { update_option( 'cfs_pru_datos', $d, false ); return $d; } } }
+	return null;
+}
+
+add_action( 'rest_api_init', function () {
+	$p = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-pru/v1', '/lee', array( 'methods' => 'POST', 'permission_callback' => $p, 'callback' => function ( $r ) {
+		if ( $r->get_param( 'fallos' ) ) { update_option( 'cfs_pru_trabajo', array( 'fase' => 'fallos', 'tok' => '', 'desde' => 0, 'ini' => time(), 'n' => 0 ), false ); cfs_pru_paso(); } elseif ( $r->get_param( 'empieza' ) ) { cfs_pru_empieza( (bool) $r->get_param( 'completo' ) ); } else { cfs_pru_paso(); }
+		$st = get_option( 'cfs_pru_trabajo' ); return array( 'trabajo' => $st ? array( 'fase' => $st['fase'], 'n' => $st['n'] ) : 'terminado', 'estado' => get_option( 'cfs_pru_estado' ), 'entradas' => count( cfs_pru_idx() ) );
+	} ) );
+	register_rest_route( 'cfs-pru/v1', '/resumen', array( 'methods' => 'GET', 'permission_callback' => $p, 'callback' => function () { $d = cfs_pru_datos(); if ( ! $d ) { return null; } $d['casos'] = array_slice( $d['casos'], 0, 60, true ); return $d; } ) );
+} );
+
+/* ---------- Textos comunes ---------- */
+function cfs_pru_est( $e ) { $m = array( 'to do' => 'Por hacer', 'tareas por hacer' => 'Por hacer', 'done' => 'Hecha', 'finalizada' => 'Hecha', 'in review' => 'En revisión', 'en revisión' => 'En revisión', 'in progress' => 'En curso', 'en curso' => 'En curso' ); return $m[ mb_strtolower( trim( (string) $e ) ) ] ?? (string) $e; }
+function cfs_pru_f( $f ) { return preg_match( '/^(\d{4})-(\d{2})-(\d{2})/', (string) $f, $m ) ? $m[3] . '-' . $m[2] . '-' . $m[1] : (string) $f; }
+function cfs_pru_n( $v ) { return number_format_i18n( (int) $v ); }
+function cfs_pru_kpi( $a, $b, $c = '' ) { return array( $a, $b, $c ); }
+function cfs_pru_con() { $p = get_page_by_path( 'con-12-pruebas-desde-jira', OBJECT, 'docs' ); return $p ? get_permalink( $p ) : ''; }
+function cfs_pru_pie( $extra = '' ) {
+	$d = cfs_pru_datos(); $u = cfs_pru_con();
+	return '<p class="cfs-pru-pie">Fuente: proyecto TEST de Jira' . $extra . ', leído por Madre ' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( '', 'cfs_pru_cron' ) : '' ) . '' . ( $d ? ' (última lectura: ' . esc_html( cfs_pru_f( $d['generado'] ) ) . ')' : '' ) . '.' . ( $u ? ' <a href="' . esc_url( $u ) . '">Cómo se obtienen estos datos</a>.' : '' ) . '</p>';
+}
+function cfs_pru_tabla( $cab, $filas ) {
+	$o = '<table class="cfs-tabla"><thead><tr>'; foreach ( $cab as $c ) { $o .= '<th>' . esc_html( $c ) . '</th>'; } $o .= '</tr></thead><tbody>';
+	foreach ( $filas as $f ) { $o .= '<tr>'; foreach ( $f as $c ) { $o .= '<td>' . $c . '</td>'; } $o .= '</tr>'; }
+	return $o . '</tbody></table>';
+}
+function cfs_pru_enl( $url, $txt ) { return '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html( $txt ) . '</a>'; }
+function cfs_pru_meses_graf( $titulo, $sub, $serie, $nombre, $color ) {
+	if ( ! function_exists( 'cfs_graf' ) ) { return ''; }
+	$d = cfs_pru_datos(); if ( ! $d ) { return ''; } $z = wp_timezone(); $ts = array(); $h = array(); $v = array(); $mar = array(); $i = 0; $n = count( $d['por_mes'] ); $paso = max( 1, (int) ceil( $n / 7 ) );
+	foreach ( $d['por_mes'] as $m => $x ) { $t = ( new DateTime( $m . '-15 12:00', $z ) )->getTimestamp(); $ts[] = $t; $et = substr( $m, 5, 2 ) . '-' . substr( $m, 0, 4 ); $h[] = $et; $v[] = (int) ( $x[ $serie ] ?? 0 ); if ( 0 === $i % $paso || $i === $n - 1 ) { $mar[] = array( $t, $et ); } $i++; }
+	return cfs_graf( array( 'titulo' => $titulo, 'sub' => $sub, 'ts' => $ts, 'h' => $h, 'series' => array( array( 'n' => $nombre, 'v' => $v, 'c' => $color ) ), 'apilado' => false, 'total' => false, 'unidad' => '', 'marcas' => $mar, 'prep' => 'en', 'alto' => 200 ) );
+}
+function cfs_pru_aviso() {
+	$d = cfs_pru_datos(); if ( ! $d || ! $d['ultima_ejecucion'] ) { return ''; }
+	$dias = (int) floor( ( time() - strtotime( $d['ultima_ejecucion'] ) ) / DAY_IN_SECONDS ); if ( $dias < 45 ) { return ''; }
+	return '<div class="cfs-nota cfs-pru-aviso"><strong>Desde el ' . esc_html( cfs_pru_f( $d['ultima_ejecucion'] ) ) . ' no entra en Jira ninguna ejecución nueva de las pruebas.</strong> O las pruebas se han parado, o siguen haciéndose y ya no se apuntan en Jira. Además, Jira solo guarda qué se ejecutó, no si cada caso pasó o falló: ese resultado está en BrowserStack, la herramienta que ejecuta las pruebas, y Madre no tiene acceso.</div>';
+}
+
+/* ---------- Contenido de cada ficha: [cfs_pruebas parte="…"] ---------- */
+function cfs_pru_regresion() {
+	$d = cfs_pru_datos(); if ( ! $d ) { return '<p>Aún no hay datos de Jira.</p>'; }
+	$R = $d['regresiones']; $tot = 0; foreach ( $R as $r ) { $tot += (int) $r['casos']; }
+	$k = array( cfs_pru_kpi( 'Ejecuciones', cfs_pru_n( count( $R ) ), $R ? 'del ' . cfs_pru_f( $R[0]['fecha'] ) . ' al ' . cfs_pru_f( end( $R )['fecha'] ) : '' ), cfs_pru_kpi( 'Casos ejecutados', cfs_pru_n( $tot ), 'suma de todas las ejecuciones' ), cfs_pru_kpi( 'Casos distintos', cfs_pru_n( count( $d['casos'] ) ), 'lo que se prueba' ), cfs_pru_kpi( 'Avisos de fallo', cfs_pru_n( count( $d['fallos'] ) ), 'enviados por BrowserStack' ) );
+	$o = cfs_pru_aviso();
+	$o .= function_exists( 'cfs_graf_caja' ) ? cfs_graf_caja( 'En cifras', 'Hasta la última lectura de Jira', $k, cfs_pru_meses_graf( 'Casos ejecutados por mes', 'Suma de los casos de todas las ejecuciones de cada mes.', 'casos', 'Casos ejecutados', '#86af88' ) ) : '';
+	$o .= '<h2>Qué se prueba</h2><p>Cada ejecución repasa una lista de casos: lo que hace un cliente de verdad con la plataforma. Estos son todos los casos que han pasado alguna vez, con las veces que se han ejecutado.</p>';
+	$f = array(); foreach ( $d['casos'] as $c => $n ) { $f[] = array( esc_html( $c ), cfs_pru_n( $n ) ); }
+	$o .= cfs_pru_tabla( array( 'Caso', 'Veces ejecutado' ), $f );
+	$o .= '<h2>Las ejecuciones</h2><p>Las últimas veinte, de la más reciente a la más antigua. Cada una enlaza a Jira, con sus casos dentro.</p>';
+	$f = array(); foreach ( array_slice( array_reverse( $R ), 0, 20 ) as $r ) { $f[] = array( esc_html( cfs_pru_f( $r['fecha'] ) ), cfs_pru_n( $r['casos'] ), cfs_pru_enl( $r['url'], $r['clave'] ) ); }
+	$o .= cfs_pru_tabla( array( 'Fecha', 'Casos', 'En Jira' ), $f );
+	$o .= '<h2>Avisos de fallo</h2>';
+	if ( $d['fallos'] ) { $f = array(); foreach ( $d['fallos'] as $x ) { $f[] = array( esc_html( cfs_pru_f( $x['fecha'] ) ), esc_html( $x['prueba'] . ( $x['producto'] ? ' (' . $x['producto'] . ')' : '' ) ), esc_html( $x['entorno'] ), esc_html( trim( $x['navegador'] ) ), esc_html( $x['motivo'] ? $x['motivo'] : $x['paso'] ), cfs_pru_enl( $x['url'], $x['clave'] ) ); } $o .= cfs_pru_tabla( array( 'Fecha', 'Prueba', 'Entorno', 'Navegador', 'Qué falló', 'En Jira' ), $f ); }
+	else { $o .= '<p>No hay avisos de fallo en Jira.</p>'; }
+	if ( ! empty( $d['definidos'] ) ) { $o .= '<h2>Casos definidos al empezar</h2><p>Entre octubre de 2024 y enero de 2025 se dieron de alta en Jira ' . cfs_pru_n( count( $d['definidos'] ) ) . ' casos con el tipo «Error», aunque no son fallos: cada uno describe qué se prueba. Los más repetidos: ' . esc_html( implode( ', ', array_slice( array_keys( array_count_values( array_map( function ( $x ) { return preg_replace( '/\s*-\s*(SANDBOX|Sandbox.*|V?M[oó]vil.*)$/u', '', $x['prueba'] ); }, $d['definidos'] ) ) ), 0, 8 ) ) ) . '.</p>'; }
+	return $o . cfs_pru_pie();
+}
+function cfs_pru_sueltas( $nat, $intro ) {
+	$d = cfs_pru_datos(); $L = $d['sueltas'][ $nat ] ?? array(); if ( ! $L ) { return '<p>No hay pruebas de este tipo en Jira.</p>'; }
+	usort( $L, function ( $a, $b ) { return strnatcasecmp( $a['titulo'], $b['titulo'] ); } );
+	$c = array(); foreach ( $L as $x ) { $e = cfs_pru_est( $x['estado'] ); $c[ $e ] = ( $c[ $e ] ?? 0 ) + 1; }
+	$fe = array_map( function ( $x ) { return $x['fecha']; }, $L ); sort( $fe );
+	$k = array( cfs_pru_kpi( 'Pruebas', cfs_pru_n( count( $L ) ), 'del ' . cfs_pru_f( $fe[0] ) . ( end( $fe ) !== $fe[0] ? ' al ' . cfs_pru_f( end( $fe ) ) : '' ) ) );
+	foreach ( array( 'Hecha' => 'Hechas', 'En revisión' => 'En revisión', 'Por hacer' => 'Por hacer' ) as $e => $t ) { if ( ! empty( $c[ $e ] ) ) { $k[] = cfs_pru_kpi( $t, cfs_pru_n( $c[ $e ] ), round( 100 * $c[ $e ] / count( $L ) ) . ' % del total' ); } }
+	$o = function_exists( 'cfs_graf_caja' ) ? cfs_graf_caja( 'En cifras', 'Hasta la última lectura de Jira', $k, '' ) : '';
+	$o .= '<p>' . esc_html( $intro ) . '</p>';
+	$f = array(); foreach ( $L as $x ) { $f[] = array( esc_html( $x['titulo'] ), esc_html( cfs_pru_f( $x['fecha'] ) ), ( function_exists( 'cfs_estado_chip' ) ? cfs_estado_chip( cfs_pru_est( $x['estado'] ), array( 'Hecha' => 'ok', 'En revisión' => 'parte', 'En curso' => 'parte', 'Por hacer' => 'pend' )[ cfs_pru_est( $x['estado'] ) ] ?? 'na' ) : esc_html( cfs_pru_est( $x['estado'] ) ) ) /* familia «Etiqueta de estado» (M41) */, cfs_pru_enl( $x['url'], $x['clave'] ) ); }
+	return $o . '<h2>Las pruebas</h2>' . cfs_pru_tabla( array( 'Prueba', 'Fecha', 'Estado', 'En Jira' ), $f ) . cfs_pru_pie();
+}
+function cfs_pru_conf_paginas() {
+	$c = get_transient( 'cfs_pru_conf' ); if ( is_array( $c ) ) { return $c; }
+	$tit = array( 'Estrategia de pruebas CFS4', 'Conjuntos de pruebas y cadencias', 'Roadmap de Validación y Consolidación de Pruebas en Fases', 'Estrategia de tests de cfs4api', 'Guía: crear un test de integración (la red)', 'Convenciones de planificación y trazabilidad' );
+	$idx = function_exists( 'cfs_atlx_idx' ) ? cfs_atlx_idx() : array( 'c' => array() ); $out = array( 'paginas' => array(), 'conjuntos' => array() );
+	foreach ( (array) $idx['c'] as $p ) { if ( in_array( $p['titulo'] ?? '', $tit, true ) && empty( $p['posibles_claves'] ) ) { $out['paginas'][] = array( 'id' => $p['id'], 't' => $p['titulo'], 'f' => $p['actualizada'] ?? '', 'url' => $p['url'] ?? '' ); } }
+	usort( $out['paginas'], function ( $a, $b ) use ( $tit ) { return array_search( $a['t'], $tit, true ) <=> array_search( $b['t'], $tit, true ); } );
+	foreach ( $out['paginas'] as $p ) {
+		if ( 'Conjuntos de pruebas y cadencias' !== $p['t'] || ! function_exists( 'cfs_atl_get' ) ) { continue; }
+		$r = cfs_atl_get( 'confluence', '/wiki/api/v2/pages/' . rawurlencode( $p['id'] ) . '?body-format=view' );
+		$h = $r['ok'] ? (string) ( $r['datos']['body']['view']['value'] ?? '' ) : '';
+		if ( $h && preg_match( '/<table.*?<\/table>/su', $h, $m ) && preg_match_all( '/<tr[^>]*>(.*?)<\/tr>/su', $m[0], $tr ) ) {
+			foreach ( $tr[1] as $i => $fila ) { if ( 0 === $i ) { continue; } preg_match_all( '/<t[dh][^>]*>(.*?)<\/t[dh]>/su', $fila, $td ); $out['conjuntos'][] = array_map( function ( $x ) { return trim( html_entity_decode( wp_strip_all_tags( $x ), ENT_QUOTES, 'UTF-8' ) ); }, $td[1] ); }
+		}
+	}
+	set_transient( 'cfs_pru_conf', $out, 12 * HOUR_IN_SECONDS );
+	return $out;
+}
+function cfs_pru_cfs4() {
+	$c = cfs_pru_conf_paginas();
+	$o = '<div class="cfs-nota cfs-pru-aviso"><strong>De CFS 4.0 no hay resultados en Atlassian.</strong> Confluence explica cómo se prueba, pero lo que da cada prueba no se apunta ni en Jira ni en Confluence. Para tenerlo aquí hace falta que las pruebas vuelquen sus resultados en Jira o que Madre pueda leerlos de donde se ejecutan.</div>';
+	if ( $c['conjuntos'] ) {
+		$o .= '<h2>Los conjuntos de pruebas</h2><p>Siete tipos de prueba, cada uno con su ritmo, según la página «Conjuntos de pruebas y cadencias» de Confluence.</p>';
+		$f = array(); foreach ( $c['conjuntos'] as $x ) { $f[] = array_map( 'esc_html', array_pad( array_slice( $x, 0, 5 ), 5, '' ) ); }
+		$o .= cfs_pru_tabla( array( 'Conjunto', 'Qué lleva', 'Cada cuánto', 'Alcance', 'Para qué' ), $f );
+	}
+	if ( $c['paginas'] ) { $f = array(); foreach ( $c['paginas'] as $p ) { $f[] = array( cfs_pru_enl( $p['url'], $p['t'] ), esc_html( cfs_pru_f( $p['f'] ) ) ); } $o .= '<h2>Dónde está explicado</h2>' . cfs_pru_tabla( array( 'Página de Confluence', 'Última actualización' ), $f ); }
+	return $o . '<p class="cfs-pru-pie">Fuente: espacio CFS4 de Confluence, leído por Madre ' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( '', 'cfs_pru_cron' ) : '' ) . ' (norma 34).' . ( cfs_pru_con() ? ' <a href="' . esc_url( cfs_pru_con() ) . '">Cómo se obtienen estos datos</a>.' : '' ) . '</p>';
+}
+add_action( 'init', function () {
+	add_shortcode( 'cfs_pruebas', function ( $a ) {
+		$a = shortcode_atts( array( 'parte' => '' ), $a );
+		switch ( $a['parte'] ) {
+			case 'regresion': return cfs_pru_regresion();
+			case 'signicat': return cfs_pru_sueltas( 'signicat', 'Se probaron en enero de 2025, al conectar la identificación por vídeo de Signicat con la plataforma: que la respuesta llega bien, que se generan las evidencias, que el hilo cambia de estado y que todo se ve en el panel de Fennec.' );
+			case 'continuidad': return cfs_pru_sueltas( 'continuidad', 'Se plantearon en abril de 2025 para comprobar que el servicio aguanta los fallos y se recupera: copias de seguridad, base de datos con carga, servicios SOAP y API, Dove, procesos por lotes, SMS y líneas redundantes.' );
+			case 'iso': return cfs_pru_sueltas( 'iso', 'Se plantearon en abril de 2026 para comprobar los controles de seguridad que pide la ISO 27001. Su avance cuenta en Certificaciones.' );
+			case 'cfs4': return cfs_pru_cfs4();
+		}
+		return '';
+	} );
+} );
+
+/* ---------- La sección: término, icono, orden y fichas ---------- */
+function cfs_pru_tid() { $t = get_term_by( 'slug', 'pruebas', 'doc_category' ); return $t ? (int) $t->term_id : 0; }
+function cfs_pru_monta( $iconos ) {
+	$out = array();
+	$t = get_term_by( 'slug', 'pruebas', 'doc_category' );
+	if ( ! $t ) { $n = wp_insert_term( 'Pruebas', 'doc_category', array( 'slug' => 'pruebas', 'parent' => 0, 'description' => 'Lo que se prueba de la plataforma, cada cuánto y qué ha salido.' ) ); if ( is_wp_error( $n ) ) { return $n->get_error_message(); } $tid = (int) $n['term_id']; $out[] = 'sección creada ' . $tid; } else { $tid = (int) $t->term_id; }
+	if ( ! empty( $iconos['pruebas'] ) ) { update_term_meta( $tid, 'doc_category_image-id', (string) (int) $iconos['pruebas'] ); }
+	/* Orden: justo después de Certificaciones (57); lo que iba detrás corre un puesto. */
+	$oc = (int) get_term_meta( 57, 'doc_category_order', true );
+	if ( (int) get_term_meta( $tid, 'doc_category_order', true ) !== $oc + 1 ) {
+		foreach ( get_terms( array( 'taxonomy' => 'doc_category', 'parent' => 0, 'hide_empty' => false ) ) as $x ) { $o = get_term_meta( $x->term_id, 'doc_category_order', true ); if ( (int) $x->term_id !== $tid && '' !== $o && (int) $o > $oc ) { update_term_meta( $x->term_id, 'doc_category_order', (int) $o + 1 ); } }
+		update_term_meta( $tid, 'doc_category_order', $oc + 1 ); $out[] = 'orden ' . ( $oc + 1 );
+	}
+	$fichas = array(
+		array( 'introduccion-pruebas', 'Qué se prueba y qué sale', '<p>Pruebas reúne lo que Confirmsign prueba de su plataforma: qué se prueba, cada cuánto y qué ha salido. Los datos se leen cada madrugada del proyecto TEST de Jira y del espacio CFS4 de Confluence; nada se copia a mano.</p><p>Hay cinco tipos de prueba: la regresión de la plataforma, la integración con Signicat, la continuidad y recuperación, los controles de ISO 27001 y las pruebas de CFS 4.0. Cada una tiene su ficha y su informe.</p><p>Jira guarda qué se ejecutó y cuándo, pero no si cada caso pasó o falló: eso se queda en la herramienta que ejecuta las pruebas. Lo que falta para tenerlo, y de dónde sale cada dato, está en <a href="/docs/con-12-pruebas-desde-jira/">Recursos › Consultas</a>.</p>', 'intro', 0 ),
+	);
+	$i = 1; foreach ( cfs_pru_naturalezas() as $k => $N ) { $fichas[] = array( $N[2], $N[0], '<p>' . esc_html( $N[1] ) . '</p>[cfs_pruebas parte="' . $k . '"]', $N[2], $i++ ); }
+	foreach ( $fichas as $f ) {
+		list( $slug, $tit, $cont, $ico, $ord ) = $f;
+		$p = get_posts( array( 'post_type' => 'docs', 'post_status' => array( 'publish', 'draft', 'private' ), 'name' => $slug, 'numberposts' => 1, 'suppress_filters' => true ) );
+		if ( $p ) { continue; }
+		$id = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => $tit, 'post_name' => $slug, 'post_content' => $cont, 'post_excerpt' => wp_strip_all_tags( preg_replace( '/\[.*?\]/u', '', $cont ) ), 'menu_order' => $ord ), true );
+		if ( is_wp_error( $id ) ) { $out[] = 'error ' . $slug; continue; }
+		wp_set_object_terms( $id, array( $tid ), 'doc_category' );
+		if ( 'intro' === $ico ) { wp_set_object_terms( $id, array( 'introduccion-de-seccion' ), 'doc_tag', true ); if ( ! empty( $iconos['pruebas'] ) ) { set_post_thumbnail( $id, (int) $iconos['pruebas'] ); } }
+		elseif ( ! empty( $iconos[ $ico ] ) ) { set_post_thumbnail( $id, (int) $iconos[ $ico ] ); }
+		$out[] = 'ficha ' . $slug . ' ' . $id;
+	}
+	return $out;
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-pru/v1', '/monta', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $r ) { return cfs_pru_monta( (array) $r->get_param( 'iconos' ) ); } ) );
+} );
+
+/* ---------- Portada (fragmento 289) ---------- */
+add_filter( 'cfs_ps_secciones', function ( $s ) { $t = cfs_pru_tid(); if ( $t ) { $s[] = $t; } return $s; } );
+add_filter( 'cfs_ps_datos', function ( $r, $tid ) {
+	if ( ! $tid || cfs_pru_tid() !== (int) $tid ) { return $r; }
+	$d = cfs_pru_datos(); if ( ! $d ) { return $r; }
+	$tot = 0; foreach ( $d['regresiones'] as $x ) { $tot += (int) $x['casos']; }
+	$su = 0; $he = 0; foreach ( $d['sueltas'] as $L ) { foreach ( $L as $x ) { $su++; if ( 'Hecha' === cfs_pru_est( $x['estado'] ) ) { $he++; } } }
+	$r['kpis'] = array( cfs_pru_kpi( 'Última ejecución', cfs_pru_f( $d['ultima_ejecucion'] ), 'de la regresión' ), cfs_pru_kpi( 'Ejecuciones', cfs_pru_n( count( $d['regresiones'] ) ), cfs_pru_n( $tot ) . ' casos ejecutados' ), cfs_pru_kpi( 'Otras pruebas', cfs_pru_n( $su ), cfs_pru_n( $he ) . ' hechas' ), cfs_pru_kpi( 'Avisos de fallo', cfs_pru_n( count( $d['fallos'] ) ), 'en Jira' ) );
+	$r['nota'] = 'Hasta la última lectura de Jira (' . cfs_pru_f( $d['generado'] ) . ')';
+	$r['frase'] = cfs_pru_n( count( $d['regresiones'] ) ) . ' ejecuciones de regresión con ' . cfs_pru_n( $tot ) . ' casos, ' . cfs_pru_n( $su ) . ' pruebas de Signicat, continuidad e ISO 27001 y el plan de pruebas de CFS 4.0.';
+	return $r;
+}, 10, 2 );
+add_filter( 'cfs_ps_bajo_cabecera', function ( $o, $tid ) {
+	if ( ! $tid || cfs_pru_tid() !== (int) $tid ) { return $o; }
+	$g = cfs_pru_meses_graf( 'Casos ejecutados por mes', 'Suma de los casos de todas las ejecuciones de regresión de cada mes, desde que se apuntan en Jira.', 'casos', 'Casos ejecutados', '#86af88' );
+	$u = cfs_pru_con();
+	return $o . cfs_pru_deck_link( 'todas', 'Ver el informe de todas las pruebas en presentación (Canva)' ) . cfs_pru_aviso() . ( $g ? '<div class="cfs-cev">' . $g . ( $u ? '<a class="cfs-cev-con" href="' . esc_url( $u ) . '">Cómo se obtienen estos datos</a>' : '' ) . '</div>' : '' );
+}, 10, 2 );
+function cfs_pru_decks() {
+	return array( 'todas' => 'DAHaESO6mGU', 4196 => 'DAHaEcp3XDM', 4197 => 'DAHaEWi4ki0', 4198 => 'DAHaEd8cEcw', 4199 => 'DAHaET7qUrc', 4200 => 'DAHaEf4cMoA' );
+}
+function cfs_pru_deck_link( $k, $txt ) {
+	$d = cfs_pru_decks();
+	if ( empty( $d[ $k ] ) ) { return ''; }
+	$b = '<a class="app-chip" href="https://www.canva.com/design/' . esc_attr( $d[ $k ] ) . '/view">' . esc_html( $txt ) . '</a>'; /* Claude 10-11-2026: familia «Botón de enlace» (variante Canva) */
+	return '<p class="cfs-pru-deck">' . ( function_exists( 'cfs_be_pinta' ) ? cfs_be_pinta( $b ) : $b ) . '</p>';
+}
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) ) { return $c; }
+	$id = (int) get_the_ID();
+	$d = cfs_pru_decks();
+	if ( empty( $d[ $id ] ) ) { return $c; }
+	return cfs_pru_deck_link( $id, 'Ver el informe en presentación (Canva)' ) . $c;
+}, 20 );
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	echo '<style id="cfs-pru-css">.cfs-pru-deck{margin:var(--ttk-espacio-12) 0}@media (min-width:782px) and (max-width:1200px){.cfs-header__cats{gap:var(--ttk-espacio-16)!important}}.cfs-pru-aviso{margin:var(--ttk-espacio-16) 0;background:var(--ttk-color-fondo-suave);border-left:var(--ttk-acento-fino) solid var(--ttk-color-atencion);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--ttk-color-texto-suave);box-sizing:border-box}.cfs-pru-aviso strong{color:var(--ttk-color-texto)}.cfs-pru-pie{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);margin-top:var(--ttk-espacio-16)}</style>';
+}, 30 );
+
+/* Iconos de la sección (Hugeicons, PNG 256 sin fondo, azul oscuro de la web): se suben a Medios desde «MKT_Drop/99_cfs.us/Pruebas/Iconos». */
+function cfs_pru_iconos() {
+	$out = (array) get_option( 'cfs_pru_iconos', array() );
+	if ( ! function_exists( 'cfs_ed_dbx_baja' ) ) { return $out; }
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	foreach ( array( 'pruebas', 'pruebas-regresion', 'pruebas-signicat', 'pruebas-continuidad', 'pruebas-iso', 'pruebas-cfs4', 'pruebas-fallos' ) as $k ) {
+		if ( ! empty( $out[ $k ] ) && get_post( $out[ $k ] ) ) { continue; }
+		$r = cfs_ed_dbx_baja( '/MKT_Drop/99_cfs.us/Pruebas/Iconos/icono-hugeicons-' . $k . '.png' ); if ( is_wp_error( $r ) ) { continue; }
+		$up = wp_upload_bits( 'icono-hugeicons-' . $k . '.png', null, (string) $r['cuerpo'] ); if ( ! empty( $up['error'] ) ) { continue; }
+		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/png', 'post_title' => 'Icono ' . $k, 'post_status' => 'inherit' ), $up['file'] );
+		if ( $id && ! is_wp_error( $id ) ) { wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $up['file'] ) ); $out[ $k ] = $id; }
+	}
+	update_option( 'cfs_pru_iconos', $out, false );
+	return $out;
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-pru/v1', '/iconos', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { return cfs_pru_iconos(); } ) );
+} );
+
+/* Gráfica de los informes de Pruebas: se sube a Medios desde Dropbox para poder llevarla a Canva. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-pru/v1', '/grafica', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$r = cfs_ed_dbx_baja( CFS_PRU_DIR . '/Gráfica casos por mes.png' ); if ( is_wp_error( $r ) ) { return $r; }
+		$up = wp_upload_bits( 'pruebas-casos-por-mes-' . wp_date( 'Ymd' ) . '.png', null, (string) $r['cuerpo'] ); if ( ! empty( $up['error'] ) ) { return $up['error']; }
+		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/png', 'post_title' => 'Pruebas: casos ejecutados por mes', 'post_status' => 'inherit' ), $up['file'] );
+		return array( 'id' => $id, 'url' => $up['url'] );
+	} ) );
+} );

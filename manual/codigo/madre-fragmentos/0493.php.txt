@@ -1,0 +1,71 @@
+/* Reflejo en GitHub del fragmento 493 de Madre («[M0 Respuesta] Claude - componente «Respuesta a una acción»: barra con porcentaje al pulsar y aviso con el resultado al acabar»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M0 Respuesta] Claude 10-11-2026 · Componente «Respuesta a una acción» (Frankie: «si doy a actualizar, debería salir algo que me diga que pasa algo»;
+ * «esto es un problema general en el que activar un click a una acción no muestra nada y tampoco muestra el resultado al acabar»; «hazlo»).
+ * Una sola pieza para toda Madre, sin tocar cada botón:
+ * - Al pulsar un botón que lanza una acción (una petición a la web), el botón queda ocupado (no se puede pulsar dos veces) y debajo sale una barra
+ *   fina con el porcentaje, que calcula por dónde va según lo que tardó esa misma acción las veces anteriores (norma 19.9: nunca una rueda sin fin).
+ * - Al terminar, sale un aviso abajo a la derecha unos segundos: verde «Hecho» o rojo «No se pudo», con lo que diga la web. Si la página se recarga
+ *   al acabar, el aviso sale igual en la página nueva.
+ * - Si el botón está dentro de una línea (como «Actualizar esta ficha») o de una caja marcada como cfs-resp-caja, la barra ocupa todo el ancho de esa línea o caja.
+ * - No sale en el chat (que ya enseña su respuesta) ni en el editor de WordPress.
+ * Revertir: desactivar este fragmento. */
+function cfs_resp_html() {
+	ob_start(); ?>
+<style id="cfs-resp-css">:root{--m493-resp-top-alto:5px;--m493-resp-capa-sombra:0 0 0 2px var(--ttk-color-texto) inset;--m493-resp-avisos-ancho-max:min(420px,calc(100vw - 36px));--m493-resp-aviso-mueve:translateY(8px)}
+.cfs-resp-top{position:fixed;left:0;right:0;top:0;height:var(--m493-resp-top-alto);z-index:1000000;background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) 10%,transparent);pointer-events:none}
+.cfs-resp-top>i{display:block;height:100%;width:0;background:var(--ttk-color-acento);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transition:width var(--ttk-tiempo-rapido) linear}
+.cfs-resp-capa{position:fixed;z-index:999998;border-radius:var(--ttk-radio-pildora);overflow:hidden;pointer-events:none;background:var(--ttk-color-fondo-imagen);box-shadow:var(--m493-resp-capa-sombra)}
+.cfs-resp-capa>i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ttk-color-acento);transition:width var(--ttk-tiempo-rapido) linear}
+.cfs-resp-capa.ancha{box-shadow:none;border:var(--ttk-borde) solid var(--ttk-color-linea)}.cfs-resp-capa.ancha>b{font-size:var(--cfs-letra-peque,14px)}
+.cfs-resp-capa>b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:var(--ttk-espacio-4);font:700 var(--cfs-letra-mini,12px)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto);white-space:nowrap}
+.cfs-resp-ocupado{pointer-events:none!important;opacity:.7!important;cursor:progress!important}
+.cfs-resp-avisos{position:fixed;left:50%;top:var(--ttk-espacio-80);transform:translateX(-50%);z-index:999999;display:flex;flex-direction:column;gap:var(--ttk-espacio-8);max-width:var(--m493-resp-avisos-ancho-max)}
+.cfs-resp-aviso{display:flex;gap:var(--ttk-espacio-12);align-items:flex-start;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));font:var(--cfs-letra-normal,16px)/1.45 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto);border-left:var(--ttk-acento-fino) solid var(--ttk-color-correcto);opacity:0;transform:var(--m493-resp-aviso-mueve);transition:opacity var(--ttk-tiempo-rapido),transform var(--ttk-tiempo-rapido)}
+.cfs-resp-aviso.mal{background:var(--ttk-color-atencion-fondo);color:var(--ttk-paleta-rojo-400);border-left-color:var(--ttk-paleta-rojo-400)}
+.cfs-resp-aviso.ver{opacity:1;transform:none}
+.cfs-resp-aviso b{font-weight:var(--cfs-peso-negrita,700)}
+.cfs-resp-aviso button{margin-left:auto;border:0;background:transparent;color:inherit;font-size:var(--cfs-letra-normal,16px);line-height:1;cursor:pointer;opacity:.6}
+@media print{.cfs-resp-top,.cfs-resp-capa,.cfs-resp-avisos{display:none}}
+</style>
+<script id="cfs-resp-js">(function(){
+ if(window.cfsResp)return; var S={ultimo:null,t:0};
+ function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));}catch(e){return null}}
+ function ss(k,v){try{if(v===undefined){var x=sessionStorage.getItem(k);sessionStorage.removeItem(k);return x?JSON.parse(x):null}sessionStorage.setItem(k,JSON.stringify(v));}catch(e){return null}}
+ function caja(){var c=document.querySelector('.cfs-resp-avisos');if(!c){c=document.createElement('div');c.className='cfs-resp-avisos';c.setAttribute('role','status');c.setAttribute('aria-live','polite');document.body.appendChild(c);}return c}
+ function aviso(bien,titulo,texto){var a=document.createElement('div');a.className='cfs-resp-aviso'+(bien?'':' mal');var p=document.createElement('div');var b=document.createElement('b');b.textContent=(bien?'Hecho':'No se pudo')+(titulo?' · '+titulo:'');p.appendChild(b);if(texto){p.appendChild(document.createElement('br'));p.appendChild(document.createTextNode(texto));}a.appendChild(p);var x=document.createElement('button');x.type='button';x.setAttribute('aria-label','Cerrar');x.textContent='×';x.onclick=function(){a.remove()};a.appendChild(x);caja().appendChild(a);requestAnimationFrame(function(){a.classList.add('ver')});setTimeout(function(){a.classList.remove('ver');setTimeout(function(){a.remove()},250)},bien?10000:16000);}
+ function nombre(el){var t=(el.getAttribute('aria-label')||el.getAttribute('title')||el.textContent||'').replace(/\s+/g,' ').trim();return t.length>60?t.slice(0,58)+'…':t}
+ function clave(u){try{var x=new URL(u,location.href);return x.pathname.replace(/\d+/g,'#')+'|'+(x.searchParams.get('action')||'')}catch(e){return String(u)}}
+ function texto(j){if(!j||typeof j!=='object')return '';var t=j.message||j.mensaje||j.msg||j.texto||j.aviso||j.resultado||'';if(Array.isArray(j.hecho))t=j.hecho.join(' ')+(t?' '+t:'');if(j.peticion&&!/Madre/.test(t))t+=(t?' ':'')+'Revisión pedida a Madre.';if(j.data&&typeof j.data==='object'&&!t)t=j.data.message||j.data.mensaje||'';return String(t).replace(/<[^>]+>/g,'').slice(0,240)}
+ function excluido(el){return !el||el.closest('.block-editor-page,.cfs-chat,#cfs-chat,[class*="cfs-chat"],.cfs-ch,[class^="cfs-ch-"],[class*=" cfs-ch-"],.edit-post-layout')}
+ document.addEventListener('click',function(e){var el=e.target.closest('button,[role="button"],input[type="submit"],input[type="button"],a.button,.cfs-btn');if(!el||excluido(el))return;S.ultimo=el;S.t=Date.now();S.nom=nombre(el);},true);
+ var vivas=new Map();
+ function empieza(url){if(!S.ultimo||Date.now()-S.t>700)return null;var el=S.ultimo;var k=clave(url);var v=vivas.get(el);if(v){v.n++;return v}
+  v={el:el,n:1,k:k,t0:Date.now(),esp:(ls('cfsResp:'+k)||2500),bien:true,txt:'',nom:(S.ultimo===el&&S.nom)||nombre(el)};v.caja=el.closest('.cfs-resp-caja,summary')||el;if(v.caja!==el){var cs=getComputedStyle(v.caja.closest('details')||v.caja);v.radio=cs.borderRadius;}vivas.set(el,v);el.classList.add('cfs-resp-ocupado');el.setAttribute('aria-busy','true');
+  var bar=document.createElement('div');bar.className='cfs-resp-capa'+(v.caja!==el?' ancha':'');if(v.radio)bar.style.borderRadius=v.radio;bar.appendChild(document.createElement('i'));var pc=document.createElement('b');bar.appendChild(pc);var top=document.createElement('div');top.className='cfs-resp-top';top.appendChild(document.createElement('i'));document.body.appendChild(bar);document.body.appendChild(top);v.bar=bar;v.pc=pc;v.top=top;
+  (function paso(){if(!vivas.has(el))return;var r=v.caja.getBoundingClientRect();var w=Math.max(r.width,120),h=Math.max(r.height,28);bar.style.left=(r.left+(r.width-w)/2)+'px';bar.style.top=(r.top+(r.height-h)/2)+'px';bar.style.width=w+'px';bar.style.height=h+'px';var f=(Date.now()-v.t0)/v.esp;var p=f<1?f*90:90+9*(1-Math.exp(-(f-1)));bar.firstChild.style.width=p.toFixed(1)+'%';top.firstChild.style.width=p.toFixed(1)+'%';pc.textContent='Trabajando… '+Math.floor(p)+' %';requestAnimationFrame(paso)})();
+  return v}
+ function acaba(v,bien,txt){if(!v)return;if(!bien)v.bien=false;if(txt)v.txt=txt;if(--v.n>0)return;var d=Date.now()-v.t0;var prev=ls('cfsResp:'+v.k);ls('cfsResp:'+v.k,prev?Math.round(prev*0.6+d*0.4):d);v.bar.firstChild.style.width='100%';v.top.firstChild.style.width='100%';v.pc.textContent=(v.bien?'Hecho':'No se pudo')+' · 100 %';
+  setTimeout(function(){v.bar.remove();v.top.remove();v.el.classList.remove('cfs-resp-ocupado');v.el.removeAttribute('aria-busy');vivas.delete(v.el);},700);
+  aviso(v.bien,v.nom,v.txt);try{sessionStorage.setItem('cfsResp:pend',JSON.stringify({b:v.bien,n:v.nom,t:v.txt,h:Date.now(),u:location.pathname}))}catch(e){}}
+ var of=window.fetch;if(of){window.fetch=function(input,init){var url=(typeof input==='string')?input:(input&&input.url)||'';var v=empieza(url);var p=of.apply(this,arguments);if(!v)return p;
+  return p.then(function(r){var bien=r.ok;try{sessionStorage.setItem('cfsResp:pend',JSON.stringify({b:bien,n:v.nom,t:'',h:Date.now(),u:location.pathname}))}catch(e){}try{r.clone().json().then(function(j){if(j&&(j.ok===false||j.success===false||j.error))bien=false;acaba(v,bien,texto(j)||(bien?'':'La web respondió '+r.status))}).catch(function(){acaba(v,bien,bien?'':'La web respondió '+r.status)})}catch(e){acaba(v,bien,'')}return r},function(err){acaba(v,false,'No hay conexión con la web.');throw err})}}
+ var oo=XMLHttpRequest.prototype.open,os=XMLHttpRequest.prototype.send;XMLHttpRequest.prototype.open=function(m,u){this.__cfsU=u;return oo.apply(this,arguments)};
+ XMLHttpRequest.prototype.send=function(){var x=this,v=empieza(x.__cfsU||'');if(v){x.addEventListener('loadend',function(){var bien=x.status>=200&&x.status<400,t='';try{var j=JSON.parse(x.responseText);if(j&&(j.ok===false||j.success===false||j.error))bien=false;t=texto(j)}catch(e){}acaba(v,bien,t||(bien?'':'La web respondió '+x.status))})}return os.apply(this,arguments)};
+ document.addEventListener('submit',function(e){var f=e.target;var el=e.submitter||f.querySelector('[type="submit"],button');if(!el||excluido(el))return;setTimeout(function(){if(e.defaultPrevented)return;var nm=(S.ultimo===el&&Date.now()-S.t<1500&&S.nom)||nombre(el);S.ultimo=el;S.t=Date.now();S.nom=nm;empieza(f.action||location.href);try{sessionStorage.setItem('cfsResp:pend',JSON.stringify({b:true,n:nm,t:'La página se ha vuelto a cargar con el resultado.',h:Date.now(),u:(function(){try{return new URL(f.action||location.href,location.href).pathname}catch(e){return location.pathname}})(),f:1}))}catch(e){}},0);},true);
+ function alCargar(){var x=ss('cfsResp:pend');if(x&&Date.now()-x.h<(x.f?20000:6000)&&x.u===location.pathname)aviso(x.b,x.n,x.t)}
+ if(document.readyState!=='loading')alCargar();else document.addEventListener('DOMContentLoaded',alCargar);
+ window.cfsResp={aviso:aviso};
+})();</script>
+<?php return ob_get_clean();
+}
+add_action( 'wp_head', function () { echo cfs_resp_html(); }, 1 );
+add_action( 'admin_head', function () {
+	$s = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( $s && ( $s->is_block_editor() || 'post' === $s->base || 'snippets_page_edit-snippet' === $s->id ) ) { return; }
+	echo cfs_resp_html();
+}, 1 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['respuesta_accion'] = array( 'nombre' => 'Respuesta a una acción: al pulsar, barra con porcentaje y botón ocupado; al terminar, aviso «Hecho» o «No se pudo» con el resultado', 'actual' => 'Fragmento «[M0 Respuesta] Respuesta a una acción»', 'destino' => 'Una sola pieza', 'global' => true, 'funcion' => true );
+	return $f;
+}, 100 );

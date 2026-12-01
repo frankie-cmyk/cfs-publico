@@ -1,0 +1,317 @@
+/* Reflejo en GitHub del fragmento 68 de Madre («[M3 Tarjeta] Claude - familia «Tarjeta de listado, subsección y portada»: datos y cinco presentaciones en una sola fuente»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M3 Tarjeta] Familia «Tarjeta de listado, subsección y portada» — una sola fuente para sus cinco presentaciones (Claude, 17-10-2026, pedido por Frankie).
+ * Presentaciones (se conservan tal cual):
+ *  1. Listado de una sección (tarjeta de BetterDocs con el logo de la ficha) — la usa el fragmento 9.
+ *  2. Subsección (en la portada de una sección) — la usa el fragmento 12.
+ *  3. Sección en la portada — la usa el fragmento 36.
+ *  4. «Empieza aquí» en la portada — la usa el fragmento 36.
+ *  5. «Lo último actualizado» en la portada — la usa el fragmento 36.
+ * Aquí está lo común: de dónde sale cada dato (logo de una ficha, icono y número de fichas de una sección, fichas de una sección)
+ * y cómo se pinta cada presentación. Los fragmentos 9, 12 y 36 solo la llaman.
+ * Lo propio de la portada (qué secciones salen, con qué icono, en qué orden sus subsecciones y el texto de «Empieza aquí») está en cfs_tarjeta_conf().
+ * Aspecto: hoja global (tarjetas, subsecciones); la tarjeta de sección de la portada lleva su aspecto aquí, en cfs_tarjeta_estilo() (desde el 19-10-2026).
+ * Imágenes (19-10-2026, pedido por Frankie): cada fila de la tarjeta de sección muestra las imágenes de sus fichas, y se comportan según la naturaleza
+ * de la sección (configuración «naturaleza», según la norma 15.4 de la instrucción): persona = foto redonda recortada; logo = entero, sin fondo; icono = dibujo de línea, sin fondo.
+ * Aquí está solo la forma de partida; el diseño de cada naturaleza (tamaño, esquinas, borde, sombra) se cambia en Gestor web › Componentes › Tarjeta (20-10-2026).
+ * Revertir: copiar en 9, 12 y 36 el código de sus copias inactivas del 17-10-2026 y desactivar este fragmento.
+ */
+function cfs_tarjeta_conf() {
+	$c = wp_parse_args( (array) get_option( 'cfs_tarjeta_conf', array() ), array(
+		'portada'   => array( 8 => 856, 12 => 888, 52 => 2071, 48 => 1596, 11 => 848, 27 => 892 ),
+		'orden'     => array( 8 => array( 32, 9, 10, 37, 47 ) /* Claude 10-11-2026: sin Equipos (51), que pasó a Acuerdos */, 12 => array( 43, 44, 45, 46 ) ),
+		'intro_tag' => 38,
+		'naturaleza' => array( 32 => 'persona', 33 => 'persona', 35 => 'persona', 47 => 'persona', 9 => 'icono', 37 => 'icono', 51 => 'icono', 52 => 'icono' ),
+		'fotos'     => 4,
+		'empieza'   => array( 'ficha' => 58, 'icono' => 856, 'antetitulo' => 'Empieza aquí', 'titulo' => 'Carta de bienvenida', 'texto' => 'Si acabas de llegar, empieza por aquí: quiénes somos, cómo trabajamos y qué encontrarás en esta web.' ),
+	) );
+	$c['portada'] = cfs_tarjeta_portada_auto( (array) $c['portada'], (int) $c['intro_tag'] );
+	return $c;
+}
+/* Regla de la portada (Frankie, 21-10-2026: «crear una regla que mantenga en la home las secciones»; copia previa: fragmento 232).
+ * La portada enseña siempre todas las secciones del menú principal (las secciones de primer nivel), en el mismo orden que el menú
+ * (fragmento 177). Una sección nueva sale sola. Icono: el configurado arriba en «portada»; si no tiene, el de su ficha de introducción. */
+function cfs_tarjeta_portada_auto( $iconos, $intro_tag ) {
+	static $memo = null; if ( null !== $memo ) { return $memo; }
+	$tops = get_terms( array( 'taxonomy' => 'doc_category', 'parent' => 0, 'hide_empty' => false ) );
+	if ( is_wp_error( $tops ) || ! $tops ) { return $iconos; }
+	$r = array();
+	foreach ( $tops as $t ) {
+		$id = (int) $t->term_id; $ico = isset( $iconos[ $id ] ) ? (int) $iconos[ $id ] : 0;
+		if ( ! $ico ) {
+			$p = array_values( array_intersect( array_map( 'intval', (array) get_objects_in_term( $id, 'doc_category' ) ), array_map( 'intval', (array) get_objects_in_term( $intro_tag, 'doc_tag' ) ) ) ); /* directo, sin los filtros que esconden las introducciones */
+			foreach ( $p as $pid ) { if ( 'publish' === get_post_status( $pid ) && get_post_thumbnail_id( $pid ) ) { $ico = (int) get_post_thumbnail_id( $pid ); break; } }
+		}
+		$r[ $id ] = $ico;
+	}
+	return $memo = $r;
+}
+/* ---------- Datos (una sola fuente) ---------- */
+function cfs_tarjeta_img( $id ) { $u = $id ? wp_get_attachment_image_url( (int) $id, 'medium' ) : ''; return $u ? '<img src="' . esc_url( $u ) . '" alt="" loading="lazy">' : ''; }
+/* Naturaleza de una sección (persona, logo o icono): la suya o la de la sección de la que cuelga; si no hay ninguna, logo. */
+function cfs_tarjeta_naturaleza( $tid ) {
+	$C = cfs_tarjeta_conf(); $m = (array) $C['naturaleza']; $t = (int) $tid; $vueltas = 0;
+	while ( $t && $vueltas++ < 6 ) { if ( isset( $m[ $t ] ) ) { return $m[ $t ]; } $x = get_term( $t, 'doc_category' ); $t = ( $x && ! is_wp_error( $x ) ) ? (int) $x->parent : 0; }
+	return 'logo';
+}
+/* Imágenes de las fichas de una sección (con sus subsecciones), por orden alfabético; los iconos repetidos salen una vez. */
+function cfs_tarjeta_fotos( $tid, $n, $con_intro = false ) {
+	$C = cfs_tarjeta_conf();
+	$ids = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 40, 'orderby' => 'title', 'order' => 'ASC', 'fields' => 'ids', 'meta_key' => '_thumbnail_id', 'post_parent' => 0,
+		'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => (int) $tid, 'include_children' => true ), array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => array( (int) $C['intro_tag'] ), 'operator' => $con_intro ? 'IN' : 'NOT IN' ) ) ) );
+	$r = array(); $vistos = array();
+	foreach ( $ids as $i ) {
+		$u = (string) get_the_post_thumbnail_url( $i, 'thumbnail' ); $k = (int) get_post_thumbnail_id( $i );
+		if ( ! $u || isset( $vistos[ $k ] ) ) { continue; }
+		$vistos[ $k ] = 1; $r[] = array( 'u' => $u, 't' => get_the_title( $i ) );
+		if ( count( $r ) >= $n ) { break; }
+	}
+	if ( ! $r && ! $con_intro ) { /* sección que solo tiene su ficha de introducción: se usa la de esa */
+		$t = array_merge( array( (int) $tid ), (array) get_term_children( (int) $tid, 'doc_category' ) );
+		foreach ( (array) get_objects_in_term( $t, 'doc_category' ) as $i ) {
+			if ( get_post_type( $i ) !== 'docs' || get_post_status( $i ) !== 'publish' ) { continue; }
+			$u = (string) get_the_post_thumbnail_url( $i, 'thumbnail' ); $k = (int) get_post_thumbnail_id( $i );
+			if ( $u && ! isset( $vistos[ $k ] ) ) { $vistos[ $k ] = 1; $r[] = array( 'u' => $u, 't' => get_the_title( $i ) ); }
+			if ( count( $r ) >= $n ) { break; }
+		}
+	}
+	return $r;
+}
+function cfs_tarjeta_fotos_html( $tid ) {
+	$C = cfs_tarjeta_conf(); $nat = cfs_tarjeta_naturaleza( $tid ); $f = cfs_tarjeta_fotos( $tid, (int) $C['fotos'] );
+	if ( ! $f ) { return ''; }
+	$o = '<span class="cfs-sec-fotos cfs-nat-' . esc_attr( $nat ) . '" aria-hidden="true">';
+	foreach ( $f as $x ) { $o .= '<img src="' . esc_url( $x['u'] ) . '" alt="" title="' . esc_attr( $x['t'] ) . '" loading="lazy">'; }
+	return $o . '</span>';
+}
+function cfs_tarjeta_foto_ficha( $p, $tid ) {
+	$u = (string) get_the_post_thumbnail_url( $p, 'thumbnail' );
+	return $u ? '<span class="cfs-sec-fotos cfs-nat-' . esc_attr( cfs_tarjeta_naturaleza( $tid ) ) . '" aria-hidden="true"><img src="' . esc_url( $u ) . '" alt="" loading="lazy"></span>' : '';
+}
+/* Aspecto de la tarjeta de sección (una sola fuente): en la portada va en la cabecera; en cualquier otra página, junto a la primera tarjeta. */
+function cfs_tarjeta_estilo() {
+	static $hecho = false;
+	if ( $hecho ) { return ''; }
+	$hecho = true;
+	return '<style id="cfs-tarjeta-seccion">:root{--m68-sec-ico-ancho:48px;--m68-sec-ico-alto:48px;--m68-sec-ico-ancho-2:44px;--m68-sec-ico-alto-2:44px;--m68-sec-more-mueve:translateX(3px);--m68-sec-fotos-ancho:24px;--m68-sec-fotos-ancho-2:22px}
+.cfs-secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-4col),100%),1fr));gap:var(--ttk-espacio-16);margin-bottom:var(--ttk-espacio-48)}
+.cfs-sec{display:flex;flex-direction:column;background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-24) var(--ttk-espacio-24) var(--ttk-espacio-16);transition:border-color var(--ttk-tiempo-rapido) ease,box-shadow var(--ttk-tiempo-rapido) ease}
+.cfs-sec:hover{border-color:var(--ttk-color-linea);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+/* 01-12-2026 Claude (Frankie, CAMBIALO 13:18): tarjeta de sección como la del manual (Tatanka): sin borde, sombra de tarjeta, al pasar sombra flotante; «Ver la sección» es botón secundario pequeño a la derecha. Copia de antes: fragmento 1246. */
+html body article.cfs-sec{border:0!important;box-shadow:var(--ttk-sombra-tarjeta)}html body article.cfs-sec:hover{box-shadow:var(--ttk-sombra-flotante)}article.cfs-sec .tarjeta-pie{margin-top:auto;padding-top:var(--ttk-espacio-16)}html body article.cfs-sec .tarjeta-pie .boton{text-transform:uppercase!important}
+.cfs-sec-head{display:flex;align-items:center;gap:var(--ttk-espacio-12);color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-sec-ico{flex:none;width:var(--m68-sec-ico-ancho);height:var(--m68-sec-ico-alto);display:flex;align-items:center;justify-content:center}
+.cfs-sec-ico img{width:var(--m68-sec-ico-ancho-2);height:var(--m68-sec-ico-alto-2);object-fit:contain}
+.cfs-sec-t{display:flex;flex-direction:column;gap:var(--ttk-espacio-4)}
+.cfs-sec-t h3{margin:0 !important;font-size:var(--cfs-letra-grande,20px) !important;font-weight:var(--cfs-peso-negrita,700) !important;color:var(--cfs-noir,var(--ttk-color-texto)) !important;line-height:1.2}
+.cfs-sec-n{font-size:var(--cfs-letra-peque,14px);color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.cfs-sec-d{margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-12) !important;font-size:var(--cfs-letra-normal,16px);line-height:1.5;color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+.cfs-sec-l{list-style:none !important;margin:0 0 var(--ttk-espacio-12) !important;padding:0 !important;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-sec-l li{display:flex;justify-content:space-between;align-items:baseline;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-8) 0 !important;margin:0 !important;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);font-size:var(--cfs-letra-normal,16px)}
+.cfs-sec-l li::before{display:none !important}
+.cfs-sec-l a{color:var(--cfs-noir,var(--ttk-color-texto))}
+.cfs-sec-l a:hover{color:var(--ttk-color-enlace-destacado)}
+.cfs-sec-l span{font-size:var(--cfs-letra-mini,12px);color:var(--cfs-text,var(--ttk-color-texto-secundario));background:var(--cfs-aside,var(--ttk-color-fondo-suave));border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8)}
+.cfs-sec-more{margin-top:auto;align-self:flex-start;font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-enlace-destacado)}
+.cfs-sec-more span{display:inline-block;transition:transform var(--ttk-tiempo-rapido) ease}
+.cfs-sec-more:hover span{transform:var(--m68-sec-more-mueve)}
+@media (min-width:1024px){.cfs-secs{grid-template-columns:repeat(3,1fr)}.cfs-sec:first-of-type{grid-column:span 2}.cfs-sec:first-of-type .cfs-sec-l{columns:2;column-gap:var(--ttk-espacio-32)}.cfs-sec:first-of-type .cfs-sec-l li{break-inside:avoid}}
+.cfs-sec-l li{align-items:center}
+.cfs-sec-l li>a{flex:1;min-width:0;display:flex;align-items:center;gap:var(--ttk-espacio-8)}
+.cfs-sec-l span.cfs-sec-fotos{display:flex;align-items:center;background:none;padding:0;border-radius:0;flex:none;font-size:0}
+.cfs-sec-l li>span.cfs-sec-fotos{margin-left:auto}
+.cfs-sec-l a span.cfs-sec-tit{background:none;padding:0;border-radius:0;font-size:inherit;color:inherit}
+.cfs-sec-fotos img{width:var(--m68-sec-fotos-ancho);height:auto;aspect-ratio:1/1;display:block;box-sizing:border-box;flex:none;object-fit:contain}
+.cfs-sec-l a .cfs-sec-fotos img{width:var(--m68-sec-fotos-ancho-2)}
+.cfs-nat-persona img{border-radius:50%;object-fit:cover;border:var(--ttk-foco) solid var(--ttk-color-linea-sobre-oscuro);background:var(--ttk-color-fondo-suave)}
+.cfs-nat-persona img+img{margin-left:calc(-1 * var(--ttk-espacio-8))}
+.cfs-nat-logo img+img,.cfs-nat-icono img+img{margin-left:var(--ttk-espacio-4)}
+@media (max-width:767px){.cfs-secs{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.cfs-sec,.cfs-sec-more span{transition:none}}
+</style>';
+}
+add_action( 'wp_head', function () { if ( is_front_page() ) { echo cfs_tarjeta_estilo(); } } );
+/* Fichas publicadas de una sección y sus subsecciones, sin las versiones anidadas (lo que cuenta la portada). */
+function cfs_tarjeta_cuenta( $tid ) {
+	$t = array_merge( array( $tid ), (array) get_term_children( $tid, 'doc_category' ) );
+	$ids = array_unique( (array) array_diff( (array) get_objects_in_term( $t, 'doc_category' ), function_exists( 'cfs_hijas_ids' ) ? cfs_hijas_ids() : array() ) );
+	return count( array_filter( $ids, function ( $i ) { return get_post_type( $i ) === 'docs' && get_post_status( $i ) === 'publish' && ! apply_filters( 'cfs_ficha_oculta', false, (int) $i ); } ) ); /* Sin las fichas que quien mira no puede abrir (tabla de accesos). Claude, 23-10-2026; copia previa 394. */
+}
+function cfs_tarjeta_lo_ultimo( $n ) {
+	global $wpdb;
+	/* Claude 22-10-2026: sin las fichas que quien mira no puede ver (lo reservado: Facturación y los temas solo para Master); filtro cfs_ficha_oculta. */
+	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type='docs' AND post_status='publish' AND post_parent=0 ORDER BY post_modified DESC LIMIT %d", (int) $n * 5 ) );
+	$ids = array_values( array_filter( $ids, function ( $id ) { return ! apply_filters( 'cfs_ficha_oculta', false, (int) $id ); } ) );
+	return array_map( 'get_post', array_slice( $ids, 0, (int) $n ) );
+}
+/* Logo de cada ficha para el listado de una sección (dirección de la ficha → imagen). */
+function cfs_tarjeta_mapa_logos() {
+	$mapa = array();
+	foreach ( get_posts( array( 'post_type' => 'docs', 'numberposts' => -1, 'post_status' => 'publish', 'meta_key' => '_thumbnail_id' ) ) as $p ) {
+		$u = get_the_post_thumbnail_url( $p, 'medium' );
+		if ( $u ) { $mapa[ untrailingslashit( get_permalink( $p ) ) ] = $u; }
+	}
+	return $mapa;
+}
+/* Datos de la tarjeta de una subsección. */
+function cfs_tarjeta_datos_subseccion( $h ) {
+	$docs = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 5, 'orderby' => 'title', 'order' => 'ASC',
+		'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $h->term_id, 'include_children' => false ) ) ) );
+	$lista = array();
+	foreach ( $docs as $d ) { $lista[] = array( 't' => get_the_title( $d ), 'u' => get_permalink( $d ), 'img' => (string) get_the_post_thumbnail_url( $d, 'thumbnail' ), 'r' => has_term( array( 32, 33, 35 ), 'doc_category', $d ) ? 1 : 0 ); }
+	$icono = get_term_meta( $h->term_id, 'doc_category_image-id', true );
+	$n = (int) $h->count;
+	if ( 'glosario' === $h->slug && function_exists( 'cfs_glo_terminos' ) ) { $n = count( cfs_glo_terminos() ); } /* el Glosario cuenta sus términos, como su barra lateral (20-10-2026, al pasar a Recursos) */
+	return array( 'nombre' => $h->name, 'enlace' => get_term_link( $h ), 'texto' => wp_strip_all_tags( $h->description ), 'n' => $n, 'docs' => $lista,
+		'logo' => $icono ? wp_get_attachment_image_url( (int) $icono, 'medium' ) : '' );
+}
+/* ---------- Presentaciones que pinta el servidor (portada) ---------- */
+/* Logos de los entornos de Confirmsign (Frankie, 22-10-2026: «utiliza estas imágenes en todas las apariciones de los entornos, sin reescalar ni recortar»):
+ * se sirven siempre en su archivo original, nunca en los tamaños reducidos o recortados que genera WordPress. El navegador solo los encaja en su hueco sin cortarlos. */
+function cfs_logos_entornos() { return array( 3539, 3540, 3541, 3542, 3543, 3544, 3545 ); }
+add_filter( 'image_downsize', function ( $out, $id, $size ) {
+	if ( 'full' === $size || ! in_array( (int) $id, cfs_logos_entornos(), true ) ) { return $out; }
+	$m = wp_get_attachment_metadata( $id ); $u = wp_get_attachment_url( $id );
+	return $u ? array( $u, (int) ( $m['width'] ?? 0 ), (int) ( $m['height'] ?? 0 ), false ) : $out;
+}, 10, 3 );
+add_filter( 'wp_calculate_image_srcset', function ( $s, $size, $src, $meta, $id ) { return in_array( (int) $id, cfs_logos_entornos(), true ) ? false : $s; }, 10, 5 );
+/* [M3] Enlace del pie de todas las tarjetas (Frankie, 22-10-2026: «"ver ficha" en toda la web debe ser igual, en todas sus apariciones, mismo tamaño y alineado a la derecha de la tarjeta»; «ver la sección, etc., la flecha inferior de todas las tarjetas»).
+ * Un solo aspecto para todos: «Ver la ficha →» cuando lleva a una ficha y «Ver la sección →» cuando lleva a una sección. Se aplica a las tarjetas de Inicio y de las portadas (cfs-sec-more), a las tarjetas grandes de Entornos (cfs-ent-mas), a las de subsección (cfs-sub-ver), a las de las normas (cfs-ps-norma-m) y a las del listado de fichas («Leer más», que pasa a «Ver la ficha»). */
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	/* Los valores salen de Gestor web › Componentes › Tarjeta › «Enlace del pie de las tarjetas» (con su borrador, si se está probando); si no hay nada elegido, 15 px, negrita y el rojo de la casa. */
+	$d = function_exists( 'cfs_gw_diseno' ) ? cfs_gw_diseno() : array(); $va = (array) ( $d['pieza']['tarjeta']['enlace-pie'] ?? array() );
+	$tam = ( isset( $va['tam'] ) && is_numeric( $va['tam'] ) ) ? $va['tam'] . 'px' : 'var(--cfs-letra-normal,16px)';
+	$peso = in_array( (string) ( $va['peso'] ?? '' ), array( '600', '700' ), true ) ? (string) $va['peso'] : '700';
+	$col = ( ! empty( $va['texto'] ) && function_exists( 'cfs_gw_color' ) ) ? cfs_gw_color( $va['texto'] ) : ''; if ( '' === $col ) { $col = 'var(--cfs-c-rojo,#e63539)'; }
+	$v = 'font-size:' . $tam . '!important;font-weight:' . $peso . '!important;color:' . $col . '!important;line-height:1.3!important;';
+	echo '<style id="cfs-enlace-tarjeta">html body .cfs-sec-more,html body .cfs-ent-mas,html body .cfs-sub-ver,html body .cfs-ps-norma-m{display:block!important;width:auto!important;margin-left:auto!important;text-align:right!important;align-self:stretch!important;' . $v . 'text-decoration:none!important;letter-spacing:0!important;text-transform:none!important}html body .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list::after{content:"Ver la ficha →"!important;' . $v . 'right:var(--ttk-espacio-24)!important;left:auto!important;text-align:right!important;justify-self:end!important}</style>';
+}, 99 );
+/* Gestor web › Componentes › Tarjeta: las piezas de las tarjetas que faltaban (Frankie, 22-10-2026: «¿está reflejado en Componentes adecuadamente?»). */
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	if ( ! isset( $P['tarjeta']['v'] ) || ! is_array( $P['tarjeta']['v'] ) ) { return $P; }
+	$c = function ( $n, $prop, $sub = '', $ops = null ) { return array( 'n' => $n, 'prop' => $prop, 'sub' => $sub, 'ops' => $ops ); };
+	$px = function ( $l ) { $o = array(); foreach ( $l as $x ) { $o[ (string) $x ] = array( str_replace( '.', ',', (string) $x ) . ' px', $x . 'px' ); } return $o; };
+	$esq = array( '0' => array( 'Rectas', '0' ), '4' => array( 'Poco redondeadas', '4px' ), '8' => array( 'Redondeadas', '8px' ), '12' => array( 'Muy redondeadas', '12px' ) );
+	$som = array( 'no' => array( 'Sin sombra', 'none' ), 'suave' => array( 'Suave', '0 1px 4px rgba(0,0,0,.08)' ), 'marcada' => array( 'Marcada', '0 6px 18px rgba(0,0,0,.14)' ) );
+	$sel = '.cfs-sec-more, .cfs-ent-mas, .cfs-sub-ver, .cfs-ps-norma-m';
+	$P['tarjeta']['v']['enlace-pie'] = array( 'n' => 'Enlace del pie de las tarjetas («Ver la ficha →» y «Ver la sección →»)', 'ver' => $sel, 'sel' => $sel, 'ej' => '/docs-category/entornos/', 'inv' => '',
+		'ctrl' => array( 'texto' => $c( 'Color', 'color' ), 'tam' => $c( 'Tamaño del texto', 'font-size', '', $px( array( 13.5, 14, 15, 16, 18 ) ) ), 'peso' => $c( 'Grosor', 'font-weight', '', array( '600' => array( 'Seminegrita', '600' ), '700' => array( 'Negrita', '700' ) ) ) ),
+		'aviso' => 'Master, 22-10-2026: todas las tarjetas de la web acaban con el mismo enlace, abajo a la derecha y del mismo tamaño: «Ver la ficha →» si lleva a una ficha y «Ver la sección →» si lleva a una sección. Está en las tarjetas de Inicio y de las portadas de sección, en las grandes de Entornos, en las de subsección, en las de las normas de Certificaciones y en las de los listados de fichas (antes «Leer más»). Lo que se elija aquí vale para todas, también para las de los listados. Fuente única: fragmento 68.' );
+	$P['tarjeta']['v']['entorno'] = array( 'n' => 'Tarjeta grande de entorno (portada de Entornos)', 'ver' => '.cfs-ent', 'sel' => '.cfs-ent-c', 'ej' => '/docs-category/entornos/', 'inv' => '',
+		'ctrl' => array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'borde' => $c( 'Color del borde', 'border-color' ), 'esquinas' => $c( 'Esquinas', 'border-radius', '', $esq ), 'sombra' => $c( 'Sombra', 'box-shadow', '', $som ), 'titulo' => $c( 'Color del título', 'color', ' h3' ), 'frase' => $c( 'Color de la frase de entrada', 'color', ' .cfs-ent-f' ) ),
+		'aviso' => 'Master, 22-10-2026: tarjeta horizontal con la imagen grande a la izquierda y el texto a la derecha; la del entorno actualizado más recientemente ocupa todo el ancho y las demás van a dos columnas (una en pantallas medianas; en el móvil, imagen arriba). Los logos de los entornos se usan siempre en su archivo original, sin reescalar ni recortar. Variante «ficha-grande» de la tarjeta, fragmento 68; la usa la portada de Entornos (fragmento 289).' );
+	return $P;
+}, 20 );
+function cfs_tarjeta_html( $v, $d ) {
+	$C = cfs_tarjeta_conf();
+	if ( 'empieza' === $v ) {
+		$carta = get_post( (int) $d['ficha'] );
+		if ( ! $carta || 'publish' !== $carta->post_status ) { return ''; }
+		return '<a class="cfs-start" href="' . esc_url( get_permalink( $carta ) ) . '"><span class="cfs-start-ico">' . cfs_tarjeta_img( $d['icono'] ) . '</span><span class="cfs-start-tx"><span class="cfs-eyebrow">' . $d['antetitulo'] . '</span><strong>' . $d['titulo'] . '</strong><span>' . $d['texto'] . '</span></span><span class="cfs-start-arrow" aria-hidden="true">→</span></a>';
+	}
+	if ( 'seccion-portada' === $v ) {
+		$tid = (int) $d['tid']; $t = get_term( $tid, 'doc_category' ); if ( ! $t || is_wp_error( $t ) ) { return ''; }
+		$link = get_term_link( $t ); $n = cfs_tarjeta_cuenta( $tid );
+		$o = cfs_tarjeta_estilo() . '<article class="cfs-sec"><a class="cfs-sec-head" href="' . esc_url( $link ) . '"><span class="cfs-sec-ico">' . cfs_tarjeta_img( $d['icono'] ) . '</span><span class="cfs-sec-t"><h3>' . esc_html( $t->name ) . '</h3><span class="cfs-sec-n">' . $n . ' ' . ( 1 == $n ? 'ficha' : 'fichas' ) . '</span></span></a>';
+		if ( $t->description ) { $o .= '<p class="cfs-sec-d">' . esc_html( $t->description ) . '</p>'; }
+		$hijos = isset( $C['orden'][ $tid ] ) ? array_values( array_filter( array_map( function ( $i ) { $x = get_term( $i, 'doc_category' ); return ( $x && ! is_wp_error( $x ) ) ? $x : null; }, $C['orden'][ $tid ] ) ) ) : get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $tid, 'hide_empty' => false ) );
+		$o .= '<ul class="cfs-sec-l">';
+		if ( $hijos && ! is_wp_error( $hijos ) ) {
+			foreach ( $hijos as $h ) { $hn = cfs_tarjeta_cuenta( $h->term_id ); $o .= '<li><a href="' . esc_url( get_term_link( $h ) ) . '">' . esc_html( $h->name ) . '</a>' . cfs_tarjeta_fotos_html( $h->term_id ) . '<span>' . $hn . '</span></li>'; }
+		} else {
+			$q = new WP_Query( array( 'post_type' => 'docs', 'post_status' => 'publish', 'posts_per_page' => 12, 'orderby' => 'title', 'order' => 'ASC', 'no_found_rows' => true,
+				'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $tid, 'include_children' => false ), array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => array( (int) $C['intro_tag'] ), 'operator' => 'NOT IN' ) ) ) );
+			foreach ( $q->posts as $p ) { $o .= '<li><a href="' . esc_url( get_permalink( $p ) ) . '">' . cfs_tarjeta_foto_ficha( $p, $tid ) . '<span class="cfs-sec-tit">' . esc_html( get_the_title( $p ) ) . '</span></a></li>'; }
+		}
+		return $o . '</ul><div class="tarjeta-pie"><a class="boton boton-secundario boton-pequeno" href="' . esc_url( $link ) . '">Ver la sección</a></div></article>';
+	}
+	if ( 'lo-ultimo' === $v ) {
+		$p = $d['post']; $c = get_the_terms( $p, 'doc_category' ); $cn = ( $c && ! is_wp_error( $c ) ) ? $c[0]->name : '';
+		return '<li><a href="' . esc_url( get_permalink( $p ) ) . '">' . esc_html( get_the_title( $p ) ) . '</a><span>' . esc_html( $cn ) . ' · ' . esc_html( date_i18n( 'j \d\e F', strtotime( $p->post_modified ) ) ) . '</span></li>';
+	}
+	if ( 'ficha-portada' === $v ) { /* Tarjeta de Inicio para una ficha suelta (Entornos, 22-10-2026): logo, título, etiqueta, frase de entrada y enlace. */
+		$p = get_post( (int) $d['post'] ); if ( ! $p || 'publish' !== $p->post_status ) { return ''; }
+		$link = get_permalink( $p ); $ex = trim( wp_strip_all_tags( get_the_excerpt( $p ) ) );
+		if ( preg_match( '/^(.{10,200}?\.)(\s|$)/u', $ex, $m ) ) { $ex = $m[1]; }
+		$et = ''; $tags = get_the_terms( $p, 'doc_tag' ); if ( $tags && ! is_wp_error( $tags ) ) { foreach ( $tags as $tg ) { if ( (int) $tg->term_id !== (int) ( $C['intro_tag'] ?? 0 ) ) { $et = $tg->name; break; } } }
+		$ico = (int) get_post_thumbnail_id( $p );
+		return cfs_tarjeta_estilo() . '<article class="cfs-sec cfs-sec-ficha"><a class="cfs-sec-head" href="' . esc_url( $link ) . '"><span class="cfs-sec-ico">' . ( $ico ? cfs_tarjeta_img( $ico ) : '' ) . '</span><span class="cfs-sec-t"><h3>' . esc_html( get_the_title( $p ) ) . '</h3>' . ( $et ? '<span class="cfs-sec-n">' . esc_html( $et ) . '</span>' : '' ) . '</span></a>' . ( $ex ? '<p class="cfs-sec-d">' . esc_html( $ex ) . '</p>' : '' ) . '<a class="cfs-sec-more" href="' . esc_url( $link ) . '">Ver la ficha <span aria-hidden="true">→</span></a></article>';
+	}
+	if ( 'ficha-grande' === $v ) { /* Tarjeta visual de una ficha con su imagen grande (Entornos, 22-10-2026: «logos grandes… más visual»). «destacada» ocupa las dos columnas. */
+		static $css = false;
+		$p = get_post( (int) $d['post'] ); if ( ! $p || 'publish' !== $p->post_status ) { return ''; }
+		$dest = ! empty( $d['destacada'] ); $link = get_permalink( $p ); $ex = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( get_the_excerpt( $p ) ) ) );
+		$frase = $ex; if ( preg_match( '/^(.{10,200}?\.)(\s|$)/u', $ex, $m ) ) { $frase = $m[1]; }
+		$resto = trim( mb_substr( $ex, mb_strlen( $frase ) ) ); if ( mb_strlen( $resto ) > 260 ) { $resto = rtrim( mb_substr( $resto, 0, 257 ), ' ,;' ) . '…'; }
+		$et = ''; $tags = get_the_terms( $p, 'doc_tag' ); if ( $tags && ! is_wp_error( $tags ) ) { foreach ( $tags as $tg ) { if ( (int) $tg->term_id !== (int) ( $C['intro_tag'] ?? 0 ) ) { $et = $tg->name; break; } } }
+		$ico = (int) get_post_thumbnail_id( $p ); $src = $ico ? (string) wp_get_attachment_image_url( $ico, 'full' ) : '';
+		$fecha = date_i18n( 'j \d\e F', strtotime( $p->post_modified ) );
+		$o = '';
+		if ( ! $css ) { $css = true; $o .= '<style id="cfs-ent-css">:root{--m68-ent-c-mueve:translateY(-2px)}.cfs-ent{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ttk-espacio-16);margin:0 0 var(--ttk-espacio-32)}.cfs-ent-c{display:flex;flex-direction:row;align-items:center;background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);overflow:hidden;text-decoration:none!important;color:inherit;transition:box-shadow var(--ttk-tiempo-rapido),transform var(--ttk-tiempo-rapido)}.cfs-ent-c:hover{box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transform:var(--m68-ent-c-mueve)}.cfs-ent-img{flex:0 0 46%;max-width:46%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:var(--ttk-color-fondo);padding:var(--ttk-espacio-4);min-width:0}.cfs-ent-img img{width:100%;height:100%;max-width:100%;object-fit:contain;display:block}.cfs-ent-tx{padding:var(--ttk-espacio-16) var(--ttk-espacio-24) var(--ttk-espacio-16) var(--ttk-espacio-4);display:flex;flex-direction:column;justify-content:center;gap:var(--ttk-espacio-4);flex:1;min-width:0}.cfs-ent-ojo{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario)}.cfs-ent-tx h3{margin:0;font-size:var(--cfs-letra-titulo,28px);line-height:1.15;color:var(--cfs-noir,var(--ttk-color-texto))}.cfs-ent-f{margin:0;font-size:var(--cfs-letra-normal,16px);line-height:1.45;color:var(--ttk-color-texto-suave);font-weight:var(--cfs-peso-negrita,700)}.cfs-ent-r{margin:0;font-size:var(--cfs-letra-normal,16px);line-height:1.55;color:var(--ttk-color-texto-suave)}.cfs-ent-mas{margin-top:var(--ttk-espacio-4);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-enlace-destacado)}.cfs-ent-dest{grid-column:1/-1}.cfs-ent-dest .cfs-ent-img{flex:0 0 42%;max-width:42%}.cfs-ent-dest .cfs-ent-tx{padding:var(--ttk-espacio-32) var(--ttk-espacio-24) var(--ttk-espacio-32) var(--ttk-espacio-8);gap:var(--ttk-espacio-8)}.cfs-ent-dest h3{font-size:var(--cfs-letra-enorme,40px)}.cfs-ent-dest .cfs-ent-f{font-size:var(--cfs-letra-grande,20px)}.cfs-ent-dest .cfs-ent-r{font-size:var(--cfs-letra-normal,16px)}@media (max-width:1023px){.cfs-ent{grid-template-columns:1fr}}@media (max-width:767px){.cfs-ent-c{flex-direction:column;align-items:stretch}.cfs-ent-img,.cfs-ent-dest .cfs-ent-img{flex:none;max-width:none}.cfs-ent-tx,.cfs-ent-dest .cfs-ent-tx{padding:var(--ttk-espacio-16) var(--ttk-espacio-16) var(--ttk-espacio-24)}.cfs-ent-dest h3{font-size:var(--cfs-letra-titulo,28px)}}</style>'; }
+		$o .= '<a class="cfs-ent-c' . ( $dest ? ' cfs-ent-dest' : '' ) . '" href="' . esc_url( $link ) . '"><span class="cfs-ent-img">' . ( $src ? '<img src="' . esc_url( $src ) . '" alt="' . esc_attr( get_the_title( $p ) ) . '" width="480" height="360" loading="' . ( $dest ? 'eager' : 'lazy' ) . '">' : '' ) . '</span><span class="cfs-ent-tx"><span class="cfs-ent-ojo">' . ( $dest ? 'Lo último · actualizado el ' : ( $et ? esc_html( $et ) . ' · ' : '' ) . 'actualizado el ' ) . esc_html( $fecha ) . ( $dest && $et ? ' · ' . esc_html( $et ) : '' ) . '</span><h3>' . esc_html( get_the_title( $p ) ) . '</h3>' . ( $frase ? '<span class="cfs-ent-f">' . esc_html( $frase ) . '</span>' : '' ) . ( $dest && $resto ? '<span class="cfs-ent-r">' . esc_html( $resto ) . '</span>' : '' ) . '<span class="cfs-ent-mas">Ver la ficha <span aria-hidden="true">→</span></span></span></a>';
+		return $o;
+	}
+	return '';
+}
+/* ---------- Presentaciones que pinta el navegador (secciones): una sola definición para 9 y 12 ---------- */
+add_action( 'wp_footer', function () {
+	if ( ! is_tax( 'doc_category' ) ) { return; }
+	?>
+<script>
+window.cfsTarjeta = {
+  el: function(t, c, x){ var e = document.createElement(t); if (c) { e.className = c; } if (x) { e.textContent = x; } return e; },
+  subseccion: function(s){
+    var el = this.el, c = el('div', 'cfs-sub'), cab = el('div', 'cfs-sub-cab');
+    if (s.logo) { var im = el('img', 'cfs-sub-logo'); im.src = s.logo; im.alt = ''; cab.appendChild(im); }
+    var a = el('a', 'cfs-sub-nombre', s.nombre); a.href = s.enlace; cab.appendChild(a);
+    cab.appendChild(el('span', 'cfs-sub-n', String(s.n)));
+    c.appendChild(cab);
+    if (s.texto) { c.appendChild(el('p', 'cfs-sub-texto', s.texto)); }
+    var ul = el('ul', 'cfs-sub-lista');
+    s.docs.forEach(function(d){ var li = el('li'), x = el('a'); x.href = d.u; if (d.img) { var ic = el('img', 'cfs-sub-ico' + (d.r ? ' cfs-sub-ico-r' : '')); ic.src = d.img; ic.alt = ''; x.appendChild(ic); } x.appendChild(document.createTextNode(d.t)); li.appendChild(x); ul.appendChild(li); });
+    c.appendChild(ul);
+    var v = el('a', 'cfs-sub-ver', 'Ver la sección →'); v.href = s.enlace; c.appendChild(v);
+    return c;
+  },
+  logoListado: function(m){
+    document.querySelectorAll('.betterdocs-title-excerpt-list .betterdocs-entry-title a').forEach(function(a){
+      var h = a.closest('.betterdocs-entry-title');
+      if (!h || h.querySelector('.cfs-card-logo')) { return; }
+      var u = m[a.href.replace(/\/$/, '')];
+      if (!u) { return; }
+      var i = document.createElement('img');
+      i.className = 'cfs-card-logo'; i.src = u; i.alt = '';
+      h.insertBefore(i, a);
+    });
+  }
+};
+</script>
+	<?php
+}, 1 );
+/* ---------- Registro de la familia ---------- */
+function cfs_tarjeta_cierre() {
+	$falta = array();
+	if ( ! get_option( 'cfs_tarjeta_compartido' ) ) { $falta[] = 'cambio compartido: cambiar un dato común (por ejemplo, el icono de una sección) y verlo al día en todas sus tarjetas'; }
+	if ( ! get_option( 'cfs_tarjeta_tecnica' ) ) { $falta[] = 'comprobación técnica: las cinco presentaciones idénticas a antes'; }
+	if ( function_exists( 'cfs_be_cierre' ) ) { foreach ( cfs_be_cierre() as $x ) { if ( 0 === strpos( $x, 'prueba de permisos' ) ) { $falta[] = $x; } } }
+	return $falta;
+}
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['tarjeta'] = array( 'nombre' => 'Tarjeta de listado, subsección y portada (M3)', 'panel' => true, 'cierre' => 'cfs_tarjeta_cierre', 'actual' => 'Cinco presentaciones pintadas por separado (fragmentos 9, 12 y 36)', 'destino' => 'Tarjeta: datos y presentaciones en una sola fuente (fragmento 68)' );
+	return $f;
+}, 20 );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-comp/v1', '/tarjeta-lista/comprobar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		if ( ! empty( $q['tecnica'] ) ) { update_option( 'cfs_tarjeta_tecnica', sanitize_text_field( (string) $q['tecnica'] ), false ); }
+		if ( ! empty( $q['compartido'] ) ) { update_option( 'cfs_tarjeta_compartido', sanitize_text_field( (string) $q['compartido'] ), false ); }
+		return array( 'tecnica' => get_option( 'cfs_tarjeta_tecnica' ), 'compartido' => get_option( 'cfs_tarjeta_compartido' ) );
+	} ) );
+} );
+add_action( 'cfs_componentes_panel_tarjeta', function () {
+	$fal = cfs_tarjeta_cierre(); $C = cfs_tarjeta_conf();
+	echo '<div class="notice ' . ( $fal ? 'notice-warning' : 'notice-success' ) . ' inline"><p>' . ( $fal ? esc_html( 'Estado: para pasar a comprobado falta: ' . implode( '; ', $fal ) . '.' ) : 'Estado: comprobado.' ) . '</p></div>';
+	echo '<h2>Tarjeta de listado, subsección y portada</h2><p>Las tarjetas que enlazan a una ficha o a una sección. Los datos de cada tarjeta (logo, icono, número de fichas, lista de fichas) y la forma de cada presentación salen de un solo sitio; los fragmentos 9, 12 y 36 solo la llaman.</p>';
+	echo '<h3>Presentaciones</h3><ul style="list-style:disc;margin-left:var(--ttk-espacio-16)"><li>Listado de una sección, con el logo de la ficha.</li><li>Subsección, en la portada de su sección.</li><li>Sección en la portada.</li><li>«Empieza aquí» en la portada.</li><li>«Lo último actualizado» en la portada.</li></ul>';
+	echo '<h3>Dónde se mantiene cada dato</h3><ul style="list-style:disc;margin-left:var(--ttk-espacio-16)"><li><strong>Logo de una ficha</strong>: su imagen destacada.</li><li><strong>Icono de una subsección</strong>: la imagen de la sección (BetterDocs).</li><li><strong>Icono de una sección principal en la portada</strong>, secciones que salen y orden de sus subsecciones: configuración de la portada (' . esc_html( implode( ', ', array_map( function ( $t, $i ) { $x = get_term( $t, 'doc_category' ); return ( $x && ! is_wp_error( $x ) ? $x->name : $t ) . ' → imagen ' . $i; }, array_keys( $C['portada'] ), $C['portada'] ) ) ) . ').</li><li><strong>Texto de «Empieza aquí»</strong>: configuración de la portada.</li><li><strong>Aspecto de la tarjeta de sección</strong>: en este componente.</li><li><strong>Imágenes de cada fila</strong>: la imagen destacada de sus fichas (hasta ' . (int) $C['fotos'] . '), con el comportamiento de la naturaleza de su sección: persona, foto redonda recortada; logo, entera sobre cuadro claro; icono, dibujo de línea sin cuadro y sin repetir. Secciones con naturaleza propia: ' . esc_html( implode( ', ', array_map( function ( $t, $n ) { $x = get_term( $t, 'doc_category' ); return ( $x && ! is_wp_error( $x ) ? $x->name : $t ) . ' → ' . $n; }, array_keys( (array) $C['naturaleza'] ), (array) $C['naturaleza'] ) ) ) . '; el resto, logo.</li></ul>';
+} );

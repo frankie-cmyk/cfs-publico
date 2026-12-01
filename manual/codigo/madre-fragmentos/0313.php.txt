@@ -1,0 +1,53 @@
+/* Reflejo en GitHub del fragmento 313 de Madre («[M1 Página] Claude - barra de carga al cambiar de página»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* Claude 22-10-2026 (Frankie: «si sigo viendo la anterior lo lógico es volver a dar al link… una barra de carga está bien»).
+ * Barra fina, que dice «cargando» desde el clic hasta que la página nueva ha llegado entera:
+ * 1) en la página que se deja: al pulsar un enlace de la web, la barra empieza a avanzar en el momento;
+ * 2) en la página nueva: sale ya avanzada mientras llega y se va cuando ha llegado el final (marca #cfs-fin-carga, al cierre de la página).
+ * No sale en enlaces a otra web, a otra pestaña, a descargas ni a un apartado de la misma página. Si algo no llega, se quita sola.
+ * v2 (Frankie: «¿esa barra puede estar en otro sitio?» → «bajo la franja beige»): va pegada debajo de la franja beige de las secciones,
+ * al final de la cabecera. Si al pulsar la cabecera ya no se ve (página bajada), la barra sale arriba de la pantalla, bajo la barra negra.
+ * v3: en el borde de abajo de la franja beige y en azul oscuro (en lima casi no se veía sobre el beige, y justo debajo la tapaba el contenido).
+ * v4 (Frankie, 12-11-2026: «se ha cambiado el color de la barra de carga del verde al azul y ahora no se ve»): la cabecera cambió y la barra quedaba bajo la franja, en azul sobre la foto oscura. Vuelve al verde y va entre la cabecera (con su franja beige) y la página, donde destaca (Frankie: «la barra de carga siempre entre la cabecera, menú y el body»).
+ * Pieza en Gestor web › Componentes, familia «Barra de carga…». Revertir: desactivar este fragmento. */
+add_action( 'wp_head', function () { ?>
+<style id="cfs-carga-css">:root{--m313-carga-alto:3px}
+.cfs-header__secondary-wrap{position:relative}
+#cfs-carga{position:absolute;top:auto;bottom:0;left:0;z-index:50;height:var(--m313-carga-alto);width:100%;background-color:var(--cfs-green,var(--ttk-color-correcto));pointer-events:none;opacity:0;transition:opacity .35s ease,width var(--ttk-tiempo-rapido) ease}
+#cfs-carga.va{opacity:1;transition:none;animation:cfsCargaVa 9s cubic-bezier(.08,.7,.2,1) forwards,cfsCargaFuera .3s 15s forwards}
+#cfs-carga.tras-cabecera{position:relative;display:block;top:auto;bottom:auto;margin:0 0 calc(-1 * var(--ttk-espacio-4)) 0}
+#cfs-carga.fija{position:fixed;bottom:auto;top:var(--wp-admin--admin-bar--height,0px);z-index:2147483646}
+@keyframes cfsCargaVa{0%{width:0}12%{width:38%}100%{width:85%}}
+body:not(:has(#cfs-fin-carga)) #cfs-carga{opacity:1;transition:none;animation:cfsCargaSigue 6s ease-out forwards,cfsCargaFuera .3s 12s forwards}
+@keyframes cfsCargaSigue{0%{width:78%}100%{width:96%}}
+@keyframes cfsCargaFuera{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){#cfs-carga.va,body:not(:has(#cfs-fin-carga)) #cfs-carga{animation:cfsCargaFuera .3s 15s forwards;width:70%}}
+</style>
+<script id="cfs-carga-js">(function(){var t;document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('cfs-carga'),h=b&&b.closest('header');if(b&&h&&h.parentNode&&!b.classList.contains('fija')){h.parentNode.insertBefore(b,h.nextSibling);b.classList.add('tras-cabecera');}});function va(){var b=document.getElementById('cfs-carga');if(!b)return;var hd=document.querySelector('header');if(b.classList.contains('tras-cabecera')&&hd&&hd.getBoundingClientRect().bottom<=0){b.classList.remove('tras-cabecera');document.body.appendChild(b);b.classList.add('fija');}b.classList.remove('va');void b.offsetWidth;b.classList.add('va');clearTimeout(t);t=setTimeout(function(){b.classList.remove('va');},16000);}
+addEventListener('click',function(e){if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a||a.hasAttribute('download'))return;if(a.target&&a.target!=='_self')return;var u;try{u=new URL(a.href,location.href);}catch(x){return;}if(u.origin!==location.origin||!/^https?:$/.test(u.protocol))return;if(u.pathname===location.pathname&&u.search===location.search&&(u.hash||a.getAttribute('href').charAt(0)==='#'))return;if(/\.(pdf|zip|rar|7z|docx?|xlsx?|pptx?|odt|ods|csv|txt|png|jpe?g|gif|webp|svg|mp4|mov|mp3)$/i.test(u.pathname))return;setTimeout(function(){if(!e.defaultPrevented)va();},0);},true);
+addEventListener('pageshow',function(e){if(e.persisted){var b=document.getElementById('cfs-carga');if(b)b.classList.remove('va');}});})();</script>
+<?php }, 1 );
+add_filter( 'render_block', function ( $html, $b ) {
+	if ( 'core/template-part' !== ( $b['blockName'] ?? '' ) || 'header' !== ( $b['attrs']['slug'] ?? '' ) || ! empty( $GLOBALS['cfs_carga_puesta'] ) ) { return $html; }
+	$pos = strrpos( $html, '</header>' );
+	if ( false === $pos ) { return $html; }
+	$GLOBALS['cfs_carga_puesta'] = true;
+	return substr( $html, 0, $pos ) . '<div id="cfs-carga" aria-hidden="true"></div>' . substr( $html, $pos );
+}, 30, 2 );
+// Páginas sin cabecera: la barra sale arriba de la pantalla.
+add_action( 'wp_footer', function () { if ( empty( $GLOBALS['cfs_carga_puesta'] ) ) { echo '<div id="cfs-carga" class="fija" aria-hidden="true"></div>' . "\n"; } }, 1 );
+add_action( 'wp_footer', function () { echo '<i id="cfs-fin-carga" hidden></i>' . "\n"; }, PHP_INT_MAX );
+
+// Registro en el Gestor web (normas 17 y 27.7): sale en todas las páginas.
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['barra_carga'] = array( 'nombre' => 'Barra de carga: línea fina en el borde de la franja beige que avanza desde el clic hasta que la página nueva ha llegado (todos)', 'actual' => 'Fragmento «[M1 Página] Claude - barra de carga al cambiar de página»', 'destino' => 'Igual (fuente única desde su creación, 22-10-2026)', 'global' => true );
+	return $f;
+}, 20 );
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$P['barra_carga'] = array( 'v' => array(
+		'barra' => array( 'n' => 'Barra de carga', 'ver' => '#cfs-carga', 'sel' => '#cfs-carga', 'ej' => '/', 'inv' => '',
+			'ctrl' => array( 'fondo' => array( 'n' => 'Color', 'prop' => 'background-color', 'sub' => '', 'ops' => null ) ),
+			'acceso' => array( 'filas' => array( array( 'Verla al cambiar de página', 'todos' ) ), 'nota' => 'Claude, 12-11-2026: verde, 3 píxeles, entre la cabecera con su franja beige y la página (arriba de la pantalla si se ha bajado). Empieza al pulsar un enlace de la web y se va cuando la página nueva ha llegado entera; no sale en enlaces externos, a otra pestaña, a descargas ni a un apartado de la misma página.' ) ),
+	) );
+	return $P;
+} );

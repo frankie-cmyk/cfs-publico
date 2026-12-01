@@ -1,0 +1,44 @@
+/* Reflejo en GitHub del fragmento 33 de Madre («[M7 Índice] Claude - componente «Volver al índice»: botón al final de cada apartado y botón flotante»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+add_action('wp_footer', function(){ if(!is_singular('docs') && !is_tax('doc_category', 50)) return; /* 50 = En datos (17-10-2026) */ ?>
+<style>:root{--m33-volver-ancho:14px;--m33-volver-alto:14px;--m33-volver-mueve:translateY(-2px);--m33-volver-foco-aire:3px;--m33-volver-flot-mueve:translateY(6px);--m33-volver-flot-foco-aire:3px;--m33-volver-flot-ancho:16px;--m33-volver-flot-alto:16px}
+/* Claude 19-10-2026 · Botón «Volver al índice» con más estilo (Frankie: «créalo como un componente y que tenga algo más de estilo»): pastilla fina con flecha,
+   como los botones de las gráficas; al pasar, se rellena del azul de la casa y la flecha sube. */
+.cfs-volver{display:flex;justify-content:flex-end;margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-8)}
+.cfs-volver a{display:inline-flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) var(--ttk-espacio-12) var(--ttk-espacio-8) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo);color:var(--ttk-color-texto-suave);font-size:var(--cfs-letra-mini,12px);line-height:1;text-decoration:none !important;transition:background-color var(--ttk-tiempo-rapido),color var(--ttk-tiempo-rapido),border-color var(--ttk-tiempo-rapido),box-shadow var(--ttk-tiempo-rapido)}
+.cfs-volver a svg{width:var(--m33-volver-ancho);height:var(--m33-volver-alto);flex:none;transition:transform var(--ttk-tiempo-rapido)}
+.cfs-volver a:hover,.cfs-volver a:focus-visible{background:var(--ttk-color-fondo-al-pasar);border-color:var(--ttk-color-texto-suave);color:var(--ttk-color-texto-sobre-oscuro);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-volver a:hover svg,.cfs-volver a:focus-visible svg{transform:var(--m33-volver-mueve)}
+.cfs-volver a:focus-visible{outline:var(--ttk-foco) solid var(--ttk-color-error);outline-offset:var(--m33-volver-foco-aire)}
+@media (prefers-reduced-motion:reduce){.cfs-volver a,.cfs-volver a svg{transition:none}.cfs-volver a:hover svg{transform:none}}
+#indice,.betterdocs-content-heading{scroll-margin-top:var(--m33-ancla-1)}
+#indice:focus{outline:none}
+.cfs-volver-flot{position:fixed;right:var(--ttk-espacio-32);bottom:var(--ttk-espacio-32);z-index:50;display:inline-flex;align-items:center;gap:var(--ttk-espacio-8);min-height:var(--ttk-chip-alto);padding:0 var(--ttk-chip-relleno);border:var(--ttk-borde) solid var(--ttk-color-control-borde-activo);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro) !important;font-size:var(--cfs-letra-peque,14px);line-height:1;text-decoration:none !important;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));opacity:0;visibility:hidden;transform:var(--m33-volver-flot-mueve);transition:opacity var(--ttk-tiempo-rapido) ease,transform var(--ttk-tiempo-rapido) ease,visibility 0s linear var(--ttk-tiempo-rapido),background-color var(--ttk-tiempo-rapido)}
+.cfs-volver-flot.on{opacity:1;visibility:visible;transform:none;transition:opacity var(--ttk-tiempo-rapido) ease,transform var(--ttk-tiempo-rapido) ease,visibility 0s,background-color var(--ttk-tiempo-rapido)}
+.cfs-volver-flot:hover{background:var(--ttk-color-error)}
+.cfs-volver-flot:focus-visible{outline:var(--ttk-foco) solid var(--ttk-color-error);outline-offset:var(--m33-volver-flot-foco-aire)}
+.cfs-volver-flot svg{width:var(--m33-volver-flot-ancho);height:var(--m33-volver-flot-alto);flex:none}
+@media (max-width:767px){.cfs-volver-flot{right:var(--ttk-espacio-16);bottom:var(--ttk-espacio-16)}}
+@media (prefers-reduced-motion:reduce){.cfs-volver-flot,.cfs-volver-flot.on{transition:none;transform:none}}
+</style>
+<script>
+function cfsVolverIndice(){ var ix=document.querySelector('.cfs-indice'); if(!ix||document.querySelector('.cfs-volver-flot')) return; ix.id=ix.id||'indice'; ix.setAttribute('tabindex','-1');
+ var calma=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function ir(e){ if(e){e.preventDefault();} ix.scrollIntoView({behavior:calma?'auto':'smooth',block:'start'}); try{ix.focus({preventScroll:true});}catch(_){ix.focus();} }
+ var ids=[].map.call(ix.querySelectorAll('a[href^="#"]'),function(a){return a.getAttribute('href').slice(1)});
+ var hs=ids.map(function(i){return document.getElementById(i)}).filter(Boolean);
+ function link(){var p=document.createElement('p');p.className='cfs-volver';var a=document.createElement('a');a.href='#'+ix.id;a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Volver al índice</span>';a.addEventListener('click',ir);p.appendChild(a);return p}
+ hs.forEach(function(h,k){ if(k>0) h.parentNode.insertBefore(link(),h); });
+ if(hs.length){ var last=hs[hs.length-1], c=last.parentNode, n=last, stop=null; while(n.nextElementSibling){n=n.nextElementSibling; if(n.classList.contains('app-admin')){stop=n;break;}} if(stop) c.insertBefore(link(),stop); else c.appendChild(link()); }
+ var f=document.createElement('a'); f.className='cfs-volver-flot'; f.href='#'+ix.id;
+ f.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Volver al índice</span>';
+ f.addEventListener('click',ir); document.body.appendChild(f);
+ var ft=document.querySelector('footer'), foot=ft&&getComputedStyle(ft).position!=='static'&&ft.previousElementSibling?ft.previousElementSibling:ft, base=innerWidth<=600?16:32;
+ function chk(){ var largo=document.documentElement.scrollHeight>innerHeight*2.5; f.classList.toggle('on', largo && ix.getBoundingClientRect().bottom<0);
+  base=innerWidth<=600?16:32; var b=base; if(foot){ var t=(foot===ft)?foot.getBoundingClientRect().top:foot.getBoundingClientRect().bottom; if(t<innerHeight) b=innerHeight-t+base; } f.style.bottom=b+'px'; }
+ window.addEventListener('scroll',chk,{passive:true}); window.addEventListener('resize',chk); chk();
+}
+/* En una portada de sección con ficha única (En datos) la ficha entra después de cargar la página: entonces se espera a que esté (17-10-2026). */
+if(document.querySelector('.cfs-indice')) cfsVolverIndice(); else window.addEventListener('load', function(){ setTimeout(cfsVolverIndice, 0); });
+</script>
+<?php });

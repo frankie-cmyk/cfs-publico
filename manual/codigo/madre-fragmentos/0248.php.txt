@@ -1,0 +1,274 @@
+/* Reflejo en GitHub del fragmento 248 de Madre («[M20 Help] Claude - pestaña «Help»: formulario para pedir cualquier cosa a Administración (todos)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M20 Help] Claude 21-10-2026 · Pestaña «Help» para cualquier solicitud.
+ * Pedido por Frankie: «del mismo modo que hay el selector Panic a la derecha, tengamos un formulario de contacto para cualquier solicitud»;
+ * «Help: crea una pestaña Help que todos puedan ver y que cree un popup con un formulario» («hazlo así de momento»).
+ * Qué hace: pestaña fija en el borde derecho (debajo de Panic) para todo el que tiene cuenta en Madre. Abre una ventana con el formulario:
+ *   sobre qué es, qué necesitas, para cuándo y un adjunto opcional. El nombre y el correo los pone Madre.
+ * Al enviar: entra como pendiente de Administración en la lista «Solicitudes de Help» (componente Pendientes), le llega a Administración
+ *   por Slack (de Madre) y por correo, y quien la pide recibe una copia por correo. Sale en el aviso de los lunes hasta que se marca «Hecho»;
+ *   al marcarla, Madre avisa a quien la pidió por Slack y por correo.
+ * Master y Administración ven además, en la misma ventana, las solicitudes abiertas y las resuelven ahí.
+ * Datos: Dropbox, zz_Help de Madre (Pendientes.csv, Historial de pendientes.csv y los adjuntos).
+ * Revertir: desactivar este fragmento (los datos se quedan en Dropbox).
+ */
+if ( ! defined( 'CFS_HELP_DIR' ) ) { define( 'CFS_HELP_DIR', '/MKT_Drop/99_cfs.us/zz_Help de Madre' ); }
+function cfs_help_cats() { return array( 'equipo' => 'Equipo o material', 'acceso' => 'Acceso o cuenta', 'documento' => 'Documento o certificado', 'duda' => 'Duda sobre cómo se hace algo', 'fallo' => 'Algo no funciona', 'otra' => 'Otra cosa' ); }
+function cfs_help_plazos() { return array( 'sin' => array( 'Sin prisa', '3 · Sin prisa' ), 'semana' => array( 'Esta semana', '2 · Esta semana' ), 'urgente' => array( 'Hoy o es urgente', '1 · Hoy o urgente' ) ); }
+function cfs_help_gestiona() {
+	if ( function_exists( 'cfs_ve_componente' ) ) { return cfs_ve_componente( 'help_gestion' ); } /* Tabla de accesos › Componentes (22-10-2026); sin la tabla, sigue la comprobación de abajo. */
+	$u = wp_get_current_user(); if ( ! $u || ! $u->ID ) { return false; }
+	if ( function_exists( 'cfs_capa_actual' ) ) { $c = cfs_capa_actual(); if ( 'master' === $c || 'cfs_administracion' === $c ) { return true; } if ( $c ) { return false; } }
+	return current_user_can( 'manage_options' ) || in_array( 'cfs_administracion', (array) $u->roles, true );
+}
+add_filter( 'cfs_pend_listas', function ( $x ) {
+	$x['help'] = array( 'nombre' => 'Solicitudes de Help', 'dir' => CFS_HELP_DIR, 'docs' => CFS_HELP_DIR . '/Adjuntos', 'url' => '/?cfs_help=abrir', 'puede' => 'cfs_help_gestiona' );
+	return $x;
+} );
+function cfs_help_admins() { return function_exists( 'cfs_pend_destinatarios' ) ? (array) cfs_pend_destinatarios( array() ) : array(); }
+function cfs_help_correo( $para, $asunto, $a ) {
+	if ( ! $para ) { return false; }
+	if ( function_exists( 'cfs_mail_plantilla' ) ) { return wp_mail( $para, $asunto, cfs_mail_plantilla( $a ), array( 'Content-Type: text/html; charset=UTF-8', 'From: Madre <madre@confirmsign.com>' ) ); }
+	return wp_mail( $para, $asunto, wp_strip_all_tags( $a['titulo'] . "\n\n" . $a['texto'] ), array( 'From: Madre <madre@confirmsign.com>' ) );
+}
+function cfs_help_cita( $t ) { $t = str_replace( array( '&', '<', '>' ), array( '&amp;', '&lt;', '&gt;' ), trim( (string) $t ) ); return '>' . str_replace( "\n", "\n>", $t ); }
+
+/* Enviar una solicitud. */
+function cfs_help_enviar( WP_REST_Request $r ) {
+	$u = wp_get_current_user(); $cats = cfs_help_cats(); $pl = cfs_help_plazos();
+	$cat = sanitize_key( (string) $r['cat'] ); $plazo = sanitize_key( (string) $r['plazo'] ); $texto = trim( sanitize_textarea_field( wp_unslash( (string) $r['texto'] ) ) );
+	if ( ! isset( $cats[ $cat ] ) ) { return new WP_Error( 'cfs_help', 'Elige sobre qué es.', array( 'status' => 400 ) ); }
+	if ( '' === $texto ) { return new WP_Error( 'cfs_help', 'Cuéntanos qué necesitas.', array( 'status' => 400 ) ); }
+	if ( ! isset( $pl[ $plazo ] ) ) { $plazo = 'sin'; }
+	$filas = function_exists( 'cfs_pend_lee' ) ? cfs_pend_lee( 'help', true ) : null;
+	if ( null === $filas ) { if ( get_option( 'cfs_help_iniciada' ) ) { return new WP_Error( 'cfs_help', 'Ahora mismo no puedo guardar la solicitud. Inténtalo en un momento.', array( 'status' => 503 ) ); } $filas = array(); }
+	$id = 'HELP-' . current_time( 'ymd-His' ) . '-' . wp_rand( 10, 99 );
+	$adj = ''; $adj_n = ''; $f = $r->get_file_params()['archivo'] ?? null;
+	if ( $f && UPLOAD_ERR_NO_FILE !== (int) $f['error'] ) {
+		if ( UPLOAD_ERR_OK !== (int) $f['error'] || ! is_uploaded_file( $f['tmp_name'] ) || filesize( $f['tmp_name'] ) > 25 * MB_IN_BYTES ) { return new WP_Error( 'cfs_help', 'El adjunto no se ha podido subir (máximo 25 MB).', array( 'status' => 400 ) ); }
+		$adj_n = trim( preg_replace( '/[\\\\\/:*?"<>|]+/', ' ', (string) $f['name'] ) );
+		$ruta = CFS_HELP_DIR . '/Adjuntos/' . current_time( 'Y-m-d His' ) . ' ' . $id . ' - ' . $adj_n;
+		if ( ! function_exists( 'cfs_ed_dbx_sube' ) || true !== cfs_ed_dbx_sube( $ruta, file_get_contents( $f['tmp_name'] ) ) ) { return new WP_Error( 'cfs_help', 'El adjunto no se ha podido guardar. Inténtalo otra vez.', array( 'status' => 502 ) ); }
+		$adj = 'https://www.dropbox.com/home' . implode( '/', array_map( 'rawurlencode', explode( '/', dirname( $ruta ) ) ) ) . '?preview=' . rawurlencode( basename( $ruta ) );
+	}
+	$quien = function_exists( 'cfs_pend_quien' ) ? cfs_pend_quien() : $u->display_name;
+	/* Prueba (solo Master): todo le llega a quien la hace, no a Administración. */
+	$prueba = ! empty( $r['prueba'] ) && current_user_can( 'manage_options' ); if ( $prueba ) { $texto = 'PRUEBA · ' . $texto; }
+	$adm = $prueba ? array( $u->user_email ) : cfs_help_admins(); $nadm = array(); foreach ( $adm as $c ) { $x = get_user_by( 'email', $c ); $nadm[] = $x ? trim( $x->first_name . ' ' . $x->last_name ) : $c; }
+	$resumen = mb_strimwidth( preg_replace( '/\s+/', ' ', $texto ), 0, 110, '…' );
+	$fila = array( 'id' => $id, 'paso' => $pl[ $plazo ][1], 'tipo' => 'tarea', 'pendiente' => $quien . ' · ' . $cats[ $cat ] . ': ' . $resumen, 'por qué' => mb_strlen( $resumen ) < mb_strlen( preg_replace( '/\s+/', ' ', $texto ) ) ? preg_replace( '/\s+/', ' ', $texto ) : '',
+		'responsable' => 'Administración' . ( $nadm ? ' (' . implode( ', ', $nadm ) . ')' : '' ), 'correo' => implode( ',', $adm ), 'opciones' => '', 'enlace' => $adj,
+		'aplicar' => 'avisar:' . $u->user_email, 'estado' => 'pendiente', 'respuesta' => '', 'documento' => '', 'resuelto por' => '', 'fecha' => '', 'creado' => current_time( 'Y-m-d' ) );
+	$filas[] = $fila;
+	if ( ! cfs_pend_escribe( 'help', $filas ) ) { return new WP_Error( 'cfs_help', 'No se ha podido guardar la solicitud. Inténtalo otra vez.', array( 'status' => 502 ) ); }
+	update_option( 'cfs_help_iniciada', 1, false );
+	cfs_pend_historial( 'help', $fila, 'pedido' );
+	$url = home_url( '/?cfs_help=abrir' ); $urg = 'urgente' === $plazo;
+	$datos = array( 'Quién' => esc_html( $quien ), 'Sobre qué' => esc_html( $cats[ $cat ] ), 'Para cuándo' => esc_html( $pl[ $plazo ][0] ), 'Qué necesita' => nl2br( esc_html( $texto ) ) );
+	if ( $adj ) { $datos['Adjunto'] = '<a href="' . esc_url( $adj ) . '" style="color:var(--ttk-color-texto)">' . esc_html( $adj_n ) . '</a>'; }
+	/* A Administración: Slack de Madre y correo. */
+	if ( function_exists( 'cfs_slack_dm' ) ) {
+		$s = 'Nueva solicitud de Help de ' . ( function_exists( 'cfs_slack_menciona' ) ? cfs_slack_menciona( $u->user_email, $quien ) : $quien ) . ( $urg ? ' · *es urgente*' : ' · ' . mb_strtolower( $pl[ $plazo ][0] ) ) . "\n*" . $cats[ $cat ] . "*\n" . cfs_help_cita( $texto ) . ( $adj ? "\n<" . $adj . '|Adjunto: ' . $adj_n . '>' : '' ) . "\n<" . $url . '|Resolver en Madre>';
+		foreach ( $adm as $c ) { cfs_slack_dm( $c, $s ); }
+	}
+	cfs_help_correo( $adm, '#madre Help' . ( $urg ? ' (urgente)' : '' ) . ': ' . $cats[ $cat ] . ' · ' . $quien, array( 'pre' => 'Help', 'titulo' => 'Nueva solicitud de ' . $quien, 'texto' => 'Queda como pendiente de Administración hasta que la marques como hecha. Al marcarla, Madre avisa a ' . $quien . '.', 'filas' => $datos, 'estado' => 'pendiente', 'boton' => 'Resolver en Madre', 'url' => $url ) );
+	/* Copia a quien la pide. */
+	unset( $datos['Quién'] );
+	cfs_help_correo( $u->user_email, '#madre Hemos recibido tu solicitud: ' . $cats[ $cat ], array( 'pre' => 'Help', 'titulo' => 'Hemos recibido tu solicitud', 'texto' => 'Hola, ' . ( $u->first_name ? $u->first_name : $quien ) . '. Administración ya la tiene. Te avisaremos por Slack y por correo cuando esté hecha.', 'filas' => $datos, 'estado' => 'pendiente' ) );
+	return array( 'ok' => true, 'mensaje' => 'Recibido. Administración ya lo tiene; te llega una copia por correo y te avisaremos cuando esté hecho.' );
+}
+/* Al marcarla como hecha, aviso a quien la pidió. */
+add_filter( 'cfs_pend_resuelto', function ( $ap, $l, $f ) {
+	if ( 'help' !== $l || 0 !== strpos( (string) ( $f['aplicar'] ?? '' ), 'avisar:' ) ) { return $ap; }
+	$c = trim( substr( (string) $f['aplicar'], 7 ) ); if ( ! is_email( $c ) ) { return $ap; }
+	$x = get_user_by( 'email', $c ); $nom = $x && $x->first_name ? $x->first_name : strtok( $c, '@' );
+	$que = preg_replace( '/^[^·]*·\s*/u', '', (string) $f['pendiente'] ); $nota = trim( preg_replace( '/^Hecho\.?\s*/u', '', (string) $f['respuesta'] ) ); $por = (string) $f['resuelto por'];
+	if ( function_exists( 'cfs_slack_dm' ) ) { cfs_slack_dm( $c, 'Hola, ' . ( function_exists( 'cfs_slack_menciona' ) ? cfs_slack_menciona( $c, $nom ) : $nom ) . '. ' . $por . ' ha marcado como hecha tu solicitud de Help:' . "\n*" . $que . '*' . ( '' !== $nota ? "\n" . cfs_help_cita( $nota ) : '' ) ); }
+	$filas = array( 'Tu solicitud' => esc_html( $que ), 'Hecha por' => esc_html( $por ), 'Fecha' => esc_html( (string) $f['fecha'] ) );
+	if ( '' !== $nota ) { $filas['Nota'] = esc_html( $nota ); }
+	cfs_help_correo( $c, '#madre Tu solicitud está hecha', array( 'pre' => 'Help', 'titulo' => 'Tu solicitud está hecha', 'texto' => 'Hola, ' . $nom . '. ' . $por . ' ha marcado como hecha tu solicitud. Si falta algo, pide otra desde la pestaña Help.', 'filas' => $filas, 'estado' => 'aprobada' ) );
+	return trim( $ap . ' Hemos avisado a ' . $nom . '.' );
+}, 10, 3 );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-help/v1', '/enviar', array( 'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => 'cfs_help_enviar' ) );
+	register_rest_route( 'cfs-help/v1', '/lista', array( 'methods' => 'GET', 'permission_callback' => 'cfs_help_gestiona', 'callback' => function () {
+		$filas = function_exists( 'cfs_pend_lee' ) ? cfs_pend_lee( 'help', true ) : array(); if ( null === $filas ) { $filas = (array) cfs_pend_lee( 'help' ); }
+		return array( 'html' => cfs_help_bandeja( $filas ), 'abiertas' => function_exists( 'cfs_pend_abiertos' ) ? count( cfs_pend_abiertos( (array) $filas ) ) : 0 );
+	} ) );
+} );
+
+/* Bandeja de Administración (pestaña «Solicitudes»): cada solicitud en una tarjeta que se lee de un vistazo
+ * (Frankie, 21-10-2026: «no comprendo esta sección» → rehacerla). Se cierra con el mismo mecanismo de Pendientes. */
+function cfs_help_cuando( $id, $creado ) {
+	$t = preg_match( '/^HELP-(\d{6})-(\d{6})/', (string) $id, $m ) ? DateTime::createFromFormat( 'ymdHis', $m[1] . $m[2], wp_timezone() ) : false;
+	if ( ! $t ) { return (string) $creado; }
+	$hoy = current_time( 'Y-m-d' ); $d = $t->format( 'Y-m-d' ); $h = $t->format( 'H:i' );
+	if ( $d === $hoy ) { return 'hoy ' . $h; }
+	if ( $d === wp_date( 'Y-m-d', strtotime( '-1 day', current_time( 'timestamp', true ) ) ) ) { return 'ayer ' . $h; }
+	return wp_date( 'j M', $t->getTimestamp() ) . ' ' . $h;
+}
+function cfs_help_partes( $f ) {
+	$c = substr( (string) ( $f['aplicar'] ?? '' ), 7 ); $u = is_email( $c ) ? get_user_by( 'email', $c ) : false;
+	$p = (string) ( $f['pendiente'] ?? '' ); $quien = trim( strtok( $p, '·' ) ); $nom = $u && $u->first_name ? $u->first_name : $quien;
+	$cat = ''; foreach ( cfs_help_cats() as $v ) { if ( false !== mb_strpos( $p, '· ' . $v . ':' ) ) { $cat = $v; break; } }
+	$msg = '' !== trim( (string) ( $f['por qué'] ?? '' ) ) ? (string) $f['por qué'] : ( '' !== $cat ? trim( mb_substr( $p, mb_strpos( $p, $cat . ':' ) + mb_strlen( $cat ) + 1 ) ) : $p );
+	$plazo = ''; foreach ( cfs_help_plazos() as $v ) { if ( $v[1] === ( $f['paso'] ?? '' ) ) { $plazo = $v[0]; } }
+	return array( 'quien' => '' !== $quien ? $quien : $nom, 'nom' => $nom, 'cat' => $cat, 'msg' => $msg, 'plazo' => $plazo, 'urg' => 0 === strpos( (string) ( $f['paso'] ?? '' ), '1' ) );
+}
+function cfs_help_bandeja( $filas ) {
+	$ab = array(); $he = array();
+	foreach ( (array) $filas as $f ) { if ( 'resuelto' === ( $f['estado'] ?? '' ) ) { $he[] = $f; } else { $ab[] = $f; } }
+	usort( $ab, function ( $a, $b ) { return strcmp( (string) $a['paso'], (string) $b['paso'] ) ?: strcmp( (string) $a['id'], (string) $b['id'] ); } );
+	usort( $he, function ( $a, $b ) { return strcmp( (string) $b['fecha'] . $b['id'], (string) $a['fecha'] . $a['id'] ); } );
+	$h = '<div class="cfs-hp-b"><p class="cfs-hp-bt">' . ( $ab ? 'Solicitudes abiertas: <b>' . count( $ab ) . '</b>' : 'No hay solicitudes abiertas.' ) . '</p>';
+	foreach ( $ab as $f ) {
+		$x = cfs_help_partes( $f ); $en = trim( (string) ( $f['enlace'] ?? '' ) );
+		$h .= '<article class="cfs-pend-it cfs-hp-s' . ( $x['urg'] ? ' urg' : '' ) . '"><p class="cfs-hp-sm"><b>' . esc_html( $x['quien'] ) . '</b>'
+			. ( $x['cat'] ? '<span class="ch">' . esc_html( $x['cat'] ) . '</span>' : '' )
+			. ( $x['plazo'] ? '<span class="ch pl">' . esc_html( $x['plazo'] ) . '</span>' : '' )
+			. '<time>' . esc_html( cfs_help_cuando( $f['id'], $f['creado'] ?? '' ) ) . '</time></p>'
+			. '<p class="cfs-hp-sx">' . nl2br( esc_html( $x['msg'] ) ) . '</p>'
+			. ( '' !== $en ? '<a class="cfs-hp-sa" href="' . esc_url( $en ) . '" target="_blank" rel="noopener">Ver el adjunto</a>' : '' )
+			. '<form class="cfs-pend-f cfs-hp-sf"><input type="hidden" name="lista" value="help"><input type="hidden" name="id" value="' . esc_attr( $f['id'] ) . '">'
+			. '<label for="cfs-hp-n-' . esc_attr( $f['id'] ) . '">Respuesta para ' . esc_html( $x['nom'] ) . ' <span>(opcional)</span></label>'
+			. '<div class="cfs-hp-sr"><input id="cfs-hp-n-' . esc_attr( $f['id'] ) . '" name="nota" placeholder="Por ejemplo: te lo dejo el jueves en la oficina"><button type="submit" name="respuesta" value="__hecho">Marcar como hecha</button></div>'
+			. '<p class="cfs-pend-err" hidden></p></form></article>';
+	}
+	if ( $he ) {
+		$h .= '<details class="cfs-hp-he"><summary>Hechas (' . count( $he ) . ')</summary><ul>';
+		foreach ( array_slice( $he, 0, 30 ) as $f ) { $x = cfs_help_partes( $f ); $nota = trim( preg_replace( '/^Hecho\.?\s*/u', '', (string) $f['respuesta'] ) ); $h .= '<li><b>' . esc_html( $x['quien'] ) . '</b> · ' . esc_html( mb_strimwidth( $x['msg'], 0, 90, '…' ) ) . '<span>Hecha por ' . esc_html( $f['resuelto por'] ) . ', ' . esc_html( $f['fecha'] ) . ( '' !== $nota ? ' · «' . esc_html( $nota ) . '»' : '' ) . '</span></li>'; }
+		$h .= '</ul></details>';
+	}
+	return $h . '</div>';
+}
+
+/* La pestaña y la ventana. */
+add_action( 'wp_footer', function () {
+	if ( is_admin() || ! is_user_logged_in() || ! empty( $_GET['cfs_actividad'] ) ) { return; }
+	$g = cfs_help_gestiona(); if ( $g ) { $GLOBALS['cfs_pend_usado'] = true; }
+	$panic = function_exists( 'cfs_panic_puede' ) && cfs_panic_puede();
+	$u = wp_get_current_user(); $nom = $u->first_name ? $u->first_name : $u->display_name;
+	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 16.8v.2"/></svg>';
+	?>
+<style id="cfs-help-css">:root{--m248-hp-tab-ancho:22px;--m248-hp-tab-alto:22px;--m248-hp-ancho:560px;--m248-hp-ancho-max:calc(100vw - 24px);--m248-hp-alto-max:calc(100vh - 48px);--m248-hp-cab-ancho:32px;--m248-hp-cab-alto:32px;--m248-hp-alto-min:120px;--m248-hp-ok-ancho:46px;--m248-hp-ok-alto:46px;--m248-hp-sr-base:1 1 220px;--m248-hp-sr-alto:38px;--m248-hp-tab-ancho-2:42px;--m248-hp-tab-alto-2:44px}
+.cfs-hp-tab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:99989;display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);background:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--ttk-letra-pequena)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);letter-spacing:var(--ttk-espaciado-mayusculas);cursor:pointer;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transition:padding var(--ttk-tiempo-rapido)}
+.cfs-hp-tab.con-panic{top:calc(50% + 62px);transform:none}
+.cfs-hp-tab:hover,.cfs-hp-tab:focus-visible{padding-right:var(--ttk-espacio-12);outline:none}
+.cfs-hp-tab span{writing-mode:vertical-rl;transform:rotate(180deg)}
+.cfs-hp-tab svg{width:var(--m248-hp-tab-ancho);height:var(--m248-hp-tab-alto);color:var(--cfs-lime,#dbe64c)}
+.cfs-hp{border:0;padding:0;width:var(--m248-hp-ancho);max-width:var(--m248-hp-ancho-max);max-height:var(--m248-hp-alto-max);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));font:var(--ttk-letra-campo)/1.5 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--cfs-noir,#001524);background:var(--ttk-color-fondo);overflow:auto}
+.cfs-hp::backdrop{background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) 45%,transparent)}
+.cfs-hp-cab{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-16) var(--ttk-espacio-16) var(--ttk-espacio-16);background:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-hp-cab svg{flex:none;width:var(--m248-hp-cab-ancho);height:var(--m248-hp-cab-alto);color:var(--cfs-lime,#dbe64c)}
+.cfs-hp-cab b{display:block;font-size:var(--ttk-letra-campo)}
+.cfs-hp-cab small{color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 75%,transparent);font-size:var(--ttk-letra-pequena)}
+.cfs-hp-x{margin-left:auto;background:none;border:0;color:var(--ttk-color-texto-sobre-oscuro);font-size:var(--cfs-letra-titulo,28px);line-height:1;cursor:pointer;padding:var(--ttk-espacio-4) var(--ttk-espacio-4)}
+.cfs-hp-pes{display:flex;gap:var(--ttk-espacio-4);padding:var(--ttk-espacio-12) var(--ttk-espacio-16) 0}
+.cfs-hp-pes button{border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font:var(--ttk-peso-negrita) var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto);cursor:pointer}
+.cfs-hp-pes button[aria-selected="true"]{background:var(--cfs-noir,#001524);border-color:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-hp-c{padding:var(--ttk-espacio-16)}
+.cfs-hp-c[hidden]{display:none}
+.cfs-hp form{display:flex;flex-direction:column;gap:var(--ttk-espacio-16);margin:0}
+.cfs-hp fieldset{border:0;margin:0;padding:0}
+.cfs-hp legend,.cfs-hp label.t{display:block;font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena);margin:0 0 var(--ttk-espacio-8);padding:0}
+.cfs-hp-ch{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8)}
+.cfs-hp-ch label{position:relative}
+.cfs-hp-ch input{position:absolute;opacity:0;pointer-events:none}
+.cfs-hp-ch span{display:inline-block;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena);cursor:pointer;background:var(--ttk-color-fondo);transition:background var(--ttk-tiempo-rapido),border-color var(--ttk-tiempo-rapido)}
+.cfs-hp-ch input:checked+span{background:var(--cfs-lime,#dbe64c);border-color:var(--ttk-color-acento);font-weight:var(--ttk-peso-negrita)}
+.cfs-hp-ch input:focus-visible+span{outline:var(--ttk-foco) solid var(--cfs-noir,#001524);outline-offset:var(--ttk-foco)}
+.cfs-hp textarea{width:100%;min-height:var(--m248-hp-alto-min);box-sizing:border-box;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font:var(--ttk-letra-campo)/1.5 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto);resize:vertical}
+.cfs-hp textarea:focus{outline:var(--ttk-foco) solid var(--cfs-noir,#001524);outline-offset:var(--ttk-borde)}
+.cfs-hp input[type=file]{width:100%}
+.cfs-hp small.ay{display:block;color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-pequena);margin-top:var(--ttk-espacio-4)}
+.cfs-hp-pie{display:flex;align-items:center;gap:var(--ttk-espacio-12);flex-wrap:wrap}
+.cfs-hp-env{border:0;border-radius:var(--ttk-radio-pildora);background:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--ttk-letra-campo) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);padding:var(--ttk-espacio-12) var(--ttk-espacio-24);cursor:pointer}
+.cfs-hp-env[disabled]{opacity:.6;cursor:wait}
+.cfs-hp-err{color:var(--ttk-paleta-naranja-800);font-size:var(--ttk-letra-pequena);margin:0}
+.cfs-hp-ok{text-align:center;padding:var(--ttk-espacio-16) var(--ttk-espacio-4)}
+.cfs-hp-ok svg{width:var(--m248-hp-ok-ancho);height:var(--m248-hp-ok-alto);color:var(--ttk-color-correcto)}
+.cfs-hp-ok p{margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-16)}
+.cfs-hp-otra{background:none;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);font:var(--ttk-peso-negrita) var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);cursor:pointer}
+.cfs-hp-vacio{color:var(--ttk-color-texto-secundario)}
+.cfs-hp .cfs-pend{margin:0}
+.cfs-hp-b{display:flex;flex-direction:column;gap:var(--ttk-espacio-12)}
+.cfs-hp-bt{margin:0;font-size:var(--ttk-letra-campo);color:var(--ttk-color-texto-secundario)}
+.cfs-hp-bt b{color:var(--ttk-color-texto)}
+.cfs-hp-s{border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-fino) solid var(--cfs-lime,#dbe64c);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-color-fondo)}
+.cfs-hp-s.urg{border-left-color:var(--ttk-paleta-rojo-400)}
+.cfs-hp-sm{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-4) var(--ttk-espacio-8);margin:0 0 var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena)}
+.cfs-hp-sm b{font-size:var(--ttk-letra-campo)}
+.cfs-hp-sm .ch{background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto)}
+.cfs-hp-s.urg .ch.pl{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800);font-weight:var(--ttk-peso-negrita)}
+.cfs-hp-sm time{margin-left:auto;color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-pequena)}
+.cfs-hp-sx{margin:0 0 var(--ttk-espacio-8);font-size:var(--ttk-letra-campo);line-height:1.5;white-space:normal}
+.cfs-hp-sa{display:inline-block;margin:0 0 var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto);font-weight:var(--ttk-peso-negrita)}
+.cfs-hp-sf{display:flex;flex-direction:column;gap:var(--ttk-espacio-4)!important;margin:0;padding-top:var(--ttk-espacio-8);border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-hp-sf label{font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto)}
+.cfs-hp-sf label span{font-weight:var(--ttk-peso-normal);color:var(--ttk-color-texto-secundario)}
+.cfs-hp-sr{display:flex;gap:var(--ttk-espacio-8);flex-wrap:wrap}
+.cfs-hp-sr input{flex:var(--m248-hp-sr-base);min-width:0;height:var(--m248-hp-sr-alto);box-sizing:border-box;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-8);font:var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif)}
+.cfs-hp-sr button{height:var(--m248-hp-sr-alto);border:0;border-radius:var(--ttk-radio-pildora);background:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);padding:0 var(--ttk-espacio-16);cursor:pointer}
+.cfs-hp-sr button:hover{background:var(--cfs-lime,#dbe64c);color:var(--ttk-color-texto)}
+.cfs-hp-sr button[disabled]{opacity:.6;cursor:wait}
+.cfs-hp-s .cfs-pend-err{color:var(--ttk-paleta-naranja-800);font-size:var(--ttk-letra-pequena);margin:0}
+.cfs-hp-s .cfs-pend-hecho{margin:0;padding:var(--ttk-espacio-8) 0 0;color:var(--ttk-color-correcto);font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena)}
+.cfs-hp-s.ok{opacity:.75}
+.cfs-hp-he summary{cursor:pointer;font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-secundario)}
+.cfs-hp-he ul{list-style:none;margin:var(--ttk-espacio-8) 0 0;padding:0;display:flex;flex-direction:column;gap:var(--ttk-espacio-8)}
+.cfs-hp-he li{font-size:var(--ttk-letra-pequena);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);padding-bottom:var(--ttk-espacio-8)}
+.cfs-hp-he li span{display:block;color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-pequena)}
+@media (max-width:767px){.cfs-hp-tab{padding:0;width:var(--m248-hp-tab-ancho-2);height:var(--m248-hp-tab-alto-2);gap:0;justify-content:center;border:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 28%,transparent)}.cfs-hp-tab span{display:none}.cfs-hp-tab.con-panic{top:calc(50% + 28px)}}
+@media print{.cfs-hp-tab,.cfs-hp{display:none!important}}
+</style>
+<button type="button" class="cfs-hp-tab<?php echo $panic ? ' con-panic' : ''; ?>" aria-haspopup="dialog" title="¿Necesitas algo? Pídelo aquí"><?php echo $ico; ?><span>Help</span></button>
+<dialog class="cfs-hp" aria-labelledby="cfs-hp-t">
+ <div class="cfs-hp-cab"><?php echo $ico; ?><div><b id="cfs-hp-t">Help</b><small>Pide lo que necesites; le llega a Administración.</small></div><button type="button" class="cfs-hp-x" aria-label="Cerrar">×</button></div>
+ <?php if ( $g ) : ?><div class="cfs-hp-pes" role="tablist"><button type="button" role="tab" aria-selected="true" data-p="pedir">Pedir ayuda</button><button type="button" role="tab" aria-selected="false" data-p="lista">Solicitudes</button></div><?php endif; ?>
+ <div class="cfs-hp-c" data-c="pedir">
+  <form class="cfs-hp-f" novalidate>
+   <fieldset><legend>¿Sobre qué es?</legend><div class="cfs-hp-ch"><?php foreach ( cfs_help_cats() as $k => $v ) { echo '<label><input type="radio" name="cat" value="' . esc_attr( $k ) . '" required><span>' . esc_html( $v ) . '</span></label>'; } ?></div></fieldset>
+   <div><label class="t" for="cfs-hp-txt">Cuéntanos qué necesitas</label><textarea id="cfs-hp-txt" name="texto" required placeholder="Escríbelo con tus palabras"></textarea></div>
+   <fieldset><legend>¿Para cuándo?</legend><div class="cfs-hp-ch"><?php $p0 = true; foreach ( cfs_help_plazos() as $k => $v ) { echo '<label><input type="radio" name="plazo" value="' . esc_attr( $k ) . '"' . ( $p0 ? ' checked' : '' ) . '><span>' . esc_html( $v[0] ) . '</span></label>'; $p0 = false; } ?></div></fieldset>
+   <div><label class="t" for="cfs-hp-adj">Adjunto (opcional)</label><input id="cfs-hp-adj" type="file" name="archivo"><small class="ay">Una foto, una captura o un documento. Máximo 25 MB.</small></div>
+   <div class="cfs-hp-pie"><button type="submit" class="cfs-hp-env">Enviar</button><p class="cfs-hp-err" hidden></p></div>
+  </form>
+  <div class="cfs-hp-ok" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16 9.6"/></svg><p></p><button type="button" class="cfs-hp-otra">Pedir otra cosa</button></div>
+ </div>
+ <?php if ( $g ) : ?><div class="cfs-hp-c" data-c="lista" hidden><p class="cfs-hp-vacio">Cargando…</p></div><?php endif; ?>
+</dialog>
+<script>window.cfsHelp=<?php echo wp_json_encode( array( 'rest' => esc_url_raw( rest_url( 'cfs-help/v1/' ) ), 'nonce' => wp_create_nonce( 'wp_rest' ), 'g' => $g, 'nom' => $nom ) ); ?>;</script>
+<script><?php echo <<<'JS'
+(function(){
+var H=window.cfsHelp,t=document.querySelector('.cfs-hp-tab'),d=document.querySelector('.cfs-hp');if(!t||!d)return;
+var f=d.querySelector('.cfs-hp-f'),ok=d.querySelector('.cfs-hp-ok'),er=d.querySelector('.cfs-hp-err'),env=d.querySelector('.cfs-hp-env'),cargada=false;
+function abre(p){if(!d.open){if(d.showModal)d.showModal();else d.setAttribute('open','');}pes(p||'pedir');}
+function cierra(){if(d.close)d.close();else d.removeAttribute('open');}
+function pes(p){d.querySelectorAll('.cfs-hp-pes button').forEach(function(b){b.setAttribute('aria-selected',b.getAttribute('data-p')===p?'true':'false');});d.querySelectorAll('.cfs-hp-c').forEach(function(c){c.hidden=c.getAttribute('data-c')!==p;});if(p==='lista')lista();}
+function css(id,txt){if(txt&&!document.getElementById(id)){var s=document.createElement('style');s.id=id;s.textContent=txt;document.head.appendChild(s);}}
+function lista(){if(cargada||!H.g)return;cargada=true;var c=d.querySelector('[data-c="lista"]');fetch(H.rest+'lista',{headers:{'X-WP-Nonce':H.nonce},credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){css('cfs-esp-css',j.css_esp);css('cfs-pend-css',j.css_pend);c.innerHTML=j.html||'';var b=d.querySelector('.cfs-hp-pes [data-p="lista"]');if(b&&j.abiertas)b.textContent='Solicitudes ('+j.abiertas+')';}).catch(function(){cargada=false;c.innerHTML='<p class="cfs-hp-vacio">No se han podido cargar. Vuelve a intentarlo.</p>';});}
+t.addEventListener('click',function(){abre();});
+d.querySelector('.cfs-hp-x').addEventListener('click',cierra);
+d.addEventListener('click',function(e){if(e.target===d)cierra();var b=e.target.closest('.cfs-hp-pes button');if(b)pes(b.getAttribute('data-p'));});
+d.querySelector('.cfs-hp-otra').addEventListener('click',function(){f.reset();ok.hidden=true;f.hidden=false;});
+f.addEventListener('submit',function(e){e.preventDefault();er.hidden=true;
+ if(!f.querySelector('input[name=cat]:checked')){er.textContent='Elige sobre qué es.';er.hidden=false;return;}
+ if(!f.texto.value.trim()){er.textContent='Cuéntanos qué necesitas.';er.hidden=false;f.texto.focus();return;}
+ var a=f.archivo.files[0];if(a&&a.size>25*1048576){er.textContent='El adjunto pasa de 25 MB.';er.hidden=false;return;}
+ env.disabled=true;env.textContent='Enviando…';
+ fetch(H.rest+'enviar',{method:'POST',headers:{'X-WP-Nonce':H.nonce},body:new FormData(f),credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};},function(){return{ok:false,j:{}};});}).then(function(o){
+  env.disabled=false;env.textContent='Enviar';
+  if(!o.ok)throw new Error((o.j&&o.j.message)||'No se ha podido enviar. Inténtalo otra vez.');
+  ok.querySelector('p').textContent='Gracias, '+H.nom+'. '+(o.j.mensaje||'Recibido.');f.hidden=true;ok.hidden=false;cargada=false;
+ }).catch(function(x){env.disabled=false;env.textContent='Enviar';er.textContent=x.message;er.hidden=false;});
+});
+if(/[?&]cfs_help=abrir/.test(location.search))abre(H.g?'lista':'pedir');
+})();
+JS;
+?></script>
+<?php
+}, 1 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['help_madre'] = array( 'nombre' => 'Help: pestaña para pedir cualquier cosa a Administración (formulario en ventana, pendientes, avisos por Slack y correo)', 'actual' => 'Fragmento «[M20 Help]»', 'destino' => 'Igual (fuente única desde su creación, 21-10-2026)' );
+	return $f;
+}, 20 );

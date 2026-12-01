@@ -1,0 +1,36 @@
+/* Reflejo en GitHub del fragmento 333 de Madre («[M2 Portada de sección] Claude - borradores visibles para Master en el listado de su subsección (22-10-2026)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M2 Portada de sección] Claude 22-10-2026 · Master ve los borradores en el listado de su subsección (Frankie: «no veo dónde las has puesto»). Lo no confirmado queda en borrador y solo lo ve Master (instrucción de Madre, norma 3); así puede revisarlo en su sitio. Cada borrador lleva la etiqueta «Borrador». Revertir: desactivar este fragmento. */
+function cfs_tq_tiene_term( $tq, $tid ) {
+	if ( ! is_array( $tq ) ) { return false; }
+	foreach ( $tq as $k => $v ) {
+		if ( 'terms' === $k && in_array( $tid, array_map( 'intval', (array) $v ), true ) ) { return true; }
+		if ( is_array( $v ) && cfs_tq_tiene_term( $v, $tid ) ) { return true; }
+	}
+	return false;
+}
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( is_admin() || ! is_tax( 'doc_category' ) || ! current_user_can( 'manage_options' ) ) { return; }
+	if ( ! in_array( 'docs', (array) $q->get( 'post_type' ), true ) && ! $q->is_main_query() ) { return; }
+	$o = get_queried_object(); if ( ! $o || empty( $o->term_id ) ) { return; }
+	if ( ! $q->is_main_query() && ! cfs_tq_tiene_term( $q->get( 'tax_query' ), (int) $o->term_id ) ) { return; }
+	$q->set( 'post_status', array( 'publish', 'draft' ) );
+} );
+add_filter( 'betterdocs_articles_args', function ( $a, $tid = 0 ) {
+	
+	if ( is_admin() || ! is_tax( 'doc_category' ) || ! current_user_can( 'manage_options' ) ) { return $a; }
+	$o = get_queried_object(); if ( ! $o || empty( $o->term_id ) ) { return $a; }
+	if ( (int) $tid !== (int) $o->term_id && ! cfs_tq_tiene_term( $a['tax_query'] ?? array(), (int) $o->term_id ) ) { return $a; }
+	$a['post_status'] = array( 'publish', 'draft' ); return $a;
+}, 99, 2 );
+/* Etiqueta «Borrador» en la tarjeta de cada borrador y número real de fichas en la cabecera (solo Master). */
+add_action( 'wp_footer', function () {
+	if ( ! is_tax( 'doc_category' ) || ! current_user_can( 'manage_options' ) ) { return; }
+	$o = get_queried_object(); if ( ! $o || empty( $o->term_id ) ) { return; }
+	$b = get_posts( array( 'post_type' => 'docs', 'post_status' => 'draft', 'numberposts' => -1, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => (int) $o->term_id, 'include_children' => false ) ) ) );
+	$b = array_values( array_filter( (array) $b, function ( $id ) { return 'draft' === get_post_status( $id ); } ) ); /* Claude 10-11-2026: el filtro de arriba también metía las publicadas y el contador decía «en borrador» de más. */
+	if ( ! $b ) { return; }
+	$urls = array_map( function ( $id ) { return (string) $id; }, $b ); $n = (int) $o->count + count( $b );
+	echo '<script id="cfs-borr-js">(function(){var ids=' . wp_json_encode( $urls ) . ';document.querySelectorAll(".betterdocs-title-excerpt-list a[href]").forEach(function(a){var m=a.href.match(/[?&]p=(\d+)/);if(m&&ids.indexOf(m[1])>-1&&!a.querySelector(".cfs-borr-et")){var t=a.querySelector("h1,h2,h3,h4")||a;var s=document.createElement("span");s.className="cfs-borr-et";s.textContent="Borrador";t.appendChild(s);}});var c=document.querySelector(".betterdocs-sub-category-items-counts");if(c){c.textContent=' . wp_json_encode( $n . ( 1 === $n ? ' ficha' : ' fichas' ) . ' (' . count( $b ) . ' en borrador, solo las ves tú)' ) . ';}})();</script>';
+}, 99 );
+add_action( 'wp_head', function () { if ( is_tax( 'doc_category' ) && current_user_can( 'manage_options' ) ) { echo '<style id="cfs-borr-et">.cfs-borr-et{display:inline-block;margin-left:var(--ttk-espacio-8);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border:var(--ttk-borde) dashed var(--ttk-paleta-rojo-400);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave);color:var(--ttk-color-enlace-destacado);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);vertical-align:middle;white-space:nowrap;line-height:1.6}</style>'; } } );

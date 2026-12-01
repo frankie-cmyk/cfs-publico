@@ -1,0 +1,387 @@
+/* Reflejo en GitHub del fragmento 372 de Madre («[M0 Accesos] Claude - Tabla de accesos v2 (secciones y componentes × roles)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M0 Accesos] Claude 22-10-2026 · Tabla de accesos (versión 1). Frankie: «quiero un sistema sencillo de filas y columnas por roles y permisos, con padres e hijos»; «hagamos una primera versión».
+ * Una sola tabla en el escritorio (Permisos › Tabla de accesos, solo Master): secciones de Madre en filas (padres e hijos), roles de WordPress en columnas.
+ * Cada casilla dice si ese rol VE esa sección. Los hijos heredan lo que se cierra en el padre. Por ahora solo «ver»; «editar» y «descargar» irán como columnas nuevas.
+ * La tabla NO decide nada: lee y guarda las reglas en PublishPress Permissions con sus funciones oficiales. Si el complemento falta o cambia, la tabla avisa y no se muestra; los permisos siguen funcionando.
+ * Cada cambio queda apuntado (quién, cuándo, qué rol, qué sección, antes y después) en la propia pantalla.
+ * Versión 2 (22-10-2026, Frankie: «crear una por componentes»; «cerrado»): segunda pestaña «Componentes» (qué trozos de una página ve cada rol). Cada componente es un permiso normal de WordPress guardado en el rol (cfs_ver_<clave>), así que también se ve y se toca en Capacidades.
+ *   Los componentes preguntan con cfs_ve_componente( 'clave' ). Lo nuevo empieza CERRADO (solo Master): perfil nuevo, sección nueva o componente nuevo, hasta que Master decida aquí; sale con la marca «Nuevo».
+ * Revertir: desactivar este fragmento (las reglas de secciones siguen en el complemento; los componentes vuelven a su comprobación de antes).
+ */
+function cfs_ta_listo() { return function_exists( 'presspermit' ) && class_exists( '\PublishPress\Permissions\API' ); }
+function cfs_ta_orden() { $o = get_option( 'cfs_ta_orden', array() ); return is_array( $o ) ? $o : array(); }
+function cfs_ta_ordena( $lista, $guardado ) { $guardado = array_values( array_filter( (array) $guardado, function ( $x ) use ( $lista ) { return in_array( $x, $lista, true ); } ) ); return array_merge( $guardado, array_values( array_diff( $lista, $guardado ) ) ); }
+function cfs_ta_roles() {
+	$o = array(); $orden = array( 'cfs_administracion', 'cfs_tecnico', 'cfs_equipo', 'cfs_socio', 'cfs_auditor', 'cfs_visita', 'cfs_colaborador_admin', 'cfs_colaborador_equipo', 'cfs_director_tecnico' );
+	$todos = wp_roles()->roles; $ocultos = apply_filters( 'cfs_ta_roles_ocultos', array( 'administrator' ) );
+	$keys = array_merge( array_intersect( $orden, array_keys( $todos ) ), array_diff( array_keys( $todos ), $orden ) ); $og = cfs_ta_orden(); if ( ! empty( $og['roles'] ) ) { $keys = cfs_ta_ordena( $keys, $og['roles'] ); }
+	foreach ( $keys as $k ) { if ( in_array( $k, $ocultos, true ) || 0 === strpos( $k, 'matomo' ) ) { continue; } $g = presspermit()->groups()->getMetagroup( 'wp_role', $k ); $o[ $k ] = array( 'n' => translate_user_role( $todos[ $k ]['name'] ), 'g' => $g ? (int) $g->ID : 0, 'u' => count( get_users( array( 'role' => $k, 'fields' => 'ID' ) ) ) ); }
+	return $o;
+}
+function cfs_ta_arbol( $padre = 0, $nivel = 0, &$out = array() ) {
+	$t = get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $padre, 'hide_empty' => false ) ); if ( is_wp_error( $t ) ) { return $out; }
+	/* Mismo orden que los menús de Madre: secciones de primer nivel como las ordena WordPress con el fragmento 177; subsecciones con cfs_orden_subsecciones_cmp (fragmento 6: banda, portada y barra lateral). */
+	if ( $padre && function_exists( 'cfs_orden_subsecciones_cmp' ) ) { usort( $t, 'cfs_orden_subsecciones_cmp' ); }
+	$og = cfs_ta_orden(); if ( ! empty( $og['sec'][ (string) $padre ] ) ) { $ids = cfs_ta_ordena( array_map( function ( $x ) { return (int) $x->term_id; }, $t ), array_map( 'intval', (array) $og['sec'][ (string) $padre ] ) ); $por = array(); foreach ( $t as $x ) { $por[ (int) $x->term_id ] = $x; } $t = array(); foreach ( $ids as $i ) { $t[] = $por[ $i ]; } }
+	foreach ( $t as $x ) { $out[] = array( 'id' => $x->term_id, 'tt' => (int) $x->term_taxonomy_id, 'n' => $x->name, 'nivel' => $nivel, 'padre' => (int) $x->parent, 'c' => (int) $x->count ); cfs_ta_arbol( $x->term_id, $nivel + 1, $out ); }
+	return $out;
+}
+/* Bloqueos guardados en el complemento: [grupo][term_taxonomy_id] = true (solo los puestos a mano, no los heredados). */
+function cfs_ta_bloqueos() {
+	global $wpdb; $b = array();
+	$r = $wpdb->get_results( "SELECT e.agent_id, i.item_id FROM {$wpdb->ppc_exceptions} e INNER JOIN {$wpdb->ppc_exception_items} i ON e.exception_id = i.exception_id WHERE e.agent_type = 'pp_group' AND e.operation = 'read' AND e.mod_type = 'exclude' AND e.for_item_source = 'post' AND e.for_item_type = 'docs' AND e.via_item_source = 'term' AND e.via_item_type = 'doc_category' AND i.assign_for = 'item' AND i.inherited_from = 0" );
+	foreach ( (array) $r as $x ) { $b[ (int) $x->agent_id ][ (int) $x->item_id ] = true; }
+	return $b;
+}
+
+/* Páginas de Inicio: las de la banda, en su orden (cfs_comunes, fragmento 45); después cualquier otra página. La portada no entra: es la casa de todos. Claude, 22-10-2026. */
+function cfs_ta_paginas() {
+	$f = (int) get_option( 'page_on_front' ); $out = array(); $vistos = array();
+	foreach ( ( function_exists( 'cfs_comunes' ) ? cfs_comunes() : array() ) as $slug ) { $p = get_page_by_path( $slug ); if ( $p && in_array( $p->post_status, array( 'publish', 'private' ), true ) && (int) $p->ID !== $f ) { $out[] = $p; $vistos[] = (int) $p->ID; } }
+	foreach ( get_posts( array( 'post_type' => 'page', 'post_status' => array( 'publish', 'private' ), 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC', 'suppress_filters' => true ) ) as $p ) { if ( (int) $p->ID !== $f && ! in_array( (int) $p->ID, $vistos, true ) ) { $out[] = $p; } }
+	return $out;
+}
+function cfs_ta_pag_args( $id ) { return array( 'operation' => 'read', 'mod_type' => 'exclude', 'for_item_source' => 'post', 'for_item_type' => 'page', 'via_item_source' => 'post', 'via_item_type' => '', 'item_id' => (int) $id ); } /* via_item_type vacío: así lo lee el complemento en las páginas (Claude, 22-10-2026). */
+function cfs_ta_cierra_pag( $g, $id ) { \PublishPress\Permissions\API::assignExceptions( array( 'item' => array( $g => true ), 'children' => array( $g => true ) ), 'pp_group', cfs_ta_pag_args( $id ) ); }
+/* Páginas cerradas en el complemento: [grupo][ID de página] = true. */
+function cfs_ta_bloqueos_pag() {
+	static $b = null; if ( null !== $b ) { return $b; } global $wpdb; $b = array(); if ( empty( $wpdb->ppc_exceptions ) ) { return $b; }
+	$r = $wpdb->get_results( "SELECT e.agent_id, i.item_id FROM {$wpdb->ppc_exceptions} e INNER JOIN {$wpdb->ppc_exception_items} i ON e.exception_id = i.exception_id WHERE e.agent_type = 'pp_group' AND e.operation = 'read' AND e.mod_type = 'exclude' AND e.for_item_source = 'post' AND e.for_item_type = 'page' AND e.via_item_source = 'post' AND i.assign_for = 'item' AND i.inherited_from = 0" );
+	foreach ( (array) $r as $x ) { $b[ (int) $x->agent_id ][ (int) $x->item_id ] = true; }
+	return $b;
+}
+/* ¿Está cerrada esta página para quien mira (o para el rol que Master simula)? La usa la banda de Inicio (fragmento 45) para no enseñar enlaces que no se pueden abrir. */
+function cfs_ta_pagina_cerrada( $id ) {
+	if ( ! cfs_ta_listo() ) { return false; }
+	$capa = function_exists( 'cfs_capa_actual' ) ? cfs_capa_actual() : ''; if ( 'master' === $capa ) { return false; }
+	static $roles = null; if ( null === $roles ) { $roles = cfs_ta_roles(); } $mios = $capa ? array( $capa ) : (array) wp_get_current_user()->roles; $bl = cfs_ta_bloqueos_pag(); $alguno = false;
+	foreach ( $mios as $rol ) { if ( empty( $roles[ $rol ]['g'] ) ) { continue; } $alguno = true; if ( empty( $bl[ $roles[ $rol ]['g'] ][ (int) $id ] ) ) { return false; } }
+	return $alguno;
+}
+
+/* Secciones cerradas: que la página de la sección tampoco se abra (como ya hacía Facturación) y que los datos automáticos de la web no den sus nombres. Claude, 23-10-2026 (auditoría). */
+function cfs_ta_mis_grupos() {
+	static $g = null; if ( null !== $g ) { return $g; }
+	if ( ! cfs_ta_listo() ) { $g = false; return $g; }
+	$capa = function_exists( 'cfs_capa_actual' ) ? cfs_capa_actual() : ''; if ( 'master' === $capa || ( ! $capa && current_user_can( 'manage_options' ) ) ) { $g = false; return $g; }
+	$roles = cfs_ta_roles(); $g = array(); foreach ( ( $capa ? array( $capa ) : (array) wp_get_current_user()->roles ) as $r ) { if ( ! empty( $roles[ $r ]['g'] ) ) { $g[] = (int) $roles[ $r ]['g']; } }
+	return $g;
+}
+function cfs_ta_seccion_cerrada( $term_id ) {
+	$gs = cfs_ta_mis_grupos(); if ( ! $gs ) { return false; }
+	static $memo = array(), $bl = null; if ( isset( $memo[ (int) $term_id ] ) ) { return $memo[ (int) $term_id ]; } if ( null === $bl ) { $bl = cfs_ta_bloqueos(); }
+	$memo[ (int) $term_id ] = cfs_ta_seccion_cerrada_calc( (int) $term_id, $gs, $bl ); return $memo[ (int) $term_id ];
+}
+function cfs_ta_seccion_cerrada_calc( $term_id, $gs, $bl ) {
+	$t = get_term( (int) $term_id, 'doc_category' ); $n = 0;
+	while ( $t instanceof WP_Term && $n++ < 20 ) { foreach ( $gs as $g ) { if ( ! empty( $bl[ $g ][ (int) $t->term_taxonomy_id ] ) ) { return true; } } $t = $t->parent ? get_term( (int) $t->parent, 'doc_category' ) : null; }
+	return false;
+}
+/* Ficha de una sección cerrada para quien mira: la usan las listas que no pasan por el complemento (lo último de la portada, los recuentos de las tarjetas). */
+function cfs_ta_ficha_cerrada( $id ) {
+	if ( ! cfs_ta_mis_grupos() ) { return false; } static $memo = array(); $id = (int) $id; if ( isset( $memo[ $id ] ) ) { return $memo[ $id ]; }
+	$c = false; global $wpdb; /* directo de la base: otros fragmentos esconden secciones al listar las de una ficha */ foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT tt.term_id FROM {$wpdb->term_relationships} tr INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tr.object_id = %d AND tt.taxonomy = 'doc_category'", $id ) ) as $tid ) { if ( cfs_ta_seccion_cerrada( (int) $tid ) ) { $c = true; break; } }
+	$memo[ $id ] = $c; return $c;
+}
+add_filter( 'cfs_ficha_oculta', function ( $o, $id ) { return $o || cfs_ta_ficha_cerrada( $id ); }, 10, 2 );
+add_action( 'template_redirect', function () {
+	if ( ! is_tax( 'doc_category' ) ) { return; } $t = get_queried_object();
+	if ( $t instanceof WP_Term && cfs_ta_seccion_cerrada( $t->term_id ) ) { wp_safe_redirect( home_url( '/' ) ); exit; }
+}, 1 );
+/* Menús, fichas y páginas: lo cerrado tampoco sale en los menús ni se abre, también cuando Master mira con «Ver como» (Frankie, 23-10-2026: «no omite algunos de los menús»). Claude, 23-10-2026. */
+add_filter( 'get_terms', function ( $terms, $tax, $args ) {
+	if ( is_admin() || ! is_array( $terms ) || ! empty( $args['object_ids'] ) || ! in_array( 'doc_category', (array) $tax, true ) || ! cfs_ta_mis_grupos() ) { return $terms; } /* las secciones de una ficha concreta no se tocan: con ellas se sabe si la ficha está cerrada */
+	$out = array(); foreach ( $terms as $k => $t ) { $id = $t instanceof WP_Term ? $t->term_id : ( is_numeric( $t ) && 'ids' === ( $args['fields'] ?? '' ) ? (int) $t : 0 ); if ( $id && cfs_ta_seccion_cerrada( $id ) ) { continue; } $out[ $k ] = $t; }
+	return array_values( $out );
+}, 30, 3 );
+add_action( 'template_redirect', function () {
+	if ( ! cfs_ta_mis_grupos() ) { return; }
+	if ( is_singular( 'docs' ) && cfs_ta_ficha_cerrada( get_queried_object_id() ) ) { wp_safe_redirect( home_url( '/' ) ); exit; }
+	if ( is_page() && ! is_front_page() && cfs_ta_pagina_cerrada( get_queried_object_id() ) ) { wp_safe_redirect( home_url( '/' ) ); exit; }
+}, 2 );
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( is_admin() || ! function_exists( 'cfs_simulando' ) || ! cfs_simulando() || ! cfs_ta_mis_grupos() ) { return; }
+	$pt = $q->get( 'post_type' ); if ( ! $q->is_search() && ! $q->is_tax( 'doc_category' ) && ! in_array( 'docs', (array) $pt, true ) && 'any' !== $pt ) { return; }
+	static $cerr = null; if ( null === $cerr ) { $cerr = array(); global $wpdb; foreach ( $wpdb->get_col( "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'doc_category'" ) as $id ) { if ( cfs_ta_seccion_cerrada( (int) $id ) ) { $cerr[] = (int) $id; } } }
+	if ( ! $cerr ) { return; } $tq = (array) $q->get( 'tax_query' ); $tq[] = array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $cerr, 'operator' => 'NOT IN', 'include_children' => true ); $q->set( 'tax_query', $tq );
+} );
+add_filter( 'rest_doc_category_query', function ( $args ) {
+	if ( ! cfs_ta_mis_grupos() ) { return $args; } $ex = array();
+	foreach ( get_terms( array( 'taxonomy' => 'doc_category', 'hide_empty' => false, 'fields' => 'ids' ) ) as $id ) { if ( cfs_ta_seccion_cerrada( $id ) ) { $ex[] = (int) $id; } }
+	if ( $ex ) { $args['exclude'] = array_merge( (array) ( $args['exclude'] ?? array() ), $ex ); } return $args;
+} );
+/* ---------- Componentes ---------- */
+function cfs_componentes() {
+	$b = array(
+		'pestanas' => array( 'n' => 'Pestañas de Madre', 'padre' => '' ),
+		'panic' => array( 'n' => 'Panic', 'padre' => 'pestanas', 'c' => true ),
+		'eat' => array( 'n' => 'Eat', 'padre' => 'pestanas', 'c' => true ),
+		'brunch' => array( 'n' => 'Brunch (dentro de Eat)', 'padre' => 'eat', 'c' => true ),
+		'show' => array( 'n' => 'Show', 'padre' => 'pestanas', 'c' => true ),
+		'help_gestion' => array( 'n' => 'Help: solicitudes', 'padre' => 'pestanas', 'c' => true, 'alc' => true ),
+		'chat' => array( 'n' => 'Chat con Madre', 'padre' => 'pestanas', 'c' => true ),
+		'facturacion' => array( 'n' => 'Facturación', 'padre' => '' ),
+		'facturacion_cifras' => array( 'n' => 'Cifras y gráficas de las fichas de Facturación', 'padre' => 'facturacion', 'c' => true ),
+		'cuadro_financiero' => array( 'n' => 'Cuadro financiero (y sus cifras en las portadas de sección)', 'padre' => 'facturacion', 'c' => true ),
+		'fichas' => array( 'n' => 'Dentro de las fichas', 'padre' => '' ),
+		'persona_datos' => array( 'n' => 'Ficha de persona: nombre, puesto, área y correo del trabajo', 'padre' => 'fichas' ),
+		'socio_participaciones' => array( 'n' => 'Ficha de socio: participaciones y porcentaje', 'padre' => 'fichas' ),
+		'dato_empresa' => array( 'n' => 'Dato «empresa» en las fichas de Aplicaciones', 'padre' => 'fichas' ),
+		'personas' => array( 'n' => 'Personas', 'padre' => '' ),
+		'vacaciones_ver' => array( 'n' => 'Vacaciones y permisos: verlos', 'padre' => 'personas', 'alc' => true ),
+		'vacaciones_gestion' => array( 'n' => 'Vacaciones: aprobar y ver los motivos', 'padre' => 'personas' ),
+		'inventario' => array( 'n' => 'Inventario (equipos de cada persona)', 'padre' => 'personas', 'alc' => true ),
+		'claves' => array( 'n' => 'Claves', 'padre' => 'personas', 'alc' => true ),
+		'pendientes' => array( 'n' => 'Pendientes', 'padre' => 'personas', 'alc' => true ),
+		'normas_gestion' => array( 'n' => 'Normas de uso: gestionarlas', 'padre' => 'personas' ),
+	);
+	return (array) apply_filters( 'cfs_componentes_acceso', $b );
+}
+function cfs_ve_componente( $k ) {
+	$u = wp_get_current_user(); if ( ! $u || ! $u->ID ) { return false; }
+	$master = in_array( 'administrator', (array) $u->roles, true ); $rol = null;
+	if ( $master && function_exists( 'cfs_ver_como' ) ) { $vc = (string) cfs_ver_como(); if ( '' !== $vc ) { $rol = get_role( $vc ); } }
+	if ( $master && ! $rol ) { return true; }
+	$C = cfs_componentes(); $x = $k; $vistos = array();
+	while ( $x && isset( $C[ $x ] ) && ! isset( $vistos[ $x ] ) ) { $vistos[ $x ] = 1; $cap = 'cfs_ver_' . $x; if ( $rol ? ! $rol->has_cap( $cap ) : ! user_can( $u, $cap ) ) { return false; } $x = $C[ $x ]['padre']; }
+	return isset( $C[ $k ] );
+}
+/* Alcance de un componente con datos personales: 'todo' (lo de todos), 'suyo' (solo lo suyo) o 'nada'. Permisos: cfs_ver_<clave> = todo; cfs_ver_<clave>_suyo = solo lo suyo. */
+function cfs_alcance_componente( $k ) {
+	if ( cfs_ve_componente( $k ) ) { return 'todo'; }
+	$u = wp_get_current_user(); if ( ! $u || ! $u->ID ) { return 'nada'; }
+	$C = cfs_componentes(); if ( ! isset( $C[ $k ] ) ) { return 'nada'; }
+	$rol = null; if ( in_array( 'administrator', (array) $u->roles, true ) && function_exists( 'cfs_ver_como' ) ) { $vc = (string) cfs_ver_como(); if ( '' !== $vc ) { $rol = get_role( $vc ); } }
+	$p = (string) $C[ $k ]['padre']; if ( '' !== $p && ! cfs_ve_componente( $p ) ) { return 'nada'; }
+	$cap = 'cfs_ver_' . $k . '_suyo'; return ( $rol ? $rol->has_cap( $cap ) : user_can( $u, $cap ) ) ? 'suyo' : 'nada';
+}
+function cfs_ta_estado_rol( $wr, $k ) { if ( ! $wr ) { return 'nada'; } if ( $wr->has_cap( 'cfs_ver_' . $k ) ) { return 'todo'; } return $wr->has_cap( 'cfs_ver_' . $k . '_suyo' ) ? 'suyo' : 'nada'; }
+/* Siembra 2 (22-10-2026, Frankie: «vacaciones todos deben ver todas; inventario, claves, pendientes, Help, fichas de personas y socios OK»; «hay que poner a todos los roles»). */
+add_action( 'init', function () {
+	if ( get_option( 'cfs_comp_sembrado2' ) || ! get_option( 'cfs_comp_sembrado' ) ) { return; }
+	$todos = array( 'cfs_administracion', 'cfs_tecnico', 'cfs_equipo', 'cfs_socio', 'cfs_auditor', 'cfs_visita', 'cfs_colaborador_admin', 'cfs_colaborador_equipo', 'cfs_director_tecnico' );
+	foreach ( $todos as $rk ) { $wr = get_role( $rk ); if ( ! $wr ) { continue; }
+		foreach ( array( 'inventario_todo', 'claves_todo', 'pendientes_todo' ) as $viejo ) { $wr->remove_cap( 'cfs_ver_' . $viejo ); }
+		foreach ( array( 'pestanas', 'personas', 'fichas', 'vacaciones_ver', 'persona_datos' ) as $k ) { $wr->add_cap( 'cfs_ver_' . $k ); }
+		$adm = 'cfs_administracion' === $rk;
+		foreach ( array( 'help_gestion', 'inventario', 'claves', 'pendientes' ) as $k ) { if ( $adm ) { $wr->add_cap( 'cfs_ver_' . $k ); $wr->remove_cap( 'cfs_ver_' . $k . '_suyo' ); } else { $wr->add_cap( 'cfs_ver_' . $k . '_suyo' ); } }
+		if ( $adm || 'cfs_socio' === $rk ) { $wr->add_cap( 'cfs_ver_socio_participaciones' ); }
+	}
+	update_option( 'cfs_comp_conocidos', array_keys( cfs_componentes() ), false ); update_option( 'cfs_comp_sembrado2', current_time( 'mysql' ), false );
+}, 21 );
+/* Siembra única: lo que hoy ve Administración, para que nada cambie al conectar. */
+add_action( 'init', function () {
+	if ( get_option( 'cfs_comp_sembrado' ) ) { return; }
+	$adm = get_role( 'cfs_administracion' ); if ( $adm ) { foreach ( array( 'pestanas', 'panic', 'eat', 'brunch', 'show', 'help_gestion', 'facturacion', 'facturacion_cifras', 'cuadro_financiero', 'fichas', 'dato_empresa', 'personas', 'vacaciones_gestion', 'inventario_todo', 'claves_todo', 'pendientes_todo', 'normas_gestion' ) as $k ) { $adm->add_cap( 'cfs_ver_' . $k ); } }
+	update_option( 'cfs_comp_conocidos', array_keys( cfs_componentes() ), false ); update_option( 'cfs_comp_sembrado', current_time( 'mysql' ), false );
+}, 20 );
+/* Lo nuevo empieza cerrado. */
+function cfs_ta_marca_nuevo( $tipo, $k ) { $n = (array) get_option( 'cfs_ta_nuevos', array() ); $n[ $tipo ][ (string) $k ] = current_time( 'Y-m-d H:i' ); update_option( 'cfs_ta_nuevos', $n, false ); }
+function cfs_ta_cierra( $g, $tt ) { \PublishPress\Permissions\API::assignExceptions( array( 'item' => array( $g => true ), 'children' => array( $g => true ) ), 'pp_group', array( 'operation' => 'read', 'mod_type' => 'exclude', 'for_item_source' => 'post', 'for_item_type' => 'docs', 'via_item_source' => 'term', 'via_item_type' => 'doc_category', 'item_id' => (int) $tt ) ); }
+add_action( 'created_doc_category', function ( $term_id, $tt_id ) {
+	if ( ! cfs_ta_listo() ) { return; }
+	foreach ( cfs_ta_roles() as $r ) { if ( $r['g'] ) { cfs_ta_cierra( $r['g'], $tt_id ); } }
+	cfs_ta_marca_nuevo( 'sec', (int) $tt_id );
+}, 10, 2 );
+add_action( 'admin_init', function () {
+	if ( ! cfs_ta_listo() ) { return; }
+	$con = get_option( 'cfs_ta_roles_conocidos' ); $roles = cfs_ta_roles();
+	$ok = array_keys( array_filter( $roles, function ( $r ) { return (bool) $r['g']; } ) );
+	if ( ! is_array( $con ) ) { update_option( 'cfs_ta_roles_conocidos', $ok, false ); return; }
+	$nuevos = array_diff( $ok, $con ); if ( ! $nuevos ) { return; }
+	foreach ( $nuevos as $k ) { foreach ( cfs_ta_arbol() as $f ) { if ( 0 === $f['nivel'] ) { cfs_ta_cierra( $roles[ $k ]['g'], $f['tt'] ); } } foreach ( cfs_ta_paginas() as $pg ) { cfs_ta_cierra_pag( $roles[ $k ]['g'], $pg->ID ); } cfs_ta_marca_nuevo( 'rol', $k ); }
+	update_option( 'cfs_ta_roles_conocidos', array_values( array_unique( array_merge( $con, $ok ) ) ), false );
+} );
+add_action( 'admin_init', function () { if ( ! cfs_ta_listo() || is_array( get_option( 'cfs_ta_pags_conocidas' ) ) ) { return; } update_option( 'cfs_ta_pags_conocidas', array_map( function ( $p ) { return (int) $p->ID; }, cfs_ta_paginas() ), false ); }, 5 );
+add_action( 'transition_post_status', function ( $nuevo, $viejo, $post ) {
+	if ( ! $post || 'page' !== $post->post_type || ! in_array( $nuevo, array( 'publish', 'private' ), true ) || ! cfs_ta_listo() ) { return; }
+	if ( (int) $post->ID === (int) get_option( 'page_on_front' ) ) { return; }
+	$con = get_option( 'cfs_ta_pags_conocidas' ); if ( ! is_array( $con ) || in_array( (int) $post->ID, array_map( 'intval', $con ), true ) ) { return; }
+	foreach ( cfs_ta_roles() as $r ) { if ( $r['g'] ) { cfs_ta_cierra_pag( $r['g'], $post->ID ); } }
+	cfs_ta_marca_nuevo( 'pag', (int) $post->ID ); $con[] = (int) $post->ID; update_option( 'cfs_ta_pags_conocidas', $con, false );
+}, 10, 3 );
+add_action( 'admin_init', function () { if ( ! get_option( 'cfs_comp_sembrado' ) ) { return; } $cc = (array) get_option( 'cfs_comp_conocidos', array() ); $nu = array_diff( array_keys( cfs_componentes() ), $cc ); if ( ! $nu ) { return; } foreach ( $nu as $k ) { cfs_ta_marca_nuevo( 'comp', $k ); } update_option( 'cfs_comp_conocidos', array_keys( cfs_componentes() ), false ); }, 20 );
+add_action( 'admin_menu', function () {
+	$padre = cfs_ta_listo() ? 'presspermit-groups' : 'tools.php';
+	add_submenu_page( $padre, 'Tabla de accesos', 'Tabla de accesos', 'manage_options', 'cfs-tabla-accesos', 'cfs_ta_pagina' );
+}, 99 );
+add_action( 'admin_post_cfs_tabla_accesos', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Solo Master.', '', array( 'response' => 403 ) ); }
+	check_admin_referer( 'cfs_tabla_accesos' );
+	$tab = 'componentes' === ( $_POST['tab'] ?? '' ) ? 'componentes' : ''; $vuelta = admin_url( 'admin.php?page=cfs-tabla-accesos' . ( $tab ? '&tab=componentes' : '' ) );
+	if ( ! cfs_ta_listo() ) { wp_safe_redirect( add_query_arg( 'cfs_ta', 'sin', $vuelta ) ); exit; }
+	$cambios = json_decode( wp_unslash( (string) ( $_POST['cambios'] ?? '' ) ), true ); $n = 0;
+	$ord = json_decode( wp_unslash( (string) ( $_POST['orden'] ?? '' ) ), true );
+	if ( is_array( $ord ) && ! empty( $ord['reset'] ) ) { $og = cfs_ta_orden(); unset( $og['roles'], $og[ 'componentes' === $tab ? 'comp' : 'sec' ] ); update_option( 'cfs_ta_orden', $og, false ); $n++; }
+	elseif ( is_array( $ord ) && ! empty( $ord['cambiado'] ) ) { $og = cfs_ta_orden(); if ( ! empty( $ord['roles'] ) ) { $og['roles'] = array_map( 'sanitize_key', (array) $ord['roles'] ); } $clave = 'componentes' === $tab ? 'comp' : 'sec'; foreach ( (array) ( $ord['filas'] ?? array() ) as $p => $l ) { $p = 'comp' === $clave ? ( '' === (string) $p ? '_' : sanitize_key( $p ) ) : (string) (int) $p; $og[ $clave ][ $p ] = 'comp' === $clave ? array_map( 'sanitize_key', (array) $l ) : array_map( 'intval', (array) $l ); } update_option( 'cfs_ta_orden', $og, false ); $n++; }
+	$roles = cfs_ta_roles(); $arbol = array(); foreach ( cfs_ta_arbol() as $f ) { $arbol[ $f['tt'] ] = $f; }
+	$log = get_option( 'cfs_tabla_accesos_log', array() ); $u = wp_get_current_user();
+	$nuevos = (array) get_option( 'cfs_ta_nuevos', array() ); $C = cfs_componentes();
+	foreach ( (array) $cambios as $c ) {
+		if ( 'visto' === ( $c['tipo'] ?? '' ) ) { $p = explode( ':', (string) ( $c['clave'] ?? '' ), 2 ); if ( 2 === count( $p ) ) { unset( $nuevos[ sanitize_key( $p[0] ) ][ $p[1] ] ); $n++; } continue; }
+		if ( 'comp' === ( $c['tipo'] ?? '' ) ) { $rol = sanitize_key( $c['rol'] ?? '' ); $k = sanitize_key( $c['k'] ?? '' ); $wr = get_role( $rol ); if ( ! $wr || ! isset( $C[ $k ] ) || 'administrator' === $rol ) { continue; } $bloq = ! empty( $c['bloq'] ); $antes_t = $bloq ? 've' : 'no ve'; $ahora_t = $bloq ? 'no ve' : 've';
+			if ( ! empty( $C[ $k ]['alc'] ) && isset( $c['est'] ) ) { $est = in_array( $c['est'], array( 'todo', 'suyo', 'nada' ), true ) ? $c['est'] : 'nada'; $ant = cfs_ta_estado_rol( $wr, $k ); $wr->remove_cap( 'cfs_ver_' . $k ); $wr->remove_cap( 'cfs_ver_' . $k . '_suyo' ); if ( 'todo' === $est ) { $wr->add_cap( 'cfs_ver_' . $k ); } elseif ( 'suyo' === $est ) { $wr->add_cap( 'cfs_ver_' . $k . '_suyo' ); } $tx = array( 'todo' => 'lo de todos', 'suyo' => 'solo lo suyo', 'nada' => 'nada' ); $antes_t = $tx[ $ant ]; $ahora_t = $tx[ $est ]; }
+			elseif ( $bloq ) { $wr->remove_cap( 'cfs_ver_' . $k ); } else { $wr->add_cap( 'cfs_ver_' . $k ); } unset( $nuevos['comp'][ $k ], $nuevos['rol'][ $rol ] ); $log[] = array( 'f' => current_time( 'Y-m-d H:i' ), 'quien' => $u->display_name, 'rol' => $roles[ $rol ]['n'] ?? $rol, 'sec' => 'Componente: ' . $C[ $k ]['n'], 'antes' => $antes_t, 'ahora' => $ahora_t ); $n++; continue; }
+		if ( 'cap' === ( $c['tipo'] ?? '' ) ) { $rol = sanitize_key( $c['rol'] ?? '' ); $wr = get_role( $rol ); if ( ! $wr || 'administrator' === $rol || 'cfs_entrar_escritorio' !== ( $c['cap'] ?? '' ) ) { continue; } $bloq = ! empty( $c['bloq'] ); if ( $bloq ) { $wr->remove_cap( 'cfs_entrar_escritorio' ); } else { $wr->add_cap( 'cfs_entrar_escritorio' ); } unset( $nuevos['rol'][ $rol ] ); $log[] = array( 'f' => current_time( 'Y-m-d H:i' ), 'quien' => $u->display_name, 'rol' => $roles[ $rol ]['n'] ?? $rol, 'sec' => 'Escritorio de WordPress', 'antes' => $bloq ? 'entra' : 'no entra', 'ahora' => $bloq ? 'no entra' : 'entra' ); $n++; continue; }
+		if ( 'pag' === ( $c['tipo'] ?? '' ) ) { $rol = sanitize_key( $c['rol'] ?? '' ); $pid = (int) ( $c['pag'] ?? 0 ); $pg = get_post( $pid ); if ( empty( $roles[ $rol ]['g'] ) || ! $pg || 'page' !== $pg->post_type ) { continue; } $bloq = ! empty( $c['bloq'] ); $g = $roles[ $rol ]['g']; \PublishPress\Permissions\API::assignExceptions( array( 'item' => array( $g => $bloq ), 'children' => array( $g => $bloq ) ), 'pp_group', cfs_ta_pag_args( $pid ) ); unset( $nuevos['pag'][ (string) $pid ], $nuevos['rol'][ $rol ] ); $log[] = array( 'f' => current_time( 'Y-m-d H:i' ), 'quien' => $u->display_name, 'rol' => $roles[ $rol ]['n'], 'sec' => 'Inicio: ' . get_the_title( $pg ), 'antes' => $bloq ? 've' : 'no ve', 'ahora' => $bloq ? 'no ve' : 've' ); $n++; continue; }
+		$rol = sanitize_key( $c['rol'] ?? '' ); $tt = (int) ( $c['tt'] ?? 0 ); $bloq = ! empty( $c['bloq'] );
+		if ( empty( $roles[ $rol ]['g'] ) || empty( $arbol[ $tt ] ) ) { continue; }
+		$g = $roles[ $rol ]['g'];
+		\PublishPress\Permissions\API::assignExceptions( array( 'item' => array( $g => $bloq ), 'children' => array( $g => $bloq ) ), 'pp_group', array( 'operation' => 'read', 'mod_type' => 'exclude', 'for_item_source' => 'post', 'for_item_type' => 'docs', 'via_item_source' => 'term', 'via_item_type' => 'doc_category', 'item_id' => $tt ) );
+		unset( $nuevos['sec'][ (string) $tt ], $nuevos['rol'][ $rol ] );
+		$log[] = array( 'f' => current_time( 'Y-m-d H:i' ), 'quien' => $u->display_name, 'rol' => $roles[ $rol ]['n'], 'sec' => $arbol[ $tt ]['n'], 'antes' => $bloq ? 've' : 'no ve', 'ahora' => $bloq ? 'no ve' : 've' ); $n++;
+	}
+	update_option( 'cfs_tabla_accesos_log', array_slice( $log, -300 ), false ); update_option( 'cfs_ta_nuevos', $nuevos, false );
+	wp_safe_redirect( add_query_arg( 'cfs_ta', $n, $vuelta ) ); exit;
+} );
+function cfs_ta_pagina() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	echo '<div class="wrap cfs-ta"><h1>Tabla de accesos</h1>';
+	if ( ! cfs_ta_listo() ) { echo '<div class="notice notice-warning"><p>El complemento de permisos (PublishPress Permissions) no está activo o ha cambiado, así que la tabla no se puede mostrar. Los permisos no se han tocado.</p></div></div>'; return; }
+	if ( isset( $_GET['cfs_ta'] ) ) { $m = sanitize_key( wp_unslash( $_GET['cfs_ta'] ) ); echo '<div class="notice notice-success is-dismissible"><p>' . ( 'sin' === $m ? 'No se guardó nada: falta el complemento de permisos.' : esc_html( sprintf( 'Guardado: %d cambio(s).', (int) $m ) ) ) . '</p></div>'; }
+	$tab = ( isset( $_GET['tab'] ) && 'componentes' === $_GET['tab'] ) ? 'componentes' : ''; $base = admin_url( 'admin.php?page=cfs-tabla-accesos' ); $nuevos = (array) get_option( 'cfs_ta_nuevos', array() );
+	echo '<nav class="nav-tab-wrapper"><a class="nav-tab' . ( $tab ? '' : ' nav-tab-active' ) . '" href="' . esc_url( $base ) . '">Secciones</a><a class="nav-tab' . ( $tab ? ' nav-tab-active' : '' ) . '" href="' . esc_url( $base . '&tab=componentes' ) . '">Componentes</a></nav>';
+	$nv = function ( $tipo, $k ) use ( $nuevos ) { return isset( $nuevos[ $tipo ][ (string) $k ] ) ? ' <button type="button" class="cfs-ta-nuevo" data-clave="' . esc_attr( $tipo . ':' . $k ) . '" title="Empieza cerrado. Pulsa para darlo por visto.">Nuevo</button>' : ''; };
+	$og = cfs_ta_orden(); $mano = ! empty( $og['roles'] ) || ! empty( $og[ $tab ? 'comp' : 'sec' ] ); if ( $mano ) { echo '<div class="notice notice-info"><p>Esta tabla tiene un orden cambiado a mano' . ( ! empty( $og[ $tab ? 'comp' : 'sec' ] ) ? ' (' . count( $og[ $tab ? 'comp' : 'sec' ] ) . ' grupo(s) de filas)' : '' ) . ( ! empty( $og['roles'] ) ? ' y de columnas' : '' ) . '. Con «Volver al orden de Madre» vuelve a ser el de los menús.</p></div>'; }
+	$roles = cfs_ta_roles(); $arbol = cfs_ta_arbol(); $bl = cfs_ta_bloqueos();
+	if ( $tab ) { cfs_ta_tabla_componentes( $roles, $nv ); cfs_ta_log(); cfs_ta_estilos(); echo '</div>'; return; }
+	$por_id = array(); foreach ( $arbol as $f ) { $por_id[ $f['id'] ] = $f; }
+	echo '<p class="cfs-ta-intro">Arriba, quién entra en el escritorio de WordPress y en las páginas de Inicio; debajo, cada sección de Madre. Cada columna es un rol. Arrastra con ⠿ para cambiar el orden de las filas (dentro de su grupo) y de las columnas; ese orden es solo de esta tabla. Pulsa una casilla para cambiar entre <b>ve</b> y <b>no ve</b>, y después «Guardar cambios». Lo que se cierra en una sección se cierra también en todo lo que cuelga de ella (casillas grises). Master lo ve todo siempre.</p>';
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cfs_tabla_accesos"><input type="hidden" name="cambios" id="cfs-ta-cambios" value="[]"><input type="hidden" name="orden" id="cfs-ta-orden" value=""><input type="hidden" name="tab" value="">'; wp_nonce_field( 'cfs_tabla_accesos' );
+	echo '<div class="cfs-ta-caja"><table class="cfs-ta-t"><thead><tr><th class="sec">Sección</th><th class="rol todos"><span>Todos</span><small>a la vez</small></th><th class="rol"><span>Master</span><small>todo</small></th>';
+	foreach ( $roles as $k => $r ) { echo '<th class="rol" draggable="true" data-colk="' . esc_attr( $k ) . '"><span>' . esc_html( $r['n'] ) . '</span>' . $nv( 'rol', $k ) . '<small>' . (int) $r['u'] . ( 1 === $r['u'] ? ' persona' : ' personas' ) . '</small><span class="cfs-ta-mover" title="Arrastra para cambiar el orden de las columnas">⠿</span><span class="cfs-ta-col"><button type="button" class="cfs-ta-a" data-col="' . esc_attr( $k ) . '" data-v="0" title="Abrir todo a este rol">✔</button><button type="button" class="cfs-ta-a" data-col="' . esc_attr( $k ) . '" data-v="1" title="Cerrar todo a este rol">✘</button></span></th>'; }
+	echo '</tr></thead><tbody>';
+	/* Grupos de arriba (Claude, 22-10-2026, Frankie: «tendrá que estar todo»): escritorio de WordPress y páginas de Inicio. */
+	$cab = function ( $t, $nota ) use ( $roles ) { echo '<tr class="cfs-ta-grupo"><th class="sec">' . esc_html( $t ) . ' <small>' . esc_html( $nota ) . '</small></th><td class="c todos"></td><td class="c fijo"></td>'; foreach ( $roles as $k => $r ) { echo '<td class="c"></td>'; } echo '</tr>'; };
+	$cab( 'WordPress', 'la trastienda de la web' );
+	echo '<tr class="n1"><th class="sec"><span style="display:inline-block;padding-left:var(--ttk-espacio-32)"><span class="hijo">↳</span> Escritorio (backoffice) <small>entrar en /wp-admin</small></span></th><td class="c todos"><button type="button" class="cfs-ta-a" data-fila="1" data-v="0" title="Abrir a todos los roles">✔</button><button type="button" class="cfs-ta-a" data-fila="1" data-v="1" title="Cerrar a todos los roles">✘</button></td><td class="c fijo"><span class="si">✔</span></td>';
+	foreach ( $roles as $k => $r ) { $wr = get_role( $k ); $si = $wr && $wr->has_cap( 'cfs_entrar_escritorio' ); echo '<td class="c"><button type="button" class="cfs-ta-b ' . ( $si ? 'si' : 'no' ) . '" data-rol="' . esc_attr( $k ) . '" data-cap="cfs_entrar_escritorio" data-ini="' . ( $si ? 0 : 1 ) . '" aria-label="' . esc_attr( $r['n'] . ' · Escritorio' ) . '">' . ( $si ? '✔' : '✘' ) . '</button></td>'; }
+	echo '</tr>';
+	$cab( 'Inicio', 'páginas de la banda de Inicio' ); $blp = cfs_ta_bloqueos_pag();
+	foreach ( cfs_ta_paginas() as $pg ) {
+		echo '<tr class="n1"><th class="sec"><span style="display:inline-block;padding-left:var(--ttk-espacio-32)"><span class="hijo">↳</span> ' . esc_html( get_the_title( $pg ) ) . ( 'private' === $pg->post_status ? ' <small>privada</small>' : '' ) . $nv( 'pag', $pg->ID ) . '</span></th><td class="c todos"><button type="button" class="cfs-ta-a" data-fila="1" data-v="0" title="Abrir a todos los roles">✔</button><button type="button" class="cfs-ta-a" data-fila="1" data-v="1" title="Cerrar a todos los roles">✘</button></td><td class="c fijo"><span class="si">✔</span></td>';
+		foreach ( $roles as $k => $r ) { $g = $r['g']; if ( ! $g ) { echo '<td class="c"><span class="na">—</span></td>'; continue; } $pr = ! empty( $blp[ $g ][ (int) $pg->ID ] ); echo '<td class="c" data-rol="' . esc_attr( $k ) . '"><button type="button" class="cfs-ta-b ' . ( $pr ? 'no' : 'si' ) . '" data-rol="' . esc_attr( $k ) . '" data-pag="' . (int) $pg->ID . '" data-ini="' . ( $pr ? 1 : 0 ) . '" aria-label="' . esc_attr( $r['n'] . ' · ' . get_the_title( $pg ) ) . '">' . ( $pr ? '✘' : '✔' ) . '</button></td>'; }
+		echo '</tr>';
+	}
+	$cab( 'Secciones', 'la documentación de Madre' );
+	foreach ( $arbol as $f ) {
+		echo '<tr class="n' . (int) min( $f['nivel'], 3 ) . '" data-id="' . (int) $f['id'] . '" data-padre="' . (int) $f['padre'] . '" data-nivel="' . (int) $f['nivel'] . '" draggable="true"><th class="sec"><span class="cfs-ta-mover" title="Arrastra para cambiar el orden (dentro de su grupo)">⠿</span><span style="display:inline-block;padding-left:' . ( 12 + 22 * $f['nivel'] ) . 'px">' . ( $f['nivel'] ? '<span class="hijo">↳</span> ' : '' ) . esc_html( $f['n'] ) . ' <small>' . (int) $f['c'] . '</small>' . $nv( 'sec', $f['tt'] ) . '</span></th><td class="c todos"><button type="button" class="cfs-ta-a" data-fila="1" data-v="0" title="Abrir a todos los roles">✔</button><button type="button" class="cfs-ta-a" data-fila="1" data-v="1" title="Cerrar a todos los roles">✘</button></td><td class="c fijo"><span class="si">✔</span></td>';
+		foreach ( $roles as $k => $r ) {
+			$g = $r['g']; $her = false; $p = $f['padre'];
+			while ( $p && isset( $por_id[ $p ] ) ) { if ( ! empty( $bl[ $g ][ $por_id[ $p ]['tt'] ] ) ) { $her = true; break; } $p = $por_id[ $p ]['padre']; }
+			$propio = ! empty( $bl[ $g ][ $f['tt'] ] );
+			if ( ! $g ) { echo '<td class="c"><span class="na">—</span></td>'; continue; }
+			echo '<td class="c' . ( $her ? ' her' : '' ) . '" data-rol="' . esc_attr( $k ) . '"><span class="no gris" title="Cerrado porque está cerrada la sección de arriba">✘</span><button type="button" class="cfs-ta-b ' . ( $propio ? 'no' : 'si' ) . '" data-rol="' . esc_attr( $k ) . '" data-tt="' . (int) $f['tt'] . '" data-ini="' . ( $propio ? 1 : 0 ) . '" aria-label="' . esc_attr( $r['n'] . ' · ' . $f['n'] ) . '">' . ( $propio ? '✘' : '✔' ) . '</button></td>';
+		}
+		echo '</tr>';
+	}
+	echo '</tbody></table></div><p class="cfs-ta-bar"><span id="cfs-ta-pend">Sin cambios pendientes</span> <button type="button" class="button" id="cfs-ta-reset">Volver al orden de Madre</button> <button type="submit" class="button button-primary" id="cfs-ta-guardar" disabled>Guardar cambios</button></p></form>';
+	cfs_ta_log(); echo '</div>'; cfs_ta_estilos();
+}
+
+function cfs_ta_tabla_componentes( $roles, $nv ) {
+	$C = cfs_componentes(); $hijos = array(); foreach ( $C as $k => $x ) { $hijos[ (string) $x['padre'] ][] = $k; } $og = cfs_ta_orden(); foreach ( $hijos as $p => $l ) { if ( ! empty( $og['comp'][ $p === '' ? '_' : $p ] ) ) { $hijos[ $p ] = cfs_ta_ordena( $l, $og['comp'][ $p === '' ? '_' : $p ] ); } }
+	$filas = array(); $rec = function ( $p, $niv ) use ( &$rec, &$filas, $hijos ) { foreach ( $hijos[ $p ] ?? array() as $k ) { $filas[] = array( $k, $niv ); $rec( $k, $niv + 1 ); } }; $rec( '', 0 );
+	echo '<p class="cfs-ta-intro">Cada fila es un trozo de página (un componente) y cada columna un rol. Arrastra con ⠿ para ordenar filas y columnas. Si un rol no ve un componente, la página le sale igual pero sin ese trozo. Si no ve un grupo, tampoco ve nada de lo que cuelga de él (casillas grises). En las filas con datos personales la casilla tiene tres posiciones: ✔ lo de todos, 👤 solo lo suyo y ✘ nada (se pasa de una a otra pulsando). Las filas con «aún no aplica» ya están en la tabla, pero su componente todavía no pregunta aquí: se irán conectando. Master lo ve todo siempre.</p>';
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cfs_tabla_accesos"><input type="hidden" name="cambios" id="cfs-ta-cambios" value="[]"><input type="hidden" name="orden" id="cfs-ta-orden" value=""><input type="hidden" name="tab" value="componentes">'; wp_nonce_field( 'cfs_tabla_accesos' );
+	echo '<div class="cfs-ta-caja"><table class="cfs-ta-t"><thead><tr><th class="sec">Componente</th><th class="rol todos"><span>Todos</span><small>a la vez</small></th><th class="rol"><span>Master</span><small>todo</small></th>';
+	foreach ( $roles as $k => $r ) { echo '<th class="rol" draggable="true" data-colk="' . esc_attr( $k ) . '"><span>' . esc_html( $r['n'] ) . '</span>' . $nv( 'rol', $k ) . '<small>' . (int) $r['u'] . ( 1 === $r['u'] ? ' persona' : ' personas' ) . '</small><span class="cfs-ta-mover" title="Arrastra para cambiar el orden de las columnas">⠿</span><span class="cfs-ta-col"><button type="button" class="cfs-ta-a" data-col="' . esc_attr( $k ) . '" data-v="0" title="Abrir todo a este rol">✔</button><button type="button" class="cfs-ta-a" data-col="' . esc_attr( $k ) . '" data-v="1" title="Cerrar todo a este rol">✘</button></span></th>'; }
+	echo '</tr></thead><tbody>';
+	foreach ( $filas as $f ) {
+		list( $k, $niv ) = $f; $x = $C[ $k ]; $grupo = isset( $hijos[ $k ] );
+		echo '<tr class="n' . (int) min( $niv, 3 ) . '" data-id="' . esc_attr( $k ) . '" data-padre="' . esc_attr( (string) $x['padre'] ) . '" data-nivel="' . (int) $niv . '" draggable="true"><th class="sec"><span class="cfs-ta-mover" title="Arrastra para cambiar el orden (dentro de su grupo)">⠿</span><span style="display:inline-block;padding-left:' . ( 12 + 22 * $niv ) . 'px">' . ( $niv ? '<span class="hijo">↳</span> ' : '' ) . esc_html( $x['n'] ) . ( ( ! $grupo && empty( $x['c'] ) ) ? ' <em class="cfs-ta-na">aún no aplica</em>' : '' ) . $nv( 'comp', $k ) . '</span></th><td class="c todos"><button type="button" class="cfs-ta-a" data-fila="1" data-v="0" title="Abrir a todos los roles">✔</button><button type="button" class="cfs-ta-a" data-fila="1" data-v="1" title="Cerrar a todos los roles">✘</button></td><td class="c fijo"><span class="si">✔</span></td>';
+		foreach ( $roles as $rk => $r ) {
+			$wr = get_role( $rk ); $est = ! empty( $x['alc'] ) ? cfs_ta_estado_rol( $wr, $k ) : ( ( $wr && $wr->has_cap( 'cfs_ver_' . $k ) ) ? 'todo' : 'nada' ); $tiene = 'nada' !== $est; $her = false; $p = (string) $x['padre'];
+			while ( '' !== $p && isset( $C[ $p ] ) ) { if ( ! $wr || ! $wr->has_cap( 'cfs_ver_' . $p ) ) { $her = true; break; } $p = (string) $C[ $p ]['padre']; }
+			echo '<td class="c' . ( $her ? ' her' : '' ) . '" data-rol="' . esc_attr( $rk ) . '"><span class="no gris" title="Cerrado porque está cerrado el grupo de arriba">✘</span><button type="button" class="cfs-ta-b ' . array( 'todo' => 'si', 'suyo' => 'suyo', 'nada' => 'no' )[ $est ] . '" data-rol="' . esc_attr( $rk ) . '" data-k="' . esc_attr( $k ) . '"' . ( ! empty( $x['alc'] ) ? ' data-alc="1" data-est="' . $est . '" data-ini="' . $est . '"' : ' data-ini="' . ( $tiene ? 0 : 1 ) . '"' ) . ' aria-label="' . esc_attr( $r['n'] . ' · ' . $x['n'] ) . '">' . array( 'todo' => '✔', 'suyo' => '👤', 'nada' => '✘' )[ $est ] . '</button></td>';
+		}
+		echo '</tr>';
+	}
+	echo '</tbody></table></div><p class="cfs-ta-bar"><span id="cfs-ta-pend">Sin cambios pendientes</span> <button type="button" class="button" id="cfs-ta-reset">Volver al orden de Madre</button> <button type="submit" class="button button-primary" id="cfs-ta-guardar" disabled>Guardar cambios</button></p></form>';
+}
+
+function cfs_ta_log() {
+	$log = array_reverse( (array) get_option( 'cfs_tabla_accesos_log', array() ) );
+	echo '<h2>Últimos cambios</h2>'; if ( ! $log ) { echo '<p>Todavía no hay cambios hechos desde esta tabla.</p>'; } else { echo '<table class="widefat striped cfs-ta-log"><thead><tr><th>Cuándo</th><th>Quién</th><th>Rol</th><th>Sección</th><th>Antes</th><th>Ahora</th></tr></thead><tbody>'; foreach ( array_slice( $log, 0, 20 ) as $l ) { echo '<tr><td>' . esc_html( $l['f'] ) . '</td><td>' . esc_html( $l['quien'] ) . '</td><td>' . esc_html( $l['rol'] ) . '</td><td>' . esc_html( $l['sec'] ) . '</td><td>' . esc_html( $l['antes'] ) . '</td><td>' . esc_html( $l['ahora'] ) . '</td></tr>'; } echo '</tbody></table>'; }
+}
+function cfs_ta_estilos() {
+	?>
+<style>:root{--m372-ta-caja-alto-max:calc(100vh - 260px);--m372-sec-ancho-min:260px;--m372-rol-ancho-min:58px;--m372-rol-ancho-max:84px;--m372-ta-b-ancho:34px;--m372-ta-b-alto:26px;--m372-no-ancho:34px;--m372-no-alto:26px;--m372-ta-a-ancho:26px;--m372-ta-a-alto:22px;--m372-todos-ancho-min:62px;--m372-sobre-sombra:inset 0 3px 0 var(--ttk-color-acento)}
+.cfs-ta-intro{max-width:min(var(--cfs-9col),100%);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave)}
+.cfs-ta-caja{overflow:auto;max-height:var(--m372-ta-caja-alto-max);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);margin-top:var(--ttk-espacio-12)}
+.cfs-ta-t{border-collapse:separate;border-spacing:0;min-width:100%;font-size:var(--cfs-letra-peque,14px)}
+.cfs-ta-t th,.cfs-ta-t td{border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);background:var(--ttk-color-fondo)}
+.cfs-ta-t thead th{position:sticky;top:0;z-index:2;background:var(--ttk-color-fondo-suave);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);vertical-align:bottom}
+.cfs-ta-t th.sec{position:sticky;left:0;z-index:1;text-align:left;font-weight:var(--cfs-peso-normal,400);white-space:nowrap;min-width:var(--m372-sec-ancho-min);border-right:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-ta-t thead th.sec{z-index:3}
+.cfs-ta-t tr.n0 th.sec{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}
+.cfs-ta-t tr.n0 th,.cfs-ta-t tr.n0 td{background:var(--ttk-color-fondo-suave);border-top:var(--ttk-foco) solid var(--ttk-color-linea)}
+.cfs-ta-t tr.n0:first-child th,.cfs-ta-t tr.n0:first-child td{border-top:0}
+.cfs-ta-t tr.n0 th.sec{font-size:var(--cfs-letra-peque,14px);text-transform:none}
+.cfs-ta-t tr.n1 th.sec,.cfs-ta-t tr.n2 th.sec{color:var(--ttk-color-texto-suave)}
+.cfs-ta-t th.sec small{color:var(--ttk-color-texto-debil);font-weight:var(--cfs-peso-normal,400);margin-left:var(--ttk-espacio-4)}
+.cfs-ta-t .hijo{color:var(--ttk-color-texto-debil)}
+.cfs-ta-t th.rol{text-align:center;min-width:var(--m372-rol-ancho-min);max-width:var(--m372-rol-ancho-max);white-space:normal;font-size:var(--cfs-letra-mini,12px);line-height:1.2;padding:var(--ttk-espacio-4) var(--ttk-espacio-4)}
+.cfs-ta-t th.rol span{display:block;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto);hyphens:auto;overflow-wrap:anywhere}
+.cfs-ta-t td.c{padding:var(--ttk-espacio-4) var(--ttk-espacio-4)}
+.cfs-ta-t th.rol small{display:block;color:var(--ttk-color-texto-debil);font-weight:var(--cfs-peso-normal,400)}
+.cfs-ta-t td.c{text-align:center}
+.cfs-ta-b{width:var(--m372-ta-b-ancho);height:var(--m372-ta-b-alto);border-radius:var(--ttk-radio-grande);border:var(--ttk-borde) solid transparent;cursor:pointer;font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);line-height:1}
+.cfs-ta-b.si,.cfs-ta-t .si{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}
+.cfs-ta-b.no,.cfs-ta-t .no{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-enlace-destacado)}
+.cfs-ta-t span.si,.cfs-ta-t span.no{display:inline-block;width:var(--m372-no-ancho);height:var(--m372-no-alto);line-height:var(--ttk-letra-parrafo-alto);border-radius:var(--ttk-radio-grande);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-ta-t td.fijo span.si{opacity:.6}
+.cfs-ta-t span.gris{display:none!important;background:var(--ttk-color-fondo-suave)!important;color:var(--ttk-color-texto-debil)!important}.cfs-ta-t td.her span.gris{display:inline-block!important}.cfs-ta-t td.her .cfs-ta-b{display:none}
+.cfs-ta-b.suyo{background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion)}
+.cfs-ta-b.cambiado{outline:var(--ttk-foco) solid var(--ttk-color-acento);outline-offset:var(--ttk-borde)}
+.cfs-ta-bar{display:flex;gap:var(--ttk-espacio-12);align-items:center;justify-content:flex-end;margin-top:var(--ttk-espacio-12)}
+.cfs-ta-bar #cfs-ta-pend{color:var(--ttk-color-texto-suave)}
+.cfs-ta-log{max-width:min(var(--cfs-10col),100%)}
+.cfs-ta-a{width:var(--m372-ta-a-ancho);height:var(--m372-ta-a-alto);margin:0 var(--ttk-espacio-4);border-radius:var(--ttk-radio-grande);border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);cursor:pointer;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);line-height:1;color:var(--ttk-color-texto-suave)}.cfs-ta-a[data-v="0"]:hover{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}.cfs-ta-a[data-v="1"]:hover{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-enlace-destacado)}.cfs-ta-col{display:block;margin-top:var(--ttk-espacio-4)}.cfs-ta-t th.todos,.cfs-ta-t td.todos{background:var(--ttk-color-fondo-suave);min-width:var(--m372-todos-ancho-min)}
+.cfs-ta-mover{cursor:grab;color:var(--ttk-color-texto-debil);margin-right:var(--ttk-espacio-4);user-select:none;font-size:var(--cfs-letra-peque,14px)}.cfs-ta-t thead th .cfs-ta-mover{display:block;margin:0 0 var(--ttk-espacio-4)}.cfs-ta-t tr.arrastrando,.cfs-ta-t th.arrastrando{opacity:.4}.cfs-ta-t .sobre,.cfs-ta-t .sobre>*{box-shadow:var(--m372-sobre-sombra)}
+.cfs-ta-nuevo{margin-left:var(--ttk-espacio-4);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);border:0;border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);background:var(--ttk-color-acento);color:var(--ttk-color-texto);cursor:pointer;vertical-align:middle}.cfs-ta-nuevo.visto{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-debil);text-decoration:line-through}
+.cfs-ta-na{margin-left:var(--ttk-espacio-4);font-size:var(--cfs-letra-mini,12px);font-style:normal;color:var(--ttk-color-atencion);background:var(--ttk-color-fondo-acento-suave);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8)}
+.nav-tab-wrapper{margin-bottom:var(--ttk-espacio-8)}
+.cfs-ta-t tr.cfs-ta-grupo th,.cfs-ta-t tr.cfs-ta-grupo td{background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-mini,12px);letter-spacing:var(--ttk-espaciado-mayusculas);text-transform:uppercase;padding:var(--ttk-espacio-8) var(--ttk-espacio-8);border-top:var(--ttk-acento-grueso) solid var(--ttk-color-linea-sobre-oscuro)}
+.cfs-ta-t tr.cfs-ta-grupo th small{color:var(--ttk-color-linea);text-transform:none;letter-spacing:0;font-weight:var(--cfs-peso-normal,400)}
+.cfs-ta-t tr.cfs-ta-grupo + tr.n0 th,.cfs-ta-t tr.cfs-ta-grupo + tr.n0 td{border-top:0}
+</style>
+<script>
+(function(){
+ var form=document.querySelector('.cfs-ta form'); if(!form) return; var orden={cambiado:false},ordInp=document.getElementById('cfs-ta-orden');
+ var pend={},inp=document.getElementById('cfs-ta-cambios'),btn=document.getElementById('cfs-ta-guardar'),txt=document.getElementById('cfs-ta-pend');
+ var filas={};document.querySelectorAll('.cfs-ta-t tbody tr[data-id]').forEach(function(tr){filas[tr.dataset.id]=tr;});
+ function cerradoArriba(tr,rol){var p=tr.dataset.padre,n=0;while(p&&p!=='0'&&filas[p]&&n++<20){var b=filas[p].querySelector('td[data-rol="'+rol+'"] .cfs-ta-b');if(b&&b.classList.contains('no'))return true;p=filas[p].dataset.padre;}return false;}
+ function hereda(){document.querySelectorAll('.cfs-ta-t td[data-rol]').forEach(function(td){td.classList.toggle('her',cerradoArriba(td.parentNode,td.dataset.rol));});}
+ function pinta(){hereda();var a=Object.keys(pend).map(function(k){return pend[k];});inp.value=JSON.stringify(a);btn.disabled=!a.length&&!orden.cambiado;txt.textContent=a.length?(a.length===1?'1 cambio sin guardar':a.length+' cambios sin guardar')+(orden.cambiado?' y el orden cambiado':''):(orden.cambiado?'Orden cambiado, sin guardar':'Sin cambios pendientes');}
+ function pon(b,no,est){if(b.dataset.alc){var e=est||(no?'nada':'todo');b.dataset.est=e;b.classList.remove('si','no','suyo');b.classList.add({todo:'si',suyo:'suyo',nada:'no'}[e]);b.textContent={todo:'✔',suyo:'👤',nada:'✘'}[e];var kk=b.dataset.rol+'|'+b.dataset.k;if(e===b.dataset.ini){delete pend[kk];b.classList.remove('cambiado');}else{pend[kk]={tipo:'comp',rol:b.dataset.rol,k:b.dataset.k,est:e};b.classList.add('cambiado');}return;}b.classList.toggle('no',no);b.classList.toggle('si',!no);b.textContent=no?'✘':'✔';var id=b.dataset.k||b.dataset.tt||(b.dataset.pag?'p'+b.dataset.pag:'c'+b.dataset.cap),k=b.dataset.rol+'|'+id;if((no?1:0)===+b.dataset.ini){delete pend[k];b.classList.remove('cambiado');}else{pend[k]=b.dataset.k?{tipo:'comp',rol:b.dataset.rol,k:b.dataset.k,bloq:no}:b.dataset.pag?{tipo:'pag',rol:b.dataset.rol,pag:+b.dataset.pag,bloq:no}:b.dataset.cap?{tipo:'cap',rol:b.dataset.rol,cap:b.dataset.cap,bloq:no}:{rol:b.dataset.rol,tt:+b.dataset.tt,bloq:no};b.classList.add('cambiado');}}
+ document.querySelectorAll('.cfs-ta-b').forEach(function(b){b.addEventListener('click',function(){if(b.dataset.alc){var sig={todo:'suyo',suyo:'nada',nada:'todo'}[b.dataset.est];pon(b,sig==='nada',sig);}else{pon(b,!b.classList.contains('no'));}pinta();});});
+ document.querySelectorAll('.cfs-ta-a').forEach(function(a){a.addEventListener('click',function(){var no=a.dataset.v==='1',bs=a.dataset.col?document.querySelectorAll('.cfs-ta-t tbody td[data-rol="'+a.dataset.col+'"] .cfs-ta-b'):a.closest('tr').querySelectorAll('.cfs-ta-b');bs.forEach(function(b){pon(b,no);});pinta();});});
+ document.querySelectorAll('.cfs-ta-nuevo').forEach(function(n){n.addEventListener('click',function(){var k='v|'+n.dataset.clave;if(pend[k]){delete pend[k];n.classList.remove('visto');}else{pend[k]={tipo:'visto',clave:n.dataset.clave};n.classList.add('visto');}pinta();});});
+
+ function sub(tr){var n=+tr.dataset.nivel,out=[tr],x=tr.nextElementSibling;while(x&&+x.dataset.nivel>n){out.push(x);x=x.nextElementSibling;}return out;}
+ function marcaOrden(){orden.cambiado=true;var roles=[].map.call(document.querySelectorAll('.cfs-ta-t thead th[data-colk]'),function(t){return t.dataset.colk;});var filas={};document.querySelectorAll('.cfs-ta-t tbody tr[data-id]').forEach(function(tr){var p=tr.dataset.padre||'';(filas[p]=filas[p]||[]).push(tr.dataset.id);});ordInp.value=JSON.stringify({cambiado:true,roles:roles,filas:filas});pinta();}
+ var rs=document.getElementById('cfs-ta-reset'); if(rs){rs.addEventListener('click',function(){ordInp.value=JSON.stringify({reset:true});orden.cambiado=true;window.cfsTaEnviando=true;form.submit();});}
+ var arr=null; function limpia(){document.querySelectorAll('.sobre,.arrastrando').forEach(function(x){x.classList.remove('sobre','arrastrando');});}
+ document.querySelectorAll('.cfs-ta-t tbody tr[draggable]').forEach(function(tr){
+  tr.addEventListener('dragstart',function(e){arr={tipo:'fila',tr:tr};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','fila');tr.classList.add('arrastrando');});
+  tr.addEventListener('dragend',function(){limpia();arr=null;});
+  tr.addEventListener('dragover',function(e){if(arr&&arr.tipo==='fila'&&arr.tr!==tr&&tr.dataset.padre===arr.tr.dataset.padre){e.preventDefault();tr.classList.add('sobre');}});
+  tr.addEventListener('dragleave',function(){tr.classList.remove('sobre');});
+  tr.addEventListener('drop',function(e){e.preventDefault();if(!arr||arr.tipo!=='fila'||arr.tr===tr||tr.dataset.padre!==arr.tr.dataset.padre){limpia();return;}var mov=sub(arr.tr),dest=sub(tr),tb=tr.parentNode,rows=[].slice.call(tb.children),antes=rows.indexOf(arr.tr)>rows.indexOf(tr),ref=antes?tr:dest[dest.length-1].nextElementSibling;mov.forEach(function(m){tb.insertBefore(m,ref);});limpia();arr=null;marcaOrden();});
+ });
+ document.querySelectorAll('.cfs-ta-t thead th[data-colk]').forEach(function(th){
+  th.addEventListener('dragstart',function(e){arr={tipo:'col',th:th};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','col');th.classList.add('arrastrando');});
+  th.addEventListener('dragend',function(){limpia();arr=null;});
+  th.addEventListener('dragover',function(e){if(arr&&arr.tipo==='col'&&arr.th!==th){e.preventDefault();th.classList.add('sobre');}});
+  th.addEventListener('dragleave',function(){th.classList.remove('sobre');});
+  th.addEventListener('drop',function(e){e.preventDefault();if(!arr||arr.tipo!=='col'||arr.th===th){limpia();return;}var ths=[].slice.call(th.parentNode.children),from=ths.indexOf(arr.th),to=ths.indexOf(th);[].forEach.call(document.querySelectorAll('.cfs-ta-t tr'),function(r){var cs=r.children,a=cs[from],b=cs[to];if(!a||!b)return;if(from<to)r.insertBefore(a,b.nextSibling);else r.insertBefore(a,b);});limpia();arr=null;marcaOrden();});
+ });
+ window.addEventListener('beforeunload',function(e){if((Object.keys(pend).length||orden.cambiado)&&!window.cfsTaEnviando){e.preventDefault();e.returnValue='';}});
+ form.addEventListener('submit',function(){window.cfsTaEnviando=true;});
+})();
+</script>
+	<?php
+}

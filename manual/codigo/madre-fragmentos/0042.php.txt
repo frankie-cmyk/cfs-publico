@@ -1,0 +1,129 @@
+/* Reflejo en GitHub del fragmento 42 de Madre («[M5 Cuadro de datos] Claude - estado por versiones (solo administradores lo cambian)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+// [M5 Cuadro de datos] Claude - estado por versiones (Frankie, 15-10-2026).
+// Uso en la fila «Estado» de un cuadro: [cfs_estado] (versiones de la propia ficha) o [cfs_estado de="ID" clave="m"] (versiones guardadas en otra ficha; «clave» dice qué página de cada versión se enlaza: p = página de la versión del producto, m = página del manual de esa versión).
+// Cada línea: enlace a «Título de esta página + versión» y lista de estado. Solo los administradores cambian el estado o añaden versiones; al añadir una, se crean vacías sus páginas.
+function cfs_ver_opciones(){ return array('emisor'=>'Emisor','receptor'=>'Receptor','fedatario'=>'Fedatario'); }
+function cfs_ver_estados(){ return array('concepto'=>'En concepto','desarrollo'=>'Desarrollo','sandbox'=>'Sandbox','produccion'=>'Producción','extinta'=>'Extinta'); }
+function cfs_ver_get($id){ $v=json_decode((string)get_post_meta($id,'cfs_versiones',true),true); return is_array($v)?$v:array(); }
+function cfs_ver_put($id,$v){ update_post_meta($id,'cfs_versiones',wp_json_encode(array_values($v),JSON_UNESCAPED_UNICODE)); }
+// [M7 Manual] Plantilla común de los manuales (Frankie, 15-10-2026: «todos los manuales deben tener la misma plantilla»).
+// Una página de versión de un manual se crea con la misma estructura que su manual: frase de entrada, cuadro blanco (Qué es · Para quién · Fuente · Estado · Relacionadas), índice, los mismos apartados vacíos y cuadro «Origen».
+function cfs_manual_esqueleto($base,$v){
+  $mod=cfs_madre_def($base); $c=(string)get_post_field('post_content',$mod?$mod:$base); $tt=get_the_title($base); $P='Pendiente de confirmar'; $D='<p>Pendiente de documentar.</p>';
+  $a=strpos($c,'<div class="app-card">'); $b=($a!==false)?strpos($c,'</tbody></table></div>',$a):false; if($a===false||$b===false) return '';
+  $caja=substr($c,$a,$b+strlen('</tbody></table></div>')-$a);
+  foreach(array('Qué es','Para quién','Fuente') as $l){ $caja=preg_replace('#(<tr><td><span class="lbl">'.preg_quote($l,'#').'</span></td><td>).*?(</td></tr>)#s','${1}'.$P.'${2}',$caja); }
+  $caja=preg_replace('#(<div class="cfs-vinc cfs-vinc-caja">)#','${1}<a class="cfs-vinc-card" href="'.esc_url(get_permalink($base)).'">'.(get_the_post_thumbnail_url($base,'medium')?'<img class="cfs-vinc-logo" src="'.esc_url(get_the_post_thumbnail_url($base,'medium')).'" alt="">':'').'<span class="cfs-vinc-txt"><strong>'.esc_html($tt).'</strong><span>El manual con todas sus versiones.</span></span></a>',$caja,1);
+  $out='<p class="app-tag">'.esc_html($tt).', versión '.esc_html($v).'.</p>'."\n".$D."\n".$caja."\n";
+  if(preg_match('#<div class="cfs-indice">.*?</ol></div>#s',$c,$m)) $out.=$m[0]."\n";
+  $adm=strpos($c,'<div class="app-card app-admin">'); $cuerpo=substr($c,0,$adm!==false?$adm:strlen($c)); $h0=strpos($cuerpo,'<h2'); if($h0!==false){ $cuerpo=substr($cuerpo,$h0);
+    if(preg_match_all('#<h([23])([^>]*)>(.*?)</h\1>#s',$cuerpo,$hh,PREG_SET_ORDER)) foreach($hh as $h) $out.='<h'.$h[1].$h[2].'>'.$h[3].'</h'.$h[1].'>'."\n".$D."\n"; }
+  $out.='<div class="app-card app-admin"><p class="app-admin-t">Origen</p><table><tbody>'."\n".'<tr><td><span class="lbl">Fuentes</span></td><td>'.$P.'</td></tr>'."\n".'<tr><td><span class="lbl">Redactado</span></td><td>Página creada vacía con la plantilla de manuales el '.esc_html(date_i18n('j-n-Y')).'.</td></tr>'."\n".'<tr><td><span class="lbl">Pendiente</span></td><td>Documentar la versión '.esc_html($v).'.</td></tr>'."\n".'</tbody></table></div>'."\n";
+  return $out; }
+function cfs_es_manual($id){ $t=wp_get_object_terms($id,'doc_category',array('fields'=>'slugs')); return is_array($t)&&in_array('manuales',$t,true); }
+
+// Versión por defecto (Frankie, 15-10-2026): la dirección general de un manual (página madre con cfs_madre = "ficha:clave") abre siempre la versión que está en Sandbox.
+function cfs_ver_por_defecto($id,$k){ foreach(cfs_ver_get((int)$id) as $x){ if(($x['e']??'')==='sandbox'&&!empty($x[$k])) return (int)$x[$k]; } return 0; }
+// Claude, 17-10-2026 (Frankie: el manual de MRW salía vacío): si ninguna versión está en Sandbox, la dirección general abre la última versión de la lista.
+function cfs_madre_def($madre){ $mm=(string)get_post_meta($madre,'cfs_madre',true); if(!$mm) return 0; $p=explode(':',$mm); $k=cfs_ver_clave($p[1]??'p'); $d=cfs_ver_por_defecto((int)$p[0],$k); if($d) return $d; $u=0; foreach(cfs_ver_get((int)$p[0]) as $x){ if(!empty($x[$k])&&get_post_status((int)$x[$k])==='publish') $u=(int)$x[$k]; } return $u; }
+add_action('template_redirect',function(){ if(!is_singular('docs')) return; $q=(int)get_queried_object_id(); $d=cfs_madre_def($q); if($d&&$d!==$q&&get_post_status($d)==='publish'){ wp_safe_redirect(get_permalink($d),302); exit; } },5);
+function cfs_ver_crear($base,$v){ $tt=get_the_title($base); $img=get_the_post_thumbnail_url($base,'medium');
+  $card='<div class="cfs-vinc"><a class="cfs-vinc-card" href="'.esc_url(get_permalink($base)).'">'.($img?'<img class="cfs-vinc-logo" src="'.esc_url($img).'" alt="Logo de '.esc_attr($tt).'">':'').'<span class="cfs-vinc-txt"><strong>'.esc_html($tt).'</strong><span>La página con todas sus versiones.</span></span></a></div>';
+  $pid=wp_insert_post(array('post_type'=>'docs','post_status'=>'publish','post_parent'=>(int)$base,'post_title'=>$tt.' '.$v,'post_content'=>((cfs_es_manual($base)&&($sk=cfs_manual_esqueleto($base,$v)))?$sk:('<p class="app-tag">'.esc_html($tt).', versión '.esc_html($v).'.</p>'.cfs_ver_secciones().$card))));
+  if(!$pid||is_wp_error($pid)) return 0; $cats=wp_get_object_terms($base,'doc_category',array('fields'=>'ids')); if($cats&&!is_wp_error($cats)) wp_set_object_terms($pid,$cats,'doc_category');
+  $th=get_post_thumbnail_id($base); if($th) set_post_thumbnail($pid,$th); return (int)$pid; }
+function cfs_ver_secciones(){ $s='<p>Pendiente de documentar.</p>'; foreach(cfs_ver_opciones() as $k=>$l) $s.='<h2 id="'.$k.'">'.$l.'</h2><p>Pendiente de documentar.</p>'; return $s; }
+function cfs_ver_clave($k){ $k=sanitize_key((string)$k); return in_array($k,array('p','m'),true)?$k:'p'; }
+add_action('init',function(){ register_post_meta('docs','cfs_madre',array('single'=>true,'type'=>'string','show_in_rest'=>true,'auth_callback'=>function(){return current_user_can('manage_options');})); register_post_meta('docs','cfs_versiones',array('single'=>true,'type'=>'string','show_in_rest'=>true,'auth_callback'=>function(){return current_user_can('manage_options');})); });
+add_shortcode('cfs_estado',function($a){
+  $a=shortcode_atts(array('de'=>0,'clave'=>'p'),$a); $src=(int)get_the_ID(); $id=(int)$a['de']?:$src; $par=(int)wp_get_post_parent_id($src); if($par) $src=$par; $k=cfs_ver_clave($a['clave']);
+  $vers=cfs_ver_get($id); $E=cfs_ver_estados(); $adm=current_user_can('manage_options'); $base=get_the_title($src);
+  if(!$vers && !$adm) return 'Pendiente de confirmar';
+  $h='<span class="cfs-ver" data-doc="'.$id.'" data-src="'.$src.'" data-clave="'.$k.'">';
+  foreach($vers as $x){ $v=(string)($x['v']??''); $e=(string)($x['e']??''); $t=isset($E[$e])?$E[$e]:'Pendiente de confirmar'; $pg=(int)($x[$k]??0);
+    $txt=esc_html($base.' '.$v); $act=($pg&&$pg===(int)get_queried_object_id()); $lab=$act?'<span class="cfs-ver-l" aria-current="page">'.$txt.'</span>':($pg?'<a class="cfs-ver-l" href="'.esc_url(get_permalink($pg)).'">'.$txt.'</a>':'<span class="cfs-ver-l">'.$txt.'</span>');
+    $h.='<span class="cfs-ver-r'.($act?' actual':'').'">'.$lab;
+    if($adm){ $h.='<span class="cfs-ver-i est-'.esc_attr($e?:'pend').'"><select class="cfs-ver-sel" data-v="'.esc_attr($v).'" aria-label="Estado de '.$txt.'"><option value="">Pendiente de confirmar</option>';
+      foreach($E as $kk=>$l) $h.='<option value="'.$kk.'"'.selected($e,$kk,false).'>'.$l.'</option>'; $h.='</select></span>'; if($pg){ $el=get_edit_post_link($pg,'raw'); if($el) $h.='<a class="cfs-ver-ed" href="'.esc_url($el).'" aria-label="Editar '.$txt.'" title="Editar"></a>'; } }
+    else $h.='<span class="cfs-ver-i est-'.esc_attr($e?:'pend').'">'.esc_html($t).'</span>';
+    $h.='</span>'; }
+  if($adm) $h.='<span class="cfs-ver-add"><input type="text" placeholder="V3" aria-label="Nueva versión" size="4"><button type="button">Añadir versión</button><span class="cfs-ver-ok" aria-live="polite"></span></span>';
+  return $h.'</span>';
+});
+add_action('rest_api_init',function(){ register_rest_route('cfs-ver/v1','/set',array('methods'=>'POST','permission_callback'=>function(){return current_user_can('manage_options');},'callback'=>function($r){
+  $id=(int)$r['doc']; if(!$id||get_post_type($id)!=='docs') return new WP_Error('doc','Ficha no válida',array('status'=>400));
+  $src=(int)$r['src']; if($src&&get_post_type($src)!=='docs') $src=0; $k=cfs_ver_clave($r['clave']); $E=cfs_ver_estados(); $cur=cfs_ver_get($id);
+  if($r['v']!==null){ $vv=sanitize_text_field($r['v']); $ee=sanitize_key((string)$r['e']); if(!isset($E[$ee]))$ee=''; $hit=false;
+    foreach($cur as &$x){ if(($x['v']??'')===$vv){ $x['e']=$ee; $hit=true; } } unset($x);
+    if(!$hit&&$vv!==''){ $n=array('v'=>$vv,'e'=>$ee); $n[$k]=($k==='p'||!$src)?cfs_ver_crear($id,$vv):cfs_ver_crear($src,$vv); $cur[]=$n; }
+  }
+  if($r['separar']&&$src){ $vv=sanitize_text_field((string)$r['separar']); foreach($cur as &$x){ if(($x['v']??'')===$vv&&(int)($x[$k]??0)===$src){
+      $tt=get_the_title($src); $pid=wp_insert_post(array('post_type'=>'docs','post_status'=>'publish','post_parent'=>$src,'post_title'=>$tt.' '.$vv,'post_content'=>(string)get_post_field('post_content',$src),'post_excerpt'=>(string)get_post_field('post_excerpt',$src)));
+      if(!$pid||is_wp_error($pid)) return new WP_Error('crear','No se pudo crear',array('status'=>500)); $cats=wp_get_object_terms($src,'doc_category',array('fields'=>'ids')); if($cats&&!is_wp_error($cats)) wp_set_object_terms($pid,$cats,'doc_category'); $th=get_post_thumbnail_id($src); if($th) set_post_thumbnail($pid,$th);
+      $x[$k]=(int)$pid; $movidas=0; if(class_exists('GFAPI')){ $de=untrailingslashit((string)wp_parse_url(get_permalink($src),PHP_URL_PATH)); $a=get_permalink($pid); foreach((array)GFAPI::get_entries(0,array('status'=>'active'),null,array('offset'=>0,'page_size'=>2000)) as $e){ $su=untrailingslashit((string)wp_parse_url((string)rgar($e,'source_url'),PHP_URL_PATH)); if($su===$de){ GFAPI::update_entry_property((int)$e['id'],'source_url',$a); $movidas++; } } }
+      update_post_meta($src,'cfs_madre',$id.':'.$k); cfs_ver_put($id,$cur); return array('ok'=>true,'nueva'=>(int)$pid,'aportaciones_movidas'=>$movidas,'versiones'=>$cur); } } unset($x); return new WP_Error('v','Versión no encontrada en la madre',array('status'=>404)); }
+  if($r['rehacer']&&$src){ $hechas=array(); foreach($cur as $x){ $pg=(int)($x[$k]??0); if($pg&&$pg!==$src){ $sk=cfs_manual_esqueleto($src,$x['v']??''); if($sk){ wp_update_post(array('ID'=>$pg,'post_content'=>$sk)); $hechas[]=$pg; } } } return array('ok'=>true,'rehechas'=>$hechas); }
+  if($r['anidar']){ foreach($cur as $x){ foreach(array('p'=>$id,'m'=>$src) as $kk=>$par){ $pg=(int)($x[$kk]??0); if($pg&&$par&&$pg!==$par) wp_update_post(array('ID'=>$pg,'post_parent'=>$par)); } } return array('ok'=>true,'versiones'=>$cur); }
+  $op=sanitize_key((string)$r['op']); if($op){ $vv=sanitize_text_field((string)$r['v']); $i=-1; foreach($cur as $j=>$x){ if(($x['v']??'')===$vv) $i=$j; } if($i<0) return new WP_Error('v','Versión no encontrada',array('status'=>404));
+    if($op==='renombrar'){ $nu=sanitize_text_field((string)$r['nuevo']); if($nu===''||$nu===$vv) return array('ok'=>true,'versiones'=>$cur); foreach($cur as $x){ if(($x['v']??'')===$nu) return new WP_Error('v','Ya existe esa versión',array('status'=>409)); }
+      foreach(array('p','m') as $kk){ $pg=(int)($cur[$i][$kk]??0); if($pg){ $t=get_the_title($pg); $suf=' '.$vv; if(substr($t,-strlen($suf))===$suf) wp_update_post(array('ID'=>$pg,'post_title'=>substr($t,0,-strlen($suf)).' '.$nu)); } }
+      $cur[$i]['v']=$nu; }
+    elseif($op==='mover'){ $d=((int)$r['dir'])<0?-1:1; $j=$i+$d; if($j>=0&&$j<count($cur)){ $t=$cur[$i]; $cur[$i]=$cur[$j]; $cur[$j]=$t; } }
+    elseif($op==='quitar'){ array_splice($cur,$i,1); }
+    cfs_ver_put($id,$cur); return array('ok'=>true,'versiones'=>$cur); }
+  if($r['asegurar']&&$src){ foreach($cur as &$x){ if(empty($x[$k])) $x[$k]=($k==='p')?cfs_ver_crear($id,$x['v']):cfs_ver_crear($src,$x['v']); } unset($x); }
+  if(is_array($r['enlazar'])){ foreach($cur as &$x){ $vv=$x['v']??''; if(isset($r['enlazar'][$vv])) $x[$k]=(int)$r['enlazar'][$vv]; } unset($x); }
+  cfs_ver_put($id,$cur); return array('ok'=>true,'versiones'=>$cur); })); });
+add_action('wp_head',function(){ if(!is_singular('docs')) return; ?>
+<style id="cfs-m5-versiones">:root{--m42-ver-i-ancho-min:170px;--m42-ver-l-subrayado:2px;--m42-ver-add-ancho:56px;--m42-ver-ed-ancho:18px;--m42-ver-ed-alto:18px;--m42-ver-form-ancho:64px}
+.cfs-ver{display:flex;flex-direction:column;align-items:stretch;gap:var(--ttk-espacio-8);width:100%}
+.cfs-ver-add{align-self:flex-start}
+.cfs-ver-r .cfs-ver-i{margin-left:auto;min-width:var(--m42-ver-i-ancho-min);box-sizing:border-box}
+.cfs-ver-r .cfs-ver-sel{width:100%}
+.cfs-ver-r{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ttk-espacio-4) var(--ttk-espacio-12)}
+.cfs-ver-l{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave)}
+a.cfs-ver-l{text-decoration:none;text-underline-offset:var(--m42-ver-l-subrayado)}
+a.cfs-ver-l:hover,a.cfs-ver-l:focus{text-decoration:underline}
+.cfs-ver-i{display:inline-flex;align-items:center;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);font-size:var(--cfs-letra-peque,14px);line-height:1.6;background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-suave);border:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-ver-i.est-produccion{background:var(--ttk-color-correcto-fondo);border-color:var(--ttk-paleta-verde-200);color:var(--ttk-color-correcto)}
+.cfs-ver-i.est-sandbox{background:var(--ttk-color-fondo-suave);border-color:var(--ttk-color-linea);color:var(--ttk-color-texto-suave)}
+.cfs-ver-i.est-desarrollo{background:var(--ttk-color-fondo-suave);border-color:var(--ttk-color-acento-claro);color:var(--ttk-color-atencion)}
+.cfs-ver-i.est-concepto{background:var(--ttk-color-fondo-suave);border-color:var(--ttk-color-linea);color:var(--ttk-color-texto-suave)}
+.cfs-ver-i.est-extinta{background:var(--ttk-color-fondo-suave);border-color:var(--ttk-color-linea-suave);color:var(--ttk-color-texto-debil)}
+.cfs-ver-sel{font:inherit;font-size:var(--cfs-letra-peque,14px);border:0;background:transparent;color:inherit;padding:0 var(--ttk-espacio-4);cursor:pointer}
+.cfs-ver-add{display:inline-flex;gap:var(--ttk-espacio-4);align-items:center}
+.cfs-ver-add input{font:inherit;font-size:var(--cfs-letra-peque,14px);width:var(--m42-ver-add-ancho);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande)}
+.cfs-ver-add button{font:inherit;font-size:var(--cfs-letra-peque,14px);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo);cursor:pointer}
+.cfs-ver-ok{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-control-marcado)}
+@media (min-width:768px){.cfs-ver-r{flex-wrap:nowrap}.cfs-ver-l{white-space:nowrap}}
+.cfs-ver-l{font-weight:var(--cfs-peso-normal,400)}
+.cfs-ver-r.actual{border-left:var(--ttk-acento-fino) solid var(--ttk-color-acento);padding-left:var(--ttk-espacio-8);margin-left:calc(-1 * var(--ttk-espacio-12))}
+.cfs-ver-r.actual .cfs-ver-l{font-weight:var(--cfs-peso-negrita,700);text-decoration:none;color:var(--ttk-color-texto)}
+.cfs-ver-o{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario)}
+.cfs-ver-o a{color:var(--ttk-color-texto-suave)}
+.cfs-ver-ed{display:inline-block;width:var(--m42-ver-ed-ancho);height:var(--m42-ver-ed-alto);background:var(--ttk-color-texto-secundario);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M16.4249 4.60509L17.4149 3.6151C18.2351 2.79497 19.5648 2.79497 20.3849 3.6151C21.205 4.43524 21.205 5.76493 20.3849 6.58507L19.3949 7.57506M16.4249 4.60509L9.76558 11.2644C9.25807 11.772 8.89804 12.4078 8.72397 13.1041L8 16L10.8959 15.276C11.5922 15.102 12.228 14.7419 12.7356 14.2344L19.3949 7.57506M16.4249 4.60509L19.3949 7.57506' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M18.9999 13.5C18.9999 16.7875 18.9999 18.4312 18.092 19.5376C17.9258 19.7401 17.7401 19.9258 17.5375 20.092C16.4312 21 14.7874 21 11.4999 21H11C7.22876 21 5.34316 21 4.17159 19.8284C3.00003 18.6569 3 16.7712 3 13V12.5C3 9.21252 3 7.56879 3.90794 6.46244C4.07417 6.2599 4.2599 6.07417 4.46244 5.90794C5.56879 5 7.21252 5 10.5 5' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center/contain;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M16.4249 4.60509L17.4149 3.6151C18.2351 2.79497 19.5648 2.79497 20.3849 3.6151C21.205 4.43524 21.205 5.76493 20.3849 6.58507L19.3949 7.57506M16.4249 4.60509L9.76558 11.2644C9.25807 11.772 8.89804 12.4078 8.72397 13.1041L8 16L10.8959 15.276C11.5922 15.102 12.228 14.7419 12.7356 14.2344L19.3949 7.57506M16.4249 4.60509L19.3949 7.57506' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M18.9999 13.5C18.9999 16.7875 18.9999 18.4312 18.092 19.5376C17.9258 19.7401 17.7401 19.9258 17.5375 20.092C16.4312 21 14.7874 21 11.4999 21H11C7.22876 21 5.34316 21 4.17159 19.8284C3.00003 18.6569 3 16.7712 3 13V12.5C3 9.21252 3 7.56879 3.90794 6.46244C4.07417 6.2599 4.2599 6.07417 4.46244 5.90794C5.56879 5 7.21252 5 10.5 5' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center/contain;opacity:0;transition:opacity var(--ttk-tiempo-rapido)}
+.cfs-ver-r:hover .cfs-ver-ed,.cfs-ver-ed:focus{opacity:1}
+.cfs-ver-ed:hover{background:var(--ttk-color-fondo-al-pasar)}
+.cfs-ver-form{display:inline-flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);align-items:center}
+.cfs-ver-form[hidden]{display:none}
+.cfs-ver-form input{font:inherit;font-size:var(--cfs-letra-peque,14px);width:var(--m42-ver-form-ancho);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande)}
+.cfs-ver-form button{font:inherit;font-size:var(--cfs-letra-mini,12px);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo);cursor:pointer}
+</style>
+<?php });
+add_action('wp_footer',function(){ if(!is_singular('docs')||!current_user_can('manage_options')) return; ?>
+<script>
+(function(){
+  var nonce=<?php echo wp_json_encode(wp_create_nonce('wp_rest')); ?>, url=<?php echo wp_json_encode(rest_url('cfs-ver/v1/set')); ?>;
+  function guardar(box,datos,recargar){ var ok=box.querySelector('.cfs-ver-ok'); if(ok) ok.textContent='Guardando…';
+    var body=Object.assign({doc:box.getAttribute('data-doc'),src:box.getAttribute('data-src'),clave:box.getAttribute('data-clave')},datos);
+    fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-WP-Nonce':nonce},body:JSON.stringify(body)})
+    .then(function(r){return r.json();}).then(function(j){ if(j&&j.ok){ if(ok) ok.textContent='Guardado'; if(recargar) location.reload(); setTimeout(function(){ if(ok) ok.textContent='';},1500);} else if(ok) ok.textContent='No se ha podido guardar'; })
+    .catch(function(){ if(ok) ok.textContent='No se ha podido guardar';}); }
+  document.querySelectorAll('.cfs-ver').forEach(function(box){
+    box.addEventListener('change',function(ev){ var s=ev.target; if(!s.classList.contains('cfs-ver-sel'))return; s.parentNode.className='cfs-ver-i est-'+(s.value||'pend'); guardar(box,{v:s.getAttribute('data-v'),e:s.value},false); });
+    var b=box.querySelector('.cfs-ver-add button'); if(b) b.addEventListener('click',function(){ var i=box.querySelector('.cfs-ver-add input'), v=(i.value||'').trim(); if(!v)return; guardar(box,{v:v,e:''},true); });
+  });
+})();
+</script>
+<?php });

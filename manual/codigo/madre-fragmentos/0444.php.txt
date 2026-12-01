@@ -1,0 +1,384 @@
+/* Reflejo en GitHub del fragmento 444 de Madre («[M41 Piezas comunes] Claude - Etiqueta de estado (fuente única) y registro de las piezas que faltaban en el inventario»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M41 Piezas comunes] Claude 10-11-2026 · Auditoría de componentes (Frankie: «puedes auditar la lógica de componentes?»; «haz tu plan y luego lo depuramos»).
+ * 1. Familia «Etiqueta de estado»: una sola pastilla de color para los estados en toda la web, con la escala de Madre (norma 31.9):
+ *    verde lo que está hecho u oficial, lima lo que está en parte, naranja lo pendiente, rojo solo cuando no hay nada y gris lo que no aplica.
+ *    Uso: cfs_estado_chip( 'Texto', 'ok|parte|pend|nada|na' ). La usan Pruebas, Análisis y Cumplimiento (este con su forma propia, pero los colores salen de aquí).
+ * 2. Registro en el inventario de las piezas que no lo estaban (fichas de persona, «Volver al índice», «Copiar enlace», Pruebas, Análisis,
+ *    Instrucciones y Árbol); la navegación por filas va dentro de «Estructura de página», que ya existía en el fragmento 64.
+ * 3. Colores con nombre también en los estilos de cada pieza (ver abajo).
+ * 4. Gestor web: los colores de estado y la banda de filas se cambian desde Gestor web › Componentes.
+ * Revertir: desactivar este fragmento (las pastillas de Pruebas y Análisis salen sin color; el inventario vuelve a la lista de antes).
+ */
+function cfs_estado_tipos() { return array( 'ok' => array( '#d7e4d7', '#357a38' ), 'parte' => array( '#f8fadb', '#357a38' ), 'pend' => array( '#f4ddd1', '#c75519' ), 'nada' => array( '#f4ddd1', '#e63539' ), 'na' => array( '#f9efe3', '#66737c' ) ); }
+function cfs_estado_css( $tipo ) { $T = cfs_estado_tipos(); $c = $T[ $tipo ] ?? $T['na']; return 'background:' . $c[0] . ';color:' . $c[1]; } /* también la usa Cumplimiento (167) desde el 10-11-2026 */
+function cfs_estado_chip( $txt, $tipo = 'na' ) { $T = cfs_estado_tipos(); if ( ! isset( $T[ $tipo ] ) ) { $tipo = 'na'; } return '<span class="cfs-estado cfs-estado-' . esc_attr( $tipo ) . '">' . esc_html( $txt ) . '</span>'; }
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	$o = '.cfs-estado{display:inline-block;padding:1px 9px;border-radius:999px;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);white-space:nowrap;line-height:1.6}';
+	foreach ( cfs_estado_tipos() as $k => $c ) { $o .= '.cfs-estado-' . $k . '{background:' . $c[0] . ';color:' . $c[1] . '}'; }
+	echo '<style id="cfs-estado-css">' . $o . '</style>';
+}, 29 );
+/* Familia «Fila de documento» (Frankie, 11-11-2026: «unifica todas las barras de documentos ¿no es un componente?»): una sola fila para
+ * las listas de Eat, Brunch y Show: icono del tipo, nombre y subtítulo, etiqueta de estado, avatar de quien lo subió o lo pidió, hora y, si
+ * hace falta, un botón. Cada ventana la envuelve en lo suyo (un desplegable en Eat y Brunch, una caja en Show) y le pasa los datos.
+ * Uso desde el navegador: cfsFilaDoc({tipo, tipoTxt, nombre, titulo, nombreHtml, sub, antes, et, etClase, avatar, quien, hora, despues}). */
+/* La misma fila desde PHP, para las listas que se pintan en el servidor (p. ej. «Preparar ahora» de Show). Mismas claves que cfsFilaDoc. */
+function cfs_fila_doc( $o ) {
+	$o = (array) $o; $g = function ( $k, $d = '' ) use ( $o ) { return isset( $o[ $k ] ) ? (string) $o[ $k ] : $d; };
+	$h  = '<span class="cfs-eat-ic xs ' . esc_attr( $g( 'tipo', 'pdf' ) ) . '" aria-hidden="true">' . esc_html( $g( 'tipoTxt', 'PDF' ) ) . '</span>';
+	$h .= '<span class="nm"><b title="' . esc_attr( $g( 'titulo', $g( 'nombre' ) ) ) . '">' . esc_html( $g( 'nombre' ) ) . $g( 'nombreHtml' ) . '</b>' . ( '' !== $g( 'sub' ) ? '<small>' . esc_html( $g( 'sub' ) ) . '</small>' : '' ) . '</span>';
+	$h .= $g( 'antes' );
+	if ( '' !== $g( 'et' ) ) { $h .= '<span class="et' . ( '' !== $g( 'etClase' ) ? ' ' . esc_attr( $g( 'etClase' ) ) : '' ) . '">' . $g( 'etHtml' ) . esc_html( $g( 'et' ) ) . '</span>'; }
+	if ( '' !== $g( 'avatar' ) ) { $h .= '<img class="av" src="' . esc_url( $g( 'avatar' ) ) . '" alt="" title="' . esc_attr( $g( 'quien' ) ) . '">'; }
+	if ( '' !== $g( 'hora' ) ) { $h .= '<small class="h">' . esc_html( $g( 'hora' ) ) . '</small>'; }
+	$h .= $g( 'despues' );
+	return '<span class="cfs-fd">' . $h . '</span>';
+}
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	echo '<style id="cfs-fd-css">:root{--m444-av-ancho:24px;--m444-av-alto:24px}'
+		. '.cfs-fd{display:flex;align-items:center;gap:var(--ttk-espacio-8);flex:1;min-width:0}'
+		. '.cfs-fd .cfs-eat-ic{flex:none}'
+		. '.cfs-fd .nm{flex:1;min-width:0;display:block}'
+		. '.cfs-fd .nm b{display:block;font-weight:var(--cfs-peso-normal,400);color:var(--ttk-color-texto);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+		. '.cfs-fd .nm small{display:block;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px);white-space:normal}'
+		. '.cfs-fd .et{flex:none;display:inline-flex;align-items:center;gap:var(--ttk-espacio-4);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);white-space:nowrap;background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-secundario)}'
+		. '.cfs-fd .et.ok{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}.cfs-fd .et.ya,.cfs-fd .et.error{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}.cfs-fd .et.pend{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-atencion)}.cfs-fd .et.na{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-secundario)}'
+		. '.cfs-fd .av{flex:none;width:var(--m444-av-ancho);height:var(--m444-av-alto);border-radius:50%;object-fit:cover}'
+		. '.cfs-fd>small.h{flex:none;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px);white-space:nowrap}'
+		. '</style>';
+	echo '<script id="cfs-fd-js">window.cfsFilaDoc=function(o){o=o||{};function e(s){return String(s==null?"":s).replace(/[&<>"\']/g,function(m){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\'":"&#39;"}[m];});}'
+		. 'var h="<span class=\\"cfs-eat-ic xs "+e(o.tipo||"pdf")+"\\" aria-hidden=\\"true\\">"+e(o.tipoTxt||"PDF")+"</span>";'
+		. 'h+="<span class=\\"nm\\"><b title=\\""+e(o.titulo||o.nombre)+"\\">"+e(o.nombre)+(o.nombreHtml||"")+"</b>"+(o.sub?"<small>"+e(o.sub)+"</small>":"")+"</span>";'
+		. 'h+=(o.antes||"");'
+		. 'if(o.et)h+="<span class=\\"et"+(o.etClase?" "+e(o.etClase):"")+"\\">"+(o.etHtml||"")+e(o.et)+"</span>";'
+		. 'if(o.avatar)h+="<img class=\\"av\\" src=\\""+e(o.avatar)+"\\" alt=\\"\\" title=\\""+e(o.quien||"")+"\\">";'
+		. 'if(o.hora)h+="<small class=\\"h\\">"+e(o.hora)+"</small>";'
+		. 'h+=(o.despues||"");'
+		. 'return "<span class=\\"cfs-fd\\">"+h+"</span>";};</script>';
+}, 29 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['etiqueta_estado'] = array( 'nombre' => 'Etiqueta de estado: pastilla de color con la escala de Madre (verde, lima, naranja, rojo solo si no hay nada, gris si no aplica)', 'actual' => 'Fragmento «[M41 Piezas comunes]»', 'destino' => 'Fuente única desde el 10-11-2026. La usan Pruebas, Análisis y, desde el 10-11-2026, los colores de Cumplimiento' );
+	$f['fila_documento'] = array( 'nombre' => 'Fila de documento: icono del tipo, nombre y subtítulo, etiqueta de estado, avatar de quien lo subió o lo pidió, hora y botón', 'actual' => 'Fragmento «[M41 Piezas comunes]»', 'destino' => 'Fuente única desde el 11-11-2026. La usan las listas de Eat, Brunch y Show' );
+	$reg = array(
+		'ficha_persona'    => array( 'Fichas de persona: plantilla de equipo, socios con el mismo aspecto, número de empleado y capa de socio', 'Fragmentos «[M6 Persona]» (20, 26 y 27)' ),
+		'volver_indice'    => array( '«Volver al índice»: botón al final de cada apartado y botón flotante', 'Fragmento «[M7 Índice]» (33)' ),
+		'copiar_enlace'    => array( '«Copiar enlace del apartado»: icono junto a cada título', 'Fragmento «[M7 Índice]» (139)' ),
+		'seccion_pruebas'  => array( 'Sección Pruebas: datos de Jira y Confluence, portada y fichas', 'Fragmento «[M38 Pruebas]» (425)' ),
+		'seccion_analisis' => array( 'Sección Análisis: valoraciones DCF, cotizadas y transacciones, con presentación y pendientes', 'Fragmento «[M39 Análisis]» (442)' ),
+		'instrucciones'    => array( 'Recursos › Instrucciones: espejo vivo de las instrucciones de Dropbox', 'Fragmento «[M36 Instrucciones]» (420)' ),
+		'arbol'            => array( 'Árbol de las instrucciones: rastreo, copias de Consultas y portada de Recursos', 'Fragmento «[M37 Árbol]» (422)' ),
+	);
+	/* Lo que ya estaba registrado en el fragmento 64 no se duplica: se pone al día. Estructura de página incluye la navegación por filas, el menú del teléfono y la lupa. */
+	if ( isset( $f['estructura'] ) ) { $f['estructura']['actual'] = 'Plantillas del tema, hoja global y fragmentos 5, 6, 28, 35, 61, 177, 441 y 443 (navegación por filas, menú de seis secciones, menú del teléfono y lupa; la columna izquierda, fragmentos 7, 8, 29 y 312, apagada el 10-11-2026)'; }
+	foreach ( $reg as $k => $r ) { if ( ! isset( $f[ $k ] ) ) { $f[ $k ] = array( 'nombre' => $r[0], 'actual' => $r[1], 'destino' => 'Registrada el 10-11-2026 en la auditoría de componentes; fuente única en su fragmento' ); } }
+	return $f;
+}, 25 );
+
+/* 3. Colores con nombre en toda la web (Claude 10-11-2026, auditoría de componentes): los colores de la paleta del Gestor web
+ * (Gestor web › Diseño general) ya recibían su nombre en la hoja de estilos global; ahora también en los estilos que pinta cada pieza.
+ * Cada color de la paleta escrito a mano en un estilo pasa a «su nombre, y si no, el color de siempre», así que todo se ve igual
+ * y un cambio de color en el Gestor llega a todas las piezas. No toca colores sueltos fuera de la paleta, ni los de las gráficas
+ * (que se pintan con su propio código), ni el escritorio. */
+add_action( 'template_redirect', function () {
+	if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || is_feed() || ! function_exists( 'cfs_gw_tokeniza' ) ) { return; }
+	ob_start( function ( $h ) {
+		if ( ! is_string( $h ) || false === stripos( $h, '<style' ) ) { return $h; }
+		$r = preg_replace_callback( '#(<style\b[^>]*>)([^<]*+(?:<(?!/style>)[^<]*+)*+)(</style>)#i' /* 30-11-2026: sin vuelta atrás, para que las páginas grandes (el marco de actividad) también pasen. */, function ( $m ) { return false !== strpos( $m[2], 'var(--cfs-c-' ) ? ( function_exists( 'cfs_noche_roles' ) ? $m[1] . cfs_noche_roles( $m[2] ) . $m[3] : $m[0] ) : $m[1] . cfs_gw_tokeniza( $m[2] ) . $m[3]; /* 30-11-2026: lo ya nombrado recibe al menos el papel de cada color (fragmento 1239). Volver atrás: copia 1237. */ }, $h );
+		return is_string( $r ) ? $r : $h;
+	} );
+}, -1 ); /* 30-11-2026: antes que el marco de actividad (fragmento 80, prioridad 0), para que sus estilos también reciban su nombre. */
+
+/* 4. Gestor web › Componentes (Claude 10-11-2026): los cinco colores de estado de Cumplimiento mandan también sobre la etiqueta de estado de toda la web,
+ * así que un cambio de color en el Gestor llega a Cumplimiento, Pruebas y Análisis a la vez. Y la banda de navegación por filas se puede retocar desde allí. */
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$map = array( 'si' => 'ok', 'medias' => 'parte', 'no' => 'pend', 'cero' => 'nada', 'na' => 'na' );
+	if ( isset( $P['estados_cumplimiento']['v'] ) ) {
+		foreach ( $map as $vid => $t ) { if ( isset( $P['estados_cumplimiento']['v'][ $vid ] ) && false === strpos( (string) $P['estados_cumplimiento']['v'][ $vid ]['sel'], 'cfs-estado-' ) ) { $P['estados_cumplimiento']['v'][ $vid ]['sel'] .= ', .cfs-estado-' . $t; $P['estados_cumplimiento']['v'][ $vid ]['n'] .= ' · también la etiqueta de estado de toda la web'; } }
+	}
+	$c = function ( $n, $prop, $sub = '' ) { return array( 'n' => $n, 'prop' => $prop, 'sub' => $sub, 'ops' => null ); };
+	$acc = array( 'filas' => array( array( 'Verlo', 'todos' ) ), 'nota' => 'Claude, 10-11-2026: navegación por filas (fragmento 443).' );
+	if ( ! isset( $P['estructura']['v'] ) ) { return $P; }
+	$P['estructura']['v'] += array(
+		'banda_fila1' => array( 'n' => 'Banda: primera fila (apartados de la sección)', 'ver' => '.cfs-subnav:not(.cfs-subnav-2)', 'sel' => '.cfs-subnav:not(.cfs-subnav-2) a', 'ej' => '/docs-category/facturacion-2025/', 'inv' => '', 'ctrl' => array( 'texto' => $c( 'Color del texto', 'color' ) ), 'acceso' => $acc ),
+		'banda_filas' => array( 'n' => 'Banda: filas de debajo (lo que hay dentro del apartado)', 'ver' => '.cfs-subnav-2', 'sel' => '.cfs-subnav-2', 'ej' => '/docs-category/facturacion-2025/', 'inv' => '', 'ctrl' => array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'texto' => $c( 'Color del texto', 'color', ' a' ) ), 'acceso' => $acc ),
+		'lupa_menu' => array( 'n' => 'Lupa del menú de arriba', 'ver' => '.cfs-busca-btn', 'sel' => '.cfs-busca-btn', 'ej' => '/', 'inv' => '', 'ctrl' => array( 'texto' => $c( 'Color', 'color' ) ), 'acceso' => $acc ),
+	);
+	return $P;
+}, 30 );
+
+/* ---------- Fusión de piezas repetidas (Claude, 10-11-2026) ----------
+ * Frankie: «creo que hay algunos que son lo mismo y se contemplan como distintos siendo el mismo contenido»; «venga» a la auditoría.
+ * - Cada pieza repetida pasa a ser parte de la que ya la contenía: su texto, sus apariciones y sus variantes de diseño se suman a esa.
+ * - Las funciones de la web (secciones, herramientas y páginas con funcionamiento propio) quedan marcadas aparte de las piezas.
+ * - Portadas: el diseño de la cabecera con fotos de Inicio vale también para la cabecera de cada sección, y el saludo pasa a la misma pieza.
+ * Nada cambia de aspecto: solo cómo se agrupan en el catálogo y en el Gestor web. Los ajustes de diseño guardados no se tocan.
+ * Revertir: quitar este bloque (vuelven las piezas sueltas tal como estaban). Copia de antes: fragmento 450. */
+function cfs_fusion_mapa() {
+	return array(
+		'volver_indice'        => 'indice',
+		'copiar_enlace'        => 'indice',
+		'etiqueta_estado'      => 'evaluacion-cumplimiento',
+		'estados_cumplimiento' => 'evaluacion-cumplimiento',
+		'lo-que-falta'         => 'manual-piezas',
+		'tabla-legible'        => 'manual-piezas',
+		'guia-rapida'          => 'caja-cifras',
+		'aparece-en'           => 'atajos',
+		'modelo-valoracion'    => 'seccion_analisis',
+		'portada_seccion'      => 'portada',
+		'saludo_portada'       => 'portada',
+		'brunch_madre'         => 'eat_madre',
+		'show_madre'           => 'eat_madre',
+		'help_madre'           => 'eat_madre',
+		'chat_madre'           => 'eat_madre',
+		'foto_persona'         => 'ficha_persona',
+	);
+}
+function cfs_fusion_nombres() {
+	return array(
+		'indice'                  => 'Índice de manual (M7): índice, «Volver al índice» y «Copiar enlace del apartado»',
+		'evaluacion-cumplimiento' => 'Evaluación de cumplimiento y etiqueta de estado (M7 y M41): cifra, barra, filas y los colores de los estados de toda la web',
+		'manual-piezas'           => 'Figura, nota, tabla, «Lo que falta por confirmar» y bloque para desarrolladores (M7)',
+		'caja-cifras'             => 'Caja de cifras y gráficas (M10), con la guía rápida de competidor (M13)',
+		'atajos'                  => 'Componentes con funcionamiento (estado por versiones, glosario y su «Aparece en», En datos, gráficas, formularios)',
+		'seccion_analisis'        => 'Sección Análisis: valoraciones DCF, cotizadas y transacciones, con su ficha de modelo (M15), presentación y pendientes',
+		'portada'                 => 'Portada (M8 y M2): cabecera con fotos, saludo y «Empieza aquí», en Inicio y en cada sección',
+		'eat_madre'               => 'Ventanas de Madre: Eat, Brunch, Show, Help y Chat (misma ventana, cabecera y botones)',
+		'ficha_persona'           => 'Persona: ficha de equipo y de socio, y su foto en toda la web',
+	);
+}
+function cfs_fusion_funciones() {
+	return array( 'seccion_pruebas', 'seccion_analisis', 'instrucciones', 'arbol', 'vacaciones', 'cola_dropbox', 'slack_madre', 'mantenimiento', 'ver_como', 'correos', 'cuadro_financiero', 'pendientes_lista' );
+}
+add_filter( 'cfs_familias', function ( $f ) {
+	$f = (array) $f;
+	foreach ( cfs_fusion_mapa() as $de => $a ) {
+		if ( ! isset( $f[ $de ], $f[ $a ] ) ) { continue; }
+		$x = $f[ $de ]; $h = $f[ $a ];
+		$h['actual'] = trim( (string) ( $h['actual'] ?? '' ) ) . ' · Incluye «' . preg_replace( '/\s*\((M\d+)\)/', '', (string) ( $x['nombre'] ?? $de ) ) . '»' . ( ! empty( $x['actual'] ) ? ' (' . $x['actual'] . ')' : '' );
+		if ( ! empty( $x['apariciones'] ) && is_callable( $x['apariciones'] ) ) {
+			$h['apariciones'] = ( ! empty( $h['apariciones'] ) && is_callable( $h['apariciones'] ) )
+				? ( function ( $uno, $dos ) { return function ( $html, $p = null ) use ( $uno, $dos ) { return array_merge( (array) call_user_func( $uno, $html, $p ), (array) call_user_func( $dos, $html, $p ) ); }; } )( $h['apariciones'], $x['apariciones'] )
+				: $x['apariciones'];
+		}
+		if ( ! empty( $x['global'] ) ) { $h['global'] = true; }
+		$h['incluye'] = array_merge( (array) ( $h['incluye'] ?? array() ), array( $de ), (array) ( $x['incluye'] ?? array() ) );
+		$f[ $a ] = $h; unset( $f[ $de ] );
+	}
+	foreach ( cfs_fusion_nombres() as $k => $n ) { if ( isset( $f[ $k ] ) ) { $f[ $k ]['nombre'] = $n; } }
+	foreach ( cfs_fusion_funciones() as $k ) { if ( isset( $f[ $k ] ) ) { $f[ $k ]['funcion'] = true; } }
+	return $f;
+}, 99 );
+/* En el Gestor web, las variantes de diseño de la pieza absorbida pasan a su pieza (con su nombre delante, para saber de dónde vienen). */
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$P = (array) $P;
+	foreach ( cfs_fusion_mapa() as $de => $a ) {
+		if ( ! isset( $P[ $de ] ) ) { continue; }
+		if ( ! isset( $P[ $a ] ) ) { $P[ $a ] = array( 'v' => array() ); }
+		foreach ( (array) ( $P[ $de ]['v'] ?? array() ) as $vid => $v ) { $P[ $a ]['v'][ sanitize_key( $de . '_' . $vid ) ] = $v; }
+		unset( $P[ $de ] );
+	}
+	if ( isset( $P['portada']['v']['cabecera'] ) ) {
+		$cab = $P['portada']['v']['cabecera'];
+		$P['portada']['v']['cabecera']['n']   = 'Cabecera con fotos (Inicio y cada sección)';
+		$P['portada']['v']['cabecera']['sel'] = trim( (string) $cab['sel'] ) . ', .cfs-sec-hero';
+		if ( ! isset( $P['portada']['v']['saludo'] ) ) {
+			$s = $cab; $s['n'] = 'Saludo (Inicio y cada sección)'; $s['sel'] = '.cfs-saludo'; $s['ver'] = false;
+			$P['portada']['v']['saludo'] = $s;
+		}
+	}
+	return $P;
+}, 99 );
+
+/* ---------- Aspecto común: botones, selector de pastillas, barra de avance y colores de la tabla de accesos (Claude, 10-11-2026) ----------
+ * Frankie: «¿podemos pulir más aún?»; «OK a todo». Antes, cada pieza pintaba su botón, su selector y su barra a su manera.
+ * - Botón de acción: el de las ventanas de Madre (píldora oscura que se pone lima al pasar), y su versión blanca para la acción secundaria.
+ * - Selector de pastillas: blanco con borde fino; la opción elegida, oscura (en las gráficas, la elegida conserva el color de su serie).
+ * - Barra de avance: pista gris clara y relleno oscuro, redondeadas (las normas de Certificaciones conservan el color de su estado
+ *   y la barra de Vacaciones sus tonos de días).
+ * - Tabla de accesos: «sí» en verde y «no» en gris, con la escala común (el rojo queda para cuando no hay nada).
+ * El tamaño de cada botón y de cada barra se queda como estaba en su sitio. Se ajustan en Gestor web › Componentes.
+ * Revertir: quitar este bloque (cada pieza vuelve a su dibujo propio). Copia de antes: fragmento 451. */
+function cfs_comun_sel() {
+	return array(
+		'principal'  => '.cfs-vac-bt button:not(.cfs-vac-no), .cfs-vac-form .gform_footer .gform_button, .cfs-act-btn, .cfs-btn:not(.sec), #cfs-composer .gform_footer .gform_button, .cfs-bj-b, .cfs-pn-f button, .cfs-bc-f button, .cfs-eat-b:not(.sec):not(.lig), .cfs-hp-sr button, .gform_wrapper .gform_button_select_files, .cfs-ch-bot button:not(.sec), .cfs-esp-btn.prim, .cfs-fa-act, .cfs-med-btn, #cfs-act-rec, .cfs-conf-botones button:first-child',
+		'secundario' => '.cfs-vac-bt button.cfs-vac-no, .cfs-btn.sec, .cfs-bj-x, .cfs-eat-b.sec, .cfs-ch-bot button.sec, .cfs-esp-btn:not(.prim), .cfs-hp-otra, .cfs-ch-nueva, .cfs-pn-no, #cfs-act-pie button:not(#cfs-act-rec), .cfs-conf-botones button:not(:first-child)',
+		'pastilla'   => '.cfs-vista button, .cfs-hp-ch label span, .cfs-graf-chips button, .cfs-cum-filtros button, .cfs-dp-menu button, .cfs-hp-pes button, .cfs-br-sel button',
+		'elegida'    => '.cfs-vista button.on, .cfs-hp-ch input:checked + span, .cfs-cum-filtros button.on, .cfs-dp-menu button.act, .cfs-hp-pes button[aria-selected="true"], .cfs-br-sel button.on',
+		'campo'      => '#cfs-hp-txt, #cfs-eat-nota, #cfs-br-motivo, #cfs-br-nota, .cfs-show-pide textarea, .cfs-pn-f textarea, .cfs-show-bus input',
+		'selector'   => '.cfs-fd select',
+		'ventana'        => 'dialog.cfs-hp, dialog.cfs-eat',
+		'ventana_cab'    => '.cfs-hp-cab, .cfs-eat-cab, .cfs-pn-cab',
+		'ventana_titulo' => '.cfs-hp-cab b, .cfs-eat-cab b, .cfs-pn-cab b',
+		'ventana_texto'  => '.cfs-hp-cab small, .cfs-eat-cab small, .cfs-pn-cab small',
+		'ventana_cerrar' => '.cfs-hp-x, .cfs-eat-x, .cfs-pn-x',
+		'ventana_icono'  => '.cfs-hp-cab > svg, .cfs-eat-cab > svg, .cfs-pn-cab > svg',
+		'pista'      => '.cfs-ps-b .t, .cfs-ps-norma-b, .cfs-acc-b .r, .cfs-br-bar .pista, .cfs-vr-b',
+		'relleno'    => '.cfs-ps-b .t i, .cfs-acc-b .r i, .cfs-br-bar .pista i',
+	);
+}
+add_action( 'wp_head', 'cfs_comun_css_pinta', 40 );
+add_action( 'admin_head', 'cfs_comun_css_pinta', 40 );
+function cfs_comun_css_pinta() {
+	$S = cfs_comun_sel();
+	$pre = function ( $l, $suf = '' ) { return implode( ',', array_map( function ( $s ) use ( $suf ) { return 'html body ' . trim( $s ) . $suf; }, explode( ',', $l ) ) ); };
+	/* Botones (Frankie: CAMBIALO 25-11-2026, tanda 8): el aspecto ya no se copia aquí; se lee del componente Botón del manual común de GitHub (cfs-componentes.css) y se aplica a los botones de Madre. Cambiar allí cambia Madre y nexoTTK a la vez. */
+	$o = cfs_comun_botones_github( $S, $pre );
+	/* Etiquetas y campos (Frankie: CAMBIALO 25-11-2026, tanda 9): el aspecto se lee del manual común de GitHub (chip, chip-elegida, campo, selector), como los botones. */
+	$o .= cfs_comun_piezas_github( $S, $pre );
+	/* Ventanas (Frankie: «modo nexottk», CAMBIALO 25-11-2026): Help, Eat, Brunch, Show, Panic y Chat con la pieza «Ventana» de GitHub, sin franja. */
+	$o .= cfs_comun_ventanas_github( $S, $pre );
+	$o .= $pre( $S['pista'] ) . '{background:#f9efe3!important;border-radius:999px!important;overflow:hidden}';
+	$o .= $pre( $S['relleno'] ) . '{background:#001524!important;border-radius:999px!important}';
+	$o .= 'html body .cfs-ps-norma-b i{border-radius:999px!important}';
+	if ( function_exists( 'cfs_estado_tipos' ) ) {
+		$T = cfs_estado_tipos();
+		if ( isset( $T['ok'], $T['na'], $T['pend'] ) ) {
+			$c = function ( $t ) use ( $T ) { return 'background:' . $T[ $t ][0] . '!important;color:' . $T[ $t ][1] . '!important'; };
+			$o .= 'html body .cfs-ta-b.si,html body .cfs-ta-t .si{' . $c( 'ok' ) . '}html body .cfs-ta-b.no,html body .cfs-ta-t .no{' . $c( 'na' ) . '}';
+			/* Vacaciones (Frankie, 10-11-2026, «ok»): la solicitud rechazada pasa del rojo al naranja de la escala; la aprobada, al verde común. */
+			$o .= 'html body .cfs-vac-st.aprobada{' . $c( 'ok' ) . '}html body .cfs-vac-st.rechazada{' . $c( 'pend' ) . '}';
+		}
+	}
+	echo '<style id="cfs-comun-aspecto">' . $o . '</style>';
+}
+
+/* Lee el componente Botón de GitHub (la última copia que guardó el fragmento 978) y lo aplica a los botones de Madre (Claude, 25-11-2026, tanda 8). */
+function cfs_comun_botones_github( $S, $pre ) {
+	$css = base64_decode( (string) get_option( 'cfs_manual_' . md5( 'estilos/cfs-componentes.css' ) . '_ult', '' ) );
+	$css = preg_replace( '#/\*.*?\*/#s', '', $css );
+	$d = function ( $sel ) use ( $css ) {
+		if ( ! preg_match( '/(?:^|\})\s*' . preg_quote( $sel, '/' ) . '\s*\{([^}]*)\}/', $css, $m ) ) { return ''; }
+		$o = array();
+		foreach ( explode( ';', $m[1] ) as $x ) { $x = trim( str_replace( '!important', '', $x ) ); if ( '' !== $x ) { $o[] = $x . '!important'; } }
+		return '{' . implode( ';', $o ) . '}';
+	};
+	$n = function ( $x ) { return str_replace( 'html body ', 'html.cfs-noche body ', $x ); };
+	$env = 'html body .cfs-hp-env';
+	$fil = 'html body input[type=file]::file-selector-button';
+	$base = $d( '.boton' );
+	$pas = $d( '.boton.boton-principal:hover,.boton.boton-secundario:hover,a:hover>*>.boton.boton-secundario,a:hover .boton.boton-secundario[aria-hidden="true"]' );
+	$o  = $pre( $S['principal'] ) . ',' . $pre( $S['secundario'] ) . ',' . $env . ',' . $fil . $base;
+	$o .= $pre( $S['principal'] ) . $d( '.boton.boton-principal' );
+	$o .= $pre( $S['secundario'] ) . ',' . $fil . $d( '.boton.boton-secundario' );
+	$o .= $env . ',html.cfs-noche body .cfs-hp-env' . $d( '.boton.boton-enviar' );
+	$o .= $pre( $S['principal'], ':not(:disabled):hover' ) . ',' . $pre( $S['secundario'], ':not(:disabled):hover' ) . ',' . $fil . ':hover' . $pas;
+	$o .= $env . ':not(:disabled):hover' . $d( '.boton.boton-enviar:hover' );
+	$o .= $n( $pre( $S['principal'] ) ) . $d( '.sobre-oscuro .boton.boton-principal' );
+	$o .= $n( $pre( $S['secundario'] ) ) . $d( '.sobre-oscuro .boton.boton-secundario' );
+	$o .= $n( $pre( $S['principal'], ':not(:disabled):hover' ) ) . ',' . $n( $pre( $S['secundario'], ':not(:disabled):hover' ) ) . $d( '.sobre-oscuro .boton.boton-principal:hover,.sobre-oscuro .boton.boton-secundario:hover' );
+	$o .= $pre( $S['principal'], ':disabled' ) . ',' . $pre( $S['secundario'], ':disabled' ) . $d( '.boton:disabled,.boton[aria-disabled="true"]' );
+	$o .= $pre( $S['principal'], ':focus-visible' ) . ',' . $pre( $S['secundario'], ':focus-visible' ) . ',' . $env . ':focus-visible' . $d( '.boton:focus-visible' );
+	$o .= $pre( $S['principal'], ':active' ) . ',' . $pre( $S['secundario'], ':active' ) . ',' . $env . ':active' . $d( '.boton:active' );
+	$o .= 'html body .cfs-fa-act{font-family:var(--ttk-font-textos)!important;gap:6px}';
+	return $o;
+}
+/* En el catálogo y en el Gestor web, tres piezas comunes. */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['botones_accion']     = array( 'nombre' => 'Botón de acción: principal (píldora oscura, lima al pasar) y secundario (blanco)', 'actual' => 'Unas doce maneras de pintar el mismo botón (Vacaciones, Comentarios, Actividad, Panic, Corpus, ventanas de Madre, Espacios y campo de archivos)', 'destino' => 'Una sola pieza (M41)', 'global' => true );
+	$f['selector_pastillas'] = array( 'nombre' => 'Selector de pastillas: opciones redondeadas con la elegida en oscuro', 'actual' => 'Cinco dibujos (Cumplimiento, gráficas, Help, Eat o Brunch y Vacaciones)', 'destino' => 'Una sola pieza (M41)', 'global' => true );
+	$f['barra_avance']       = array( 'nombre' => 'Barra de avance: pista y relleno', 'actual' => 'Cinco barras (cifras de las portadas, normas de Certificaciones, Accesos, Brunch y Vacaciones)', 'destino' => 'Una sola pieza (M41)', 'global' => true );
+	return $f;
+}, 100 );
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$P = (array) $P; $S = cfs_comun_sel(); $E = $P['eat_madre']['v'] ?? array();
+	$toma = function ( $vid, $n, $sel ) use ( &$E ) { if ( ! isset( $E[ $vid ] ) ) { return null; } $v = $E[ $vid ]; $v['n'] = $n; $v['sel'] = $sel; return $v; };
+	$pz = array(
+		'botones_accion'     => array( 'principal' => $toma( 'boton', 'Botón principal', $S['principal'] ), 'secundario' => $toma( 'boton2', 'Botón secundario', $S['secundario'] ) ),
+		'selector_pastillas' => array( 'elegida' => $toma( 'brunch_madre_selector', 'Opción elegida', $S['elegida'] ) ),
+		'barra_avance'       => array( 'relleno' => $toma( 'brunch_madre_barra', 'Relleno de la barra', $S['relleno'] ) ),
+	);
+	foreach ( $pz as $k => $vs ) { $vs = array_filter( $vs ); if ( $vs ) { $P[ $k ] = array( 'v' => $vs ); } }
+	foreach ( array( 'boton', 'boton2', 'brunch_madre_selector', 'brunch_madre_barra' ) as $x ) { unset( $P['eat_madre']['v'][ $x ] ); }
+	return $P;
+}, 100 );
+
+/* ---------- «Madre» en lugar de «Claude» en todo lo que se ve (Claude, 10-11-2026) ----------
+ * Frankie: «cambia "Claude" por Madre en todas partes». En la web, quien hace las cosas es Madre. El texto guardado de las fichas no se toca:
+ * el cambio se hace al enseñar la página. Se quedan como están, a propósito: los nombres reales de archivos y carpetas del Dropbox
+ * («(Claude)», «(carpeta de Claude)»), Claude como producto de IA (junto a ChatGPT, Copilot, Gemini o Anthropic), los nombres de las piezas
+ * de programación («[M10 …] Claude –») y la barra de arriba del escritorio. Revertir: quitar este bloque. */
+function cfs_sin_claude( $t ) {
+	if ( false === strpos( $t, 'Claude' ) ) { return $t; }
+	$t = preg_replace( '/\bMadre\s*\(Claude\)/u', 'Madre', $t );
+	$t = preg_replace( '/\bMadre\s+(o|y)\s+Claude\s+hagan\b/u', 'Madre haga', $t );
+	$t = preg_replace( '/\bMadre\s+(o|y)\s+Claude\b/u', 'Madre', $t );
+	return preg_replace_callback( '/Claude/u', function ( $m ) use ( $t ) {
+		$o = $m[0][1]; $antes = substr( $t, max( 0, $o - 80 ), min( 80, $o ) ); $desp = substr( $t, $o + 6, 80 );
+		if ( preg_match( '/\((carpeta de\s+)?$/u', $antes ) && preg_match( '/^\)/', $desp ) ) { return 'Claude'; }
+		if ( preg_match( '/\]\s*$/u', $antes ) ) { return 'Claude'; }
+		if ( preg_match( '/ChatGPT|Copilot|Gemini|Anthropic|OpenAI|Mistral|LLM/i', $antes . $desp ) ) { return 'Claude'; }
+		if ( preg_match( '/^\s*(Code|Opus|Sonnet|Haiku|Fable|Mythos)\b/', $desp ) ) { return 'Claude'; }
+		return 'Madre';
+	}, $t, -1, $n, PREG_OFFSET_CAPTURE );
+}
+function cfs_sin_claude_html( $html ) {
+	if ( false === strpos( (string) $html, 'Claude' ) ) { return $html; }
+	$P = preg_split( '#(<script\b.*?</script>|<style\b.*?</style>|<textarea\b.*?</textarea>|<!--.*?-->|<[^>]+>)#is', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+	if ( ! is_array( $P ) ) { return $html; }
+	$barra = 0; $o = '';
+	foreach ( $P as $i => $x ) {
+		if ( 1 === $i % 2 ) {
+			if ( $barra ) { if ( preg_match( '#^<div\b#i', $x ) ) { $barra++; } elseif ( preg_match( '#^</div#i', $x ) ) { $barra--; } }
+			elseif ( preg_match( '#^<div\b[^>]*\bid=["\']wpadminbar["\']#i', $x ) ) { $barra = 1; }
+			$o .= $x; continue;
+		}
+		$o .= $barra ? $x : cfs_sin_claude( $x );
+	}
+	return $o;
+}
+add_action( 'template_redirect', function () {
+	if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || is_feed() ) { return; }
+	ob_start( 'cfs_sin_claude_html' );
+}, 2 );
+
+
+/* Etiquetas y campos de Madre con el aspecto del manual común de GitHub (Claude, 25-11-2026, tanda 9). */
+function cfs_comun_piezas_github( $S, $pre ) {
+	$css = preg_replace( '#/\*.*?\*/#s', '', base64_decode( (string) get_option( 'cfs_manual_' . md5( 'estilos/cfs-componentes.css' ) . '_ult', '' ) ) );
+	$d = function ( $sel ) use ( $css ) {
+		if ( ! preg_match_all( '/(?:^|\})\s*' . preg_quote( $sel, '/' ) . '\s*\{([^}]*)\}/', $css, $m ) ) { return '{}'; }
+		$o = array();
+		foreach ( $m[1] as $b ) { foreach ( explode( ';', $b ) as $x ) { $x = trim( str_replace( '!important', '', $x ) ); if ( '' !== $x ) { $o[] = $x . '!important'; } } }
+		return '{' . implode( ';', $o ) . '}';
+	};
+	$ta = array();
+	foreach ( explode( ',', $S['campo'] ) as $x ) { $x = trim( $x ); if ( 0 === strpos( $x, '#cfs-' ) || false !== stripos( $x, 'textarea' ) ) { $ta[] = 'html body ' . $x; } }
+	$o  = $pre( $S['pastilla'] ) . $d( '.chip' );
+	$o .= $pre( $S['elegida'] ) . $d( '.chip.chip-elegida' );
+	$o .= $pre( $S['campo'] ) . ',' . $pre( $S['selector'] ) . $d( '.campo,.selector' );
+	$o .= $pre( $S['selector'] ) . $d( '.selector' );
+	if ( $ta ) { $o .= implode( ',', $ta ) . $d( 'textarea.campo' ); }
+	$o .= $pre( $S['campo'], '::placeholder' ) . $d( '.campo::placeholder' );
+	$o .= $pre( $S['pastilla'], ':hover' ) . ',' . $pre( $S['campo'], ':hover' ) . ',' . $pre( $S['selector'], ':hover' ) . $d( '.campo:hover,.selector:hover,.chip:hover,.casilla:hover' );
+	$o .= $pre( $S['elegida'], ':hover' ) . $d( '.chip.chip-elegida' );
+	$o .= $pre( $S['campo'], ':focus' ) . ',' . $pre( $S['selector'], ':focus' ) . $d( '.campo:focus,.selector:focus' );
+	return $o;
+}
+
+
+/* Ventanas de Madre con la pieza «Ventana» del manual común de GitHub (Claude, 25-11-2026). Solo se toma de cada regla lo que pide la pieza de Madre (la maquetación interior de cada ventana sigue siendo suya). */
+function cfs_comun_ventanas_github( $S, $pre ) {
+	$css = preg_replace( '#/\*.*?\*/#s', '', base64_decode( (string) get_option( 'cfs_manual_' . md5( 'estilos/cfs-componentes.css' ) . '_ult', '' ) ) );
+	$d = function ( $sel, $solo = null, $sin = array() ) use ( $css ) {
+		if ( ! preg_match( '/(?:^|\})\s*' . preg_quote( $sel, '/' ) . '\s*\{([^}]*)\}/', $css, $m ) ) { return ''; }
+		$o = array();
+		foreach ( explode( ';', $m[1] ) as $x ) {
+			$x = trim( str_replace( '!important', '', $x ) ); if ( '' === $x ) { continue; }
+			$p = trim( strtolower( strtok( $x, ':' ) ) );
+			if ( ( $solo && ! in_array( $p, $solo, true ) ) || in_array( $p, $sin, true ) ) { continue; }
+			$o[] = $x . '!important';
+		}
+		return implode( ';', $o );
+	};
+	$o  = $pre( $S['ventana'] ) . '{' . $d( '.ventana', array( 'background', 'color', 'border-radius', 'box-shadow' ) ) . ';' . $d( '.ventana-ancha' ) . '}';
+	$o .= implode( ',', array_map( function ( $x ) { return 'html body ' . trim( $x ) . '::backdrop'; }, explode( ',', $S['ventana'] ) ) ) . '{' . $d( '.ventana-velo', array( 'background' ) ) . '}';
+	$o .= $pre( $S['ventana_cab'] ) . '{' . $d( '.ventana', array( 'background', 'color' ) ) . ';position:relative!important;justify-content:center!important;text-align:center!important;padding:32px 48px 8px!important}';
+	$o .= $pre( $S['ventana_titulo'] ) . '{' . $d( '.ventana-titulo', null, array( 'margin' ) ) . ';display:block!important;margin:0 0 4px!important}';
+	$o .= $pre( $S['ventana_texto'] ) . '{' . $d( '.ventana-texto', null, array( 'margin' ) ) . ';display:block!important}';
+	$o .= $pre( $S['ventana_cerrar'] ) . '{' . $d( '.ventana-cerrar' ) . '}';
+	$o .= $pre( $S['ventana_icono'] ) . '{display:none!important}';
+	return $o;
+}

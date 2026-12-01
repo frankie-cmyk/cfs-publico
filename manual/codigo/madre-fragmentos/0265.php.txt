@@ -1,0 +1,467 @@
+/* Reflejo en GitHub del fragmento 265 de Madre («[M26 Show] Claude - pestaña «Show»: descargar los informes de Madre (Master y Administración)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M26 Show] Claude 21-10-2026 · Pestaña «Show»: descargar los informes de Madre.
+ * Pedido por Frankie: «crea una nueva pestaña similar a Eat, Panic y Help que sea Show para descargar informes» (mientras en otra conversación
+ * se prepara el plan de presentaciones: plantillas «Plantilla de informes de Madre» y «Plantilla de informe A4 de Madre» en 99_cfs.us › zz_Componentes).
+ * Cómo funciona: todo informe que se guarde en Dropbox › ADM_Drop › zz_Show de Madre (carpeta de Claude) sale en la pestaña, agrupado por la carpeta
+ *   en que está (PDF, PowerPoint, Word, Excel o CSV). La carpeta «Solo Master» solo la ve Master. Lo que empiece por «zz_» o «00 » no sale.
+ *   Se descarga con un enlace temporal de Dropbox de un solo uso (norma 19.8), nunca con enlaces de compartir.
+ * Quién: Master y Administración, como Eat y Panic (los informes llevan cifras de la empresa). Usa la misma ventana que Eat (sus estilos).
+ * Trazabilidad (ISO 27001, control de acceso a la información): cada descarga se apunta con quién, qué y cuándo en
+ *   «zz_Registro de descargas.csv» de esa carpeta.
+ * La pestaña enseña un punto cuando hay un informe nuevo desde la última vez que se abrió en ese navegador.
+ * Además (21-10-2026, tarde): «Preparar ahora», informes que se arman al momento con los datos de Madre (facturación, cuentas anuales, certificaciones
+ *   y pendientes) en una página A4 lista para guardar en PDF.
+ * Además: «Pídeselo a Madre», informes a la carta que prepara Claude con las fichas y los datos de Madre (ver su bloque). Autorizado por Frankie
+ *   el 21-10-2026 («hazlo»): Madre manda a Claude, por la clave de Anthropic, el texto de las fichas y las cifras que necesite para cada informe.
+ * Revertir: desactivar este fragmento (los informes siguen en su carpeta de Dropbox). */
+
+if ( ! defined( 'CFS_SHOW_DIR' ) ) { define( 'CFS_SHOW_DIR', '/ADM_Drop/zz_Show de Madre (carpeta de Claude)' ); }
+/* Con «Ver como», Master ve Show como lo vería ese perfil: solo si es Administración (Frankie, 21-10-2026: «accediendo como Visitas lo veo todo»). */
+function cfs_show_vc() { return function_exists( 'cfs_ver_como' ) ? (string) cfs_ver_como() : ''; }
+function cfs_show_master() { return current_user_can( 'manage_options' ) && '' === cfs_show_vc(); }
+function cfs_show_puede() {
+	if ( function_exists( 'cfs_ve_componente' ) ) { return cfs_ve_componente( 'show' ); } /* Tabla de accesos › Componentes (22-10-2026); sin la tabla, sigue la comprobación de abajo. */ if ( ! function_exists( 'cfs_eat_puede' ) || ! cfs_eat_puede() ) { return false; } $vc = cfs_show_vc(); return '' === $vc || 'cfs_administracion' === $vc; }
+function cfs_show_tipos() { return array( 'pdf', 'pptx', 'ppt', 'docx', 'doc', 'xlsx', 'xls', 'csv', 'key', 'zip' ); }
+/* Lista de informes que puede ver quien pregunta (se guarda 5 minutos para no preguntar a Dropbox en cada visita). */
+function cfs_show_informes() {
+	$todo = get_transient( 'cfs_show_lista' );
+	if ( ! is_array( $todo ) ) {
+		$todo = array(); if ( ! function_exists( 'cfs_comp_api' ) ) { return array(); }
+		$r = cfs_comp_api( 'files/list_folder', array( 'path' => CFS_SHOW_DIR, 'recursive' => true, 'limit' => 2000 ) ); $v = 0;
+		while ( ! empty( $r['ok'] ) && $v++ < 20 ) {
+			foreach ( (array) ( $r['data']['entries'] ?? array() ) as $e ) {
+				if ( 'file' !== ( $e['.tag'] ?? '' ) ) { continue; }
+				$rel = ltrim( substr( (string) $e['path_display'], strlen( CFS_SHOW_DIR ) ), '/' ); $partes = explode( '/', $rel ); $nom = array_pop( $partes );
+				$ext = strtolower( pathinfo( $nom, PATHINFO_EXTENSION ) );
+				if ( ! in_array( $ext, cfs_show_tipos(), true ) || preg_match( '/^(zz_|00 |\.)/u', $nom ) ) { continue; }
+				$salta = false; foreach ( $partes as $p ) { if ( preg_match( '/^(zz_|\.)/u', $p ) ) { $salta = true; } } if ( $salta ) { continue; }
+				$todo[] = array( 'ruta' => (string) $e['path_display'], 'nombre' => $nom, 'grupo' => $partes ? $partes[0] : 'Informes', 'fecha' => (string) ( $e['server_modified'] ?? '' ), 'tam' => (int) ( $e['size'] ?? 0 ) );
+			}
+			if ( empty( $r['data']['has_more'] ) ) { break; }
+			$r = cfs_comp_api( 'files/list_folder/continue', array( 'cursor' => $r['data']['cursor'] ) );
+		}
+		usort( $todo, function ( $a, $b ) { return strcmp( $b['fecha'], $a['fecha'] ); } );
+		set_transient( 'cfs_show_lista', $todo, 5 * MINUTE_IN_SECONDS );
+	}
+	$master = cfs_show_master();
+	return array_values( array_filter( $todo, function ( $x ) use ( $master ) { return $master || 'solo master' !== mb_strtolower( $x['grupo'] ); } ) );
+}
+function cfs_show_apunta( $x ) {
+	if ( ! function_exists( 'cfs_comp_descarga' ) || ! function_exists( 'cfs_ed_dbx_sube' ) ) { return; }
+	$f = CFS_SHOW_DIR . '/zz_Registro de descargas.csv'; $u = wp_get_current_user();
+	$t = cfs_comp_descarga( $f ); $t = ( false === $t || '' === $t ) ? "fecha;quién;correo;informe;carpeta\n" : rtrim( (string) $t, "\n" ) . "\n";
+	$c = function ( $s ) { return '"' . str_replace( '"', '""', (string) $s ) . '"'; };
+	cfs_ed_dbx_sube( $f, $t . implode( ';', array( current_time( 'Y-m-d H:i' ), $c( $u->display_name ), $c( $u->user_email ), $c( $x['nombre'] ), $c( $x['grupo'] ) ) ) . "\n" );
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-show/v1', '/lista', array( 'methods' => 'GET', 'permission_callback' => 'cfs_show_puede', 'callback' => function ( $r ) {
+		if ( ! empty( $r['otra'] ) ) { delete_transient( 'cfs_show_lista' ); }
+		return array_map( function ( $x ) { return array( 'id' => md5( $x['ruta'] ), 'nombre' => $x['nombre'], 'grupo' => $x['grupo'], 'fecha' => $x['fecha'] ? get_date_from_gmt( gmdate( 'Y-m-d H:i:s', strtotime( $x['fecha'] ) ), 'Y-m-d H:i' ) : '', 'tam' => $x['tam'] ); }, cfs_show_informes() );
+	} ) );
+	register_rest_route( 'cfs-show/v1', '/descarga', array( 'methods' => 'POST', 'permission_callback' => 'cfs_show_puede', 'callback' => function ( $r ) {
+		$id = sanitize_key( (string) $r['id'] ); $x = null;
+		foreach ( cfs_show_informes() as $y ) { if ( md5( $y['ruta'] ) === $id ) { $x = $y; break; } }
+		if ( ! $x ) { return new WP_Error( 'cfs_show', 'Ese informe ya no está. Vuelve a abrir la pestaña.', array( 'status' => 404 ) ); }
+		$l = cfs_comp_api( 'files/get_temporary_link', array( 'path' => $x['ruta'] ) );
+		if ( empty( $l['ok'] ) || empty( $l['data']['link'] ) ) { return new WP_Error( 'cfs_show', 'Dropbox no ha dado el enlace. Inténtalo en un momento.', array( 'status' => 502 ) ); }
+		cfs_show_apunta( $x );
+		return array( 'enlace' => (string) $l['data']['link'] );
+	} ) );
+} );
+
+/* ---------- La pestaña y la ventana (misma ventana que Eat) ---------- */
+add_action( 'wp_footer', function () {
+	if ( is_admin() || ! is_user_logged_in() || ! empty( $_GET['cfs_actividad'] ) || ! cfs_show_puede() ) { return; }
+	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18M4 4v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4"/><path d="M12 16v4M8 21l4-1 4 1"/><path d="M8 12V9M12 12V7M16 12v-2"/></svg>';
+	?>
+<style id="cfs-show-css">:root{--m265-show-tab-ancho:22px;--m265-show-tab-alto:22px;--m265-dot-ancho:12px;--m265-dot-alto:12px;--m265-show-pide-alto-min:64px;--m265-show-pp-ancho-min:200px;--m265-show-tab-ancho-2:42px;--m265-show-tab-alto-2:44px;--m265-nm-base:1 1 calc(100% - 50px)}
+.cfs-show-tab{position:fixed;right:0;top:calc(50% + var(--m265-arriba-1));z-index:99989;display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-right:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);background:var(--ttk-color-fondo);color:var(--cfs-noir,var(--ttk-color-texto));font:700 var(--cfs-letra-peque,14px)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);letter-spacing:var(--ttk-espaciado-mayusculas);cursor:pointer;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transition:padding var(--ttk-tiempo-rapido)}
+.cfs-show-tab:hover,.cfs-show-tab:focus-visible{padding-right:var(--ttk-espacio-12);outline:none}
+.cfs-show-tab span{writing-mode:vertical-rl;transform:rotate(180deg)}
+.cfs-show-tab svg{width:var(--m265-show-tab-ancho);height:var(--m265-show-tab-alto)}
+.cfs-show-tab .dot{position:absolute;top:calc(-1 * var(--ttk-espacio-4));left:calc(-1 * var(--ttk-espacio-4));width:var(--m265-dot-ancho);height:var(--m265-dot-alto);border-radius:50%;background:var(--ttk-paleta-rojo-400);border:var(--ttk-foco) solid var(--ttk-color-linea-sobre-oscuro);display:none}
+.cfs-show-tab.aviso .dot{display:block}
+.cfs-show-bus{display:flex;gap:var(--ttk-espacio-8);align-items:center}
+.cfs-show-bus input{flex:1;min-width:0;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font:inherit;font-size:var(--cfs-letra-normal,16px)}
+.cfs-show-g{margin-top:var(--ttk-espacio-12)}
+.cfs-show-fi{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font-size:var(--cfs-letra-peque,14px)}
+.cfs-show-fi+.cfs-show-fi{border-top:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-show-fi .nm{flex:1;min-width:0}
+.cfs-show-fi .nm b{display:block;font-weight:var(--cfs-peso-normal,400);color:var(--ttk-color-texto);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfs-show-fi .nm small{display:block;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px)}
+.cfs-show-fi .nuevo{flex:none;border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}
+.cfs-show-fi .cfs-eat-b{flex:none;padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font-size:var(--cfs-letra-peque,14px)}
+.cfs-show-ya .cfs-show-fi .nm small.lg{white-space:normal;line-height:1.4;margin-top:var(--ttk-espacio-4)}
+.cfs-show-fi select{flex:none;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);font:inherit;font-size:var(--cfs-letra-peque,14px);background:var(--ttk-color-fondo)}
+.cfs-show-fi .cfs-eat-b:not(.sec){flex:none;padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font-size:var(--cfs-letra-peque,14px)}
+.cfs-show-pide textarea{display:block;width:100%;min-height:var(--m265-show-pide-alto-min);margin-top:var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font:inherit;font-size:var(--cfs-letra-normal,16px);resize:vertical;box-sizing:border-box}
+.cfs-show-pp{display:flex;align-items:center;gap:var(--ttk-espacio-12);flex-wrap:wrap;margin-top:var(--ttk-espacio-8)}.cfs-show-pp small{flex:1;min-width:var(--m265-show-pp-ancho-min);color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px);line-height:1.4}
+.cfs-show-fi .et{flex:none;border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-correcto);display:inline-flex;align-items:center;gap:var(--ttk-espacio-4)}
+.cfs-show-fi .et.listo{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}.cfs-show-fi .et.error{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}
+.cfs-show-vacio{margin:var(--ttk-espacio-12) 0 0;padding:var(--ttk-espacio-12);border:var(--ttk-borde) dashed var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);color:var(--ttk-color-texto-suave);font-size:var(--cfs-letra-peque,14px);line-height:1.55}
+@media (max-width:767px){.cfs-show-tab{padding:0;width:var(--m265-show-tab-ancho-2);height:var(--m265-show-tab-alto-2);gap:0;justify-content:center;top:calc(50% + var(--m265-arriba-2))}.cfs-show-tab span{display:none}}/* Claude 10-11-2026 (Frankie: «revisa con detalle las pestanas para un uso optimo en moviles»): en el telefono el titulo del informe salia cortado y su descripcion quedaba estrujada en una columna de tres palabras, porque el selector de ano y el boton le quitaban el ancho. Ahora el texto ocupa la linea entera y el selector y el boton bajan debajo. */@media (max-width:767px){.cfs-show-fi{flex-wrap:wrap;align-items:flex-start;row-gap:var(--ttk-espacio-8)}.cfs-show-fi .nm{flex:var(--m265-nm-base)}.cfs-show-fi .nm b{white-space:normal;overflow:visible;overflow-wrap:anywhere}.cfs-show-fi select,.cfs-show-fi button{margin-left:auto}}
+@media print{.cfs-show-tab,.cfs-show{display:none!important}}
+</style>
+<button type="button" class="cfs-show-tab" aria-haspopup="dialog" title="Descargar los informes de Madre"><i class="dot"></i><?php echo $ico; ?><span>Show</span></button>
+<dialog class="cfs-eat cfs-show" aria-labelledby="cfs-show-t">
+ <div class="cfs-eat-cab"><?php echo $ico; ?><div><b id="cfs-show-t">Show</b><small>Los informes de Madre, listos para descargar. Cada uno lleva los datos a la fecha en que se preparó.</small></div><button type="button" class="cfs-eat-x" aria-label="Cerrar">×</button></div>
+ <div class="cfs-eat-c">
+  <div class="cfs-show-pide"><p class="cfs-eat-h">Pídeselo a Madre</p><textarea aria-label="Qué informe quieres" placeholder="Por ejemplo: las aplicaciones que usamos, para qué sirve cada una y quién las usa"></textarea><div class="cfs-show-pp"><button type="button" class="cfs-eat-b" data-pedir>Pedir el informe</button><small>Tarda uno o dos minutos. Puedes cerrar la ventana: el informe te espera aquí y la pestaña te avisa.</small></div><p class="cfs-eat-err" hidden></p><div class="cfs-show-ped"></div></div>
+  <?php $cat = cfs_show_catalogo(); if ( $cat ) { ?>
+  <div class="cfs-show-ya" style="margin-top:var(--ttk-espacio-16)"><p class="cfs-eat-h">Preparar ahora <span style="font-weight:var(--cfs-peso-normal,400)">· con los datos de hoy, para guardar en PDF</span></p><div class="cfs-eat-hl">
+   <?php foreach ( $cat as $k => $c ) { ?>
+   <?php $sel = ''; if ( 'anios' === $c[2] ) { $an = cfs_show_anios_fact(); if ( $an ) { $sel = '<select aria-label="Año">'; foreach ( $an as $y ) { $sel .= '<option value="' . (int) $y . '">' . (int) $y . '</option>'; } $sel .= '</select>'; } }
+   $fila = array( 'tipo' => 'pdf', 'tipoTxt' => 'A4', 'nombre' => $c[0], 'sub' => $c[1], 'despues' => $sel . '<button type="button" class="cfs-eat-b" data-prepara="' . esc_attr( $k ) . '">Preparar</button>' ); ?>
+   <div class="cfs-show-fi" data-k="<?php echo esc_attr( $k ); ?>"><?php echo function_exists( 'cfs_fila_doc' ) ? cfs_fila_doc( $fila ) : '<span class="cfs-eat-ic xs pdf" aria-hidden="true">A4</span><div class="nm"><b>' . esc_html( $c[0] ) . '</b><small class="lg">' . esc_html( $c[1] ) . '</small></div>' . $fila['despues']; ?></div>
+   <?php } ?>
+  </div></div>
+  <p class="cfs-eat-h" style="margin-top:var(--ttk-espacio-16)">Informes guardados</p>
+  <?php } ?>
+  <div class="cfs-show-bus"><input type="search" placeholder="Busca un informe guardado por su nombre" aria-label="Buscar un informe guardado"></div>
+  <div class="cfs-show-l"><p class="cfs-eat-sel">Cargando…</p></div>
+ </div>
+</dialog>
+<script>window.cfsShow=<?php echo wp_json_encode( array( 'rest' => esc_url_raw( rest_url( 'cfs-show/v1/' ) ), 'nonce' => wp_create_nonce( 'wp_rest' ), 'casa' => home_url( '/' ) ) ); ?>;</script>
+<script><?php echo <<<'JS'
+(function(){
+var S=window.cfsShow,t=document.querySelector('.cfs-show-tab'),d=document.querySelector('.cfs-show');if(!t||!d)return;
+var pedL=d.querySelector('.cfs-show-ped'),pide=d.querySelector('.cfs-show-pide'),relojP=null,avR=false,avP=false,vistosP=[];try{vistosP=JSON.parse(localStorage.getItem('cfsShowPedVistos')||'[]');}catch(e){}
+var lista=d.querySelector('.cfs-show-l'),bus=d.querySelector('.cfs-show-bus input'),todo=[],ver={},visto='';
+try{visto=localStorage.getItem('cfsShowVisto')||'';}catch(e){}
+function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function tipo(n){var e=(String(n).split('.').pop()||'').toLowerCase();if(e==='pdf')return['pdf','PDF'];if(/^docx?$/.test(e))return['doc','DOC'];if(/^xlsx?$/.test(e))return['xls','XLS'];if(e==='csv')return['xls','CSV'];if(/^(pptx?|key)$/.test(e))return['ppt','PPT'];return['txt',(e.toUpperCase().slice(0,4)||'DOC')];}
+function peso(b){return b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1).replace('.',',')+' MB';}
+function fecha(f){var p=String(f).split(/[- :]/);return p.length>=3?(+p[2])+'/'+(+p[1])+'/'+p[0]:'';}
+function coloca(){var h=document.querySelector('.cfs-hp-tab');if(!h)return;var r=h.getBoundingClientRect();if(r.height)t.style.top=Math.round(r.bottom+14)+'px';}
+function fila(x){var ti=tipo(x.nombre),n=x.nombre.replace(/\.[^.]+$/,''),nu=visto&&x.fecha>visto;
+ return '<div class="cfs-show-fi">'+cfsFilaDoc({tipo:ti[0],tipoTxt:ti[1],nombre:n,titulo:x.nombre,sub:fecha(x.fecha)+' · '+peso(x.tam),antes:(nu?'<span class="nuevo">Nuevo</span>':''),despues:'<button type="button" class="cfs-eat-b sec" data-id="'+esc(x.id)+'">Descargar</button>'})+'</div>';}
+function pinta(){var q=bus.value.trim().toLowerCase(),l=todo.filter(function(x){return !q||x.nombre.toLowerCase().indexOf(q)>=0||x.grupo.toLowerCase().indexOf(q)>=0;});
+ if(!todo.length){lista.innerHTML='<p class="cfs-show-vacio">Todavía no hay informes guardados. Cuando se guarde uno en su carpeta de Dropbox, aparecerá aquí. Mientras, los de arriba se preparan al momento.</p>';return;}
+ if(!l.length){lista.innerHTML='<p class="cfs-show-vacio">Ningún informe tiene «'+esc(bus.value.trim())+'» en el nombre.</p>';return;}
+ var g={},orden=[];l.forEach(function(x){if(!g[x.grupo]){g[x.grupo]=[];orden.push(x.grupo);}g[x.grupo].push(x);});
+ lista.innerHTML=orden.map(function(k){var v=ver[k]||8,xs=g[k];return '<div class="cfs-show-g"><p class="cfs-eat-h">'+esc(k)+' <span style="font-weight:var(--cfs-peso-normal,400)">('+xs.length+')</span></p><div class="cfs-eat-hl">'+xs.slice(0,v).map(fila).join('')+'</div>'+(xs.length>v?'<button type="button" class="cfs-eat-mas" data-mas="'+esc(k)+'">Ver '+Math.min(10,xs.length-v)+' más · quedan '+(xs.length-v)+'</button>':'')+'</div>';}).join('');}
+function carga(otra){return fetch(S.rest+'lista'+(otra?'?otra=1':''),{headers:{'X-WP-Nonce':S.nonce},credentials:'same-origin'}).then(function(r){return r.json();}).then(function(l){if(!Array.isArray(l))return;todo=l;var ult=l.reduce(function(m,x){return x.fecha>m?x.fecha:m;},'');avR=!!ult&&ult>visto;marca();if(d.open)pinta();}).catch(function(){if(d.open)lista.innerHTML='<p class="cfs-show-vacio">No he podido leer la lista de informes. Inténtalo en un momento.</p>';});}
+function abre(){if(!d.open){if(d.showModal)d.showModal();else d.setAttribute('open','');}pinta();cargaP();carga(true).then(function(){var ult=todo.reduce(function(m,x){return x.fecha>m?x.fecha:m;},'');if(ult){try{localStorage.setItem('cfsShowVisto',ult);}catch(e){}}avR=false;marca();});marcaVistos();}
+function cierra(){if(d.close)d.close();else d.removeAttribute('open');try{visto=localStorage.getItem('cfsShowVisto')||visto;}catch(e){}}
+t.addEventListener('click',abre);d.querySelector('.cfs-eat-x').addEventListener('click',cierra);
+d.addEventListener('click',function(e){if(e.target===d)cierra();});
+bus.addEventListener('input',function(){ver={};pinta();});
+function marca(){t.classList.toggle('aviso',avR||avP);try{sessionStorage.setItem('cfsShowAv',(avR||avP)?'1':'0');sessionStorage.setItem('cfsShowT',String(Date.now()));}catch(e){}}
+function marcaVistos(){var l=window.__cfsShowPed||[];l.forEach(function(x){if(x.mio&&x.estado==='listo'&&vistosP.indexOf(x.id)<0)vistosP.push(x.id);});vistosP=vistosP.slice(-60);try{localStorage.setItem('cfsShowPedVistos',JSON.stringify(vistosP));}catch(e){}avP=false;marca();}
+function pfila(x){var nom=x.titulo||x.pregunta,sub=(x.estado==='error'?x.error:(x.titulo?'«'+x.pregunta+'»':''))+(x.mio?'':' · '+x.quien);
+ return '<div class="cfs-show-fi">'+cfsFilaDoc({tipo:'pdf',tipoTxt:'A4',nombre:nom,titulo:x.pregunta,sub:sub,et:(x.estado==='listo'?'Listo':(x.estado==='error'?'No ha podido':'Preparando…')),etClase:(x.estado==='listo'?'ok listo':(x.estado==='error'?'error':'na')),etHtml:(x.estado==='listo'||x.estado==='error'?'':'<span class="cfs-eat-giro mini" aria-hidden="true"></span>'),avatar:x.avatar,quien:'Lo pidió '+(x.quien||''),hora:String(x.creado).slice(-5),despues:(x.estado==='listo'?'<button type="button" class="cfs-eat-b sec" data-abre="'+esc(x.id)+'">Abrir</button>':'')})+'</div>';}
+function cargaP(){return fetch(S.rest+'pedidos',{headers:{'X-WP-Nonce':S.nonce},credentials:'same-origin'}).then(function(r){return r.json();}).then(function(l){if(!Array.isArray(l))return;window.__cfsShowPed=l;pedL.innerHTML=l.length?'<p class="cfs-eat-h" style="margin-top:var(--ttk-espacio-12);font-size:var(--cfs-letra-peque,14px)">Tus pedidos</p><div class="cfs-eat-hl">'+l.map(pfila).join('')+'</div>':'';
+ avP=l.some(function(x){return x.mio&&x.estado==='listo'&&vistosP.indexOf(x.id)<0;});if(d.open&&avP){marcaVistos();}marca();clearTimeout(relojP);if(l.some(function(x){return x.estado==='preparando';}))relojP=setTimeout(cargaP,6000);}).catch(function(){});}
+pide.addEventListener('click',function(e){var b=e.target.closest('[data-pedir]');if(!b)return;var ta=pide.querySelector('textarea'),er=pide.querySelector('.cfs-eat-err'),q=ta.value.trim();er.hidden=true;if(q.length<3){er.textContent='Escribe qué informe quieres.';er.hidden=false;return;}
+ b.disabled=true;var fd=new FormData();fd.append('pregunta',q);
+ fetch(S.rest+'pedir',{method:'POST',headers:{'X-WP-Nonce':S.nonce},body:fd,credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};});}).then(function(o){b.disabled=false;if(!o.ok||!o.j.id)throw new Error((o.j&&o.j.message)||'No se ha podido pedir.');ta.value='';cargaP();var f2=new FormData();f2.append('id',o.j.id);fetch(S.rest+'preparar-ya',{method:'POST',headers:{'X-WP-Nonce':S.nonce},body:f2,credentials:'same-origin'}).catch(function(){}).then(cargaP);}).catch(function(e2){b.disabled=false;er.textContent=e2.message;er.hidden=false;});});
+pedL.addEventListener('click',function(e){var b=e.target.closest('[data-abre]');if(!b)return;window.open(S.casa+'?cfs_show_informe=pedido&id='+encodeURIComponent(b.getAttribute('data-abre')),'_blank','noopener');});
+d.addEventListener('click',function(e){var b=e.target.closest('[data-prepara]');if(!b)return;var f=b.closest('.cfs-show-fi'),sel=f.querySelector('select'),u=S.casa+'?cfs_show_informe='+encodeURIComponent(b.getAttribute('data-prepara'))+(sel?'&y='+encodeURIComponent(sel.value):'');window.open(u,'_blank','noopener');});
+lista.addEventListener('click',function(e){var m=e.target.closest('[data-mas]');if(m){var k=m.getAttribute('data-mas');ver[k]=(ver[k]||8)+10;pinta();return;}
+ var b=e.target.closest('button[data-id]');if(!b)return;var tx=b.textContent;b.disabled=true;b.textContent='Preparando…';
+ var fd=new FormData();fd.append('id',b.getAttribute('data-id'));
+ fetch(S.rest+'descarga',{method:'POST',headers:{'X-WP-Nonce':S.nonce},body:fd,credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};});}).then(function(o){if(!o.ok||!o.j.enlace)throw new Error((o.j&&o.j.message)||'No se ha podido descargar.');var a=document.createElement('a');a.href=o.j.enlace;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();b.textContent='Descargado';setTimeout(function(){b.disabled=false;b.textContent=tx;},4000);})
+ .catch(function(e2){b.disabled=false;b.textContent=tx;var f=b.closest('.cfs-show-fi'),er=f.nextElementSibling&&f.nextElementSibling.classList.contains('cfs-show-err')?f.nextElementSibling:null;if(!er){er=document.createElement('p');er.className='cfs-eat-err cfs-show-err';er.style.margin='0 var(--ttk-espacio-12) var(--ttk-espacio-8)';f.parentNode.insertBefore(er,f.nextSibling);}er.textContent=e2.message;er.hidden=false;});});
+coloca();window.addEventListener('resize',coloca);setTimeout(coloca,800);
+/* Claude 22-10-2026: como mucho una comprobación cada 10 minutos por pestaña del navegador (antes, dos consultas en cada página). */ var tS=0,avS='0';try{tS=+sessionStorage.getItem('cfsShowT')||0;avS=sessionStorage.getItem('cfsShowAv')||'0';}catch(e){} if(Date.now()-tS<600000){if(avS==='1')t.classList.add('aviso');}else{carga(false);cargaP();}
+if(/[?&]cfs_show=abrir/.test(location.search))abre();
+})();
+JS;
+?></script>
+<?php
+}, 5 );
+/* ---------- Informes que se preparan al momento (Frankie, 21-10-2026: «parece que no da nada; ponle algo de utilidad al cuadro de diálogo») ----------
+ * Cada informe se arma en ese momento con los datos que ya tiene Madre (los mismos que enseñan sus páginas), en una página A4 con la estructura de la
+ * «Plantilla de informe A4 de Madre»: portada con cifras, apartados numerados, tablas y gráficas, y pie con la fecha y la fuente. «Guardar en PDF» lo
+ * descarga. No llama a Claude ni cuesta nada. Cada informe preparado se apunta en el registro de descargas. */
+function cfs_show_catalogo() {
+	$c = array();
+	if ( function_exists( 'cfs_fact_datos' ) && ( ! function_exists( 'cfs_fact_puede' ) || cfs_fact_puede() ) ) { $c['facturacion'] = array( 'Facturación del año', 'Mes a mes frente al año anterior, los clientes que más facturan y la evolución desde el principio.', 'anios' ); }
+	if ( get_option( 'cfs_ed_cuentas_datos' ) && cfs_show_ve_seccion( 50 ) ) { $c['cuentas'] = array( 'Cuentas anuales', 'Ingresos, EBITDA, resultado, patrimonio, deuda y caja de los últimos diez ejercicios cerrados.', '' ); }
+	if ( function_exists( 'cfs_cum_claves' ) && cfs_show_ve_seccion( 57 ) ) { $c['certificaciones'] = array( 'Estado de las certificaciones', 'Cuánto cumplimos cada norma, qué falta, quién se encarga y para cuándo.', '' ); }
+	if ( function_exists( 'cfs_pend_listas' ) ) { $c['pendientes'] = array( 'Pendientes abiertos', 'Lo que queda por resolver en Madre, por persona y por lista, con su antigüedad.', '' ); }
+	return $c;
+}
+function cfs_show_anios_fact() { return function_exists( 'cfs_fact_por_ano' ) ? array_reverse( array_keys( cfs_fact_por_ano() ) ) : array(); }
+function cfs_show_e( $s ) { return esc_html( (string) $s ); }
+function cfs_show_eur( $v, $dec = 0 ) { return number_format_i18n( (float) $v, $dec ) . ' €'; }
+function cfs_show_pct( $a, $b ) { if ( ! $b ) { return ''; } $p = ( $a - $b ) / abs( $b ) * 100; return ( $p >= 0 ? '▲ +' : '▼ −' ) . number_format_i18n( abs( $p ), 1 ) . ' %'; }
+function cfs_show_kpi( $tit, $cifra, $nota = '' ) { return '<div class="k"><span>' . cfs_show_e( $tit ) . '</span><b>' . cfs_show_e( $cifra ) . '</b>' . ( '' !== $nota ? '<small class="' . ( false !== strpos( $nota, '▼' ) ? 'baja' : 'sube' ) . '">' . cfs_show_e( $nota ) . '</small>' : '' ) . '</div>'; }
+function cfs_show_tabla( $cab, $filas, $num = array() ) {
+	$h = '<table><thead><tr>'; foreach ( $cab as $i => $c ) { $h .= '<th' . ( in_array( $i, $num, true ) ? ' class="n"' : '' ) . '>' . cfs_show_e( $c ) . '</th>'; } $h .= '</tr></thead><tbody>';
+	foreach ( $filas as $f ) { $h .= '<tr>'; foreach ( array_values( $f ) as $i => $v ) { $h .= '<td' . ( in_array( $i, $num, true ) ? ' class="n"' : '' ) . '>' . cfs_show_e( $v ) . '</td>'; } $h .= '</tr>'; }
+	return $h . '</tbody></table>';
+}
+/* Barras sencillas en SVG; con $prev, dos barras por punto (actual oscura, anterior gris). */
+function cfs_show_barras( $serie, $prev = null, $fmt = 'eur' ) {
+	$n = count( $serie ); if ( ! $n ) { return ''; }
+	$max = max( array_merge( array_map( 'abs', array_values( $serie ) ), $prev ? array_map( 'abs', array_values( $prev ) ) : array( 0 ) ) ); $max = $max ?: 1;
+	$W = 680; $H = 190; $base = 160; $paso = $W / $n; $an = $prev ? $paso * 0.36 : $paso * 0.62; $s = '';
+	$i = 0;
+	foreach ( $serie as $k => $v ) {
+		$x = $i * $paso + ( $paso - ( $prev ? $an * 2 + 3 : $an ) ) / 2;
+		if ( $prev ) { $pv = (float) ( $prev[ $k ] ?? 0 ); $ph = abs( $pv ) / $max * 135; $s .= '<rect x="' . round( $x, 1 ) . '" y="' . round( $base - $ph, 1 ) . '" width="' . round( $an, 1 ) . '" height="' . round( $ph, 1 ) . '" rx="2" fill="#ccd0d3"/>'; $x += $an + 3; }
+		$h = abs( (float) $v ) / $max * 135; $s .= '<rect x="' . round( $x, 1 ) . '" y="' . round( $base - $h, 1 ) . '" width="' . round( $an, 1 ) . '" height="' . round( $h, 1 ) . '" rx="2" fill="' . ( $v < 0 ? '#ec686a' : '#334450' ) . '"/>';
+		$s .= '<text x="' . round( $i * $paso + $paso / 2, 1 ) . '" y="178" text-anchor="middle">' . esc_html( (string) $k ) . '</text>';
+		$i++;
+	}
+	return '<svg viewBox="0 0 ' . $W . ' ' . $H . '" class="g" role="img"><line x1="0" y1="' . $base . '" x2="' . $W . '" y2="' . $base . '" stroke="#ccd0d3"/>' . $s . '</svg>';
+}
+function cfs_show_informe( $clave, $q ) {
+	$u = wp_get_current_user(); $hoy = wp_date( 'j \d\e F \d\e Y' ); $sec = array(); $kpi = ''; $tit = ''; $sub = ''; $fuente = ''; $nota = '';
+	if ( 'facturacion' === $clave ) {
+		$anios = cfs_show_anios_fact(); $y = (int) ( $q['y'] ?? 0 ); if ( ! in_array( $y, $anios, true ) ) { $y = (int) ( $anios[0] ?? wp_date( 'Y' ) ); }
+		list( $uy, $um ) = cfs_fact_ultimo_mes(); $hasta = ( $y === $uy ) ? $um : 12; $M = cfs_fact_meses();
+		$f = array_values( array_filter( cfs_fact_filtra( $y ), function ( $x ) use ( $hasta ) { return $x[1] <= $hasta; } ) );
+		$fp = array_values( array_filter( cfs_fact_filtra( $y - 1 ), function ( $x ) use ( $hasta ) { return $x[1] <= $hasta; } ) );
+		$tot = cfs_fact_suma( $f ); $totp = cfs_fact_suma( $fp ); $cl = cfs_fact_clientes( $f, 10 );
+		$tit = 'Facturación ' . $y; $sub = ( $hasta < 12 ? 'De enero a ' . $M[ $hasta ] : 'El año completo' ) . ', frente al mismo periodo de ' . ( $y - 1 ) . '.';
+		$kpi = cfs_show_kpi( 'Facturado (con IVA)', cfs_show_eur( $tot ), cfs_show_pct( $tot, $totp ) . ' frente a ' . ( $y - 1 ) ) . cfs_show_kpi( 'Facturas', number_format_i18n( count( $f ) ), cfs_show_pct( count( $f ), count( $fp ) ) ) . cfs_show_kpi( 'Factura media', cfs_show_eur( count( $f ) ? $tot / count( $f ) : 0 ) ) . cfs_show_kpi( 'Clientes', number_format_i18n( $cl['n'] ) );
+		$s = array(); $p = array(); $filas = array();
+		for ( $m = 1; $m <= $hasta; $m++ ) {
+			$a = cfs_fact_filtra( $y, $m ); $b = cfs_fact_filtra( $y - 1, $m ); $va = cfs_fact_suma( $a ); $vb = cfs_fact_suma( $b );
+			$s[ mb_substr( $M[ $m ], 0, 3 ) ] = $va; $p[ mb_substr( $M[ $m ], 0, 3 ) ] = $vb;
+			$filas[] = array( ucfirst( $M[ $m ] ), number_format_i18n( count( $a ) ), cfs_show_eur( $va ), cfs_show_eur( $vb ), cfs_show_pct( $va, $vb ) );
+		}
+		$filas[] = array( 'Total', number_format_i18n( count( $f ) ), cfs_show_eur( $tot ), cfs_show_eur( $totp ), cfs_show_pct( $tot, $totp ) );
+		$sec[] = array( 'Mes a mes', 'Lo facturado cada mes de ' . $y . ' (barra oscura) frente al mismo mes de ' . ( $y - 1 ) . ' (barra gris).', cfs_show_barras( $s, $p ) . cfs_show_tabla( array( 'Mes', 'Facturas', (string) $y, (string) ( $y - 1 ), 'Variación' ), $filas, array( 1, 2, 3, 4 ) ) );
+		$fc = array(); foreach ( $cl['top'] as $c ) { $fc[] = array( $c[0], cfs_show_eur( $c[1] ), $tot ? number_format_i18n( $c[1] / $tot * 100, 1 ) . ' %' : '' ); }
+		$sec[] = array( 'Quién factura más', 'Los diez clientes con más facturación en el periodo y su peso sobre el total.', cfs_show_tabla( array( 'Cliente', 'Facturado', 'Peso' ), $fc, array( 1, 2 ) ) );
+		$pa = cfs_fact_por_ano(); $ha = array(); foreach ( $pa as $k => $v ) { $ha[ "'" . substr( (string) $k, 2 ) ] = $v; }
+		$fa = array(); $ant = null; foreach ( array_slice( $pa, -10, null, true ) as $k => $v ) { $fa[] = array( (string) $k, cfs_show_eur( $v ), null !== $ant ? cfs_show_pct( $v, $ant ) : '' ); $ant = $v; }
+		$sec[] = array( 'Evolución por año', 'Lo facturado cada año desde que hay registro' . ( $uy === (int) array_key_last( $pa ) ? ' (el último, hasta ' . $M[ $um ] . ')' : '' ) . '.', cfs_show_barras( $ha ) . cfs_show_tabla( array( 'Año', 'Facturado', 'Variación' ), array_reverse( $fa ), array( 1, 2 ) ) );
+		$fuente = 'Facturas emitidas por Confirmsign, con IVA: libro de facturación global de Dropbox › ADM_Drop › 21_Facturacion. ' . cfs_fact_actualizado() . '.';
+	} elseif ( 'cuentas' === $clave ) {
+		$A = (array) ( get_option( 'cfs_ed_cuentas_datos' )['anios'] ?? array() ); ksort( $A ); $ys = array_keys( $A ); $y = (int) end( $ys ); $c = $A[ $y ]; $cp = $A[ $y - 1 ] ?? null;
+		$eb = function ( $x ) { return $x['re'] - $x['am']; };
+		$tit = 'Cuentas anuales ' . $y; $sub = 'Los últimos diez ejercicios cerrados de Confirmsign, de sus cuentas anuales.';
+		$kpi = cfs_show_kpi( 'Cifra de negocios', cfs_show_eur( $c['cn'] ), $cp ? cfs_show_pct( $c['cn'], $cp['cn'] ) : '' ) . cfs_show_kpi( 'EBITDA', cfs_show_eur( $eb( $c ) ), $cp ? cfs_show_pct( $eb( $c ), $eb( $cp ) ) : '' ) . cfs_show_kpi( 'Resultado del ejercicio', cfs_show_eur( $c['rn'] ), $cp ? cfs_show_pct( $c['rn'], $cp['rn'] ) : '' ) . cfs_show_kpi( 'Efectivo', cfs_show_eur( $c['ef'] ) );
+		$d = array_slice( $A, -10, null, true ); $s1 = array(); $s2 = array(); $f1 = array(); $f2 = array();
+		foreach ( $d as $k => $x ) { $s1[ "'" . substr( (string) $k, 2 ) ] = $x['cn']; $s2[ "'" . substr( (string) $k, 2 ) ] = $x['rn'];
+			$f1[] = array( (string) $k, cfs_show_eur( $x['cn'] ), cfs_show_eur( $eb( $x ) ), $x['cn'] ? number_format_i18n( $eb( $x ) / $x['cn'] * 100, 1 ) . ' %' : '', cfs_show_eur( $x['rn'] ) );
+			$f2[] = array( (string) $k, cfs_show_eur( $x['ta'] ), cfs_show_eur( $x['pn'] ), cfs_show_eur( $x['dl'] + $x['dc'] ), cfs_show_eur( $x['ef'] ) ); }
+		$sec[] = array( 'Ingresos y resultados', 'La cifra de negocios de cada año (gráfica) y lo que queda de ella en EBITDA y en resultado.', cfs_show_barras( $s1 ) . cfs_show_tabla( array( 'Año', 'Cifra de negocios', 'EBITDA', 'Margen EBITDA', 'Resultado' ), array_reverse( $f1 ), array( 1, 2, 3, 4 ) ) );
+		$sec[] = array( 'Resultado del ejercicio', 'El beneficio o la pérdida de cada año; en rojo, los años con pérdidas.', cfs_show_barras( $s2 ) );
+		$sec[] = array( 'Balance', 'Cuánto tiene la empresa, cuánto es suyo, cuánto debe a los bancos y cuánta caja hay al cierre de cada año.', cfs_show_tabla( array( 'Año', 'Total activo', 'Patrimonio neto', 'Deuda con bancos', 'Efectivo' ), array_reverse( $f2 ), array( 1, 2, 3, 4 ) ) );
+		$fuente = 'Cuentas anuales depositadas de cada ejercicio (Dropbox › ADM_Drop › 40_Financiero y bancos › 40.4_Cuentas anuales), recogidas en «Cuentas anuales.json» de En datos. Último ejercicio: ' . ( $c['fuente'] ?? '' ) . '.';
+		$nota = 'EBITDA calculado como resultado de explotación más amortizaciones. Deuda con bancos: deudas a largo y a corto con entidades de crédito.';
+	} elseif ( 'certificaciones' === $clave ) {
+		$tit = 'Estado de las certificaciones'; $sub = 'Cuánto cumple Confirmsign cada norma que se le exige o se le podría exigir, y qué toca hacer.';
+		$res = array(); $abiertas = 0; $suma = 0; $n = 0; $E = array( 'si' => 'Sí', 'medias' => 'A medias', 'no' => 'No' );
+		foreach ( cfs_cum_claves() as $k ) { $d = cfs_cum_datos( $k ); if ( ! $d ) { continue; } list( $cn, $t, $pct ) = cfs_cum_pct( $d ); $res[ $k ] = array( $d, $cn, $t, $pct ); $abiertas += $cn['no'] + $cn['medias']; $suma += $pct; $n++; }
+		uasort( $res, function ( $a, $b ) { return $b[3] <=> $a[3]; } );
+		$kpi = cfs_show_kpi( 'Normas evaluadas', (string) $n ) . cfs_show_kpi( 'Cumplimiento medio', ( $n ? round( $suma / $n ) : 0 ) . ' %' ) . cfs_show_kpi( 'Puntos por resolver', (string) $abiertas );
+		$fs = array(); foreach ( $res as $r ) { $fs[] = array( $r[0]['norma'], $r[3] . ' %', (string) $r[1]['si'], (string) $r[1]['medias'], (string) $r[1]['no'], function_exists( 'cfs_cum_fecha' ) ? cfs_cum_fecha( $r[0]['fecha_auditoria'] ?? '' ) : '' ); }
+		$sec[] = array( 'Resumen por norma', 'Porcentaje de cumplimiento (los puntos a medias cuentan la mitad) y número de puntos en cada estado.', cfs_show_tabla( array( 'Norma', 'Cumple', 'Sí', 'A medias', 'No', 'Evaluada' ), $fs, array( 1, 2, 3, 4 ) ) );
+		foreach ( $res as $r ) {
+			$fo = array(); foreach ( (array) $r[0]['obligaciones'] as $o ) { if ( 'si' === ( $o['estado'] ?? '' ) ) { continue; } $ac = is_array( $o['accion'] ?? null ) ? $o['accion'] : array(); $fo[] = array( (string) ( $o['id'] ?? '' ), (string) ( $o['titulo'] ?? '' ), $E[ $o['estado'] ] ?? (string) ( $o['estado'] ?? '' ), (string) ( $ac['que'] ?? '' ), trim( ( $ac['responsable'] ?? '' ) . ( ! empty( $ac['plazo'] ) ? ' · ' . $ac['plazo'] : '' ), ' ·' ) ); }
+			if ( $fo ) { $sec[] = array( $r[0]['norma'], 'Lo que no se cumple del todo (' . count( $fo ) . ' de ' . $r[2] . ' puntos) y la acción prevista.', cfs_show_tabla( array( 'Punto', 'Qué pide', 'Estado', 'Qué hacer', 'Quién y cuándo' ), $fo ) ); }
+		}
+		$fuente = 'Auditorías documentales de Madre: Dropbox › MKT_Drop › 99_cfs.us › Certificaciones › Auditorías (datos para la web), con sus pruebas en Dropbox.';
+		$nota = 'Son auditorías documentales internas, no auditorías acreditadas: dicen lo que se ha podido comprobar en los documentos de la empresa.';
+	} elseif ( 'pendientes' === $clave ) {
+		$tit = 'Pendientes abiertos'; $sub = 'Lo que queda por resolver en las listas de pendientes de Madre.';
+		$todo = array(); $porq = array(); $hoyt = current_time( 'timestamp' );
+		foreach ( cfs_pend_listas() as $l => $L ) {
+			if ( ! empty( $L['puede'] ) && is_callable( $L['puede'] ) && ! call_user_func( $L['puede'] ) ) { continue; }
+			foreach ( (array) cfs_pend_abiertos( (array) cfs_pend_lee( $l ) ) as $p ) { $t = strtotime( (string) ( $p['creado'] ?? '' ) ); $dias = $t ? max( 0, (int) floor( ( $hoyt - $t ) / DAY_IN_SECONDS ) ) : null; $quien = trim( (string) ( $p['responsable'] ?? '' ) ) ?: 'Sin asignar'; $todo[ $L['nombre'] ?? $l ][] = array( (string) $p['id'], (string) $p['pendiente'], $quien, null === $dias ? '' : $dias . ' días' ); $porq[ $quien ] = ( $porq[ $quien ] ?? 0 ) + 1; }
+		}
+		$total = array_sum( $porq ); arsort( $porq );
+		$kpi = cfs_show_kpi( 'Pendientes abiertos', (string) $total ) . cfs_show_kpi( 'Listas con pendientes', (string) count( $todo ) ) . cfs_show_kpi( 'Personas con pendientes', (string) count( $porq ) );
+		$fq = array(); foreach ( $porq as $k => $v ) { $fq[] = array( $k, (string) $v ); }
+		if ( $fq ) { $sec[] = array( 'Por persona', 'Cuántos pendientes tiene cada uno.', cfs_show_tabla( array( 'Responsable', 'Pendientes' ), $fq, array( 1 ) ) ); }
+		foreach ( $todo as $k => $f ) { $sec[] = array( $k, count( $f ) . ' pendiente' . ( 1 === count( $f ) ? '' : 's' ) . ' sin resolver.', cfs_show_tabla( array( 'Id', 'Pendiente', 'Responsable', 'Antigüedad' ), $f ) ); }
+		$fuente = 'Listas de pendientes de Madre (Dropbox › MKT_Drop › 99_cfs.us › zz_Pendientes de Madre y la carpeta de cada lista).';
+	} else { return ''; }
+	return cfs_show_pagina( $tit, $sub, $kpi, $sec, $nota, $fuente );
+}
+/* La página A4 común a todos los informes de Show (plantilla de informe A4 de Madre). */
+function cfs_show_pagina( $tit, $sub, $kpi, $sec, $nota, $fuente ) {
+	$u = wp_get_current_user(); $hoy = wp_date( 'j \d\e F \d\e Y' );
+	$h = '';
+	foreach ( $sec as $i => $s ) { $h .= '<section><p class="nu">' . sprintf( '%02d', $i + 1 ) . '</p><h2>' . cfs_show_e( $s[0] ) . '</h2><p class="le">' . cfs_show_e( $s[1] ) . '</p>' . $s[2] . '</section>'; }
+	$logo = content_url( '/uploads/2026/10/confirmsign-logo.png' ); /* el logo blanco de la cabecera de Madre, sobre su banda azul */
+	ob_start(); ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?php echo cfs_show_e( $tit . ' · Madre · Confirmsign' ); ?></title>
+<style>:root{--m265-cab-alto:30px}
+@page{size:A4;margin:14mm 14mm 16mm}
+*{box-sizing:border-box}body{margin:0;background:var(--ttk-color-fondo-suave);font:var(--cfs-letra-peque,14px)/1.5 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto)}
+.hoja{max-width:210mm;margin:var(--ttk-espacio-24) auto;background:var(--ttk-color-fondo);padding:18mm 16mm;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.bar{position:sticky;top:0;z-index:2;display:flex;gap:var(--ttk-espacio-8);justify-content:center;padding:var(--ttk-espacio-8);background:var(--ttk-color-fondo-oscuro)}
+.bar button{border:0;border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);font:700 var(--cfs-letra-peque,14px) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);cursor:pointer;background:var(--ttk-color-acento);color:var(--ttk-color-texto)}.bar button.sec{background:var(--ttk-color-fondo)}
+.cab{display:flex;justify-content:space-between;align-items:center;background:var(--ttk-color-fondo-oscuro);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);-webkit-print-color-adjust:exact;print-color-adjust:exact}.cab img{height:var(--m265-cab-alto)}.cab b{color:var(--ttk-color-texto-sobre-oscuro)}.cab span{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-acento);font-weight:var(--cfs-peso-negrita,700)}
+h1{margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-titulo,28px);line-height:1.15;border-left:var(--ttk-acento-grueso) solid var(--ttk-color-acento);padding-left:var(--ttk-espacio-12)}.sub{margin:0 0 var(--ttk-espacio-4);color:var(--ttk-color-texto-suave);font-size:var(--cfs-letra-normal,16px)}.meta{margin:0;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px)}
+.ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--cfs-2col),100%),1fr));gap:var(--ttk-espacio-8);margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-4)}.k{-webkit-print-color-adjust:exact;print-color-adjust:exact;border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-fino) solid var(--ttk-color-texto-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12)}
+.k span{display:block;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);font-weight:var(--cfs-peso-negrita,700);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas)}.k b{display:block;font-size:var(--cfs-letra-grande,20px);margin-top:var(--ttk-espacio-4)}.k small{font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700)}.k .sube{color:var(--ttk-color-correcto)}.k .baja{color:var(--ttk-paleta-naranja-800)}
+section{margin-top:var(--ttk-espacio-24);break-inside:auto}.nu{display:inline-block;margin:0;background:var(--ttk-color-acento);font:700 var(--cfs-letra-mini,12px) monospace;padding:var(--ttk-espacio-4) var(--ttk-espacio-4);border-radius:var(--ttk-radio-grande)}h2{display:inline;margin:0 0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-grande,20px)}.le{margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-8);color:var(--ttk-color-texto-suave)}
+table{width:100%;border-collapse:collapse;font-size:var(--cfs-letra-mini,12px);margin-top:var(--ttk-espacio-4)}th{text-align:left;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);border-bottom:var(--ttk-foco) solid var(--ttk-color-control-borde-activo);padding:var(--ttk-espacio-4) var(--ttk-espacio-4)}td{border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);vertical-align:top}td:first-child{font-weight:var(--cfs-peso-negrita,700)}tr{break-inside:avoid}.n{text-align:right;white-space:nowrap}
+tbody tr:last-child td{border-bottom:var(--ttk-foco) solid var(--ttk-color-control-borde-activo)}
+.g{width:100%;height:auto;margin:var(--ttk-espacio-4) 0}.g text{font:var(--cfs-letra-mini,12px) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);fill:var(--ttk-color-texto-secundario)}
+.txt{margin:var(--ttk-espacio-4) 0;line-height:1.6;font-size:var(--cfs-letra-peque,14px)}ul.txt,ol.txt{padding-left:var(--ttk-espacio-24)}ul.txt li,ol.txt li{margin:var(--ttk-espacio-4) 0}
+.nota{margin-top:var(--ttk-espacio-16);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-suave)}
+.pie{margin-top:var(--ttk-espacio-24);padding-top:var(--ttk-espacio-8);border-top:var(--ttk-borde) solid var(--ttk-color-linea);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);display:flex;justify-content:space-between;gap:var(--ttk-espacio-12)}
+@media print{body{background:var(--ttk-color-fondo)}.bar{display:none}.hoja{margin:0;padding:0;box-shadow:none;max-width:none}}
+</style></head><body>
+<div class="bar"><button type="button" onclick="window.print()">Guardar en PDF</button><button type="button" class="sec" onclick="window.close()">Cerrar</button></div>
+<div class="hoja">
+<div class="cab"><?php echo $logo ? '<img src="' . esc_url( $logo ) . '" alt="Confirmsign">' : '<b>Confirmsign</b>'; ?><span>Informe de Madre</span></div>
+<h1><?php echo cfs_show_e( $tit ); ?></h1><p class="sub"><?php echo cfs_show_e( $sub ); ?></p>
+<p class="meta">Datos a fecha de <?php echo cfs_show_e( $hoy ); ?> · preparado para <?php echo cfs_show_e( $u->display_name ); ?> · Uso interno · Confidencial</p>
+<div class="ks"><?php echo $kpi; ?></div>
+<?php echo $h; ?>
+<?php if ( $nota ) { echo '<p class="nota">' . cfs_show_e( $nota ) . '</p>'; } ?>
+<div class="pie"><span>Fuente: <?php echo cfs_show_e( $fuente ); ?></span><span>Generado por Madre el <?php echo cfs_show_e( wp_date( 'j-n-Y, H:i' ) ); ?></span></div>
+</div></body></html><?php
+	return ob_get_clean();
+}
+add_action( 'template_redirect', function () {
+	if ( empty( $_GET['cfs_show_informe'] ) ) { return; }
+	if ( ! is_user_logged_in() || ! cfs_show_puede() ) { auth_redirect(); }
+	$k = sanitize_key( wp_unslash( $_GET['cfs_show_informe'] ) ); $C = cfs_show_catalogo();
+	if ( 'pedido' === $k ) { $html = cfs_show_informe_pedido( sanitize_text_field( wp_unslash( (string) ( $_GET['id'] ?? '' ) ) ) ); if ( '' === $html ) { wp_die( 'Ese informe no existe o no es tuyo.', 'Show', array( 'response' => 404 ) ); } nocache_headers(); header( 'X-Robots-Tag: noindex' ); echo $html; exit; }
+	if ( ! isset( $C[ $k ] ) ) { wp_die( 'Ese informe no existe.', 'Show', array( 'response' => 404 ) ); }
+	$html = cfs_show_informe( $k, wp_unslash( $_GET ) );
+	cfs_show_apunta( array( 'nombre' => 'Preparado al momento: ' . $C[ $k ][0] . ( ! empty( $_GET['y'] ) ? ' ' . (int) $_GET['y'] : '' ), 'grupo' => 'Preparar ahora' ) );
+	nocache_headers(); header( 'X-Robots-Tag: noindex' ); echo $html; exit;
+} );
+/* ---------- «Pídeselo a Madre» (Frankie, 21-10-2026: «tiene muy poca inteligencia; si pido las apps que usamos, ¿qué me da?», plan aprobado con «ok») ----------
+ * Se escribe lo que se quiere; Madre (Claude, con la clave de Ajustes › Panic, la misma que Eat) busca en las fichas y en los datos de Madre con los permisos
+ * de quien lo pide, escribe el informe y lo deja en «Tus pedidos» para abrirlo en A4 y guardarlo en PDF. Se puede cerrar la ventana mientras lo prepara.
+ * Solo usa lo que encuentra en Madre; lo que no consta lo dice. El pie enlaza las fichas de las que sale. Copia de cada informe en
+ * ADM_Drop › zz_Show de Madre › zz_Pedidos a Madre (JSON) y apunte en el registro. Unos céntimos por informe. */
+function cfs_show_pedidos() { $l = get_option( 'cfs_show_pedidos' ); return is_array( $l ) ? $l : array(); }
+function cfs_show_guarda_pedido( $id, $c ) { wp_cache_delete( 'cfs_show_pedidos', 'options' ); $l = cfs_show_pedidos(); $l[ $id ] = array_merge( $l[ $id ] ?? array(), $c ); if ( count( $l ) > 80 ) { $l = array_slice( $l, -80, null, true ); } update_option( 'cfs_show_pedidos', $l, false ); return $l[ $id ]; }
+/* Lo que puede ver quien pide el informe: las mismas reglas por perfil que la web (motor de presentación, fragmento 85). */
+function cfs_show_ve( $id ) { $p = get_post( $id ); if ( ! $p || 'docs' !== $p->post_type || 'publish' !== $p->post_status ) { return false; } if ( function_exists( 'cfs_mot_ocultas' ) && in_array( (int) $id, array_map( 'intval', (array) cfs_mot_ocultas() ), true ) ) { return false; } if ( function_exists( 'cfs_mot_resolver' ) && function_exists( 'cfs_mot_config_de' ) && cfs_mot_config_de( $p ) ) { $r = cfs_mot_resolver( $p, 'ficha' ); if ( empty( $r['visible'] ) ) { return false; } } return true; }
+function cfs_show_ve_seccion( $term ) { foreach ( (array) get_objects_in_term( (int) $term, 'doc_category' ) as $id ) { if ( cfs_show_ve( (int) $id ) ) { return true; } } return false; }
+function cfs_show_texto( $id, $max = 14000 ) {
+	global $post; $antes = $post; $post = get_post( $id ); setup_postdata( $post ); $c = apply_filters( 'the_content', (string) $post->post_content ); $post = $antes; if ( $antes ) { setup_postdata( $antes ); } else { wp_reset_postdata(); } /* por el mismo filtro que la web: quita las partes que ese perfil no ve */
+	$c = preg_replace( '#<(script|style)[^>]*>.*?</\1>#si', ' ', $c ); $c = preg_replace( '#</(p|h[1-6]|li|tr|div)>#i', "\n", $c ); $c = preg_replace( '#</t[dh]>#i', ' | ', $c );
+	$c = html_entity_decode( wp_strip_all_tags( $c ), ENT_QUOTES, 'UTF-8' ); $c = trim( preg_replace( "/[ \t]+/", ' ', preg_replace( "/\n\s*\n+/", "\n", $c ) ) );
+	return mb_substr( $c, 0, $max );
+}
+function cfs_show_ficha_corta( $p ) {
+	$cats = wp_get_post_terms( $p->ID, 'doc_category', array( 'fields' => 'names' ) );
+	return array( 'id' => $p->ID, 'titulo' => get_the_title( $p ), 'seccion' => is_wp_error( $cats ) ? '' : implode( ', ', $cats ), 'extracto' => mb_substr( trim( wp_strip_all_tags( has_excerpt( $p ) ? $p->post_excerpt : wp_trim_words( strip_shortcodes( $p->post_content ), 30 ) ) ), 0, 300 ) );
+}
+function cfs_show_secciones() {
+	$o = array(); $t = get_terms( array( 'taxonomy' => 'doc_category', 'hide_empty' => false ) ); if ( is_wp_error( $t ) ) { return $o; }
+	foreach ( $t as $x ) { if ( ! $x->parent ) { $h = array(); foreach ( $t as $y ) { if ( (int) $y->parent === (int) $x->term_id ) { $h[] = $y->name . ' (' . $y->count . ')'; } } $o[] = $x->name . ( $h ? ': ' . implode( ', ', $h ) : '' ); } }
+	return $o;
+}
+function cfs_show_herramientas() {
+	return array(
+		array( 'name' => 'buscar_fichas', 'description' => 'Busca fichas de Madre por palabras. Devuelve id, título, sección y extracto (hasta 15).', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'consulta' => array( 'type' => 'string' ) ), 'required' => array( 'consulta' ) ) ),
+		array( 'name' => 'listar_seccion', 'description' => 'Lista todas las fichas de una sección o subsección de Madre por su nombre (por ejemplo «Aplicaciones», «Proveedores», «Compañeros»), con id, título y extracto.', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'seccion' => array( 'type' => 'string' ) ), 'required' => array( 'seccion' ) ) ),
+		array( 'name' => 'leer_fichas', 'description' => 'Lee de una vez el texto de varias fichas por sus ids (hasta 15 por llamada), con sus cuadros de datos y pendientes, según los permisos de quien pide el informe. Úsala para leer una sección entera en pocas llamadas.', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'ids' => array( 'type' => 'array', 'items' => array( 'type' => 'integer' ) ) ), 'required' => array( 'ids' ) ) ),
+		array( 'name' => 'datos', 'description' => 'Cifras de Madre ya calculadas: «facturacion» (por año, por mes del último año y clientes principales), «cuentas» (cuentas anuales por ejercicio), «certificaciones» (cumplimiento por norma y puntos abiertos) o «pendientes» (pendientes abiertos de todas las listas).', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'cual' => array( 'type' => 'string', 'enum' => array( 'facturacion', 'cuentas', 'certificaciones', 'pendientes' ) ) ), 'required' => array( 'cual' ) ) ),
+		array( 'name' => 'informe', 'description' => 'Entrega el informe terminado. Llama a esta herramienta una sola vez, al final.', 'input_schema' => array( 'type' => 'object', 'properties' => array(
+			'titulo' => array( 'type' => 'string', 'description' => 'Título corto y claro.' ),
+			'subtitulo' => array( 'type' => 'string', 'description' => 'La pregunta que responde el informe, en una frase.' ),
+			'resumen' => array( 'type' => 'string', 'description' => 'Lo esencial en dos a cuatro frases.' ),
+			'cifras' => array( 'type' => 'array', 'description' => 'De dos a cuatro cifras clave, solo si salen de los datos.', 'items' => array( 'type' => 'object', 'properties' => array( 'titulo' => array( 'type' => 'string' ), 'cifra' => array( 'type' => 'string' ), 'nota' => array( 'type' => 'string' ) ), 'required' => array( 'titulo', 'cifra' ) ) ),
+			'apartados' => array( 'type' => 'array', 'items' => array( 'type' => 'object', 'properties' => array( 'titulo' => array( 'type' => 'string' ), 'entrada' => array( 'type' => 'string' ), 'parrafos' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ), 'puntos' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ), 'tabla' => array( 'type' => 'object', 'properties' => array( 'cabecera' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ), 'filas' => array( 'type' => 'array', 'items' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ) ) ) ) ), 'required' => array( 'titulo' ) ) ),
+			'conclusiones' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ),
+			'no_consta' => array( 'type' => 'array', 'description' => 'Lo que se pidió y no está en Madre.', 'items' => array( 'type' => 'string' ) ),
+			'fichas' => array( 'type' => 'array', 'description' => 'Ids de las fichas de las que sale la información.', 'items' => array( 'type' => 'integer' ) ),
+			'datos_usados' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ),
+		), 'required' => array( 'titulo', 'subtitulo', 'resumen', 'apartados' ) ) ),
+	);
+}
+function cfs_show_ejecuta( $n, $in ) {
+	if ( 'buscar_fichas' === $n ) { $q = new WP_Query( array( 'post_type' => 'docs', 'post_status' => 'publish', 's' => (string) ( $in['consulta'] ?? '' ), 'posts_per_page' => 15, 'no_found_rows' => true ) ); return array_map( 'cfs_show_ficha_corta', array_values( array_filter( $q->posts, function ( $p ) { return cfs_show_ve( $p->ID ); } ) ) ); }
+	if ( 'listar_seccion' === $n ) {
+		$s = trim( (string) ( $in['seccion'] ?? '' ) ); $t = get_term_by( 'name', $s, 'doc_category' ) ?: get_term_by( 'slug', sanitize_title( $s ), 'doc_category' );
+		if ( ! $t ) { foreach ( (array) get_terms( array( 'taxonomy' => 'doc_category', 'hide_empty' => false ) ) as $x ) { if ( 0 === strcasecmp( remove_accents( $x->name ), remove_accents( $s ) ) ) { $t = $x; break; } } }
+		if ( ! $t ) { return array( 'error' => 'No hay ninguna sección con ese nombre. Secciones: ' . implode( '; ', cfs_show_secciones() ) ); }
+		$p = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 120, 'orderby' => 'title', 'order' => 'ASC', 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $t->term_id, 'include_children' => true ) ) ) );
+		return array( 'seccion' => $t->name, 'fichas' => array_map( 'cfs_show_ficha_corta', array_values( array_filter( $p, function ( $x ) { return cfs_show_ve( $x->ID ); } ) ) ) );
+	}
+	if ( 'leer_fichas' === $n ) { $ids = array_slice( array_unique( array_map( 'intval', (array) ( $in['ids'] ?? array() ) ) ), 0, 15 ); $o = array(); $max = count( $ids ) > 4 ? 5000 : 12000; foreach ( $ids as $id ) { if ( ! cfs_show_ve( $id ) ) { $o[] = array( 'id' => $id, 'error' => 'No existe esa ficha o no la puede ver quien pide el informe.' ); continue; } $f = cfs_show_ficha_corta( get_post( $id ) ); $f['texto'] = cfs_show_texto( $id, $max ); $o[] = $f; } return $o; }
+	if ( 'leer_ficha' === $n ) { $id = (int) ( $in['id'] ?? 0 ); if ( ! cfs_show_ve( $id ) ) { return array( 'error' => 'No existe esa ficha.' ); } $f = cfs_show_ficha_corta( get_post( $id ) ); $f['texto'] = cfs_show_texto( $id ); return $f; }
+	if ( 'datos' === $n ) {
+		$c = (string) ( $in['cual'] ?? '' );
+		if ( 'facturacion' === $c && function_exists( 'cfs_fact_por_ano' ) && ( ! function_exists( 'cfs_fact_puede' ) || cfs_fact_puede() ) ) { list( $y, $m ) = cfs_fact_ultimo_mes(); $pm = array(); foreach ( cfs_fact_por_mes() as $k => $v ) { if ( 0 === strpos( $k, (string) $y ) || 0 === strpos( $k, (string) ( $y - 1 ) ) ) { $pm[ $k ] = round( $v, 2 ); } } return array( 'nota' => 'Facturas emitidas, euros con IVA. Último mes con datos: ' . $y . '-' . $m, 'por_ano' => array_map( function ( $v ) { return round( $v, 2 ); }, cfs_fact_por_ano() ), 'por_mes' => $pm, 'clientes_ultimo_ano' => cfs_fact_clientes( cfs_fact_filtra( $y ), 12 ) ); }
+		if ( 'cuentas' === $c && cfs_show_ve_seccion( 50 ) ) { return array( 'claves' => 'cn cifra de negocios, re resultado de explotación, am amortización (negativa), rn resultado del ejercicio, ef efectivo, ta total activo, pn patrimonio neto, dl y dc deudas con bancos a largo y corto', 'anios' => (array) ( get_option( 'cfs_ed_cuentas_datos' )['anios'] ?? array() ) ); }
+		if ( 'certificaciones' === $c && function_exists( 'cfs_cum_claves' ) && cfs_show_ve_seccion( 57 ) ) { $o = array(); foreach ( cfs_cum_claves() as $k ) { $d = cfs_cum_datos( $k ); if ( ! $d ) { continue; } list( $n2, $t, $pct ) = cfs_cum_pct( $d ); $ab = array(); foreach ( (array) $d['obligaciones'] as $ob ) { if ( 'si' !== ( $ob['estado'] ?? '' ) ) { $ab[] = array( $ob['id'] ?? '', $ob['titulo'] ?? '', $ob['estado'] ?? '', is_array( $ob['accion'] ?? null ) ? ( $ob['accion']['que'] ?? '' ) : '' ); } } $o[] = array( 'norma' => $d['norma'], 'cumple' => $pct . ' %', 'si' => $n2['si'], 'a_medias' => $n2['medias'], 'no' => $n2['no'], 'abiertos' => $ab ); } return $o; }
+		if ( 'pendientes' === $c && function_exists( 'cfs_pend_listas' ) ) { $o = array(); foreach ( cfs_pend_listas() as $l => $L ) { if ( ! empty( $L['puede'] ) && is_callable( $L['puede'] ) && ! call_user_func( $L['puede'] ) ) { continue; } foreach ( (array) cfs_pend_abiertos( (array) cfs_pend_lee( $l ) ) as $p ) { $o[] = array( 'lista' => $L['nombre'] ?? $l, 'id' => $p['id'] ?? '', 'pendiente' => $p['pendiente'] ?? '', 'responsable' => $p['responsable'] ?? '', 'creado' => $p['creado'] ?? '' ); } } return $o; }
+		return array( 'error' => 'Esos datos no están disponibles para quien pide el informe.' );
+	}
+	return array( 'error' => 'Herramienta desconocida.' );
+}
+function cfs_show_sistema( $quien ) {
+	return 'Eres Madre, el centro de conocimiento del equipo de Confirmsign (el nombre es un guiño a la computadora de la Nostromo). Preparas informes para descargar a petición de ' . $quien . '.'
+		. "\nCómo trabajas:\n- Primero buscas: lista la sección que corresponda, busca por palabras y lee las fichas con «leer_fichas», de quince en quince. Si el informe trata de una sección entera (por ejemplo, todas las aplicaciones), léelas todas. Pide los datos ya calculados cuando haga falta. Como mucho unas doce llamadas.\n- Usa solo lo que encuentres con las herramientas. No inventes nada ni completes de memoria. Lo que se pida y no esté en Madre, apúntalo en «no_consta».\n- Escribe en castellano llano, frases cortas y palabras de uso común, en tercera persona. Nada de jerga técnica sin explicar.\n- Estructura: título claro; subtítulo con la pregunta que responde; resumen de dos a cuatro frases; de dos a cuatro cifras clave si salen de los datos (por ejemplo, cuántas aplicaciones hay); de dos a seis apartados, con una tabla cuando haya una lista de cosas comparables (una fila por elemento, columnas cortas); conclusiones o próximos pasos si aportan algo.\n- Nunca pongas claves, contraseñas, números de documentos de identidad, cuentas bancarias, datos de salud ni datos personales que no hagan falta (ISO 27001).\n- En «fichas», pon los ids de las fichas de las que sale la información.\n- Termina siempre llamando a la herramienta «informe»."
+		. "\nSecciones de Madre: " . implode( '; ', cfs_show_secciones() ) . '.';
+}
+function cfs_show_lanza( $id ) { if ( ! wp_next_scheduled( 'cfs_show_preparar', array( $id ) ) ) { wp_schedule_single_event( time() + 90, 'cfs_show_preparar', array( $id ) ); } }
+add_action( 'cfs_show_preparar', function ( $id ) { $d = cfs_show_pedidos()[ $id ] ?? null; if ( $d && 'preparando' === $d['estado'] ) { cfs_show_preparar( $id ); } } );
+function cfs_show_preparar( $id ) {
+	if ( get_transient( 'cfs_show_lock_' . $id ) ) { return; } set_transient( 'cfs_show_lock_' . $id, 1, 10 * MINUTE_IN_SECONDS );
+	@set_time_limit( 600 ); ignore_user_abort( true );
+	$d = cfs_show_pedidos()[ $id ] ?? null; if ( ! $d || 'preparando' !== $d['estado'] ) { delete_transient( 'cfs_show_lock_' . $id ); return; }
+	if ( (int) $d['quien'] && get_current_user_id() !== (int) $d['quien'] ) { wp_set_current_user( (int) $d['quien'] ); }
+	$fallo = function ( $por ) use ( $id ) { cfs_show_guarda_pedido( $id, array( 'estado' => 'error', 'error' => $por ) ); delete_transient( 'cfs_show_lock_' . $id ); };
+	$o = function_exists( 'cfs_panic_opt' ) ? cfs_panic_opt() : array(); $key = (string) ( $o['key'] ?? '' );
+	if ( '' === $key ) { $fallo( 'Madre no está conectada (falta la clave en Ajustes › Panic).' ); return; }
+	$modelo = ! empty( $o['modelo'] ) ? (string) $o['modelo'] : 'claude-sonnet-5-5'; $u = get_userdata( (int) $d['quien'] );
+	$msgs = array( array( 'role' => 'user', 'content' => 'Prepara este informe: «' . $d['pregunta'] . '». Fecha de hoy: ' . wp_date( 'j \d\e F \d\e Y' ) . '.' ) );
+	$inf = null;
+	for ( $i = 0; $i < 16 && ! $inf; $i++ ) {
+		$r = wp_remote_post( 'https://api.anthropic.com/v1/messages', array( 'timeout' => 180, 'headers' => array( 'x-api-key' => $key, 'anthropic-version' => '2023-06-01', 'content-type' => 'application/json' ),
+			'body' => wp_json_encode( array( 'model' => $modelo, 'max_tokens' => 8000, 'system' => cfs_show_sistema( $u ? $u->display_name : 'alguien del equipo' ), 'tools' => cfs_show_herramientas(), 'messages' => $msgs ) ) ) );
+		$j = is_wp_error( $r ) ? null : json_decode( wp_remote_retrieve_body( $r ), true );
+		if ( ! is_array( $j ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { $fallo( 'Madre no ha podido prepararlo ahora (' . ( is_wp_error( $r ) ? $r->get_error_message() : (int) wp_remote_retrieve_response_code( $r ) ) . '). Vuelve a pedirlo en un rato.' ); return; }
+		$msgs[] = array( 'role' => 'assistant', 'content' => $j['content'] );
+		if ( 'tool_use' !== ( $j['stop_reason'] ?? '' ) ) { $msgs[] = array( 'role' => 'user', 'content' => 'Termina llamando a la herramienta «informe».' ); continue; }
+		$res = array();
+		foreach ( (array) $j['content'] as $b ) {
+			if ( 'tool_use' !== ( $b['type'] ?? '' ) ) { continue; }
+			if ( 'informe' === $b['name'] ) { $inf = (array) $b['input']; break; }
+			$out = cfs_show_ejecuta( $b['name'], (array) ( $b['input'] ?? array() ) );
+			$res[] = array( 'type' => 'tool_result', 'tool_use_id' => $b['id'], 'content' => mb_substr( wp_json_encode( $out, JSON_UNESCAPED_UNICODE ), 0, 60000 ) );
+		}
+		if ( ! $inf ) { if ( $i >= 13 ) { $res[] = array( 'type' => 'text', 'text' => 'Ya tienes suficiente: entrega el informe ahora con la herramienta «informe».' ); } $msgs[] = array( 'role' => 'user', 'content' => $res ); }
+	}
+	if ( ! $inf ) { $fallo( 'Madre no ha terminado el informe. Prueba a pedirlo de forma más concreta.' ); return; }
+	cfs_show_guarda_pedido( $id, array( 'estado' => 'listo', 'informe' => $inf, 'titulo' => (string) ( $inf['titulo'] ?? $d['pregunta'] ), 'listo' => current_time( 'Y-m-d H:i' ) ) );
+	if ( function_exists( 'cfs_ed_dbx_sube' ) ) { cfs_ed_dbx_sube( CFS_SHOW_DIR . '/zz_Pedidos a Madre/' . $id . ' - ' . sanitize_file_name( mb_substr( (string) ( $inf['titulo'] ?? 'informe' ), 0, 80 ) ) . '.json', wp_json_encode( array( 'pregunta' => $d['pregunta'], 'quien' => $u ? $u->display_name : '', 'pedido' => $d['creado'], 'informe' => $inf ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ); }
+	cfs_show_apunta( array( 'nombre' => 'Pedido a Madre: ' . $d['pregunta'], 'grupo' => 'Pídeselo a Madre' ) );
+	delete_transient( 'cfs_show_lock_' . $id );
+}
+/* El informe pedido, en la misma página A4 que los demás. */
+function cfs_show_informe_pedido( $id ) {
+	$d = cfs_show_pedidos()[ $id ] ?? null; if ( ! $d || 'listo' !== $d['estado'] || ( ! cfs_show_master() && (int) $d['quien'] !== get_current_user_id() ) ) { return ''; }
+	$x = (array) $d['informe']; $e = 'cfs_show_e'; $kpi = ''; $sec = array();
+	foreach ( (array) ( $x['cifras'] ?? array() ) as $c ) { $kpi .= cfs_show_kpi( (string) ( $c['titulo'] ?? '' ), (string) ( $c['cifra'] ?? '' ), (string) ( $c['nota'] ?? '' ) ); }
+	if ( ! empty( $x['resumen'] ) ) { $sec[] = array( 'Resumen', '', '<p class="txt">' . $e( $x['resumen'] ) . '</p>' ); }
+	foreach ( (array) ( $x['apartados'] ?? array() ) as $a ) {
+		$h = ''; foreach ( (array) ( $a['parrafos'] ?? array() ) as $p ) { $h .= '<p class="txt">' . $e( $p ) . '</p>'; }
+		if ( ! empty( $a['puntos'] ) ) { $h .= '<ul class="txt">'; foreach ( (array) $a['puntos'] as $p ) { $h .= '<li>' . $e( $p ) . '</li>'; } $h .= '</ul>'; }
+		if ( ! empty( $a['tabla']['filas'] ) ) { $h .= cfs_show_tabla( (array) ( $a['tabla']['cabecera'] ?? array() ), array_map( function ( $f ) { return array_map( 'strval', (array) $f ); }, (array) $a['tabla']['filas'] ) ); }
+		$sec[] = array( (string) ( $a['titulo'] ?? '' ), (string) ( $a['entrada'] ?? '' ), $h );
+	}
+	if ( ! empty( $x['conclusiones'] ) ) { $h = '<ol class="txt">'; foreach ( (array) $x['conclusiones'] as $p ) { $h .= '<li>' . $e( $p ) . '</li>'; } $sec[] = array( 'Conclusiones y próximos pasos', '', $h . '</ol>' ); }
+	$nota = ! empty( $x['no_consta'] ) ? 'No consta en Madre: ' . implode( '; ', array_map( function ( $s ) { return rtrim( trim( (string) $s ), '.' ); }, (array) $x['no_consta'] ) ) . '.' : '';
+	$f = array(); foreach ( array_slice( array_unique( array_map( 'intval', (array) ( $x['fichas'] ?? array() ) ) ), 0, 40 ) as $fid ) { if ( 'publish' === get_post_status( $fid ) ) { $f[] = get_the_title( $fid ); } }
+	$fuente = 'Fichas de Madre' . ( $f ? ': ' . implode( ', ', $f ) : '' ) . ( ! empty( $x['datos_usados'] ) ? '. Datos: ' . implode( ', ', array_map( 'strval', (array) $x['datos_usados'] ) ) : '' ) . '. Pedido: «' . $d['pregunta'] . '», preparado por Madre el ' . ( $d['listo'] ?? '' ) . '.';
+	return cfs_show_pagina( (string) ( $x['titulo'] ?? '' ), (string) ( $x['subtitulo'] ?? '' ), $kpi, $sec, $nota, $fuente );
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-show/v1', '/pedir', array( 'methods' => 'POST', 'permission_callback' => 'cfs_show_puede', 'callback' => function ( $r ) {
+		$q = trim( sanitize_textarea_field( wp_unslash( (string) $r['pregunta'] ) ) ); if ( mb_strlen( $q ) < 3 ) { return new WP_Error( 'cfs_show', 'Escribe qué informe quieres.', array( 'status' => 400 ) ); }
+		$id = 'SHW-' . current_time( 'ymd-His' ) . '-' . wp_rand( 100, 999 );
+		cfs_show_guarda_pedido( $id, array( 'id' => $id, 'pregunta' => mb_substr( $q, 0, 600 ), 'quien' => get_current_user_id(), 'estado' => 'preparando', 'creado' => current_time( 'Y-m-d H:i' ) ) ); cfs_show_lanza( $id );
+		return array( 'id' => $id );
+	} ) );
+	register_rest_route( 'cfs-show/v1', '/preparar-ya', array( 'methods' => 'POST', 'permission_callback' => 'cfs_show_puede', 'callback' => function ( $r ) { $id = sanitize_text_field( (string) $r['id'] ); cfs_show_preparar( $id ); $d = cfs_show_pedidos()[ $id ] ?? array(); return array( 'estado' => $d['estado'] ?? '' ); } ) );
+	register_rest_route( 'cfs-show/v1', '/pedidos', array( 'methods' => 'GET', 'permission_callback' => 'cfs_show_puede', 'callback' => function () {
+		$o = array(); $m = cfs_show_master();
+		foreach ( array_reverse( cfs_show_pedidos() ) as $d ) { if ( ! $m && (int) $d['quien'] !== get_current_user_id() ) { continue; } $u = get_userdata( (int) $d['quien'] ); $o[] = array( 'id' => $d['id'], 'pregunta' => $d['pregunta'], 'titulo' => $d['titulo'] ?? '', 'estado' => $d['estado'], 'error' => $d['error'] ?? '', 'creado' => $d['creado'], 'quien' => $u ? $u->display_name : '', 'avatar' => $u ? get_avatar_url( $u->ID, array( 'size' => 48 ) ) : '', 'mio' => (int) $d['quien'] === get_current_user_id() ); if ( count( $o ) >= 12 ) { break; } }
+		return $o;
+	} ) );
+} );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['show_madre'] = array( 'nombre' => 'Show: descargar los informes de Madre (Master y Administración), con registro de cada descarga', 'actual' => 'Fragmento «[M26 Show]»; usa la ventana de Eat', 'destino' => 'Igual (fuente única desde su creación, 21-10-2026)' );
+	return $f;
+}, 20 );

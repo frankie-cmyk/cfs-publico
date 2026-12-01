@@ -1,0 +1,40 @@
+/* Reflejo en GitHub del fragmento 403 de Madre («[M8 Bienvenida] Claude - primera entrada a la Carta de bienvenida, carta centrada y banda «Únete»»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M8 Bienvenida] Claude 23-10-2026, pedido por Frankie:
+ * 1. La primera vez que entra una persona (no Master) va a la Carta de bienvenida; cuando la ha visto, las siguientes veces entra como siempre.
+ * 2. La Carta de bienvenida sin la columna izquierda: el texto centrado, con el mismo hueco a la izquierda y a la derecha.
+ * 3. Al final de la carta, una banda como la de «Empieza aquí» que lleva a «Únete» de la web de Confirmsign.
+ * Revertir: desactivar este fragmento. */
+function cfs_carta_id() { $p = get_page_by_path( 'carta-de-bienvenida', OBJECT, 'docs' ); return $p ? (int) $p->ID : 0; }
+add_filter( 'login_redirect', function ( $to, $pedido, $u ) {
+	if ( ! ( $u instanceof WP_User ) || user_can( $u, 'manage_options' ) || get_user_meta( $u->ID, 'cfs_carta_vista', true ) ) { return $to; }
+	$id = cfs_carta_id(); return $id ? get_permalink( $id ) : $to;
+}, 30, 3 );
+add_action( 'template_redirect', function () {
+	if ( ! is_user_logged_in() || ! is_singular( 'docs' ) || (int) get_queried_object_id() !== cfs_carta_id() ) { return; }
+	$u = get_current_user_id(); if ( ! get_user_meta( $u, 'cfs_carta_vista', true ) && ! ( function_exists( 'cfs_simulando' ) && cfs_simulando() ) ) { update_user_meta( $u, 'cfs_carta_vista', current_time( 'mysql' ) ); }
+} );
+add_action( 'wp_head', function () {
+	if ( ! is_singular( 'docs' ) || (int) get_queried_object_id() !== cfs_carta_id() ) { return; } ?>
+<style id="cfs-carta">:root{--m403-betterdocs-sidebar-base:0 1 calc(100% - 616px);--m403-betterdocs-sidebar-ancho-max:calc(100% - 616px);--m403-unete-mueve:translateY(-2px);--m403-unete-ico-ancho:56px;--m403-unete-ico-alto:56px;--m403-unete-ico-ancho-2:30px;--m403-unete-ico-alto-2:30px;--m403-unete-ico-ancho-3:44px;--m403-unete-ico-alto-3:44px}
+body.single-docs .wp-block-columns.alignwide:has(aside.betterdocs-sidebar){justify-content:center}
+body.single-docs .wp-block-columns.alignwide:has(aside.betterdocs-sidebar)>.wp-block-column:has(aside.betterdocs-sidebar){display:none!important}
+body.single-docs .wp-block-columns.alignwide:has(aside.betterdocs-sidebar)>.wp-block-column:not(:has(aside.betterdocs-sidebar)):not(:empty){flex:var(--m403-betterdocs-sidebar-base) !important;max-width:var(--m403-betterdocs-sidebar-ancho-max);margin-inline:auto}
+@media (max-width:1023px){body.single-docs .wp-block-columns.alignwide:has(aside.betterdocs-sidebar)>.wp-block-column:not(:has(aside.betterdocs-sidebar)):not(:empty){flex:1 1 100%!important;max-width:100%}}
+.cfs-unete{display:flex;align-items:center;gap:var(--ttk-espacio-24);padding:var(--ttk-espacio-24) var(--ttk-espacio-24);margin:var(--ttk-espacio-48) 0 var(--ttk-espacio-24);background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));border-radius:var(--ttk-radio-grande);color:var(--ttk-color-texto-sobre-oscuro)!important;text-decoration:none!important;transition:transform var(--ttk-tiempo-rapido) ease,box-shadow var(--ttk-tiempo-rapido) ease}
+.cfs-unete:hover{transform:var(--m403-unete-mueve);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-unete-ico{flex:none;width:var(--m403-unete-ico-ancho);height:var(--m403-unete-ico-alto);border-radius:50%;background:var(--ttk-color-fondo);display:flex;align-items:center;justify-content:center}
+.cfs-unete-ico svg{width:var(--m403-unete-ico-ancho-2);height:var(--m403-unete-ico-alto-2)}
+.cfs-unete-tx{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);flex:1}
+.cfs-unete-tx .cfs-unete-eb{font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);letter-spacing:var(--ttk-espaciado-mayusculas);text-transform:uppercase;color:var(--cfs-lime,var(--ttk-color-acento))}
+.cfs-unete-tx strong{font-size:var(--cfs-letra-grande,20px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-sobre-oscuro)!important}
+.cfs-unete-tx span:last-child{color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 78%,transparent)!important;font-size:var(--cfs-letra-normal,16px);line-height:1.45}
+.cfs-unete-arrow{font-size:var(--cfs-letra-titulo,28px);color:var(--cfs-lime,var(--ttk-color-acento))}
+@media (max-width:767px){.cfs-unete{padding:var(--ttk-espacio-16);gap:var(--ttk-espacio-12);align-items:flex-start}.cfs-unete-ico{width:var(--m403-unete-ico-ancho-3);height:var(--m403-unete-ico-alto-3)}.cfs-unete-tx strong{font-size:var(--cfs-letra-grande,20px)}.cfs-unete-arrow{display:none}}
+</style>
+<?php } );
+add_filter( 'the_content', function ( $c ) {
+	if ( ! is_singular( 'docs' ) || (int) get_the_ID() !== cfs_carta_id() || (int) get_queried_object_id() !== cfs_carta_id() || false !== strpos( $c, 'cfs-unete' ) ) { return $c; }
+	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="#001524" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M19 8v6M16 11h6"/></svg>';
+	return $c . '<a class="cfs-unete" href="https://tatanka-sandbox.confirmsign.com/unete" target="_blank" rel="noopener"><span class="cfs-unete-ico">' . $ico . '</span><span class="cfs-unete-tx"><span class="cfs-unete-eb">Únete</span><strong>Buscamos talento. Y discreción.</strong><span>Si eres de los mejores en lo que haces, puedes elegir proyecto, equipo y ciudad.</span></span><span class="cfs-unete-arrow" aria-hidden="true">→</span></a>';
+}, 999 ); /* al final, para que el glosario no toque la banda */

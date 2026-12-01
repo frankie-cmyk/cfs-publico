@@ -1,0 +1,183 @@
+/* Reflejo en GitHub del fragmento 116 de Madre («[M0 Gestor web] Claude - botón «Actualizar esta ficha» (solo Master): recarga de Dropbox y petición de revisión a Claude»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M0 Gestor web] Claude 18-10-2026 · Botón «Actualizar esta ficha» (solo Master).
+ * Pedido por Frankie el 18-10-2026: «en cada ficha de competidor o cualquier otra, un botón "Actualizar esta ficha" que solo ve Master».
+ * - En cada ficha (entradas de documentación) Master ve arriba el cuadro gris de administración (modelo M5) con el botón.
+ *   Si Master está viendo la web «como» otra capa, no aparece.
+ * - Al pulsarlo:
+ *   1) deja en Dropbox una petición de revisión de esa ficha para Claude, con una copia del texto que tenía la web en ese momento
+ *      (para no perder lo que se haya corregido a mano): CFS_FA_CARPETA/Pendientes/«AAAA-MM-DD HHMM - Ficha.json»;
+ *   2) vuelve a leer de Dropbox todo lo que alimenta la ficha: en Competidores, la base, las fichas, el cuadrante, la valoración y las
+ *      cifras de las gráficas; En datos, si la ficha lo usa; lo demás, por el filtro «cfs_ficha_actualizar»;
+ *   3) recarga la página, con lo que se repintan texto, gráficas y pie de fuentes.
+ * - La revisión automática en la nube atiende las peticiones y deja «… (resultado).json» en CFS_FA_CARPETA/Atendidas.
+ *   Cada hora la web mira esa carpeta y vuelve a leer lo que diga cada resultado («recargar»), y marca la petición como hecha.
+ * - Revertir: desactivar este fragmento. No cambia el texto de ninguna ficha por sí mismo; las peticiones quedan en Dropbox. */
+
+if ( ! defined( 'CFS_FA_CARPETA' ) ) { define( 'CFS_FA_CARPETA', '/MKT_Drop/99_cfs.us/zz_Peticiones de actualización de fichas' ); }
+
+if ( ! function_exists( 'cfs_fa_master_real' ) ) { function cfs_fa_master_real() {
+	return function_exists( 'cfs_es_master_real' ) ? cfs_es_master_real() : current_user_can( 'manage_options' );
+} }
+if ( ! function_exists( 'cfs_fa_master' ) ) { function cfs_fa_master() {
+	return cfs_fa_master_real() && ! ( function_exists( 'cfs_simulando' ) && cfs_simulando() );
+} }
+if ( ! function_exists( 'cfs_fa_es_comp' ) ) { function cfs_fa_es_comp( $p ) {
+	return (bool) get_post_meta( $p->ID, '_cfs_comp_id', true ) || 0 === strpos( (string) $p->post_name, 'competidor-' ) || has_term( 53, 'doc_category', $p );
+} }
+
+/* Vuelve a leer de Dropbox lo que alimenta la ficha $p (o lo que pida $que: 'competidores', 'en_datos'). Devuelve frases de lo hecho. */
+if ( ! function_exists( 'cfs_fa_recarga' ) ) { function cfs_fa_recarga( $p = null, $que = array() ) {
+	if ( function_exists( 'set_time_limit' ) ) { @set_time_limit( 300 ); }
+	$que = (array) $que; $h = array();
+	if ( $p ) {
+		if ( cfs_fa_es_comp( $p ) ) { $que[] = 'competidores'; }
+		if ( false !== strpos( (string) $p->post_content, 'cfs_en_datos' ) ) { $que[] = 'en_datos'; }
+	}
+	$que = array_values( array_unique( array_map( 'sanitize_key', $que ) ) );
+	if ( in_array( 'competidores', $que, true ) ) {
+		if ( function_exists( 'cfs_val_actualiza' ) ) { cfs_val_actualiza(); $h[] = 'Valoración recalculada con los datos de Dropbox.'; }
+		if ( function_exists( 'cfs_comp_actualiza' ) ) {
+			$d = cfs_comp_actualiza();
+			$h[] = 'Base, fichas y cuadrante de Competidores leídos de Dropbox' . ( ! empty( $d['base'] ) ? ' (base del ' . $d['base'] . ')' : '' ) . '.';
+			foreach ( (array) ( $d['errores'] ?? array() ) as $e ) { $h[] = 'Aviso: ' . ( is_string( $e ) ? $e : wp_json_encode( $e ) ) . '.'; }
+		}
+		if ( function_exists( 'cfs_compfin_actualiza' ) ) {
+			$x = cfs_compfin_actualiza();
+			$h[] = is_wp_error( $x ) ? 'Cifras de las gráficas: ' . $x->get_error_message() : 'Cifras de las gráficas leídas (' . (int) $x . ' empresas).';
+		}
+	}
+	if ( in_array( 'en_datos', $que, true ) && function_exists( 'cfs_ed_actualizar_todo' ) ) { $h[] = 'En datos: ' . cfs_ed_actualizar_todo(); }
+	$h = (array) apply_filters( 'cfs_ficha_actualizar', $h, $p, $que );
+	if ( $p ) { clean_post_cache( $p->ID ); }
+	if ( $p && ! $h ) { $h[] = 'Esta ficha no se alimenta de Dropbox: se ha vuelto a pintar tal como está guardada.'; }
+	return $h;
+} }
+
+/* Deja en Dropbox la petición de revisión para Claude. Devuelve la ruta del archivo o WP_Error. */
+if ( ! function_exists( 'cfs_fa_peticion' ) ) { function cfs_fa_peticion( $p, $extra = array() ) {
+	if ( ! function_exists( 'cfs_dbx99_api' ) || ! function_exists( 'cfs_dbx99_token' ) ) { return new WP_Error( 'cfs', 'falta la conexión de Dropbox de la web' ); }
+	$tok = cfs_dbx99_token(); if ( ! $tok ) { return new WP_Error( 'cfs', 'la conexión de Dropbox de la web no está autorizada' ); }
+	$u = wp_get_current_user();
+	$cats = wp_get_post_terms( $p->ID, 'doc_category', array( 'fields' => 'names' ) );
+	$comp = (string) get_post_meta( $p->ID, '_cfs_comp_id', true );
+	$fuente = '';
+	if ( $comp && function_exists( 'cfs_comp_datos' ) ) { $d = cfs_comp_datos(); $fuente = (string) ( $d['fichas'][ $comp ]['ruta'] ?? '' ); }
+	$j = array(
+		'tipo'                       => 'Petición de revisión de una ficha (botón «Actualizar esta ficha» de la web Madre)',
+		'estado'                     => 'pendiente',
+		'pedida'                     => wp_date( 'Y-m-d H:i' ),
+		'pedida_por'                 => $u ? $u->display_name : '',
+		'ficha'                      => get_the_title( $p ),
+		'direccion'                  => get_permalink( $p ),
+		'id_web'                     => (int) $p->ID,
+		'seccion'                    => is_wp_error( $cats ) ? array() : array_values( $cats ),
+		'competidor'                 => $comp,
+		'ficha_vigente_en_dropbox'   => $fuente,
+		'se_alimenta_de'             => cfs_fa_es_comp( $p ) ? 'Dropbox: ficha de Competidores (/ADM_Drop/91_Competidores)' : ( false !== strpos( (string) $p->post_content, 'cfs_en_datos' ) ? 'Dropbox: En datos' : 'la propia web (el texto vive en la web)' ),
+		'ultimo_cambio_en_la_web'    => get_post_modified_time( 'Y-m-d H:i', false, $p ),
+		'como_se_atiende'            => CFS_FA_CARPETA . '/00 Cómo se atienden las peticiones.md',
+		'texto_en_la_web_al_pedirla' => (string) $p->post_content,
+	);
+	if ( $extra ) { $j = array_merge( $j, $extra ); }
+	$titulo = function_exists( 'cfs_dbx99_limpia' ) ? cfs_dbx99_limpia( get_the_title( $p ) ) : sanitize_file_name( get_the_title( $p ) );
+	$ruta = CFS_FA_CARPETA . '/Pendientes/' . wp_date( 'Y-m-d Hi' ) . ' - ' . $titulo . '.json';
+	$r = array();
+	for ( $i = 0; $i < 3; $i++ ) {
+		$r = cfs_dbx99_api( 'files/upload', array( 'path' => $ruta, 'mode' => 'add', 'autorename' => true, 'mute' => true ), $tok, wp_json_encode( $j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+		if ( ! empty( $r['ok'] ) || ! in_array( (int) ( $r['code'] ?? 0 ), array( 429, 503 ), true ) ) { break; }
+		sleep( 1 + $i );
+	}
+	if ( empty( $r['ok'] ) ) { return new WP_Error( 'cfs', 'Dropbox no aceptó la petición (' . substr( (string) ( $r['raw'] ?? $r['error'] ?? '' ), 0, 160 ) . ')' ); }
+	return (string) ( $r['data']['path_display'] ?? $ruta );
+} }
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-ficha/v1', '/actualizar', array( 'methods' => 'POST', 'permission_callback' => 'cfs_fa_master_real', 'callback' => function ( $r ) {
+		$p = get_post( (int) $r->get_param( 'id' ) );
+		if ( ! $p || 'docs' !== $p->post_type ) { return new WP_Error( 'cfs', 'No encuentro esa ficha.', array( 'status' => 404 ) ); }
+		$k = 'cfs_fa_lock_' . $p->ID;
+		if ( get_transient( $k ) ) { return new WP_Error( 'cfs', 'Ya se está actualizando esta ficha; espera un momento.', array( 'status' => 409 ) ); }
+		set_transient( $k, 1, 300 );
+		ignore_user_abort( true );
+		$pet = cfs_fa_peticion( $p );          /* primero la petición, con el texto que tenía la web */
+		$h = cfs_fa_recarga( $p );            /* después, volver a leer de Dropbox */
+		$u = wp_get_current_user();
+		$e = get_post_meta( $p->ID, '_cfs_fa', true ); $e = is_array( $e ) ? $e : array();
+		$e['t'] = time(); $e['por'] = $u ? $u->display_name : ''; $e['hecho'] = $h;
+		if ( is_wp_error( $pet ) ) { $e['peticion_error'] = $pet->get_error_message(); }
+		else { $e['peticion'] = $pet; $e['peticion_t'] = time(); unset( $e['peticion_error'] ); }
+		update_post_meta( $p->ID, '_cfs_fa', $e );
+		delete_transient( $k );
+		return array( 'ok' => true, 'hecho' => $h, 'peticion' => is_wp_error( $pet ) ? '' : $pet, 'aviso' => is_wp_error( $pet ) ? $pet->get_error_message() : '', 'url' => get_permalink( $p->ID ) );
+	} ) );
+} );
+
+/* El cuadro con el botón, arriba de cada ficha (solo Master). */
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || (int) get_the_ID() !== (int) get_queried_object_id() || false !== strpos( $c, 'cfs-fa-act' ) || ! cfs_fa_master() ) { return $c; }
+	$id = get_the_ID(); $e = get_post_meta( $id, '_cfs_fa', true ); $e = is_array( $e ) ? $e : array();
+	$f = function ( $t ) { return wp_date( 'j \d\e F, H:i', (int) $t ); };
+	$txt = ! empty( $e['t'] ) ? 'Última actualización: ' . $f( $e['t'] ) . ( ! empty( $e['por'] ) ? ' (' . $e['por'] . ')' : '' ) . '.' : 'Todavía no se ha actualizado desde aquí.';
+	if ( ! empty( $e['peticion_t'] ) ) {
+		$hecha = ! empty( $e['atendida_t'] ) && (int) $e['atendida_t'] >= (int) $e['peticion_t'];
+		$txt .= ' Revisión de Madre pedida el ' . $f( $e['peticion_t'] ) . ': ' . ( $hecha ? 'hecha el ' . $f( $e['atendida_t'] ) . ( ! empty( $e['resultado'] ) ? ' (' . $e['resultado'] . ')' : '' ) . '.' : 'pendiente; Madre la atiende en su siguiente pasada.' );
+	}
+	if ( ! empty( $e['peticion_error'] ) ) { $txt .= ' La última petición no se pudo dejar en Dropbox: ' . $e['peticion_error'] . '.'; }
+	$corto = ! empty( $e['t'] ) ? 'Última actualización: ' . ( function_exists( 'cfs_sello_cuando' ) ? cfs_sello_cuando( (int) $e['t'] ) : $f( $e['t'] ) ) : 'Sin actualizar desde aquí';
+	if ( ! empty( $e['peticion_t'] ) && ! ( ! empty( $e['atendida_t'] ) && (int) $e['atendida_t'] >= (int) $e['peticion_t'] ) ) { $corto .= ' · Revisión de Madre pendiente'; }
+	if ( ! empty( $e['peticion_error'] ) ) { $corto .= ' · La última petición falló'; }
+	$b = '<details class="app-card app-admin cfs-fa cfs-fa-linea"><summary><span class="cfs-fa-t">Actualizar (solo Master)</span><span class="cfs-fa-estado">' . esc_html( $corto ) . '</span>'
+		. '<button type="button" class="cfs-pastilla-oscura cfs-fa-act" data-url="' . esc_url( rest_url( 'cfs-ficha/v1/actualizar' ) ) . '" data-n="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '" data-id="' . (int) $id . '">Actualizar esta ficha</button></summary>'
+		. '<div class="cfs-fa-mas">Vuelve a leer de Dropbox la ficha, la base, las fuentes y las cifras, la repinta y pide a Madre una revisión a fondo. <span class="cfs-fa-msg">' . esc_html( $txt ) . '</span></div></details>';
+	$js = '<script>(function(f){if(document.readyState!=="loading")f();else document.addEventListener("DOMContentLoaded",f)})(function(){var b=document.querySelector(".cfs-fa-act");if(!b||b.$ok)return;b.$ok=1;var m=document.querySelector(".cfs-fa-msg");'
+		. 'b.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();b.disabled=true;b.textContent="Actualizando… (puede tardar un minuto)";'
+		. 'fetch(b.dataset.url,{method:"POST",headers:{"X-WP-Nonce":b.dataset.n,"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({id:+b.dataset.id})})'
+		. '.then(function(r){return r.json()}).then(function(j){if(!j||!j.ok){b.textContent="No se pudo actualizar";b.disabled=false;if(m)m.textContent=(j&&j.message)||"";return}'
+		. 'b.textContent="Hecho";if(m)m.textContent=(j.hecho||[]).join(" ")+(j.peticion?" Revisión pedida a Madre.":" "+(j.aviso||""));'
+		. 'setTimeout(function(){location.href=j.url||location.href},1200)})'
+		. '.catch(function(){b.textContent="No se pudo actualizar";b.disabled=false})})});</script>';
+	return $b . $js . $c;
+}, 50 );
+
+/* Cada hora: recoger las revisiones que Claude ha terminado. */
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_fa_recoger' ) ) { wp_schedule_event( time() + 600, 'hourly', 'cfs_fa_recoger' ); } } );
+add_action( 'cfs_fa_recoger', 'cfs_fa_recoger' );
+if ( ! function_exists( 'cfs_fa_recoger' ) ) { function cfs_fa_recoger() {
+	if ( ! function_exists( 'cfs_comp_lista' ) || ! function_exists( 'cfs_comp_descarga' ) ) { return; }
+	$l = cfs_comp_lista( CFS_FA_CARPETA . '/Atendidas' ); if ( ! $l ) { return; }
+	$vistos = (array) get_option( 'cfs_fa_recogidos', array() ); $nuevos = array();
+	foreach ( $l as $x ) {
+		if ( 'file' === ( $x['.tag'] ?? '' ) && preg_match( '/^\d{4}-\d{2}-\d{2} \d{4} - .+\(resultado\)\.json$/u', $x['name'] ) && ! in_array( $x['name'], $vistos, true ) ) { $nuevos[] = $x; }
+	}
+	if ( ! $nuevos ) { return; }
+	usort( $nuevos, function ( $a, $b ) { return strcmp( $a['name'], $b['name'] ); } );
+	$que = array(); $ids = array();
+	foreach ( $nuevos as $x ) {
+		$j = json_decode( (string) cfs_comp_descarga( $x['path_display'] ), true );
+		if ( ! is_array( $j ) ) { continue; }
+		$que = array_merge( $que, (array) ( $j['recargar'] ?? array() ) );
+		if ( ! empty( $j['id_web'] ) ) { $ids[ (int) $j['id_web'] ] = $j; }
+	}
+	$h = cfs_fa_recarga( null, $que );
+	foreach ( $ids as $id => $j ) {
+		$e = get_post_meta( $id, '_cfs_fa', true ); $e = is_array( $e ) ? $e : array();
+		$e['atendida_t'] = time(); $e['resultado'] = wp_strip_all_tags( (string) ( $j['resumen'] ?? '' ) );
+		update_post_meta( $id, '_cfs_fa', $e ); clean_post_cache( $id );
+	}
+	$vistos = array_slice( array_merge( $vistos, wp_list_pluck( $nuevos, 'name' ) ), -300 );
+	update_option( 'cfs_fa_recogidos', $vistos, false );
+	update_option( 'cfs_fa_ultima_recogida', array( 't' => time(), 'archivos' => wp_list_pluck( $nuevos, 'name' ), 'hecho' => $h ), false );
+} }
+
+/* Aspecto del botón con el estilo de Madre (Frankie, 21-10-2026: «hay que mejorar ese botón, no es Madre»): redondeado, azul noche y lima al pasar, como los demás botones. */
+add_action( 'wp_head', function () {
+	if ( is_admin() || ! current_user_can( 'manage_options' ) ) { return; }
+	echo '<style id="cfs-fa-act-css">:root{--m116-fa-act-ancho:14px;--m116-fa-act-alto:14px;--m116-fa-linea-ancho:7px;--m116-fa-linea-alto:7px}.cfs-fa-act{display:inline-flex;align-items:center;gap:var(--ttk-espacio-8);border:0;border-radius:var(--ttk-radio-pildora);background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--cfs-letra-peque,14px)/1 Arial,Helvetica,sans-serif;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);margin:0 0 var(--ttk-espacio-8);cursor:pointer;transition:background var(--ttk-tiempo-rapido),color var(--ttk-tiempo-rapido)}.cfs-fa-act::before{content:"";width:var(--m116-fa-act-ancho);height:var(--m116-fa-act-alto);background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.4%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M21 12a9 9 0 1 1-2.6-6.4%27/%3E%3Cpath d=%27M21 4v5h-5%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.4%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M21 12a9 9 0 1 1-2.6-6.4%27/%3E%3Cpath d=%27M21 4v5h-5%27/%3E%3C/svg%3E") center/contain no-repeat}.cfs-fa-act:hover,.cfs-fa-act:focus-visible{background:var(--cfs-lime,var(--ttk-color-acento));color:var(--cfs-noir,var(--ttk-color-texto));outline:none}.cfs-fa-act[disabled]{opacity:.6;cursor:wait}.cfs-fa-linea{padding:0!important;font-size:var(--cfs-letra-mini,12px)}.cfs-fa-linea>summary{display:flex;align-items:center;gap:var(--ttk-espacio-12);flex-wrap:wrap;list-style:none;cursor:pointer;padding:var(--ttk-espacio-4) var(--ttk-espacio-12);outline:none}.cfs-fa-linea>summary:focus{outline:none}.cfs-fa-linea>summary,.cfs-fa-linea>summary:focus,.cfs-fa-linea>summary:focus-visible{outline:none!important;box-shadow:none!important;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}.cfs-fa-linea>summary::-webkit-details-marker{display:none}.cfs-fa-linea>summary::before{content:"";width:var(--m116-fa-linea-ancho);height:var(--m116-fa-linea-alto);border-right:var(--ttk-foco) solid currentColor;border-bottom:var(--ttk-foco) solid currentColor;transform:rotate(-45deg);opacity:.6;transition:transform var(--ttk-tiempo-rapido)}.cfs-fa-linea[open]>summary::before{transform:rotate(45deg)}.cfs-fa-linea .cfs-fa-t{font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);opacity:.6}.cfs-fa-linea .cfs-fa-estado{flex:1;font-size:var(--cfs-letra-mini,12px);opacity:.75}.cfs-fa-linea .cfs-fa-act{margin:0}.cfs-fa-linea .cfs-fa-mas{padding:0 var(--ttk-espacio-12) var(--ttk-espacio-8) var(--ttk-espacio-32);font-size:var(--cfs-letra-mini,12px);opacity:.85}.cfs-fa-linea .cfs-fa-mas p,.cfs-fa-linea .cfs-fa-mas li{font-size:inherit;line-height:1.55;margin:var(--ttk-espacio-4) 0;color:inherit}.cfs-fa-linea .cfs-fa-mas ul{margin:var(--ttk-espacio-4) 0;padding-left:var(--ttk-espacio-16);font-size:inherit}</style>';
+} );
+
+/* En el catálogo de componentes (norma 27.7; Frankie, 10-11-2026). */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['actualizar_ficha'] = array( 'nombre' => 'Actualizar esta ficha (solo Master): una línea con el estado y el botón, que se despliega para ver el detalle', 'actual' => 'Fragmento «[M0 Gestor web] botón Actualizar esta ficha» (116)', 'destino' => 'Una sola pieza', 'global' => true, 'funcion' => true );
+	return $f;
+}, 100 );

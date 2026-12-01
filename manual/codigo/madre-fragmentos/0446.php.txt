@@ -1,0 +1,286 @@
+/* Reflejo en GitHub del fragmento 446 de Madre («[M55 Corpus] Claude - la base del corpus en la nube»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M35 Corpus] Claude 10-11-2026 · La base del corpus en la nube.
+ * Pedido por Frankie: «creo que debe estar en la nube y tener una copia de respaldo en drop».
+ * Que hace: conecta Madre con la base del corpus que vive en la nube, para poder buscar cualquier
+ * documento del Dropbox por lo que dice dentro y ver en que carpeta esta hoy.
+ * La clave de la base NO va escrita aqui: se pega una sola vez en Ajustes › Base del corpus y se
+ * guarda en los ajustes de la web. Solo la usa el servidor; nunca sale al navegador de nadie.
+ * Revertir: desactivar este fragmento. No toca ningun dato del Dropbox ni de la web.
+ */
+
+/* ---------- Ajustes: donde se pega la direccion y la clave ---------- */
+
+add_action( 'admin_menu', function () {
+	add_options_page(
+		'Base del corpus',
+		'Base del corpus',
+		'manage_options',
+		'cfs-corpus',
+		'cfs_corpus_pantalla_ajustes'
+	);
+} );
+
+add_action( 'admin_init', function () {
+	register_setting( 'cfs_corpus', 'cfs_corpus_url', array( 'type' => 'string', 'default' => '' ) );
+	register_setting( 'cfs_corpus', 'cfs_corpus_clave', array( 'type' => 'string', 'default' => '' ) );
+} );
+
+function cfs_corpus_pantalla_ajustes() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$url   = get_option( 'cfs_corpus_url', '' );
+	$clave = get_option( 'cfs_corpus_clave', '' );
+	$puesta = $clave ? 'Guardada. Si la cambias, pega la nueva encima.' : 'Todavia no hay clave.';
+	$prueba = '';
+	if ( isset( $_POST['cfs_corpus_probar'] ) && check_admin_referer( 'cfs_corpus_probar' ) ) {
+		$prueba = cfs_corpus_prueba();
+	}
+	?>
+	<div class="wrap">
+		<h1>Base del corpus</h1>
+		<p>Aqui se guarda como entra Madre en la base del corpus que vive en la nube. La clave solo la
+		usa el servidor de Madre: no se muestra entera ni sale al navegador.</p>
+		<form method="post" action="options.php">
+			<?php settings_fields( 'cfs_corpus' ); ?>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="cfs_corpus_url">Direccion de la base</label></th>
+					<td><input name="cfs_corpus_url" id="cfs_corpus_url" type="text" class="regular-text code"
+						value="<?php echo esc_attr( $url ); ?>" placeholder="https://..." /></td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="cfs_corpus_clave">Clave de servicio</label></th>
+					<td>
+						<input name="cfs_corpus_clave" id="cfs_corpus_clave" type="password" class="regular-text code"
+							value="<?php echo esc_attr( $clave ); ?>" autocomplete="off" />
+						<p class="description"><?php echo esc_html( $puesta ); ?></p>
+					</td>
+				</tr>
+			</table>
+			<?php submit_button( 'Guardar' ); ?>
+		</form>
+		<hr />
+		<h2>Comprobar que funciona</h2>
+		<form method="post">
+			<?php wp_nonce_field( 'cfs_corpus_probar' ); ?>
+			<p><button type="submit" name="cfs_corpus_probar" value="1" class="button">Probar la conexion</button></p>
+		</form>
+		<?php if ( $prueba ) { echo '<div class="notice notice-info"><p>' . wp_kses_post( $prueba ) . '</p></div>'; } ?>
+	</div>
+	<?php
+}
+
+/* ---------- Hablar con la base ---------- */
+
+function cfs_corpus_listo() {
+	return get_option( 'cfs_corpus_url', '' ) && get_option( 'cfs_corpus_clave', '' );
+}
+
+function cfs_corpus_llama( $ruta, $cuerpo = null, $cabeceras_extra = array(), $metodo = '' ) {
+	$base  = rtrim( get_option( 'cfs_corpus_url', '' ), '/' );
+	$clave = get_option( 'cfs_corpus_clave', '' );
+	if ( ! $base || ! $clave ) {
+		return new WP_Error( 'sin_ajustes', 'Falta la direccion o la clave en Ajustes › Base del corpus.' );
+	}
+	$cabeceras = array(
+		'apikey'        => $clave,
+		'Authorization' => 'Bearer ' . $clave,
+		'Content-Type'  => 'application/json',
+		'Accept'        => 'application/json',
+	);
+	foreach ( $cabeceras_extra as $k => $v ) { $cabeceras[ $k ] = $v; }
+	$args = array( 'headers' => $cabeceras, 'timeout' => 45 );
+	if ( null !== $cuerpo ) {
+		$args['method'] = $metodo ? $metodo : 'POST';
+		$args['body']   = wp_json_encode( $cuerpo );
+	} elseif ( $metodo ) {
+		$args['method'] = $metodo;
+	}
+	$r = ( null !== $cuerpo || $metodo )
+		? wp_remote_request( $base . '/rest/v1/' . $ruta, $args )
+		: wp_remote_get( $base . '/rest/v1/' . $ruta, $args );
+	if ( is_wp_error( $r ) ) { return $r; }
+	$codigo = wp_remote_retrieve_response_code( $r );
+	$texto  = wp_remote_retrieve_body( $r );
+	if ( $codigo < 200 || $codigo > 299 ) {
+		return new WP_Error( 'respuesta_' . $codigo, 'La base contesto ' . $codigo . ': ' . substr( $texto, 0, 300 ) );
+	}
+	$datos = json_decode( $texto, true );
+	return ( null === $datos ) ? array() : $datos;
+}
+
+function cfs_corpus_prueba() {
+	$r = cfs_corpus_llama( 'documentos?select=id&limit=1', null, array( 'Prefer' => 'count=exact' ) );
+	if ( is_wp_error( $r ) ) {
+		return 'No ha funcionado. ' . esc_html( $r->get_error_message() );
+	}
+	$n = cfs_corpus_cuantos();
+	return 'Funciona. La base responde y tiene ' . number_format_i18n( $n ) . ' documentos apuntados.';
+}
+
+function cfs_corpus_cuantos() {
+	$base  = rtrim( get_option( 'cfs_corpus_url', '' ), '/' );
+	$clave = get_option( 'cfs_corpus_clave', '' );
+	if ( ! $base || ! $clave ) { return 0; }
+	$r = wp_remote_get( $base . '/rest/v1/documentos?select=id&limit=1', array(
+		'headers' => array( 'apikey' => $clave, 'Authorization' => 'Bearer ' . $clave, 'Prefer' => 'count=exact' ),
+		'timeout' => 30,
+	) );
+	if ( is_wp_error( $r ) ) { return 0; }
+	$rango = wp_remote_retrieve_header( $r, 'content-range' );
+	$p = explode( '/', (string) $rango );
+	return ( count( $p ) === 2 && is_numeric( $p[1] ) ) ? (int) $p[1] : 0;
+}
+
+/* ---------- Buscar un documento ---------- */
+
+function cfs_corpus_busca( $texto, $cuantos = 25 ) {
+	$texto = trim( wp_strip_all_tags( (string) $texto ) );
+	if ( strlen( $texto ) < 3 ) { return array(); }
+	$r = cfs_corpus_llama( 'rpc/buscar_corpus', array( 'consulta' => $texto, 'cuantos' => (int) $cuantos ) );
+	if ( is_wp_error( $r ) ) { return $r; }
+	return is_array( $r ) ? $r : array();
+}
+
+add_shortcode( 'cfs_buscador_corpus', function () {
+	if ( ! is_user_logged_in() ) { return '<p>Entra en Madre para buscar en el corpus.</p>'; }
+	$q = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
+	ob_start();
+	?>
+	<div class="cfs-bc">
+		<form method="get" class="cfs-bc-f">
+			<input type="search" name="q" value="<?php echo esc_attr( $q ); ?>"
+				placeholder="Escribe lo que buscas: un nombre, una empresa, un concepto…" />
+			<button type="submit">Buscar</button>
+		</form>
+		<?php
+		if ( $q ) {
+			$r = cfs_corpus_busca( $q );
+			if ( is_wp_error( $r ) ) {
+				echo '<p class="cfs-bc-no">No se ha podido buscar. ' . esc_html( $r->get_error_message() ) . '</p>';
+			} elseif ( ! $r ) {
+				echo '<p class="cfs-bc-no">No hay ningun documento con eso.</p>';
+			} else {
+				echo '<p class="cfs-bc-n">' . count( $r ) . ' documentos</p><ul class="cfs-bc-l">';
+				foreach ( $r as $d ) {
+					$ruta   = isset( $d['ruta'] ) ? $d['ruta'] : '';
+					$nombre = isset( $d['nombre'] ) ? $d['nombre'] : basename( $ruta );
+					$carpeta = trim( str_replace( $nombre, '', $ruta ), '/' );
+					$trozo  = isset( $d['trozo'] ) ? $d['trozo'] : '';
+					echo '<li><b>' . esc_html( $nombre ) . '</b>';
+					echo '<small>' . esc_html( $carpeta ) . '</small>';
+					if ( $trozo ) { echo '<span>' . esc_html( wp_trim_words( $trozo, 45 ) ) . '</span>'; }
+					echo '</li>';
+				}
+				echo '</ul>';
+			}
+		}
+		?>
+	</div>
+	<style>
+	.cfs-bc{max-width:min(var(--cfs-9col),100%);margin:0 auto}
+	.cfs-bc-f{display:flex;gap:var(--ttk-espacio-8);margin:0 0 var(--ttk-espacio-16)}
+	.cfs-bc-f input{flex:1 1 auto;padding:var(--ttk-espacio-12) var(--ttk-espacio-12);border:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-control-borde-activo) 20%,transparent);border-radius:var(--ttk-radio-grande);font:400 var(--cfs-letra-normal,16px)/1.3 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif)}
+	.cfs-bc-f button{padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border:0;border-radius:var(--ttk-radio-grande);background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--cfs-letra-normal,16px)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);cursor:pointer}
+	.cfs-bc-n{font:400 var(--cfs-letra-peque,14px)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:color-mix(in srgb,var(--ttk-color-texto) 60%,transparent);margin:0 0 var(--ttk-espacio-8)}
+	.cfs-bc-no{padding:var(--ttk-espacio-16);background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) 4%,transparent);border-radius:var(--ttk-radio-grande)}
+	.cfs-bc-l{list-style:none;margin:0;padding:0}
+	.cfs-bc-l li{padding:var(--ttk-espacio-12) 0;border-bottom:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-control-borde-activo) 10%,transparent)}
+	.cfs-bc-l b{display:block;font:700 var(--cfs-letra-normal,16px)/1.3 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);overflow-wrap:anywhere}
+	.cfs-bc-l small{display:block;margin:var(--ttk-espacio-4) 0 0;font:400 var(--cfs-letra-peque,14px)/1.35 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:color-mix(in srgb,var(--ttk-color-texto) 55%,transparent);overflow-wrap:anywhere}
+	.cfs-bc-l span{display:block;margin:var(--ttk-espacio-8) 0 0;font:400 var(--cfs-letra-peque,14px)/1.45 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:color-mix(in srgb,var(--ttk-color-texto) 80%,transparent)}
+	@media (max-width:767px){.cfs-bc-f{flex-wrap:wrap}.cfs-bc-f input,.cfs-bc-f button{flex:1 1 100%}}
+	</style>
+	<?php
+	return ob_get_clean();
+} );
+
+/* ---------- Subir a la nube lo que Claude deja preparado ---------- */
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-corpus/v1', '/cargar', array(
+		'methods'             => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback'            => 'cfs_corpus_cargar_lotes',
+	) );
+} );
+
+function cfs_corpus_cargar_lotes( WP_REST_Request $pet ) {
+	$enlaces = $pet->get_param( 'enlaces' );
+	if ( ! is_array( $enlaces ) || ! $enlaces ) {
+		return new WP_Error( 'sin_enlaces', 'No ha llegado ningun enlace.', array( 'status' => 400 ) );
+	}
+	@set_time_limit( 600 );
+	$resumen = array( 'lotes' => 0, 'documentos' => 0, 'textos' => 0, 'fallos' => array() );
+	foreach ( $enlaces as $enlace ) {
+		$r = wp_remote_get( esc_url_raw( $enlace ), array( 'timeout' => 90 ) );
+		if ( is_wp_error( $r ) ) {
+			$resumen['fallos'][] = 'no se pudo bajar: ' . $r->get_error_message();
+			continue;
+		}
+		$lote = json_decode( wp_remote_retrieve_body( $r ), true );
+		if ( ! is_array( $lote ) ) {
+			$resumen['fallos'][] = 'el archivo bajado no se entiende';
+			continue;
+		}
+		$hecho = cfs_corpus_mete_lote( $lote );
+		if ( is_wp_error( $hecho ) ) {
+			$resumen['fallos'][] = $hecho->get_error_message();
+			continue;
+		}
+		$resumen['lotes']      += 1;
+		$resumen['documentos'] += $hecho['documentos'];
+		$resumen['textos']     += $hecho['textos'];
+	}
+	return $resumen;
+}
+
+function cfs_corpus_mete_lote( $lote ) {
+	$fichas = array();
+	$textos = array();
+	foreach ( $lote as $d ) {
+		if ( empty( $d['ruta'] ) || empty( $d['huella'] ) ) { continue; }
+		$fichas[] = array(
+			'ruta'           => $d['ruta'],
+			'nombre'         => isset( $d['nombre'] ) ? $d['nombre'] : basename( $d['ruta'] ),
+			'extension'      => isset( $d['extension'] ) ? $d['extension'] : null,
+			'tamano'         => isset( $d['tamano'] ) ? $d['tamano'] : null,
+			'modificado'     => isset( $d['modificado'] ) ? $d['modificado'] : null,
+			'huella'         => $d['huella'],
+			'bloque'         => isset( $d['bloque'] ) ? $d['bloque'] : null,
+			'estado_lectura' => isset( $d['estado_lectura'] ) ? $d['estado_lectura'] : 'pendiente',
+			'motivo_estado'  => isset( $d['motivo_estado'] ) ? $d['motivo_estado'] : null,
+		);
+		if ( ! empty( $d['texto'] ) ) { $textos[ $d['ruta'] ] = $d['texto']; }
+	}
+	if ( ! $fichas ) { return array( 'documentos' => 0, 'textos' => 0 ); }
+
+	$metidos = cfs_corpus_llama(
+		'documentos?on_conflict=ruta&select=id,ruta',
+		$fichas,
+		array( 'Prefer' => 'resolution=merge-duplicates,return=representation' )
+	);
+	if ( is_wp_error( $metidos ) ) { return $metidos; }
+
+	$porruta = array();
+	foreach ( (array) $metidos as $m ) {
+		if ( isset( $m['ruta'], $m['id'] ) ) { $porruta[ $m['ruta'] ] = (int) $m['id']; }
+	}
+
+	$filas = array();
+	foreach ( $textos as $ruta => $t ) {
+		if ( ! isset( $porruta[ $ruta ] ) ) { continue; }
+		$filas[] = array( 'documento_id' => $porruta[ $ruta ], 'parte' => 1, 'texto' => $t );
+	}
+	$n_textos = 0;
+	if ( $filas ) {
+		$rt = cfs_corpus_llama(
+			'documentos_texto?on_conflict=documento_id,parte',
+			$filas,
+			array( 'Prefer' => 'resolution=merge-duplicates,return=minimal' )
+		);
+		if ( is_wp_error( $rt ) ) { return $rt; }
+		$n_textos = count( $filas );
+	}
+	return array( 'documentos' => count( $fichas ), 'textos' => $n_textos );
+}

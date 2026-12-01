@@ -1,0 +1,414 @@
+/* Reflejo en GitHub del fragmento 109 de Madre («[M11b] Valoración de competidores · metodología 1.2»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M11b Valoración de competidores · metodología 1.0] Claude 18-10-2026, a petición de Frankie («vamos a integrar este modelo» y sus ocho reglas:
+ * usar el último dato disponible con su ejercicio y su fuente, separar documentado, declarado y estimado, lo desconocido queda «no disponible»,
+ * pesos comunes, intervalo o clasificación provisional cuando falta información, escala estable y actualizar sin borrar el historial).
+ * Lee «Datos de valoración.csv» (Dropbox, 99_cfs.us/Bienvenida/Competidores/Datos para la web), calcula cada criterio como intervalo,
+ * guarda la evaluación, conserva las anteriores y explica cada movimiento. Se recalcula sola cuando la sección Competidores lee Dropbox.
+ * Muestra: [cfs_comp_v1] cuadrante con rectángulos; [cfs_comp_v1_desglose] qué explica la posición de cada empresa; [cfs_comp_v1_criterios] reglas.
+ * Usa las piezas de Madre: la gráfica de cuadrante del patrón M10 (fragmento 52), la caja de cifras y la lectura de Dropbox de Competidores (100).
+ * Revertir: desactivar este fragmento; el cuadrante publicado hasta ahora no depende de él.
+ * Metodología 1.2 (Claude, 18-10-2026, a petición de Frankie: «cambia la evaluación»): la estrategia pasa a ser el criterio principal de la visión (VE, 30), por líneas y fases;
+ * el ecosistema mide qué empresas venden o cobran gracias a la plataforma (VI6, 20); lo que una empresa dice de sí misma cuenta la mitad en el mínimo, para todas por igual.
+ * Copia de la 1.1: fragmento de respaldo (inactivo).
+ */
+/* ---------- Cálculo (metodología 1.0). Es el mismo cálculo que el de referencia «calcula.py»; si cambia una regla, sube la versión. ---------- */
+if ( ! defined( 'CFS_VAL_VERSION' ) ) { define( 'CFS_VAL_VERSION', '1.2' ); }
+function cfs_val_criterios() {
+	/* id, eje, nombre, peso, mínimo y máximo que permite su regla, qué mide y regla (para la página de método). */
+	return array(
+		array( 'VE', 'v', 'Estrategia y su avance', 30, 0, 100, 'Adónde va la empresa y cuánto de ese camino ha recorrido ya.', 'Cada línea de su estrategia (plan, proyecto o negocio nuevo) vale 40 por estar definida, más el 60 % de los puntos de su fase: idea 10; desarrollo 25; prototipo 40; piloto 55; en el mercado 70; adopción comercial demostrada 85; adopción amplia 100. Se hace la media y se multiplica por la amplitud del plan: una línea 0,6; dos 0,75; tres 0,85; cuatro 0,95; cinco o más 1. No hace falta tenerlo todo hecho: cada fase cuenta. Si no se conoce la estrategia completa, el máximo queda abierto. Sin datos de estrategia se usa el proyecto nuevo más avanzado y los demás proyectos en piloto.' ),
+		array( 'VI1', 'v', 'Canales con prueba', 15, 0, 100, 'Por cuántos canales puede enviar con prueba, propios o de otra empresa integrada en su servicio.', 'Cuenta los canales: correo, SMS, WhatsApp, RCS, llamada de voz, papel con red de reparto física y página propia de lectura para el destinatario. Uno 20; dos 35; tres 50; cuatro 65; cinco 80; seis 90; siete 100.' ),
+		array( 'VI2', 'v', 'Madurez y adopción', 10, 10, 100, 'Hasta dónde ha llegado el producto.', 'Idea 10; desarrollo 25; prototipo 40; piloto 55; producto disponible 70; adopción comercial demostrada 85; adopción amplia (más de 1.000 clientes de pago) 100.' ),
+		array( 'VI3', 'v', 'Diferenciación verificable', 10, 0, 100, 'Pruebas de que su tecnología es propia y distinta.', 'Suma: plataforma propia 30; patentes o registros 15; I+D con financiación pública evaluada 15; validación externa independiente (dictamen técnico o pericial, o resoluciones judiciales que admiten su prueba) 20; integración por API 20.' ),
+		array( 'VI4', 'v', 'Servicios de confianza cualificados', 10, 0, 100, 'Servicios reconocidos en la lista oficial europea (eIDAS).', 'Ninguno 0; uno 50; dos 70; tres 85; cuatro o más 100. Es el único criterio que cuenta el reconocimiento eIDAS.' ),
+		array( 'VI5', 'v', 'Alcance geográfico', 5, 20, 100, 'En cuántos países tiene oferta activa.', 'Uno 20; dos o tres 40; de cuatro a nueve 60; de diez a diecinueve 80; veinte o más 100.' ),
+		array( 'VI6', 'v', 'Ecosistema: terceros que venden con su plataforma', 20, 0, 100, 'Si otras empresas venden o cobran gracias a su plataforma, y si suma servicios de otros en lugar de hacerlo todo en casa.', 'Suma: empresas que venden o cobran gracias a su plataforma (reparto, identificación, firma, mensajería…), documentadas por contratos o facturas: una 10, dos o tres 20, cuatro o más 30; servicios de otras empresas que ofrece dentro de su plataforma: uno o dos 15, tres o cuatro 25, cinco o más 35; su plataforma funciona con la marca de otra empresa 15; mercado abierto en el que terceros ofrecen plantillas, servicios o integraciones 10; conectores con programas de gestión del cliente 10. Lo que los terceros facturan gracias a ella se muestra aparte, como estimación, cuando no está en sus cuentas.' ),
+		array( 'EJ1', 'e', 'Salud financiera', 40, 0, 100, 'Si gana dinero y puede sostenerse.', 'Media de cuatro partes con datos de los tres últimos ejercicios: margen EBITDA (−20 % o menos 0; 0 % 40; 10 % 60; 20 % 80; 30 % o más 100; sin ingresos 0), años con beneficio (ninguno 15, uno 40, dos 70, tres 100; mínimo 40 si la caja cubre 24 meses de pérdidas), deuda financiera neta entre EBITDA (caja que cubre la deuda 100; 1 vez 85; 2 veces 70; 3 veces 50; 5 veces 30; más, o deuda con EBITDA negativo, 10) y patrimonio sobre activo (negativo 0; 0 % 20; 15 % 50; 30 % 75; 50 % o más 100).' ),
+		array( 'EJ2', 'e', 'Crecimiento', 15, 0, 100, 'Si vende más que hace tres años.', 'Crecimiento anual compuesto entre el último ejercicio y el de tres años antes (o el más cercano), del mismo ámbito: −10 % o menos 20; 0 % 45; 5 % 60; 15 % 80; 30 % o más 100. Sin ingresos, 0.' ),
+		array( 'EJ3', 'e', 'Clientes y concentración', 20, 0, 100, 'Si capta clientes que pagan y cuánto depende de uno.', 'Clientes de pago: ninguno 10; uno o dos 40; de tres a nueve 65; diez o más 85. Más 15 si alguno es de un sector regulado. Menos 10 si el mayor supera el 30 % de los ingresos; menos 20 si supera el 50 %.' ),
+		array( 'EJ4', 'e', 'Seguridad y control de cuentas', 15, 0, 100, 'Certificados de seguridad e informe sobre sus cuentas.', 'Suma, con datos de los tres últimos ejercicios: ISO 27001 vigente 35; Esquema Nacional de Seguridad 25; informe sobre las cuentas: auditoría con opinión favorable 40, con salvedades 20, procedimientos acordados 15, ninguno 0.' ),
+		array( 'EJ5', 'e', 'Respaldo y continuidad', 10, 30, 100, 'Quién la sostiene si hace falta.', 'Independiente sin financiación conocida 30; socios o financiadores (bancos, préstamos públicos) 60; fondo o grupo 80; Estado o gran grupo cotizado 100.' ),
+	);
+}
+function cfs_val_num( $x ) { $x = str_replace( ',', '.', trim( (string) $x ) ); return is_numeric( $x ) ? (float) $x : null; }
+function cfs_val_si( $x ) { $x = mb_strtolower( trim( (string) $x ) ); return in_array( $x, array( 'sí', 'si' ), true ) ? true : ( 'no' === $x ? false : null ); }
+function cfs_val_tramos( $x, $pts ) {
+	if ( $x <= $pts[0][0] ) { return $pts[0][1]; }
+	for ( $i = 1; $i < count( $pts ); $i++ ) { if ( $x <= $pts[ $i ][0] ) { return $pts[ $i - 1 ][1] + ( $pts[ $i ][1] - $pts[ $i - 1 ][1] ) * ( $x - $pts[ $i - 1 ][0] ) / ( $pts[ $i ][0] - $pts[ $i - 1 ][0] ); } }
+	return $pts[ count( $pts ) - 1 ][1];
+}
+function cfs_val_anio( $e ) { return preg_match( '/^(\d{4})/', (string) $e, $m ) ? (int) $m[1] : null; }
+function cfs_val_intermedio( $e ) { return (bool) preg_match( '/^\d{4}-/', (string) $e ); }
+
+/* Una empresa: filas en formato largo. Devuelve la evaluación completa. */
+function cfs_val_evalua( $id, $nombre, $filas, $ref ) {
+	$VENT = 3; $usadas = array(); $faltan = array(); $estim = array(); $antiguas = array(); $inter = array(); $crit_usa = array(); $cc = '';
+	$puntua = function ( $f ) { return in_array( $f['tipo'], array( 'documentado', 'declarado' ), true ); };
+	$vacio = function ( $f ) { $v = mb_strtolower( trim( (string) $f['valor'] ) ); return '' === $v || 'no disponible' === $v; };
+	$usa = function ( $f ) use ( &$usadas, &$crit_usa, &$cc ) { $k = $f['_i']; $usadas[ $k ] = $f; $crit_usa[ $cc ][ $k ] = true; };
+	$falta = function ( $t ) use ( &$faltan ) { if ( ! in_array( $t, $faltan, true ) ) { $faltan[] = $t; } };
+	$dato = function ( $campo, $caduca = false ) use ( $filas, $puntua, $vacio, $usa, $ref, $VENT, &$estim, &$antiguas ) {
+		$ok = array();
+		foreach ( $filas as $f ) {
+			if ( $f['campo'] !== $campo ) { continue; }
+			if ( 'estimado' === $f['tipo'] ) { $estim[ $f['_i'] ] = $f; continue; }
+			if ( ! $puntua( $f ) || $vacio( $f ) || cfs_val_intermedio( $f['ejercicio'] ) ) { continue; }
+			$a = cfs_val_anio( $f['ejercicio'] );
+			if ( $caduca && null !== $a && $a < $ref - $VENT ) { $antiguas[ $f['_i'] ] = $f; continue; }
+			$ok[] = $f;
+		}
+		if ( ! $ok ) { return null; }
+		usort( $ok, function ( $p, $q ) { return array( cfs_val_anio( $q['ejercicio'] ), 'documentado' === $q['tipo'] ) <=> array( cfs_val_anio( $p['ejercicio'] ), 'documentado' === $p['tipo'] ); } );
+		$usa( $ok[0] ); return $ok[0];
+	};
+	$serie = function ( $campo, $ventana = true ) use ( $filas, $puntua, $ref, $VENT, &$estim, &$antiguas, &$inter ) {
+		$out = array();
+		foreach ( $filas as $f ) {
+			if ( $f['campo'] !== $campo ) { continue; }
+			if ( 'estimado' === $f['tipo'] ) { $estim[ $f['_i'] ] = $f; continue; }
+			if ( ! $puntua( $f ) ) { continue; }
+			$a = cfs_val_anio( $f['ejercicio'] );
+			if ( cfs_val_intermedio( $f['ejercicio'] ) || null === $a ) { $inter[ $f['_i'] ] = $f; continue; }
+			if ( $ventana && $a < $ref - $VENT ) { $antiguas[ $f['_i'] ] = $f; continue; }
+			if ( null === cfs_val_num( $f['valor'] ) ) { continue; }
+			if ( ! isset( $out[ $a ] ) || ( 'documentado' === $f['tipo'] && 'documentado' !== $out[ $a ]['tipo'] ) ) { $out[ $a ] = $f; }
+		}
+		ksort( $out ); return $out;
+	};
+	$n = array();
+	/* Lo que una empresa dice de sí misma («declarado») cuenta entero en el máximo y la mitad en el mínimo, para todas por igual (metodología 1.2). */
+	$medio = function ( $f, $x, $base = 0 ) { return ( $f && 'declarado' === $f['tipo'] ) ? array( $base + ( $x - $base ) / 2, $x ) : array( $x, $x ); };
+	$suma = function ( $partes ) use ( $dato, $falta, &$cc ) {
+		$lo = 0; $hi = 0;
+		foreach ( $partes as $p ) { $f = $dato( $p[0], $p[3] ); $v = $f ? cfs_val_si( $f['valor'] ) : null; if ( null === $v ) { $hi += $p[1]; $falta( $cc . ': ' . $p[2] ); } elseif ( $v ) { $lo += 'declarado' === $f['tipo'] ? $p[1] / 2 : $p[1]; $hi += $p[1]; } }
+		return array( min( 100, $lo ), min( 100, $hi ) );
+	};
+	$cc = 'VI1'; $doc1 = 0; $dec1 = 0; $nd1 = 0; $T1 = array( 0, 20, 35, 50, 65, 80, 90, 100 );
+	foreach ( array( 'vi1_correo' => 'correo', 'vi1_sms' => 'SMS', 'vi1_whatsapp' => 'WhatsApp', 'vi1_rcs' => 'RCS', 'vi1_voz' => 'llamada de voz', 'vi1_papel' => 'papel con red de reparto', 'vi1_portal' => 'página propia de lectura' ) as $k1 => $t1 ) {
+		$f = $dato( $k1 ); $v = $f ? cfs_val_si( $f['valor'] ) : null; if ( null === $v ) { $nd1++; $falta( 'VI1: canal ' . $t1 ); } elseif ( $v ) { if ( 'declarado' === $f['tipo'] ) { $dec1++; } else { $doc1++; } }
+	}
+	$n['VI1'] = array( $T1[ $doc1 ] + ( $T1[ $doc1 + $dec1 ] - $T1[ $doc1 ] ) / 2, $T1[ $doc1 + $dec1 + $nd1 ] );
+	$cc = 'VI2'; $FASES = array( 'idea' => 10, 'desarrollo' => 25, 'prototipo' => 40, 'piloto' => 55, 'producto disponible' => 70, 'adopción comercial demostrada' => 85, 'adopción amplia' => 100 );
+	$f = $dato( 'vi2_fase' ); $k = $f ? mb_strtolower( trim( $f['valor'] ) ) : '';
+	if ( isset( $FASES[ $k ] ) ) { $n['VI2'] = $medio( $f, $FASES[ $k ], 10 ); } else { $n['VI2'] = array( 10, 100 ); $falta( 'VI2: fase de madurez' ); }
+	$cc = 'VI3'; $n['VI3'] = $suma( array( array( 'vi3_plataforma', 30, 'plataforma propia', false ), array( 'vi3_patentes', 15, 'patentes o registros', false ), array( 'vi3_idi_publica', 15, 'I+D con financiación pública evaluada', false ), array( 'vi3_validacion', 20, 'validación externa independiente', false ), array( 'vi3_api', 20, 'integración por API', false ) ) );
+	$cc = 'VI4'; $f = $dato( 'vi4_servicios_cualificados' ); $q = $f ? cfs_val_num( $f['valor'] ) : null;
+	if ( null === $q ) { $n['VI4'] = array( 0, 100 ); $falta( 'VI4: servicios cualificados en la lista oficial' ); } else { $x = $q < 1 ? 0 : ( $q < 2 ? 50 : ( $q < 3 ? 70 : ( $q < 4 ? 85 : 100 ) ) ); $n['VI4'] = $medio( $f, $x ); }
+	$cc = 'VI5'; $f = $dato( 'vi5_paises' ); $p = $f ? cfs_val_num( $f['valor'] ) : null;
+	if ( null === $p ) { $n['VI5'] = array( 20, 100 ); $falta( 'VI5: países con oferta activa' ); } else { $x = $p < 2 ? 20 : ( $p < 4 ? 40 : ( $p < 10 ? 60 : ( $p < 20 ? 80 : 100 ) ) ); $n['VI5'] = $medio( $f, $x, 20 ); }
+
+	$cc = 'VI6'; $lo = 0; $hi = 0;
+	$dato( 'vi6_terceros_facturan' );   /* lo que los terceros facturan gracias a la plataforma: solo se muestra (estimación) */
+	$f = $dato( 'vi6_terceros_venden' ); $q = $f ? cfs_val_num( $f['valor'] ) : null;
+	if ( null === $q ) { $hi += 30; $falta( 'VI6: empresas que venden o cobran gracias a su plataforma' ); } else { list( $a6, $b6 ) = $medio( $f, $q < 1 ? 0 : ( $q < 2 ? 10 : ( $q < 4 ? 20 : 30 ) ) ); $lo += $a6; $hi += $b6; }
+	$f = $dato( 'vi6_servicios_terceros' ); $q = $f ? cfs_val_num( $f['valor'] ) : null;
+	if ( null === $q ) { $hi += 35; $falta( 'VI6: servicios de otras empresas dentro de su plataforma' ); } else { list( $a6, $b6 ) = $medio( $f, $q < 1 ? 0 : ( $q < 3 ? 15 : ( $q < 5 ? 25 : 35 ) ) ); $lo += $a6; $hi += $b6; }
+	list( $l2, $h2 ) = $suma( array( array( 'vi6_marca_ajena', 15, 'plataforma con la marca de otra empresa', false ), array( 'vi6_mercado', 10, 'mercado abierto a terceros', false ), array( 'vi6_conectores', 10, 'conectores con programas de gestión', false ) ) );
+	$n['VI6'] = array( min( 100, $lo + $l2 ), min( 100, $hi + $h2 ) );
+
+	/* VE: líneas de la estrategia con su fase. Sin estrategia conocida, el proyecto nuevo más avanzado y los demás proyectos en piloto. */
+	$cc = 'VE'; $FP = array( 'idea' => 10, 'desarrollo' => 25, 'prototipo' => 40, 'piloto' => 55, 'en el mercado' => 70, 'producto disponible' => 70, 'adopción comercial demostrada' => 85, 'adopción amplia' => 100 );
+	$AMP = array( 0, 0.6, 0.75, 0.85, 0.95, 1 ); $lin = array();
+	for ( $i = 1; $i <= 9; $i++ ) { $f = $dato( 've_linea' . $i ); $k = $f ? mb_strtolower( trim( $f['valor'] ) ) : ''; if ( isset( $FP[ $k ] ) ) { $lin[] = array( $FP[ $k ], 'declarado' === $f['tipo'] ); } }
+	$fc = $dato( 've_completa' ); $completa = $fc ? cfs_val_si( $fc['valor'] ) : null;
+	if ( ! $lin ) {
+		$f = $dato( 'vi7_fase' ); $k = $f ? mb_strtolower( trim( $f['valor'] ) ) : '';
+		if ( isset( $FP[ $k ] ) ) { $lin[] = array( $FP[ $k ], 'declarado' === $f['tipo'] ); $f2 = $dato( 'vi7_otros_proyectos' ); $o = $f2 ? (int) cfs_val_num( $f2['valor'] ) : 0; for ( $i = 0; $i < min( 4, $o ); $i++ ) { $lin[] = array( 55, 'declarado' === $f2['tipo'] ); } }
+	}
+	if ( ! $lin ) { $n['VE'] = array( 0, 100 ); $falta( 'VE: estrategia y fase de cada línea' ); }
+	else {
+		$a = $AMP[ min( 5, count( $lin ) ) ]; $s_hi = 0; $s_lo = 0;
+		foreach ( $lin as $l ) { $s_hi += 40 + 0.6 * $l[0]; $s_lo += 40 + 0.6 * ( $l[1] ? $l[0] / 2 : $l[0] ); }
+		$lo = $a * $s_lo / count( $lin ); $hi = $a * $s_hi / count( $lin );
+		if ( true !== $completa ) { $hi = 100; $falta( 'VE: la estrategia completa (puede tener más líneas de las conocidas)' ); }
+		$n['VE'] = array( $lo, $hi );
+	}
+
+	/* EJ1: cada parte desconocida aporta su intervalo completo; nunca un cero ni una media. */
+	$cc = 'EJ1';
+	$ing = $serie( 'ingresos' ); $eb = $serie( 'ebitda' ); $rn = $serie( 'resultado_neto' ); $caja = $serie( 'caja' ); $deu = $serie( 'deuda_financiera' ); $pn = $serie( 'patrimonio_neto' ); $at = $serie( 'activo_total' );
+	$partes = array();
+	$y = array_intersect( array_keys( $ing ), array_keys( $eb ) );
+	if ( $y ) { $y = max( $y ); $i = cfs_val_num( $ing[ $y ]['valor'] ); $e = cfs_val_num( $eb[ $y ]['valor'] ); $a = 0 == $i ? 0 : cfs_val_tramos( 100 * $e / $i, array( array( -20, 0 ), array( 0, 40 ), array( 10, 60 ), array( 20, 80 ), array( 30, 100 ) ) ); $partes[] = array( $a, $a ); $usa( $ing[ $y ] ); $usa( $eb[ $y ] ); }
+	else { $partes[] = array( 0, 100 ); $falta( 'EJ1: ingresos y EBITDA del mismo ejercicio reciente' ); }
+	if ( $rn ) {
+		$ys = array_slice( array_keys( $rn ), -3 ); $pos = 0; foreach ( $ys as $y ) { if ( cfs_val_num( $rn[ $y ]['valor'] ) > 0 ) { $pos++; } $usa( $rn[ $y ] ); }
+		$B = array( 15, 40, 70, 100 ); $blo = $B[ $pos ]; $bhi = $B[ $pos + 3 - count( $ys ) ];
+		$cob = $dato( 'cobertura_meses', true ); if ( $pos < 3 && $cob && cfs_val_num( $cob['valor'] ) >= 24 ) { $blo = max( $blo, 40 ); }
+		if ( count( $ys ) < 3 ) { $falta( 'EJ1: resultado neto de los tres últimos ejercicios' ); }
+		$partes[] = array( $blo, max( $blo, $bhi ) );
+	} else { $partes[] = array( 15, 100 ); $falta( 'EJ1: resultado neto reciente' ); }
+	$y = array_intersect( array_keys( $caja ), array_keys( $deu ) );
+	if ( $y ) {
+		$y = max( $y ); $c_ = cfs_val_num( $caja[ $y ]['valor'] ); $d_ = cfs_val_num( $deu[ $y ]['valor'] ); $e_ = isset( $eb[ $y ] ) ? cfs_val_num( $eb[ $y ]['valor'] ) : null; $usa( $caja[ $y ] ); $usa( $deu[ $y ] );
+		if ( $d_ <= $c_ ) { $c = 100; } elseif ( null === $e_ ) { $c = null; $falta( 'EJ1: EBITDA del ejercicio de la deuda' ); } elseif ( $e_ <= 0 ) { $c = 10; }
+		else { $r = ( $d_ - $c_ ) / $e_; $c = $r > 5 ? 10 : cfs_val_tramos( $r, array( array( 0, 100 ), array( 1, 85 ), array( 2, 70 ), array( 3, 50 ), array( 5, 30 ) ) ); }
+		$partes[] = null === $c ? array( 10, 100 ) : array( $c, $c );
+	} else { $partes[] = array( 10, 100 ); $falta( 'EJ1: deuda financiera y caja recientes' ); }
+	$y = array_intersect( array_keys( $pn ), array_keys( $at ) );
+	if ( $y ) { $y = max( $y ); $p_ = cfs_val_num( $pn[ $y ]['valor'] ); $a_ = cfs_val_num( $at[ $y ]['valor'] ); $usa( $pn[ $y ] ); $usa( $at[ $y ] ); $d = $p_ < 0 ? 0 : cfs_val_tramos( 100 * $p_ / $a_, array( array( 0, 20 ), array( 15, 50 ), array( 30, 75 ), array( 50, 100 ) ) ); $partes[] = array( $d, $d ); }
+	else { $partes[] = array( 0, 100 ); $falta( 'EJ1: patrimonio neto y activo recientes' ); }
+	$n['EJ1'] = array( array_sum( array_column( $partes, 0 ) ) / 4, array_sum( array_column( $partes, 1 ) ) / 4 );
+
+	/* EJ2: último ejercicio reciente frente al de tres años antes (o el más cercano), del mismo ámbito; la base puede ser anterior a la ventana. */
+	$cc = 'EJ2'; $tasa = null; $ys = array_keys( $ing );
+	if ( $ys && 0 == cfs_val_num( $ing[ max( $ys ) ]['valor'] ) ) { $n['EJ2'] = array( 0, 0 ); $usa( $ing[ max( $ys ) ] ); }
+	else {
+		$hist = $serie( 'ingresos', false ); $par = null;
+		if ( $ys ) { $y1 = max( $ys ); foreach ( array( $y1 - 3, $y1 - 2, $y1 - 1 ) as $y0 ) { if ( isset( $hist[ $y0 ] ) && ( $hist[ $y0 ]['ambito'] ?? '' ) === ( $ing[ $y1 ]['ambito'] ?? '' ) && cfs_val_num( $hist[ $y0 ]['valor'] ) ) { $par = array( $y0, $y1 ); break; } } }
+		if ( $par ) {
+			list( $y0, $y1 ) = $par; $g = 100 * ( pow( cfs_val_num( $ing[ $y1 ]['valor'] ) / cfs_val_num( $hist[ $y0 ]['valor'] ), 1 / ( $y1 - $y0 ) ) - 1 );
+			$x = cfs_val_tramos( $g, array( array( -10, 20 ), array( 0, 45 ), array( 5, 60 ), array( 15, 80 ), array( 30, 100 ) ) ); $n['EJ2'] = array( $x, $x ); $tasa = array( round( $g, 1 ), $y0, $y1 );
+			$usa( $hist[ $y0 ] ); $usa( $ing[ $y1 ] ); unset( $antiguas[ $hist[ $y0 ]['_i'] ] );
+			if ( $y1 - $y0 < 2 ) { $falta( 'EJ2: un tercer ejercicio comparable (solo hay un año de crecimiento)' ); }
+		} else { $n['EJ2'] = array( 20, 100 ); $falta( 'EJ2: ingresos de dos ejercicios comparables recientes' ); }
+	}
+	$cc = 'EJ3'; $f = $dato( 'ej3_clientes_referencia' ); $cl = $f ? cfs_val_num( $f['valor'] ) : null;
+	if ( null === $cl ) { $n['EJ3'] = array( 0, 100 ); $falta( 'EJ3: clientes de pago verificables' ); }
+	else {
+		$x = $cl < 1 ? 10 : ( $cl < 3 ? 40 : ( $cl < 10 ? 65 : 85 ) );
+		$fr = $dato( 'ej3_sector_regulado' ); $r = $fr ? cfs_val_si( $fr['valor'] ) : null;
+		if ( true === $r ) { $lo = $hi = $x + 15; } elseif ( false === $r ) { $lo = $hi = $x; } else { $lo = $x; $hi = $x + 15; $falta( 'EJ3: si algún cliente es de un sector regulado' ); }
+		$fm = $dato( 'ej3_mayor_cliente_pct' ); $m = $fm ? cfs_val_num( $fm['valor'] ) : null;
+		if ( $cl < 1 ) { /* sin clientes de pago no hay concentración que medir */ }
+		elseif ( null === $m ) { $lo -= 20; $falta( 'EJ3: peso del mayor cliente' ); }
+		else { $k = $m > 50 ? 20 : ( $m > 30 ? 10 : 0 ); $lo -= $k; $hi -= $k; }
+		$n['EJ3'] = array( max( 0, min( 100, $lo ) ), max( 0, min( 100, $hi ) ) );
+	}
+	$cc = 'EJ4'; list( $lo, $hi ) = $suma( array( array( 'ej4_iso27001', 35, 'ISO 27001 vigente', true ), array( 'ej4_ens', 25, 'Esquema Nacional de Seguridad', true ) ) );
+	$INF = array( 'auditoría favorable' => 40, 'auditoría con salvedades' => 20, 'procedimientos acordados' => 15, 'ninguno' => 0 );
+	$f = $dato( 'ej4_informe_cuentas', true ); $k = $f ? mb_strtolower( trim( $f['valor'] ) ) : '';
+	if ( isset( $INF[ $k ] ) ) { $lo += $INF[ $k ]; $hi += $INF[ $k ]; } else { $hi += 40; $falta( 'EJ4: tipo de informe sobre las cuentas recientes' ); }
+	$n['EJ4'] = array( min( 100, $lo ), min( 100, $hi ) );
+	$cc = 'EJ5'; $RES = array( 'independiente' => 30, 'socios o financiadores' => 60, 'fondo o grupo' => 80, 'estado o gran grupo cotizado' => 100 );
+	$f = $dato( 'ej5_respaldo' ); $k = $f ? mb_strtolower( trim( $f['valor'] ) ) : '';
+	if ( isset( $RES[ $k ] ) ) { $n['EJ5'] = array( $RES[ $k ], $RES[ $k ] ); } else { $n['EJ5'] = array( 30, 100 ); $falta( 'EJ5: quién respalda a la empresa' ); }
+
+	/* Ejes, cobertura, confianza y clasificación. */
+	$out = array( 'id' => $id, 'n' => $nombre, 'version' => CFS_VAL_VERSION, 'ref' => $ref, 'crit' => array() );
+	$cob = array( 'v' => 0, 'e' => 0 ); $ej = array( 'v' => array( 0, 0 ), 'e' => array( 0, 0 ) );
+	foreach ( cfs_val_criterios() as $c ) {
+		list( $lo, $hi ) = $n[ $c[0] ]; $con = 1 - ( $hi - $lo ) / ( $c[5] - $c[4] );
+		$out['crit'][ $c[0] ] = array( 'min' => round( $lo, 1 ), 'max' => round( $hi, 1 ), 'conocido' => (int) round( 100 * $con ), 'filas' => array_keys( $crit_usa[ $c[0] ] ?? array() ),
+			'h' => array_values( array_map( function ( $k ) use ( $usadas ) { $f = $usadas[ $k ]; return $f['campo'] . '|' . $f['ejercicio'] . '|' . $f['tipo'] . '|' . $f['valor']; }, array_keys( $crit_usa[ $c[0] ] ?? array() ) ) ) );
+		$ej[ $c[1] ][0] += $lo * $c[3] / 100; $ej[ $c[1] ][1] += $hi * $c[3] / 100; $cob[ $c[1] ] += $c[3] * $con;
+	}
+	foreach ( array( 'v', 'e' ) as $k ) { $out[ $k ] = array( 'min' => round( $ej[ $k ][0], 1 ), 'max' => round( $ej[ $k ][1], 1 ), 'cob' => (int) round( $cob[ $k ] ), 'valorado' => $cob[ $k ] >= 50 ); }
+	$out['EJ1_partes'] = array_map( function ( $p ) { return array( round( $p[0], 1 ), round( $p[1], 1 ) ); }, $partes );
+	$out['EJ2_tasa'] = $tasa;
+	$decl = 0; $fin = array();
+	foreach ( $usadas as $f ) { if ( 'declarado' === $f['tipo'] ) { $decl++; } if ( in_array( $f['campo'], array( 'ingresos', 'ebitda', 'resultado_neto', 'caja', 'deuda_financiera', 'patrimonio_neto', 'activo_total' ), true ) ) { $fin[] = cfs_val_anio( $f['ejercicio'] ); } }
+	$rec = $fin ? max( $fin ) : null; $cmin = min( $out['v']['cob'], $out['e']['cob'] );
+	$out['confianza'] = ( $cmin >= 80 && $decl <= 0.25 * count( $usadas ) && $rec && $rec >= $ref - 1 ) ? 'alta' : ( $cmin >= 60 ? 'media' : 'baja' );
+	$out['declarados'] = $decl; $out['usados'] = count( $usadas ); $out['ultimo_fin'] = $rec;
+	if ( ! $out['v']['valorado'] || ! $out['e']['valorado'] ) { $out['clas'] = 'sin valorar'; $out['posibles'] = array(); }
+	else {
+		$pos = array();
+		foreach ( array_unique( array( $out['v']['max'] > 50, $out['v']['min'] > 50 ) ) as $va ) { foreach ( array_unique( array( $out['e']['max'] > 50, $out['e']['min'] > 50 ) ) as $ea ) { $pos[] = $va && $ea ? 'Líderes' : ( $va ? 'Visionarios' : ( $ea ? 'Aspirantes' : 'Especialistas' ) ); } }
+		$out['posibles'] = array_values( array_unique( $pos ) ); $out['clas'] = 1 === count( $out['posibles'] ) ? $out['posibles'][0] : 'provisional';
+	}
+	$out['alerta'] = $out['crit']['EJ1']['max'] < 35;   /* salud financiera débil aunque la ejecución total sea buena */
+	foreach ( $usadas as $f ) { unset( $antiguas[ $f['_i'] ] ); }
+	$limpia = function ( $l ) { return array_values( array_map( function ( $f ) { unset( $f['identificador'], $f['empresa'] ); return $f; }, $l ) ); };
+	$out['filas'] = $limpia( $usadas ); $out['faltan'] = $faltan; $out['estimaciones'] = $limpia( $estim ); $out['antiguos'] = $limpia( $antiguas ); $out['intermedios'] = $limpia( $inter );
+	$t = $serie( 'ingresos' ); $out['tam'] = $t ? array( 'ingresos' => cfs_val_num( end( $t )['valor'] ), 'ejercicio' => key( $t ), 'tipo' => end( $t )['tipo'] ) : null;
+	return $out;
+}
+function cfs_val_calcula( $filas, $ref ) {
+	$emp = array();
+	foreach ( array_values( $filas ) as $i => $f ) { if ( empty( $f['identificador'] ) ) { continue; } $f['_i'] = $f['identificador'] . '#' . $i; $emp[ $f['identificador'] ]['n'] = $f['empresa'] ?? ''; $emp[ $f['identificador'] ]['f'][] = $f; }
+	$r = array(); foreach ( $emp as $id => $e ) { $r[ $id ] = cfs_val_evalua( $id, $e['n'], $e['f'], $ref ); }
+	return $r;
+}
+/* ---------- Actualización: lee los datos fuente, calcula, guarda la evaluación y explica cada movimiento ---------- */
+if ( ! defined( 'CFS_VAL_DATOS' ) ) { define( 'CFS_VAL_DATOS', '/MKT_Drop/99_cfs.us/Bienvenida/Competidores/Datos para la web/Datos de valoración.csv' ); }
+function cfs_val_eval() { $e = get_option( 'cfs_val_eval', array() ); return is_array( $e ) ? $e : array(); }
+function cfs_val_campo( $c ) {
+	$m = array( 'ingresos' => 'Ingresos', 'ebitda' => 'EBITDA', 'resultado_neto' => 'Resultado neto', 'caja' => 'Caja', 'deuda_financiera' => 'Deuda financiera', 'patrimonio_neto' => 'Patrimonio neto',
+		'activo_total' => 'Activo total', 'cobertura_meses' => 'Meses de pérdidas que cubre la caja', 'vi1_correo' => 'Correo certificado', 'vi1_sms' => 'SMS certificado', 'vi1_papel' => 'Papel con red de reparto', 'vi1_whatsapp' => 'WhatsApp certificado', 'vi1_rcs' => 'RCS certificado', 'vi1_voz' => 'Llamada certificada', 'vi1_portal' => 'Página propia de lectura', 'vi6_servicios_terceros' => 'Servicios de otras empresas en su plataforma', 'vi6_marca_ajena' => 'Plataforma con marca de otra empresa', 'vi6_mercado' => 'Mercado abierto a terceros', 'vi6_conectores' => 'Conectores con programas de gestión', 'vi7_fase' => 'Fase del proyecto nuevo más avanzado', 'vi7_otros_proyectos' => 'Otros proyectos nuevos en piloto o más', 'vi6_terceros_venden' => 'Empresas que venden o cobran gracias a su plataforma', 'vi6_terceros_facturan' => 'Lo que facturan terceros gracias a su plataforma', 've_completa' => 'Estrategia conocida completa', 've_linea1' => 'Línea de estrategia 1', 've_linea2' => 'Línea de estrategia 2', 've_linea3' => 'Línea de estrategia 3', 've_linea4' => 'Línea de estrategia 4', 've_linea5' => 'Línea de estrategia 5', 've_linea6' => 'Línea de estrategia 6', 've_linea7' => 'Línea de estrategia 7', 've_linea8' => 'Línea de estrategia 8', 've_linea9' => 'Línea de estrategia 9',
+		'vi1_identificacion' => 'Identificación reforzada', 'vi1_custodia' => 'Custodia y verificación de pruebas', 'vi2_fase' => 'Fase', 'vi3_plataforma' => 'Plataforma propia', 'vi3_patentes' => 'Patentes o registros',
+		'vi3_idi_publica' => 'I+D con financiación pública evaluada', 'vi3_validacion' => 'Validación externa independiente', 'vi3_api' => 'Integración por API', 'vi4_servicios_cualificados' => 'Servicios cualificados',
+		'vi5_paises' => 'Países con oferta activa', 'ej3_clientes_referencia' => 'Clientes de pago', 'ej3_sector_regulado' => 'Cliente en sector regulado', 'ej3_mayor_cliente_pct' => 'Peso del mayor cliente (%)',
+		'ej4_iso27001' => 'ISO 27001 vigente', 'ej4_ens' => 'Esquema Nacional de Seguridad', 'ej4_informe_cuentas' => 'Informe sobre las cuentas', 'ej5_respaldo' => 'Respaldo' );
+	return $m[ $c ] ?? $c;
+}
+function cfs_val_valor( $campo, $v ) {
+	if ( in_array( $campo, array( 'ingresos', 'ebitda', 'resultado_neto', 'caja', 'deuda_financiera', 'patrimonio_neto', 'activo_total' ), true ) && null !== cfs_val_num( $v ) ) {
+		$x = cfs_val_num( $v ); return abs( $x ) >= 1e6 ? number_format_i18n( $x / 1e6, 2 ) . ' M€' : number_format_i18n( $x, 0 ) . ' €';
+	}
+	return (string) $v;
+}
+function cfs_val_rango( $a, $b ) { return abs( $a - $b ) < 0.05 ? number_format_i18n( $a, 0 ) : number_format_i18n( $a, 0 ) . '–' . number_format_i18n( $b, 0 ); }
+/* Por qué se mueve un criterio: cambio de metodología, evolución real (ejercicio nuevo), mejor información (dato nuevo o ya documentado) o corrección. */
+function cfs_val_motivos( $ha, $hb, $va, $vb ) {
+	if ( $va !== $vb ) { return array( 'cambio de metodología (de la ' . $va . ' a la ' . $vb . ')' ); }
+	$lee = function ( $h ) { $o = array(); foreach ( (array) $h as $x ) { $p = explode( '|', $x, 4 ); $o[ $p[0] ][] = array( 'ej' => $p[1], 'tipo' => $p[2], 'v' => $p[3] ?? '' ); } return $o; };
+	$A = $lee( $ha ); $B = $lee( $hb ); $m = array();
+	foreach ( $B as $c => $fs ) {
+		$n = cfs_val_campo( $c );
+		if ( ! isset( $A[ $c ] ) ) { $m[] = 'mejor información: nuevo dato de «' . $n . '»'; continue; }
+		$ea = max( array_map( 'cfs_val_anio', array_column( $A[ $c ], 'ej' ) ) ); $eb = max( array_map( 'cfs_val_anio', array_column( $fs, 'ej' ) ) );
+		if ( $eb > $ea ) { $m[] = 'evolución real: «' . $n . '» del ejercicio ' . $eb; continue; }
+		if ( in_array( 'documentado', array_column( $fs, 'tipo' ), true ) && ! in_array( 'documentado', array_column( $A[ $c ], 'tipo' ), true ) ) { $m[] = 'mejor información: «' . $n . '» ya documentado'; continue; }
+		if ( array_column( $fs, 'v' ) != array_column( $A[ $c ], 'v' ) ) { $m[] = 'corrección de «' . $n . '»'; }
+	}
+	foreach ( $A as $c => $fs ) { if ( ! isset( $B[ $c ] ) ) { $m[] = '«' . cfs_val_campo( $c ) . '» deja de contar (dato antiguo o retirado)'; } }
+	return $m;
+}
+function cfs_val_resumen( $r ) { return 'visión ' . cfs_val_rango( $r['v']['min'], $r['v']['max'] ) . ' · ejecución ' . cfs_val_rango( $r['e']['min'], $r['e']['max'] ) . ' · ' . ( 'provisional' === $r['clas'] ? 'provisional (' . implode( ' o ', $r['posibles'] ) . ')' : $r['clas'] ); }
+function cfs_val_actualiza() {
+	if ( ! function_exists( 'cfs_comp_descarga' ) ) { return; }
+	$t = cfs_comp_descarga( CFS_VAL_DATOS ); $ant = cfs_val_eval();
+	if ( false === $t || '' === $t ) { $ant['error'] = 'no se pudo leer «Datos de valoración.csv» (se muestra la última evaluación buena)'; update_option( 'cfs_val_eval', $ant, false ); return; }
+	$ref = (int) wp_date( 'Y' ); $res = cfs_val_calcula( cfs_comp_csv( $t ), $ref ); $hoy = wp_date( 'Y-m-d H:i' ); $nuevos = array();
+	$va = $ant['version'] ?? CFS_VAL_VERSION;
+	foreach ( $res as $id => $r ) {
+		$a = $ant['res'][ $id ] ?? null;
+		if ( ! $a ) { if ( ! empty( $ant['res'] ) ) { $nuevos[] = array( 'f' => $hoy, 'id' => $id, 'n' => $r['n'], 'antes' => '', 'ahora' => cfs_val_resumen( $r ), 'por' => array( 'empresa incorporada a la valoración' ) ); } continue; }
+		if ( cfs_val_resumen( $a ) === cfs_val_resumen( $r ) && $va === CFS_VAL_VERSION ) { continue; }
+		$por = array(); foreach ( $r['crit'] as $c => $x ) { if ( $x['min'] != ( $a['crit'][ $c ]['min'] ?? null ) || $x['max'] != ( $a['crit'][ $c ]['max'] ?? null ) ) { foreach ( cfs_val_motivos( $a['crit'][ $c ]['h'] ?? array(), $x['h'], $va, CFS_VAL_VERSION ) as $mo ) { $por[] = $c . ': ' . $mo; } } }
+		$nuevos[] = array( 'f' => $hoy, 'id' => $id, 'n' => $r['n'], 'antes' => cfs_val_resumen( $a ), 'ahora' => cfs_val_resumen( $r ), 'por' => array_values( array_unique( $por ) ) );
+	}
+	if ( $nuevos || empty( $ant['res'] ) ) {
+		/* Cada evaluación publicada se conserva con sus notas y sus pesos. */
+		$arch = get_option( 'cfs_val_archivo', array() ); if ( ! is_array( $arch ) ) { $arch = array(); }
+		$arch[] = array( 'f' => $hoy, 'version' => CFS_VAL_VERSION, 'pesos' => array_map( function ( $c ) { return array( $c[0], $c[3] ); }, cfs_val_criterios() ),
+			'res' => array_map( function ( $r ) { return array( 'v' => $r['v'], 'e' => $r['e'], 'clas' => $r['clas'], 'conf' => $r['confianza'], 'crit' => array_map( function ( $x ) { return array( $x['min'], $x['max'], $x['h'] ); }, $r['crit'] ) ); }, $res ) );
+		update_option( 'cfs_val_archivo', $arch, false );
+		$h = get_option( 'cfs_val_historial', array() ); if ( ! is_array( $h ) ) { $h = array(); }
+		update_option( 'cfs_val_historial', array_merge( $h, $nuevos ), false );
+	}
+	update_option( 'cfs_val_eval', array( 'res' => $res, 'version' => CFS_VAL_VERSION, 'ref' => $ref, 'ts' => time() ), false );
+}
+add_action( 'updated_option', function ( $o ) { static $h = false; if ( 'cfs_comp_datos' === $o && ! $h ) { $h = true; cfs_val_actualiza(); } } );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-competidores/v1', '/valorar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		cfs_val_actualiza(); $e = cfs_val_eval();
+		return array( 'error' => $e['error'] ?? '', 'empresas' => array_map( 'cfs_val_resumen', (array) ( $e['res'] ?? array() ) ) );
+	} ) );
+} );
+
+/* ---------- Cuadrante 1.0: rectángulos con el intervalo de cada empresa, escala estable ---------- */
+function cfs_val_orden( $res ) { uksort( $res, function ( $a, $b ) { $k = function ( $x ) { return 'CFS' === $x ? 0 : ( 0 === strpos( $x, 'PRUEBA' ) ? 2 : 1 ); }; return $k( $a ) <=> $k( $b ) ?: strcmp( $a, $b ); } ); return $res; }
+function cfs_val_tam( $r ) { return $r['tam'] ? cfs_val_valor( 'ingresos', $r['tam']['ingresos'] ) . ' (' . $r['tam']['ejercicio'] . ( 'declarado' === $r['tam']['tipo'] ? ', según la empresa' : '' ) . ')' : 'no disponible'; }
+add_shortcode( 'cfs_comp_v1', function ( $at ) {
+	$at = shortcode_atts( array( 'pruebas' => '0' ), $at ); $ev = cfs_val_eval();
+	if ( empty( $ev['res'] ) || ! function_exists( 'cfs_graf_cuadrante' ) ) { return ''; }
+	$d = function_exists( 'cfs_comp_datos' ) ? cfs_comp_datos() : array(); $enl = function_exists( 'cfs_comp_enlaces' ) ? cfs_comp_enlaces() : array();
+	$zon = array(); foreach ( (array) ( $d['empresas'] ?? array() ) as $e ) {
+		$id = $e['identificador'] ?? ''; $gal = (bool) preg_match( '/coru(ñ|n)a|pontevedra|lugo|ourense|orense|vigo|santiago de compostela|nigr(á|a)n|ferrol|oleiros|arteixo|galicia/iu', ( $e['domicilio social'] ?? '' ) . ' ' . ( $e['sedes operativas'] ?? '' ) );
+		$zon[ $id ] = 'Actor global' === ( $e['clasificación'] ?? '' ) ? array( 'Global' ) : ( 'Europa' === ( $e['zona'] ?? '' ) ? array( 'Europa', 'Global' ) : ( $gal ? array( 'Galicia', 'España', 'Europa', 'Global' ) : array( 'España', 'Europa', 'Global' ) ) );
+	}
+	$zon['CFS'] = array( 'Galicia', 'España', 'Europa', 'Global' );
+	$pts = array(); $sin = array(); $n = 0; $prov = 0;
+	foreach ( cfs_val_orden( $ev['res'] ) as $id => $r ) {
+		$prueba = 0 === strpos( $id, 'PRUEBA' ); if ( $prueba && '1' !== $at['pruebas'] ) { continue; }
+		if ( 'sin valorar' === $r['clas'] ) { $sin[] = $r; continue; }
+		$n++; if ( 'provisional' === $r['clas'] ) { $prov++; }
+		$cl = 'provisional' === $r['clas'] ? 'Provisional: ' . implode( ' o ', $r['posibles'] ) : $r['clas'];
+		$pts[] = array( 'n' => $prueba ? preg_replace( '/ · .*/u', '', $r['n'] ) : $r['n'], 'v' => ( $r['v']['min'] + $r['v']['max'] ) / 2, 'e' => ( $r['e']['min'] + $r['e']['max'] ) / 2,
+			'x0' => $r['v']['min'], 'x1' => $r['v']['max'], 'y0' => $r['e']['min'], 'y1' => $r['e']['max'], 'pv' => 'provisional' === $r['clas'], 'h' => 'baja' === $r['confianza'], 'a' => ! empty( $r['alerta'] ),
+			'u' => $prueba ? '' : ( $enl[ $id ] ?? '' ), 'd' => 'CFS' === $id, 'cl' => $cl . ' · confianza ' . $r['confianza'],
+			'tt' => array( array( 'Visión e innovación', cfs_val_rango( $r['v']['min'], $r['v']['max'] ) ), array( 'Ejecución sostenible', cfs_val_rango( $r['e']['min'], $r['e']['max'] ) ),
+				array( 'Salud financiera', cfs_val_rango( $r['crit']['EJ1']['min'], $r['crit']['EJ1']['max'] ) . ( $r['alerta'] ? ' (débil)' : '' ) ), array( 'Tamaño', cfs_val_tam( $r ) ) ),
+			'f' => array( 'zona' => $prueba ? array( 'Galicia', 'España', 'Europa', 'Global' ) : ( $zon[ $id ] ?? array( 'Global' ) ) ) );
+	}
+	$g = cfs_graf_cuadrante( array(
+		'titulo' => 'Cuadrante competitivo · metodología ' . ( $ev['version'] ?? CFS_VAL_VERSION ),
+		'sub' => 'Cada empresa es un rectángulo: va de la nota que tendría si lo que no se sabe saliera mal a la que tendría si saliera bien. Borde discontinuo: clasificación provisional. Hueco: confianza baja. Borde rojo: salud financiera débil. El filtro solo cambia quién aparece; las notas no se mueven. Toca un rectángulo para ver su detalle.',
+		'fuente' => 'Fuente: «Datos de valoración» de Madre (Dropbox, 99_cfs.us/Bienvenida/Competidores), cada dato con su ejercicio, su fuente y su tipo.',
+		'puntos' => $pts, 'escala' => 100,
+		'filtros' => array( array( 'k' => 'zona', 'n' => 'Zona', 'o' => array( 'Global', 'Europa', 'España', 'Galicia' ), 'v' => 'Global' ) ),
+	) );
+	$h = $g;
+	if ( $sin ) { $h .= '<p class="cfs-graf-fuente">Sin base suficiente para situarlas (falta más de la mitad del peso de un eje): ' . esc_html( implode( ', ', array_map( function ( $r ) { return $r['n']; }, $sin ) ) ) . '.</p>'; }
+	$kp = array( array( 'Metodología', (string) ( $ev['version'] ?? CFS_VAL_VERSION ), 'versión de las reglas' ), array( 'Valoradas', (string) $n, 'empresas en el cuadrante' ), array( 'Provisionales', (string) $prov, 'el intervalo cruza la línea de 50' ) );
+	return function_exists( 'cfs_graf_caja' ) ? cfs_graf_caja( 'Dónde está cada uno', 'Datos calculados el ' . wp_date( 'd-m-Y', $ev['ts'] ?? time() ), $kp, $h ) : $h;
+} );
+
+/* ---------- Desglose por empresa: qué explica su posición ---------- */
+function cfs_val_desglose_uno( $r ) {
+	$crit = cfs_val_criterios(); $filas = array(); foreach ( $r['filas'] as $f ) { $filas[ $f['_i'] ] = $f; }
+	$dato = function ( $f ) { return '<li><strong>' . esc_html( cfs_val_campo( $f['campo'] ) ) . ':</strong> ' . esc_html( cfs_val_valor( $f['campo'], $f['valor'] ) ) . ' · ' . esc_html( $f['ejercicio'] ) . ' · ' . esc_html( 'declarado' === $f['tipo'] ? 'según la empresa' : $f['tipo'] ) . ( ! empty( $f['ambito'] ) ? ' · ' . esc_html( $f['ambito'] ) : '' ) . '<br><small>' . esc_html( $f['fuente'] ) . ( ! empty( $f['nota'] ) ? ' — ' . esc_html( $f['nota'] ) : '' ) . '</small></li>'; };
+	$cl = 'provisional' === $r['clas'] ? 'Provisional: ' . implode( ' o ', $r['posibles'] ) : ( 'sin valorar' === $r['clas'] ? 'Sin valorar' : $r['clas'] );
+	$h = '<details class="cfs-val"><summary><strong>' . esc_html( $r['n'] ) . '</strong> · ' . esc_html( $cl ) . ' · confianza ' . esc_html( $r['confianza'] ) . '</summary>';
+	$h .= '<table class="cfs-tabla"><tbody>'
+		. '<tr><td>Visión e innovación</td><td>' . esc_html( cfs_val_rango( $r['v']['min'], $r['v']['max'] ) ) . '</td><td>se sabe el ' . (int) $r['v']['cob'] . ' % del peso</td></tr>'
+		. '<tr><td>Ejecución sostenible</td><td>' . esc_html( cfs_val_rango( $r['e']['min'], $r['e']['max'] ) ) . '</td><td>se sabe el ' . (int) $r['e']['cob'] . ' % del peso</td></tr>'
+		. '<tr><td>Salud financiera</td><td>' . esc_html( cfs_val_rango( $r['crit']['EJ1']['min'], $r['crit']['EJ1']['max'] ) ) . '</td><td>' . ( $r['alerta'] ? 'débil: la ejecución se apoya en cuentas flojas' : 'pesa el 40 % de la ejecución' ) . '</td></tr>'
+		. '<tr><td>Tamaño</td><td>' . esc_html( cfs_val_tam( $r ) ) . '</td><td>no entra en ninguna nota</td></tr></tbody></table>';
+	$h .= '<p>' . esc_html( $r['declarados'] . ' de ' . $r['usados'] . ' datos usados los da la propia empresa. Último ejercicio financiero usado: ' . ( $r['ultimo_fin'] ?: 'ninguno' ) . '.' ) . '</p>';
+	$h .= '<table class="cfs-tabla"><thead><tr><th>Criterio</th><th>Peso</th><th>Nota</th><th>Datos que la sostienen</th></tr></thead><tbody>';
+	foreach ( $crit as $c ) {
+		$x = $r['crit'][ $c[0] ]; $ls = '';
+		foreach ( $x['filas'] as $k ) { if ( isset( $filas[ $k ] ) ) { $ls .= $dato( $filas[ $k ] ); } }
+		$h .= '<tr><td>' . esc_html( $c[2] ) . '</td><td>' . (int) $c[3] . ' %</td><td>' . esc_html( cfs_val_rango( $x['min'], $x['max'] ) ) . '</td><td>' . ( $ls ? '<ul>' . $ls . '</ul>' : 'no disponible' ) . '</td></tr>';
+	}
+	$h .= '</tbody></table>';
+	if ( $r['faltan'] ) { $h .= '<p><strong>Lo que falta</strong> (por eso hay intervalo):</p><ul>' . implode( '', array_map( function ( $t ) { return '<li>' . esc_html( $t ) . '</li>'; }, $r['faltan'] ) ) . '</ul>'; }
+	if ( $r['intermedios'] ) { $h .= '<p><strong>Última información, sin cerrar</strong> (se muestra, no puntúa):</p><ul>' . implode( '', array_map( $dato, $r['intermedios'] ) ) . '</ul>'; }
+	if ( $r['estimaciones'] ) { $h .= '<p><strong>Estimaciones</strong> (aparte, no puntúan):</p><ul>' . implode( '', array_map( $dato, $r['estimaciones'] ) ) . '</ul>'; }
+	if ( $r['antiguos'] ) { $h .= '<p><strong>Datos antiguos</strong> (de antes de los tres últimos ejercicios: no valen como situación de hoy):</p><ul>' . implode( '', array_map( $dato, $r['antiguos'] ) ) . '</ul>'; }
+	$hi = array_filter( (array) get_option( 'cfs_val_historial', array() ), function ( $x ) use ( $r ) { return $x['id'] === $r['id']; } );
+	if ( $hi ) { $h .= '<p><strong>Cambios</strong></p><ul>' . implode( '', array_map( function ( $x ) { return '<li>' . esc_html( $x['f'] . ': ' . ( $x['antes'] ? $x['antes'] . ' → ' : '' ) . $x['ahora'] . '. Por qué: ' . implode( '; ', $x['por'] ) ) . '</li>'; }, array_reverse( $hi ) ) ) . '</ul>'; }
+	return $h . '</details>';
+}
+add_shortcode( 'cfs_comp_v1_desglose', function ( $at ) {
+	$at = shortcode_atts( array( 'pruebas' => '0', 'id' => '' ), $at ); $ev = cfs_val_eval(); if ( empty( $ev['res'] ) ) { return ''; }
+	$h = '';
+	foreach ( cfs_val_orden( $ev['res'] ) as $id => $r ) {
+		if ( '' !== $at['id'] && $id !== $at['id'] ) { continue; }
+		if ( 0 === strpos( $id, 'PRUEBA' ) && '1' !== $at['pruebas'] ) { continue; }
+		$h .= cfs_val_desglose_uno( $r );
+	}
+	return $h ? '<style>.cfs-val{border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-radius:var(--ttk-radio-grande);padding:.6em .9em;margin:.6em 0}.cfs-val summary{cursor:pointer}.cfs-val ul{margin:.2em 0 .2em 1.1em}.cfs-val small{color:var(--ttk-color-texto-debil)}.cfs-val th:nth-child(2),.cfs-val th:nth-child(3),.cfs-val td:nth-child(2),.cfs-val td:nth-child(3){white-space:nowrap}</style>' . $h : '';
+} );
+add_shortcode( 'cfs_comp_v1_criterios', function () {
+	$h = '<table class="cfs-tabla"><thead><tr><th>Criterio</th><th>Eje</th><th>Peso en su eje</th><th>Qué mide</th><th>Regla</th></tr></thead><tbody>';
+	foreach ( cfs_val_criterios() as $c ) { $h .= '<tr><td>' . esc_html( $c[2] ) . '</td><td>' . ( 'v' === $c[1] ? 'Visión' : 'Ejecución' ) . '</td><td>' . (int) $c[3] . ' %</td><td>' . esc_html( $c[6] ) . '</td><td>' . esc_html( $c[7] ) . '</td></tr>'; }
+	return $h . '</tbody></table>';
+} );
+
+/* ---------- [M15 Modelo de valoración] Ficha del modelo (Claude, 20-10-2026, pedido por Frankie: «debe actualizarse si cambiamos el modelo»). ----------
+ * La ficha «Cómo valoramos a los competidores» (Recursos › Modelos de valoración) se arma sola con lo de aquí y con cfs_val_criterios().
+ * Al cambiar la metodología: subir CFS_VAL_VERSION y añadir su línea en cfs_val_versiones(); si cambia una regla, cambiarla en cfs_val_reglas().
+ * Si la versión vigente no tiene línea, la ficha lo dice («cambios pendientes de describir»). */
+function cfs_val_versiones() {
+	return array(
+		array( '1.0', '18-10-2026', 'Primera versión completa del método, a petición de Master: ocho reglas, los mismos criterios y pesos para todas, intervalos cuando falta información, escala estable con el corte fijo en 50 y cada evaluación guardada sin borrar las anteriores.' ),
+		array( '1.1', '18-10-2026', 'La visión cuenta tres cosas que antes no valoraba: los canales con prueba uno a uno, el ecosistema de servicios de otras empresas integrados en la plataforma y los proyectos en curso según su fase.' ),
+		array( '1.2', '18-10-2026', 'A petición de Master («cambia la evaluación»): la estrategia y su avance pasa a ser el criterio principal de la visión, por líneas y fases; el ecosistema mide qué empresas venden o cobran gracias a la plataforma; lo que una empresa dice de sí misma cuenta la mitad en el mínimo, para todas por igual.' ),
+	);
+}
+function cfs_val_reglas() {
+	return array(
+		'Se usa el último dato disponible de cada indicador, siempre con su ejercicio y su fuente. Los datos financieros cuentan si son de los tres últimos ejercicios; los anteriores se muestran como historia, no como situación de hoy.',
+		'El crecimiento se mide entre ejercicios completos y del mismo ámbito (sociedad o grupo). Las cifras de un periodo sin cerrar, como un semestre, se muestran aparte y no puntúan.',
+		'Cada dato dice si es documentado (cuentas, registros, listas oficiales, documentos de terceros), lo dice la propia empresa o es una estimación. Las estimaciones no puntúan: se enseñan aparte con cómo se obtienen. Lo que dice la propia empresa cuenta la mitad en el mínimo del intervalo, para todas por igual.',
+		'Lo que no se sabe queda como «no disponible». No se convierte en un cero, en una nota media ni en ausencia de riesgo.',
+		'Cada criterio se valora por separado, y la ficha de cada empresa enseña por separado su visión, su ejecución, su salud financiera y su tamaño.',
+		'La nota y la confianza van separadas. La confianza depende de cuánto del peso se conoce, de cuántos datos los da la propia empresa y de lo recientes que son sus cuentas.',
+		'Los criterios y los pesos son los mismos para todas. Lo que falta no reparte su peso entre lo que se sabe: abre un intervalo, desde la nota que tendría la empresa si lo que falta saliera mal hasta la que tendría si saliera bien. Si ese intervalo cruza la línea de 50, la clasificación es provisional. Si falta más de la mitad del peso de un eje, la empresa queda sin valorar.',
+		'Cada cálculo se guarda con sus notas y sus pesos, y cada movimiento dice si se debe a resultados nuevos, a mejor información, a la corrección de un dato o a un cambio de metodología.',
+	);
+}
+add_filter( 'cfs_modelos_valoracion', function ( $m ) {
+	$m['competidores'] = array(
+		'nombre'    => 'Metodología de valoración de competidores',
+		'que'       => 'Coloca a cada competidor, y a Confirmsign, en dos ejes de 0 a 100 con los mismos criterios y pesos para todas, y dice qué parte de su posición se conoce y qué parte no.',
+		'estado'    => 'En revisión. Se aplica a Confirmsign, Logalty, Lleida.net y a dos empresas de prueba inventadas; cuando un Master la apruebe, sustituirá al cuadrante publicado en la portada de Competidores y se extenderá al resto de empresas.',
+		'version'   => CFS_VAL_VERSION,
+		'versiones' => cfs_val_versiones(),
+		'ejes'      => array( 'v' => 'Visión e innovación', 'e' => 'Capacidad de ejecución sostenible' ),
+		'criterios' => array_map( function ( $c ) { return array( 'id' => $c[0], 'eje' => $c[1], 'n' => $c[2], 'peso' => $c[3], 'que' => $c[6], 'regla' => $c[7] ); }, cfs_val_criterios() ),
+		'reglas'    => cfs_val_reglas(),
+		'notas'     => array( 'El tamaño no entra en ninguna nota: se muestra aparte.', 'El corte de los cuadrantes está en 50 y es fijo. Para ser Líder hay que pasar de 50 en los dos ejes con esta escala, no ser el primero de un grupo pequeño. Por eso las notas no cambian al filtrar por Global, Europa, España o Galicia: el filtro solo decide quién aparece.', 'Borde rojo en el cuadrante: la salud financiera no llega a 35 ni en su máximo, aunque la ejecución total supere 50. No cambia la nota; avisa.' ),
+		'datos'     => 'Dropbox: 99_cfs.us › Bienvenida › Competidores › Datos para la web › «Datos de valoración.csv», una fila por dato. La web lo lee cada día y recalcula sola.',
+		'consulta'  => 'valoracion',
+		'evaluada'  => function () { $e = cfs_val_eval(); return (int) ( $e['ts'] ?? 0 ); },
+		'pruebas'   => function () { $e = cfs_val_eval(); $o = array(); foreach ( (array) ( $e['res'] ?? array() ) as $id => $r ) { if ( 0 === strpos( (string) $id, 'PRUEBA' ) ) { $o[] = array( 'n' => (string) ( $r['n'] ?? $id ), 'r' => cfs_val_resumen( $r ), 'alerta' => ! empty( $r['alerta'] ) ); } } return $o; },
+	);
+	return $m;
+} );

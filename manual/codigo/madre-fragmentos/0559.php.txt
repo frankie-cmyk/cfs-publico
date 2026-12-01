@@ -1,0 +1,33 @@
+/* Reflejo en GitHub del fragmento 559 de Madre («[M48 Ventanas · piezas comunes] Claude - un solo estilo de botones, cajas y foco en Eat, Panic, Help, Show y Chat»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M48 Ventanas · piezas comunes] Claude 11-11-2026 (Frankie: «unifica los estilos de los chat de las pestañas laterales»):
+ * una sola receta para las ventanas de Eat, Panic, Help, Show y Chat: botón principal píldora azul marino que pasa a lima,
+ * cajas de texto con el mismo borde y el anillo de foco de la casa (fuera el naranja del tema), botones secundarios iguales
+ * y un único gris de línea. Solo estilos por encima; no toca el código de ninguna ventana. Revertir: desactivar este fragmento. */
+add_action( 'wp_footer', function () { /* al final del todo, para ganar a las hojas propias de cada ventana */
+	if ( is_admin() ) { return; }
+	echo '<style id="cfs-vent-css">:root{--m559-eat-sombra:0 0 0 3px color-mix(in srgb,var(--ttk-color-acento) 45%,transparent);--m559-pn-ancho:480px;--m559-pn-f-alto-min:46px}'
+	/* Botón principal: misma píldora en las cinco ventanas */
+	. '.cfs-pn-f button,.cfs-hp-env,.cfs-eat-b,.cfs-ch-bot button,.cfs-show-pp button,.cfs-show-pide button{border:0;border-radius:var(--ttk-radio-pildora);background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--cfs-letra-peque,14px) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);cursor:pointer;transition:background var(--ttk-tiempo-rapido),color var(--ttk-tiempo-rapido)}'
+	. '.cfs-pn-f button:hover,.cfs-pn-f button:focus-visible,.cfs-hp-env:hover,.cfs-hp-env:focus-visible,.cfs-eat-b:hover,.cfs-eat-b:focus-visible,.cfs-ch-bot button:hover,.cfs-ch-bot button:focus-visible,.cfs-show-pp button:hover,.cfs-show-pp button:focus-visible,.cfs-show-pide button:hover,.cfs-show-pide button:focus-visible{background:var(--cfs-c-lima,var(--ttk-color-acento));color:var(--ttk-color-texto);outline:none}'
+	. '.cfs-pn-f button[disabled],.cfs-hp-env[disabled],.cfs-eat-b[disabled],.cfs-ch-bot button[disabled],.cfs-show-pp button[disabled]{opacity:.55;cursor:wait}'
+	/* Cajas de texto: mismo borde y el foco de la casa, nada de naranja */
+	. '.cfs-pn textarea,.cfs-pn input:not([type=radio]):not([type=checkbox]),.cfs-hp textarea,.cfs-hp input[type=text],.cfs-show textarea,.cfs-show input[type=text],.cfs-eat textarea,.cfs-eat input[type=text]{border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-grande);font:inherit}'
+	. '.cfs-pn textarea:focus,.cfs-pn input:focus,.cfs-hp textarea:focus,.cfs-hp input[type=text]:focus,.cfs-show textarea:focus,.cfs-show input[type=text]:focus,.cfs-eat textarea:focus,.cfs-eat input[type=text]:focus{outline:none;border-color:var(--cfs-navy,var(--ttk-color-texto-suave));box-shadow:var(--m559-eat-sombra)}'
+	/* Secundarios: misma píldora fantasma */
+	. '.cfs-pn-no,.cfs-ch-nueva,.cfs-hp-otra{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);font:var(--cfs-peso-negrita,700) var(--cfs-letra-peque,14px) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--cfs-navy,var(--ttk-color-texto-suave));cursor:pointer;text-decoration:none;transition:border-color var(--ttk-tiempo-rapido)}'
+	. '.cfs-pn-no:hover,.cfs-ch-nueva:hover,.cfs-hp-otra:hover{border-color:var(--cfs-navy,var(--ttk-color-texto-suave))}'
+	/* Un solo gris de línea en chips y bordes sueltos */
+	. '.cfs-hp-ch span{border-color:var(--cfs-line,#ccd0d3)}'
+	/* Cabeceras: mismo cuerpo de título y subtítulo */
+	. '.cfs-pn-cab b,.cfs-eat-cab b,.cfs-hp-cab b{font-size:var(--cfs-letra-normal,16px)}'
+	. '.cfs-pn-cab small,.cfs-eat-cab small,.cfs-hp-cab small{font-size:var(--cfs-letra-peque,14px);color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 75%,transparent)}'
+	/* Los dos paneles de conversación, gemelos: mismo ancho, mismas burbujas y misma letra */
+	. '.cfs-pn{width:var(--m559-pn-ancho)}'
+	. '.cfs-pn-m{border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);font-size:var(--cfs-letra-normal,16px);line-height:1.55}'
+	. '.cfs-pn-m.el b{font-weight:var(--cfs-peso-negrita,700)}'
+	. '.cfs-pn-f{display:flex;gap:var(--ttk-espacio-8);align-items:stretch;width:100%}'
+	. '.cfs-pn-f textarea,.cfs-pn-f input{flex:1 1 auto;min-width:0;width:auto;min-height:var(--m559-pn-f-alto-min);padding:var(--ttk-espacio-12) var(--ttk-espacio-12);font-size:var(--cfs-letra-normal,16px)}'
+	. '.cfs-pn-f button{min-height:var(--m559-pn-f-alto-min)}'
+	. '</style>';
+}, 999 );

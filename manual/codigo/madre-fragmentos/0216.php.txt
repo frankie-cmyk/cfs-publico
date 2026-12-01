@@ -1,0 +1,310 @@
+/* Reflejo en GitHub del fragmento 216 de Madre («[M7 Claves] Claude - plan de claves de cada persona, norma de claves y control de Master y Administración (sin guardar ninguna clave)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* ---------- [M7 Claves] Plan de claves de cada persona, norma de claves y control de Master y Administración ----------
+ * Frankie, 20-10-2026 («crea la página de claves y las normas»; «para no mezclar el aparato con quien lo usa y su plan de claves»;
+ * «asumiendo las ISOS»). Página de uso común «Claves», junto a Vacaciones e Inventario.
+ * Madre NUNCA guarda claves, PIN ni claves de recuperación: solo quién cumple qué (ISO 27001, controles 5.16, 5.17, 8.5, 8.1, 7.7, 8.24 y 6.7;
+ * RGPD 5.1.c, 32 y 33; LOPDGDD 87). Las claves van en el gestor de contraseñas de la empresa.
+ * Cada persona: acepta la norma (queda con fecha y versión), marca si tiene el doble factor en cada servicio, si sus equipos se bloquean solos
+ * y piden clave, si usa el gestor, y puede avisar de una clave comprometida. Una vez al año se le pide volver a confirmarlo (no cambiar claves).
+ * Master y Administración: estado de cada persona, claves de recuperación guardadas en el gestor (sí o no), cuentas compartidas y quién las
+ * conoce (aviso cuando alguien que las conocía se va), avisos de claves comprometidas, nombre del gestor y lista de servicios.
+ * Datos: opción cfs_claves; copia en Dropbox (CFS_CLAVES_DBX/Registro de claves.json) en cada cambio. Nada se borra: se retira o se cierra.
+ * Pendientes: lista «claves» del componente «[M17 Pendientes]». Usa cfs_eq() y departamentos del fragmento 183 y los estilos de la página. */
+define( 'CFS_CLAVES_DBX', '/ADM_Drop/50_RRHH/50.6_Normativa y políticas/Claves (carpeta de Claude)' );
+define( 'CFS_CLAVES_NORMA', '1 (20-10-2026)' );
+
+function cfs_claves() {
+	$c = get_option( 'cfs_claves' ); if ( ! is_array( $c ) ) { $c = array(); }
+	return array_merge( array(
+		'gestor'      => '',
+		'servicios'   => array(
+			array( 'id' => 'correo', 'n' => 'Correo de Google', 'para' => 'todos' ),
+			array( 'id' => 'dropbox', 'n' => 'Dropbox', 'para' => 'todos' ),
+			array( 'id' => 'slack', 'n' => 'Slack', 'para' => 'todos' ),
+		),
+		'personas'    => array(),
+		'compartidas' => array(),
+		'incid'       => array(),
+	), $c );
+}
+function cfs_claves_guarda( $c, $que ) {
+	$c['hist'] = array_slice( array_merge( (array) ( $c['hist'] ?? array() ), array( array( 'cuando' => current_time( 'Y-m-d H:i' ), 'quien' => cfs_claves_quien(), 'que' => $que ) ) ), -500 );
+	update_option( 'cfs_claves', $c, false );
+	if ( function_exists( 'cfs_ed_dbx_sube' ) ) {
+		$d = array( 'que_es' => 'Registro del plan de claves de Madre. No contiene ninguna clave, PIN ni clave de recuperación: solo quién cumple qué. Copia permanente: la web no borra nada.', 'norma_vigente' => CFS_CLAVES_NORMA ) + $c;
+		cfs_ed_dbx_sube( CFS_CLAVES_DBX . '/Registro de claves.json', wp_json_encode( $d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+	}
+}
+function cfs_claves_quien() { return function_exists( 'cfs_vac_dbx_quien' ) ? cfs_vac_dbx_quien( get_current_user_id() ) : wp_get_current_user()->display_name; }
+/* Quién gestiona: Master y Administración (los permisos reales; para ver, respeta «Ver como»). */
+function cfs_claves_puede() { return function_exists( 'cfs_bajas_puede' ) ? cfs_bajas_puede() : current_user_can( 'manage_options' ); }
+function cfs_claves_ve() { return function_exists( 'cfs_bajas_ve' ) ? cfs_bajas_ve() : cfs_claves_puede(); }
+function cfs_claves_mia() { return function_exists( 'cfs_eq_de_usuario' ) ? cfs_eq_de_usuario( get_current_user_id() ) : ''; }
+function cfs_claves_activos() { $o = array(); foreach ( cfs_eq() as $k => $p ) { if ( ! cfs_eq_fuera( $k, $p ) ) { $o[ $k ] = $p; } } return $o; }
+/* Servicios que tocan a una persona según su departamento. */
+function cfs_claves_servicios_de( $k ) {
+	$dep = function_exists( 'cfs_dep_de' ) ? cfs_dep_de( $k ) : '';
+	return array_values( array_filter( cfs_claves()['servicios'], function ( $s ) use ( $dep ) {
+		if ( ! empty( $s['retirado'] ) ) { return false; }
+		if ( 'tecnico' === $s['para'] ) { return in_array( $dep, array( 'dir-tecnica', 'tecnico' ), true ); }
+		if ( 'admin' === $s['para'] ) { return in_array( $dep, array( 'direccion', 'administracion' ), true ); }
+		return true;
+	} ) );
+}
+/* Estado de una persona: lo que le falta. */
+function cfs_claves_estado( $k ) {
+	$c = cfs_claves(); $p = $c['personas'][ $k ] ?? array(); $falta = array();
+	if ( ( $p['acepta_v'] ?? '' ) !== CFS_CLAVES_NORMA ) { $falta[] = 'aceptar la norma'; }
+	foreach ( cfs_claves_servicios_de( $k ) as $s ) { $e = $p['s'][ $s['id'] ]['e'] ?? ''; if ( ! in_array( $e, array( 'si', 'na' ), true ) ) { $falta[] = 'doble factor en ' . $s['n']; } }
+	if ( 'si' !== ( $p['eq']['e'] ?? '' ) ) { $falta[] = 'bloqueo y clave en sus equipos'; }
+	if ( $c['gestor'] && 'si' !== ( $p['gestor']['e'] ?? '' ) ) { $falta[] = 'usar el gestor de contraseñas'; }
+	$rev = $p['revision'] ?? ''; $caduca = $rev ? gmdate( 'Y-m-d', strtotime( $rev . ' +1 year' ) ) : '';
+	if ( $rev && $caduca < current_time( 'Y-m-d' ) ) { $falta[] = 'la revisión anual'; }
+	return array( 'falta' => $falta, 'revision' => $rev, 'proxima' => $caduca, 'nada' => empty( $p ) );
+}
+function cfs_claves_correo_aprobadores() { return function_exists( 'cfs_pm_aprobadores' ) ? cfs_pm_aprobadores() : array( get_option( 'admin_email' ) ); }
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-claves/v1', '/accion', array( 'methods' => 'POST', 'permission_callback' => 'is_user_logged_in', 'callback' => function ( $r ) {
+		$c = cfs_claves(); $acc = sanitize_key( (string) $r['accion'] ); $yo = cfs_claves_mia(); $hoy = current_time( 'Y-m-d' ); $ahora = current_time( 'Y-m-d H:i' );
+		$admin = cfs_claves_puede(); $err = function ( $m, $s = 400 ) { return new WP_Error( 'cfs_claves', $m, array( 'status' => $s ) ); };
+		$e3 = function ( $v ) { $v = (string) $v; return in_array( $v, array( 'si', 'no', 'na' ), true ) ? $v : ''; };
+		/* Lo de cada persona (solo lo suyo). */
+		if ( in_array( $acc, array( 'aceptar', 'servicio', 'equipos', 'gestor', 'confirmar', 'incidente' ), true ) ) {
+			if ( ! $yo ) { return $err( 'Tu usuario no está unido a ninguna persona del equipo. Avisa a Administración.' ); }
+			$p = $c['personas'][ $yo ] ?? array();
+			if ( 'aceptar' === $acc ) { $p['acepta'] = $ahora; $p['acepta_v'] = CFS_CLAVES_NORMA; $que = 'Acepta la norma de claves ' . CFS_CLAVES_NORMA; }
+			elseif ( 'servicio' === $acc ) {
+				$sid = sanitize_key( (string) $r['servicio'] ); $e = $e3( $r['estado'] );
+				if ( ! $e || ! in_array( $sid, wp_list_pluck( cfs_claves_servicios_de( $yo ), 'id' ), true ) ) { return $err( 'Respuesta no válida.' ); }
+				$p['s'][ $sid ] = array( 'e' => $e, 'f' => $hoy ); $que = 'Doble factor en ' . $sid . ': ' . $e;
+			} elseif ( 'equipos' === $acc || 'gestor' === $acc ) {
+				$e = $e3( $r['estado'] ); if ( ! in_array( $e, array( 'si', 'no' ), true ) ) { return $err( 'Respuesta no válida.' ); }
+				$p[ 'equipos' === $acc ? 'eq' : 'gestor' ] = array( 'e' => $e, 'f' => $hoy ); $que = ( 'equipos' === $acc ? 'Bloqueo y clave en sus equipos' : 'Usa el gestor' ) . ': ' . $e;
+			} elseif ( 'confirmar' === $acc ) {
+				$falta = array_values( array_diff( cfs_claves_estado( $yo )['falta'], array( 'la revisión anual' ) ) );
+				if ( $falta ) { return $err( 'Antes de confirmar te falta: ' . str_replace( ' sus equipos', ' tus equipos', implode( ', ', $falta ) ) . '.' ); }
+				$p['revision'] = $hoy; $que = 'Confirma que cumple la norma de claves';
+			} else {
+				$svc = sanitize_text_field( (string) $r['servicio'] ); $txt = sanitize_textarea_field( (string) $r['que'] ); $cambiada = 'si' === (string) $r['cambiada'];
+				if ( ! $svc ) { return $err( 'Di de qué servicio o equipo se trata.' ); }
+				$id = 1 + array_reduce( $c['incid'], function ( $m, $x ) { return max( $m, (int) $x['id'] ); }, 0 );
+				$c['incid'][] = array( 'id' => $id, 'k' => $yo, 'cuando' => $ahora, 'servicio' => $svc, 'que' => $txt, 'cambiada' => $cambiada ? 1 : 0, 'estado' => 'abierto' );
+				$n = cfs_eq()[ $yo ]['n'] ?? $yo;
+				wp_mail( cfs_claves_correo_aprobadores(), '#madre Clave comprometida: ' . $n . ' (' . $svc . ')', $n . ' avisa de que una clave puede estar comprometida.' . "\nServicio o equipo: " . $svc . "\nQué ha pasado: " . ( $txt ? $txt : '(sin detalle)' ) . "\n¿Ya la ha cambiado? " . ( $cambiada ? 'Sí' : 'Todavía no' ) . "\n\nSi puede afectar a datos personales, hay 72 horas para avisar a la Agencia Española de Protección de Datos (RGPD, artículo 33).\nSeguimiento en " . home_url( '/claves/' ) );
+				$que = 'Aviso de clave comprometida n.º ' . $id;
+				$c['personas'][ $yo ] = $p; cfs_claves_guarda( $c, $que );
+				return array( 'ok' => true, 'msg' => 'Aviso enviado a Administración.' . ( $cambiada ? '' : ' Cambia esa clave cuanto antes.' ) );
+			}
+			$c['personas'][ $yo ] = $p; cfs_claves_guarda( $c, $que );
+			return array( 'ok' => true );
+		}
+		/* Lo de Master y Administración. */
+		if ( ! $admin ) { return $err( 'Solo Master y Administración.', 403 ); }
+		if ( 'recuperacion' === $acc ) {
+			$k = sanitize_key( (string) $r['k'] ); $e = $e3( $r['estado'] ); if ( ! isset( cfs_eq()[ $k ] ) || ! in_array( $e, array( 'si', 'no' ), true ) ) { return $err( 'Respuesta no válida.' ); }
+			$c['personas'][ $k ]['rec'] = array( 'e' => $e, 'f' => $hoy, 'por' => cfs_claves_quien() ); cfs_claves_guarda( $c, 'Claves de recuperación de ' . $k . ' guardadas en el gestor: ' . $e );
+		} elseif ( 'compartida' === $acc ) {
+			$n = sanitize_text_field( (string) $r['nombre'] ); if ( ! $n ) { return $err( 'Pon el nombre de la cuenta.' ); }
+			$quien = array_values( array_intersect( array_map( 'sanitize_key', (array) $r['quien'] ), array_keys( cfs_eq() ) ) );
+			$f = preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $r['cambio'] ) ? (string) $r['cambio'] : '';
+			$id = 1 + array_reduce( $c['compartidas'], function ( $m, $x ) { return max( $m, (int) $x['id'] ); }, 0 );
+			$c['compartidas'][] = array( 'id' => $id, 'n' => $n, 'quien' => $quien, 'cambio' => $f, 'nota' => sanitize_text_field( (string) $r['nota'] ) );
+			cfs_claves_guarda( $c, 'Cuenta compartida añadida: ' . $n );
+		} elseif ( in_array( $acc, array( 'cambiada', 'retirar', 'cerrar' ), true ) ) {
+			$lista = 'cerrar' === $acc ? 'incid' : 'compartidas'; $ok = false;
+			foreach ( $c[ $lista ] as $i => $x ) {
+				if ( (int) $x['id'] !== (int) $r['id'] ) { continue; }
+				if ( 'cambiada' === $acc ) { $c[ $lista ][ $i ]['cambio'] = $hoy; $que = 'Cuenta compartida cambiada: ' . $x['n']; }
+				elseif ( 'retirar' === $acc ) { $c[ $lista ][ $i ]['retirada'] = $hoy; $que = 'Cuenta compartida retirada: ' . $x['n']; }
+				else { $c[ $lista ][ $i ]['estado'] = 'cerrado'; $c[ $lista ][ $i ]['cierre'] = $ahora . ' · ' . cfs_claves_quien(); $que = 'Aviso de clave comprometida n.º ' . $x['id'] . ' cerrado'; }
+				$ok = true; break;
+			}
+			if ( ! $ok ) { return $err( 'No existe.', 404 ); }
+			cfs_claves_guarda( $c, $que );
+		} elseif ( 'gestor_nombre' === $acc ) {
+			$c['gestor'] = sanitize_text_field( (string) $r['nombre'] ); cfs_claves_guarda( $c, 'Gestor de contraseñas de la empresa: ' . ( $c['gestor'] ? $c['gestor'] : '(sin elegir)' ) );
+		} elseif ( 'servicio_nuevo' === $acc ) {
+			$n = sanitize_text_field( (string) $r['nombre'] ); $para = in_array( (string) $r['para'], array( 'todos', 'tecnico', 'admin' ), true ) ? (string) $r['para'] : 'todos';
+			if ( ! $n ) { return $err( 'Pon el nombre del servicio.' ); }
+			$id = sanitize_key( remove_accents( $n ) ); $ids = wp_list_pluck( $c['servicios'], 'id' ); $b = $id; $j = 2; while ( in_array( $id, $ids, true ) ) { $id = $b . '-' . $j++; }
+			$c['servicios'][] = array( 'id' => $id, 'n' => $n, 'para' => $para ); cfs_claves_guarda( $c, 'Servicio añadido: ' . $n );
+		} elseif ( 'servicio_retirar' === $acc ) {
+			foreach ( $c['servicios'] as $i => $s ) { if ( $s['id'] === sanitize_key( (string) $r['id'] ) ) { $c['servicios'][ $i ]['retirado'] = $hoy; } }
+			cfs_claves_guarda( $c, 'Servicio retirado: ' . sanitize_key( (string) $r['id'] ) );
+		} else { return $err( 'Acción no válida.' ); }
+		return array( 'ok' => true );
+	} ) );
+} );
+
+/* ---------- Pantalla: con los componentes de espacio de Inventario («[M16 Espacios]»: cabecera, tarjeta, ficha en grande, banner,
+ * selector de personas) y la caja de cifras de Madre. Frankie, 20-10-2026: «falta el estado por persona», «no estás respetando los estilos de fichas». */
+function cfs_claves_f( $d ) { return $d ? date_i18n( 'j M Y', strtotime( substr( $d, 0, 10 ) ) ) : ''; }
+function cfs_claves_ini( $n ) { $w = preg_split( '/\s+/', trim( remove_accents( (string) $n ) ) ); return strtoupper( substr( $w[0] ?? '', 0, 1 ) . substr( $w[1] ?? '', 0, 1 ) ); }
+function cfs_claves_ico( $n, $extra = '' ) { return function_exists( 'cfs_esp_icono' ) ? cfs_esp_icono( $n, $extra ) : ''; }
+/* Lo que tiene que cumplir una persona, como tarjetas. */
+function cfs_claves_items( $k ) {
+	$c = cfs_claves(); $p = $c['personas'][ $k ] ?? array(); $it = array();
+	$ac = ( $p['acepta_v'] ?? '' ) === CFS_CLAVES_NORMA;
+	$it[] = array( 'id' => 'norma', 'ico' => 'practica', 'k' => 'Norma', 'n' => 'La norma de claves', 'd' => 'Versión ' . CFS_CLAVES_NORMA . '. Está más abajo, en «La norma de claves».', 'e' => $ac ? 'si' : 'no', 'f' => $ac ? $p['acepta'] : '', 'si' => 'Aceptada', 'acc' => 'aceptar', 'data' => array(), 'ops' => $ac ? array() : array( 'si' => 'La he leído y la acepto' ), 'como' => 'Lee la norma de claves, más abajo en esta página, y acéptala.' );
+	foreach ( cfs_claves_servicios_de( $k ) as $s ) {
+		$x = $p['s'][ $s['id'] ] ?? array();
+		$it[] = array( 'id' => 's-' . $s['id'], 'ico' => 'acceso', 'k' => 'Doble factor', 'n' => $s['n'], 'd' => 'Entrar con la clave y un segundo paso: una aplicación de autenticación o una llave de acceso.', 'e' => $x['e'] ?? '', 'f' => $x['f'] ?? '', 'si' => 'Activado', 'acc' => 'servicio', 'data' => array( 'servicio' => $s['id'] ), 'ops' => array( 'si' => 'Lo tengo activado', 'no' => 'Todavía no', 'na' => 'No lo uso' ), 'como' => 'Actívalo en los ajustes de seguridad de ' . $s['n'] . ' y márcalo aquí.' );
+	}
+	$x = $p['eq'] ?? array();
+	$it[] = array( 'id' => 'equipos', 'ico' => 'portatil', 'k' => 'Equipos', 'n' => 'Bloqueo y clave en mis equipos', 'd' => 'Portátil y móvil: bloqueo en 5 minutos como mucho y clave o PIN al encender y al volver. El cifrado de cada equipo se apunta en Inventario.', 'e' => $x['e'] ?? '', 'f' => $x['f'] ?? '', 'si' => 'Sí', 'acc' => 'equipos', 'data' => array(), 'ops' => array( 'si' => 'Sí, los tengo así', 'no' => 'Todavía no' ), 'como' => 'Pon el bloqueo automático en 5 minutos como mucho y clave o PIN en el portátil y en el móvil.' );
+	if ( $c['gestor'] ) {
+		$x = $p['gestor'] ?? array();
+		$it[] = array( 'id' => 'gestor', 'ico' => 'llave', 'k' => 'Gestor', 'n' => 'Claves en ' . $c['gestor'], 'd' => 'Todas las claves de trabajo, guardadas en el gestor de contraseñas de la empresa.', 'e' => $x['e'] ?? '', 'f' => $x['f'] ?? '', 'si' => 'Sí', 'acc' => 'gestor', 'data' => array(), 'ops' => array( 'si' => 'Sí', 'no' => 'Todavía no' ), 'como' => 'Pasa tus claves de trabajo a ' . $c['gestor'] . ' y bórralas de notas, papeles y hojas de cálculo.' );
+	} else {
+		$it[] = array( 'id' => 'gestor', 'ico' => 'llave', 'k' => 'Gestor', 'n' => 'Gestor de contraseñas', 'd' => 'La empresa todavía no lo ha elegido. Cuando esté, se marca aquí.', 'e' => 'empresa', 'f' => '', 'si' => '', 'acc' => '', 'data' => array(), 'ops' => array(), 'como' => '' );
+	}
+	return $it;
+}
+function cfs_claves_pastilla( $it ) {
+	if ( 'si' === $it['e'] ) { return '<span class="cfs-esp-e uso">' . esc_html( $it['si'] ) . '</span>'; }
+	if ( 'na' === $it['e'] ) { return '<span class="cfs-esp-e conf">No lo usa</span>'; }
+	if ( 'empresa' === $it['e'] ) { return '<span class="cfs-esp-e conf">Pendiente de la empresa</span>'; }
+	return '<span class="cfs-esp-ns falta">' . ( 'no' === $it['e'] && '' !== $it['f'] ? 'Todavía no' : 'Falta' ) . '</span>';
+}
+function cfs_claves_tpl( $html ) { $GLOBALS['cfs_cl_tpl'] = ( $GLOBALS['cfs_cl_tpl'] ?? '' ) . $html; cfs_claves_pie_usar(); }
+/* Tarjeta + su ficha en grande. $botones: si quien mira puede responder. */
+function cfs_claves_tarjeta( $it, $tid, $botones, $quien = '' ) {
+	$fe = '' !== $it['f'] ? 'Marcado el ' . cfs_claves_f( $it['f'] ) : ( 'empresa' === $it['e'] ? '' : 'Sin marcar' );
+	$o = '<button type="button" class="cfs-esp-tarjeta" data-cfs-esp-abre="' . esc_attr( $tid ) . '"><span class="cfs-esp-tarjeta-cab">' . cfs_claves_ico( $it['ico'] ) . '<span class="tt"><span class="cfs-esp-k">' . esc_html( $it['k'] ) . '</span><strong>' . esc_html( $it['n'] ) . '</strong></span></span><span class="cfs-esp-d">' . esc_html( $it['d'] ) . '</span><span class="cfs-esp-tarjeta-pie"><span class="cfs-esp-fe">' . esc_html( $fe ) . '</span>' . cfs_claves_pastilla( $it ) . '</span><span class="cfs-esp-ver">Ver ficha</span></button>';
+	$f = '<template data-cfs-esp-tpl="' . esc_attr( $tid ) . '"><div class="cfs-esp-fh">' . cfs_claves_ico( $it['ico'] ) . '<div><span class="cfs-esp-k">' . esc_html( $it['k'] . ( $quien ? ' · ' . $quien : '' ) ) . '</span><strong>' . esc_html( $it['n'] ) . '</strong></div>' . cfs_claves_pastilla( $it ) . '</div><p class="cfs-esp-fp">' . esc_html( $it['d'] ) . '</p>';
+	if ( '' !== $it['f'] ) { $f .= '<dl class="cfs-esp-dl"><div><dt>Marcado</dt><dd>' . esc_html( cfs_claves_f( $it['f'] ) ) . '</dd></div></dl>'; }
+	if ( ! in_array( $it['e'], array( 'si', 'na', 'empresa' ), true ) && $it['como'] ) { $f .= '<p class="cfs-esp-n">' . esc_html( $botones ? $it['como'] : 'Le falta. Se lo puede marcar la propia persona en su plan de claves.' ) . '</p>'; }
+	if ( $botones && $it['ops'] ) {
+		$f .= '<div class="cfs-esp-btns">';
+		foreach ( $it['ops'] as $v => $t ) { $d = ''; foreach ( $it['data'] as $dk => $dv ) { $d .= ' data-' . esc_attr( $dk ) . '="' . esc_attr( $dv ) . '"'; } $f .= '<button type="button" class="cfs-esp-btn" data-cl-acc="' . esc_attr( $it['acc'] ) . '" data-estado="' . esc_attr( $v ) . '"' . $d . '>' . esc_html( $t ) . ( $v === $it['e'] ? ' (marcado)' : '' ) . '</button>'; }
+		$f .= '</div><p class="cfs-cl-m" role="status"></p>';
+	}
+	cfs_claves_tpl( $f . '</template>' );
+	return $o;
+}
+
+/* Lo de cada persona: [cfs_claves_mio]. */
+add_shortcode( 'cfs_claves_mio', function () {
+	if ( ! is_user_logged_in() ) { return ''; }
+	if ( function_exists( 'cfs_esp_usar' ) ) { cfs_esp_usar(); }
+	$yo = cfs_claves_mia(); cfs_claves_pie_usar();
+	if ( ! $yo ) { return '<p class="cfs-vac-vacio">Para tener tu plan de claves, tu usuario tiene que estar unido a tu ficha del equipo. Avisa a Administración.</p>'; }
+	$q = cfs_eq(); $st = cfs_claves_estado( $yo ); $it = cfs_claves_items( $yo );
+	$n = count( $st['falta'] );
+	$txt = $n ? ( 1 === $n ? 'Te falta 1 cosa' : 'Te faltan ' . $n . ' cosas' ) . ': ' . str_replace( ' sus equipos', ' tus equipos', implode( ', ', $st['falta'] ) ) : 'Cumples la norma de claves' . ( $st['proxima'] ? ' · próxima revisión el ' . cfs_claves_f( $st['proxima'] ) : '' );
+	$tira = array(); foreach ( $it as $x ) { $tira[] = array( $x['ico'], $x['k'] . ': ' . $x['n'], ! in_array( $x['e'], array( 'si', 'na' ), true ) ); }
+	$o = '<div class="cfs-cl" id="cfs-cl-mio"><p class="cfs-cl-m" role="status"></p>';
+	$o .= cfs_esp_cabecera( array( 'nombre' => $q[ $yo ]['n'] ?? $yo, 'texto' => $txt, 'iniciales' => cfs_claves_ini( $q[ $yo ]['n'] ?? $yo ), 'tira' => cfs_esp_tira( $tira ) ) );
+	$o .= '<div class="cfs-esp-rejilla">';
+	foreach ( $it as $x ) { $o .= cfs_claves_tarjeta( $x, 'cl-mio-' . $x['id'], true ); }
+	$o .= '</div>';
+	$o .= cfs_esp_banner( array( 'titulo' => 'Confirmo que cumplo la norma', 'texto' => 'Una vez al año, para que conste. No hace falta cambiar las claves.', 'signo' => '✓', 'atributos' => array( 'data-cl-acc' => 'confirmar' ) ) );
+	$o .= cfs_esp_banner( array( 'titulo' => 'Avisar de una clave comprometida', 'texto' => 'Si crees que alguien la conoce o se ha filtrado. Llega a Administración en el momento.', 'signo' => '!', 'atributos' => array( 'data-cfs-esp-abre' => 'cl-inc' ) ) );
+	cfs_claves_tpl( '<template data-cfs-esp-tpl="cl-inc"><div class="cfs-esp-fh">' . cfs_claves_ico( 'acceso' ) . '<div><span class="cfs-esp-k">Aviso</span><strong>Clave comprometida</strong></div></div><p class="cfs-esp-fp">Cámbiala cuanto antes. Nunca escribas la clave aquí.</p><form class="cfs-cl-inc cfs-cl-f"><label>Servicio o equipo<input name="servicio" type="text" required placeholder="Por ejemplo: correo, portátil"></label><label>¿Ya la has cambiado?<select name="cambiada"><option value="si">Sí</option><option value="no">Todavía no</option></select></label><label>Qué ha pasado<input name="que" type="text"></label><div class="cfs-esp-btns"><button type="submit" class="cfs-esp-btn">Enviar aviso</button></div></form><p class="cfs-cl-m" role="status"></p></template>' );
+	return $o . '</div>';
+} );
+
+/* Lo de Master y Administración: [cfs_claves_equipo]. */
+add_shortcode( 'cfs_claves_equipo', function () {
+	if ( ! is_user_logged_in() || ! cfs_claves_ve() ) { return ''; }
+	if ( function_exists( 'cfs_esp_usar' ) ) { cfs_esp_usar(); }
+	cfs_claves_pie_usar(); $c = cfs_claves(); $act = cfs_claves_activos(); $q = cfs_eq();
+	$cumplen = 0; $falta = 0; $nada = 0; $sel = ''; $pan = ''; $i = 0;
+	$inc_ab = count( array_filter( $c['incid'], function ( $x ) { return 'cerrado' !== $x['estado']; } ) );
+	$cambiar = array(); /* cuentas que hay que cambiar porque se fue alguien que las conocía */
+	foreach ( $c['compartidas'] as $x ) { if ( ! empty( $x['retirada'] ) ) { continue; } foreach ( (array) $x['quien'] as $k ) { if ( isset( $q[ $k ] ) && cfs_eq_fuera( $k, $q[ $k ] ) ) { $b = $q[ $k ]['baja'] ?? ''; if ( ! $x['cambio'] || ! $b || $x['cambio'] < $b ) { $cambiar[ $x['id'] ][] = $q[ $k ]['n']; } } } }
+	foreach ( $act as $k => $p ) {
+		$st = cfs_claves_estado( $k ); $pp = $c['personas'][ $k ] ?? array(); $n = count( $st['falta'] );
+		if ( $st['nada'] ) { $nada++; } elseif ( $n ) { $falta++; } else { $cumplen++; }
+		$abiertos = count( array_filter( $c['incid'], function ( $x ) use ( $k ) { return $x['k'] === $k && 'cerrado' !== $x['estado']; } ) );
+		$pid = 'cfs-cl-p-' . $k;
+		$sel .= '<button type="button" role="tab" class="cfs-esp-chip' . ( 0 === $i ? ' on' : '' ) . '" data-p="' . esc_attr( $pid ) . '" aria-selected="' . ( 0 === $i ? 'true' : 'false' ) . '"><span class="cfs-esp-av s">' . esc_html( cfs_claves_ini( $p['n'] ) ) . '</span><span class="nm">' . esc_html( $p['n'] ) . '</span>' . ( $n ? '<span class="ct" title="Cosas que le faltan">' . $n . '</span>' : '' ) . ( $abiertos ? '<span class="pc" title="Aviso de clave comprometida abierto"></span>' : '' ) . '</button>';
+		$it = cfs_claves_items( $k );
+		$tira = array(); foreach ( $it as $x ) { $tira[] = array( $x['ico'], $x['k'] . ': ' . $x['n'], ! in_array( $x['e'], array( 'si', 'na' ), true ) ); }
+		$txt = $st['nada'] ? 'Sin empezar' : ( $n ? ( 1 === $n ? 'Le falta 1 cosa' : 'Le faltan ' . $n . ' cosas' ) : 'Cumple la norma de claves' ) . ( $st['revision'] ? ' · última revisión el ' . cfs_claves_f( $st['revision'] ) : '' );
+		$pan .= '<div class="cfs-esp-pan" id="' . esc_attr( $pid ) . '"' . ( 0 === $i ? '' : ' hidden' ) . '>' . cfs_esp_cabecera( array( 'nombre' => $p['n'], 'texto' => $txt, 'iniciales' => cfs_claves_ini( $p['n'] ), 'tira' => cfs_esp_tira( $tira ) ) ) . '<div class="cfs-esp-rejilla">';
+		foreach ( $it as $x ) { $pan .= cfs_claves_tarjeta( $x, 'cl-' . $k . '-' . $x['id'], false, $p['n'] ); }
+		$rec = $pp['rec'] ?? array();
+		$r = array( 'id' => 'rec', 'ico' => 'llave', 'k' => 'Lo apunta Administración', 'n' => 'Claves de recuperación en el gestor', 'd' => 'Las claves para recuperar el disco cifrado de sus equipos, guardadas por Administración en el gestor de contraseñas. Aquí solo se apunta sí o no.', 'e' => $rec['e'] ?? '', 'f' => $rec['f'] ?? '', 'si' => 'Guardadas', 'acc' => 'recuperacion', 'data' => array( 'k' => $k ), 'ops' => array( 'si' => 'Están guardadas', 'no' => 'No están' ), 'como' => 'Guárdalas en el gestor de contraseñas de la empresa y márcalo aquí.' );
+		$pan .= cfs_claves_tarjeta( $r, 'cl-' . $k . '-rec', true, $p['n'] );
+		foreach ( $c['compartidas'] as $x ) {
+			if ( ! empty( $x['retirada'] ) || ! in_array( $k, (array) $x['quien'], true ) ) { continue; }
+			$pan .= '<button type="button" class="cfs-esp-tarjeta" data-cfs-esp-abre="cl-cc-' . (int) $x['id'] . '"><span class="cfs-esp-tarjeta-cab">' . cfs_claves_ico( 'nube' ) . '<span class="tt"><span class="cfs-esp-k">Cuenta compartida</span><strong>' . esc_html( $x['n'] ) . '</strong></span></span><span class="cfs-esp-tarjeta-pie"><span class="cfs-esp-fe">' . esc_html( $x['cambio'] ? 'Cambiada el ' . cfs_claves_f( $x['cambio'] ) : 'Sin fecha de cambio' ) . '</span>' . ( isset( $cambiar[ $x['id'] ] ) ? '<span class="cfs-esp-ns falta">Hay que cambiarla</span>' : '<span class="cfs-esp-e conf">La conoce</span>' ) . '</span><span class="cfs-esp-ver">Ver ficha</span></button>';
+		}
+		$pan .= '</div></div>'; $i++;
+	}
+	$tot = count( $act );
+	$kp = array( array( 'Cumplen', $cumplen, 'de ' . $tot . ' personas' ), array( 'Les falta algo', $falta, 'han empezado, pero no lo tienen todo' ), array( 'Sin empezar', $nada, 'no han abierto su plan de claves' ), array( 'Avisos abiertos', $inc_ab, 'claves comprometidas sin cerrar' ) );
+	$cuerpo = ( function_exists( 'cfs_pend_aviso' ) ? cfs_pend_aviso( 'claves' ) : '' ) . '<div class="cfs-esp-grupo" data-cfs-esp-grupo><div class="cfs-esp-sel" role="tablist">' . $sel . '</div>' . $pan . '</div>';
+	/* Cuentas compartidas. */
+	$cuerpo .= '<p class="cfs-esp-sub">Cuentas compartidas</p>' . cfs_esp_banner( array( 'titulo' => 'Añadir una cuenta compartida', 'texto' => 'Una cuenta que conocen varias personas. Nunca se apunta la clave.', 'atributos' => array( 'data-cfs-esp-abre' => 'cl-cc-nueva' ) ) ) . '<div class="cfs-esp-rejilla">';
+	$hay = false;
+	foreach ( $c['compartidas'] as $x ) {
+		if ( ! empty( $x['retirada'] ) ) { continue; } $hay = true;
+		$nom = array_map( function ( $k ) use ( $q ) { return $q[ $k ]['n'] ?? $k; }, (array) $x['quien'] );
+		$cuerpo .= '<button type="button" class="cfs-esp-tarjeta" data-cfs-esp-abre="cl-cc-' . (int) $x['id'] . '"><span class="cfs-esp-tarjeta-cab">' . cfs_claves_ico( 'nube' ) . '<span class="tt"><span class="cfs-esp-k">Cuenta compartida</span><strong>' . esc_html( $x['n'] ) . '</strong></span></span><span class="cfs-esp-d">La conocen: ' . esc_html( $nom ? implode( ', ', $nom ) : 'nadie apuntado' ) . '</span><span class="cfs-esp-tarjeta-pie"><span class="cfs-esp-fe">' . esc_html( $x['cambio'] ? 'Cambiada el ' . cfs_claves_f( $x['cambio'] ) : 'Sin fecha de cambio' ) . '</span>' . ( isset( $cambiar[ $x['id'] ] ) ? '<span class="cfs-esp-ns falta">Hay que cambiarla</span>' : '<span class="cfs-esp-e uso">Al día</span>' ) . '</span><span class="cfs-esp-ver">Ver ficha</span></button>';
+		cfs_claves_tpl( '<template data-cfs-esp-tpl="cl-cc-' . (int) $x['id'] . '"><div class="cfs-esp-fh">' . cfs_claves_ico( 'nube' ) . '<div><span class="cfs-esp-k">Cuenta compartida</span><strong>' . esc_html( $x['n'] ) . '</strong></div></div><dl class="cfs-esp-dl"><div><dt>La conocen</dt><dd>' . esc_html( $nom ? implode( ', ', $nom ) : 'nadie apuntado' ) . '</dd></div><div><dt>Último cambio</dt><dd>' . esc_html( $x['cambio'] ? cfs_claves_f( $x['cambio'] ) : 'No consta' ) . '</dd></div>' . ( $x['nota'] ? '<div><dt>Nota</dt><dd>' . esc_html( $x['nota'] ) . '</dd></div>' : '' ) . '</dl>' . ( isset( $cambiar[ $x['id'] ] ) ? '<p class="cfs-esp-n">Hay que cambiarla: ya no están ' . esc_html( implode( ', ', $cambiar[ $x['id'] ] ) ) . '.</p>' : '' ) . '<div class="cfs-esp-btns" data-id="' . (int) $x['id'] . '"><button type="button" class="cfs-esp-btn" data-cl-acc="cambiada">Cambiada hoy</button><button type="button" class="cfs-esp-btn" data-cl-acc="retirar">Retirar</button></div><p class="cfs-cl-m" role="status"></p></template>' );
+	}
+	$cuerpo .= '</div>' . ( $hay ? '' : '<p class="cfs-vac-vacio">No hay cuentas compartidas apuntadas.</p>' );
+	$opts = ''; foreach ( $act as $k => $p ) { $opts .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $p['n'] ) . '</option>'; }
+	cfs_claves_tpl( '<template data-cfs-esp-tpl="cl-cc-nueva"><div class="cfs-esp-fh">' . cfs_claves_ico( 'nube' ) . '<div><span class="cfs-esp-k">Nueva</span><strong>Cuenta compartida</strong></div></div><form class="cfs-cl-nc cfs-cl-f"><label>Cuenta<input name="nombre" type="text" required placeholder="Por ejemplo: correo de soporte"></label><label>Quién la conoce<select name="quien" multiple size="6">' . $opts . '</select></label><label>Último cambio (si se sabe)<input name="cambio" type="date"></label><label>Nota (nunca la clave)<input name="nota" type="text"></label><div class="cfs-esp-btns"><button type="submit" class="cfs-esp-btn">Añadir cuenta</button></div></form><p class="cfs-cl-m" role="status"></p></template>' );
+	/* Avisos de claves comprometidas. */
+	$cuerpo .= '<p class="cfs-esp-sub">Avisos de claves comprometidas</p>';
+	if ( ! $c['incid'] ) { $cuerpo .= '<p class="cfs-vac-vacio">No hay avisos.</p>'; }
+	else {
+		$cuerpo .= '<div class="cfs-esp-rejilla">';
+		foreach ( array_reverse( $c['incid'] ) as $x ) {
+			$ab = 'cerrado' !== $x['estado']; $nm = $q[ $x['k'] ]['n'] ?? $x['k'];
+			$cuerpo .= '<button type="button" class="cfs-esp-tarjeta" data-cfs-esp-abre="cl-inc-' . (int) $x['id'] . '"><span class="cfs-esp-tarjeta-cab">' . cfs_claves_ico( 'acceso' ) . '<span class="tt"><span class="cfs-esp-k">' . esc_html( $nm ) . '</span><strong>' . esc_html( $x['servicio'] ) . '</strong></span></span><span class="cfs-esp-tarjeta-pie"><span class="cfs-esp-fe">' . esc_html( cfs_claves_f( $x['cuando'] ) ) . '</span>' . ( $ab ? '<span class="cfs-esp-ns falta">Abierto</span>' : '<span class="cfs-esp-e conf">Cerrado</span>' ) . '</span><span class="cfs-esp-ver">Ver ficha</span></button>';
+			cfs_claves_tpl( '<template data-cfs-esp-tpl="cl-inc-' . (int) $x['id'] . '"><div class="cfs-esp-fh">' . cfs_claves_ico( 'acceso' ) . '<div><span class="cfs-esp-k">Aviso de ' . esc_html( $nm ) . '</span><strong>' . esc_html( $x['servicio'] ) . '</strong></div>' . ( $ab ? '<span class="cfs-esp-ns falta">Abierto</span>' : '<span class="cfs-esp-e conf">Cerrado</span>' ) . '</div><dl class="cfs-esp-dl"><div><dt>Cuándo</dt><dd>' . esc_html( $x['cuando'] ) . '</dd></div><div><dt>Qué ha pasado</dt><dd>' . esc_html( $x['que'] ? $x['que'] : 'Sin detalle' ) . '</dd></div><div><dt>¿La ha cambiado?</dt><dd>' . ( $x['cambiada'] ? 'Sí' : 'Todavía no' ) . '</dd></div>' . ( ! $ab ? '<div><dt>Cerrado</dt><dd>' . esc_html( $x['cierre'] ?? '' ) . '</dd></div>' : '' ) . '</dl>' . ( $ab ? '<p class="cfs-esp-n">Si puede afectar a datos personales, hay 72 horas desde que se supo para avisar a la Agencia Española de Protección de Datos (RGPD, artículo 33).</p><div class="cfs-esp-btns" data-id="' . (int) $x['id'] . '"><button type="button" class="cfs-esp-btn" data-cl-acc="cerrar">Cerrar el aviso</button></div><p class="cfs-cl-m" role="status"></p>' : '' ) . '</template>' );
+		}
+		$cuerpo .= '</div>';
+	}
+	/* Ajustes. */
+	$pn = array( 'todos' => 'todo el equipo', 'tecnico' => 'Dirección técnica y Técnico', 'admin' => 'Dirección y Administración' );
+	$sv = ''; foreach ( $c['servicios'] as $s ) { if ( empty( $s['retirado'] ) ) { $sv .= '<div><dt>' . esc_html( $s['n'] ) . '</dt><dd>Doble factor para ' . esc_html( $pn[ $s['para'] ] ?? 'todo el equipo' ) . ' <button type="button" class="cfs-cl-x" data-cl-acc="servicio_retirar" data-sid="' . esc_attr( $s['id'] ) . '">Retirar</button></dd></div>'; } }
+	$cuerpo .= '<p class="cfs-esp-sub">Ajustes</p>' . cfs_esp_banner( array( 'titulo' => 'Gestor de contraseñas y servicios', 'texto' => ( $c['gestor'] ? 'Gestor: ' . $c['gestor'] : 'Gestor todavía sin elegir' ) . ' · ' . count( array_filter( $c['servicios'], function ( $s ) { return empty( $s['retirado'] ); } ) ) . ' servicios con doble factor', 'signo' => '⚙', 'atributos' => array( 'data-cfs-esp-abre' => 'cl-ajustes' ) ) );
+	cfs_claves_tpl( '<template data-cfs-esp-tpl="cl-ajustes"><div class="cfs-esp-fh">' . cfs_claves_ico( 'llave' ) . '<div><span class="cfs-esp-k">Ajustes</span><strong>Gestor de contraseñas y servicios</strong></div></div><form class="cfs-cl-ng cfs-cl-f"><label>Gestor de contraseñas de la empresa (vacío mientras no se elija)<input name="nombre" type="text" value="' . esc_attr( $c['gestor'] ) . '"></label><div class="cfs-esp-btns"><button type="submit" class="cfs-esp-btn">Guardar el gestor</button></div></form><p class="cfs-esp-st">Servicios con doble factor obligatorio</p><dl class="cfs-esp-dl">' . $sv . '</dl><form class="cfs-cl-ns cfs-cl-f"><label>Servicio nuevo<input name="nombre" type="text" required></label><label>Para quién<select name="para"><option value="todos">Todo el equipo</option><option value="tecnico">Dirección técnica y Técnico</option><option value="admin">Dirección y Administración</option></select></label><div class="cfs-esp-btns"><button type="submit" class="cfs-esp-btn">Añadir servicio</button></div></form><p class="cfs-cl-m" role="status"></p></template>' );
+	$GLOBALS['cfs_graf_usado'] = true;
+	$o = function_exists( 'cfs_graf_caja' ) ? cfs_graf_caja( 'Claves del equipo', 'Solo lo ven Master y Administración', $kp, $cuerpo ) : '<section class="cfs-caja">' . $cuerpo . '</section>';
+	return '<div class="cfs-cl-eq" id="cfs-cl-eq"><p class="cfs-cl-m" role="status"></p>' . $o . '</div>';
+} );
+
+function cfs_claves_pie_usar() { if ( ! has_action( 'wp_footer', 'cfs_claves_pie' ) ) { add_action( 'wp_footer', 'cfs_claves_pie', 40 ); } }
+function cfs_claves_pie() {
+	/* Las fichas van al pie: si van dentro del contenido, WordPress mete párrafos y las rompe. */
+	echo ( function_exists( 'cfs_esp_dialogo' ) ? cfs_esp_dialogo() : '' ) . ( $GLOBALS['cfs_cl_tpl'] ?? '' );
+	echo '<script>(function(){var url="' . esc_url_raw( rest_url( 'cfs-claves/v1/accion' ) ) . '",nonce="' . esc_js( wp_create_nonce( 'wp_rest' ) ) . '";'
+		. 'function mm(el){var d=el&&el.closest("dialog");return (d&&d.querySelector(".cfs-cl-m"))||document.querySelector(el&&el.closest(".cfs-cl-eq,#cfs-cl-eq")?"#cfs-cl-eq > .cfs-cl-m":"#cfs-cl-mio > .cfs-cl-m")}'
+		. 'function manda(d,el){var m=mm(el);if(m)m.textContent="Guardando…";var eq=!!(el&&(el.closest(".cfs-cl-eq")||(el.closest("dialog")&&d.accion&&["recuperacion","compartida","cambiada","retirar","cerrar","gestor_nombre","servicio_nuevo","servicio_retirar"].indexOf(d.accion)>=0)));return fetch(url,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-WP-Nonce":nonce},body:JSON.stringify(d)}).then(function(x){return x.json()}).then(function(j){if(j&&j.ok){try{sessionStorage.setItem("cfs_cl_msg",j.msg||"Guardado.");sessionStorage.setItem("cfs_cl_donde",eq?"eq":"mio")}catch(e){}location.reload()}else if(m){m.textContent=(j&&j.message)||"No se pudo guardar."}}).catch(function(){if(m)m.textContent="No se pudo guardar."})}'
+		. 'try{var s=sessionStorage.getItem("cfs_cl_msg");if(s){var w=sessionStorage.getItem("cfs_cl_donde")==="eq"?"#cfs-cl-eq":"#cfs-cl-mio",B=document.querySelector(w);if(B){var t=B.querySelector(":scope > .cfs-cl-m");if(t)t.textContent=s;B.scrollIntoView({block:"start"})}sessionStorage.removeItem("cfs_cl_msg");sessionStorage.removeItem("cfs_cl_donde")}}catch(e){}'
+		. 'document.addEventListener("click",function(e){var b=e.target.closest("[data-cl-acc]");if(!b)return;var d={accion:b.dataset.clAcc};if(b.dataset.estado)d.estado=b.dataset.estado;if(b.dataset.servicio)d.servicio=b.dataset.servicio;if(b.dataset.k)d.k=b.dataset.k;if(b.dataset.sid)d.id=b.dataset.sid;var it=b.closest("[data-id]");if(it&&!d.id)d.id=it.dataset.id;if(d.accion==="retirar"&&!window.confirm("¿Retirar esta cuenta? Queda apuntada como retirada; no se borra."))return;manda(d,b)});'
+		. 'document.addEventListener("submit",function(e){var f=e.target;if(!f.matches(".cfs-cl-f"))return;e.preventDefault();var d;'
+		. 'if(f.matches(".cfs-cl-inc"))d={accion:"incidente",servicio:f.servicio.value,cambiada:f.cambiada.value,que:f.que.value};'
+		. 'else if(f.matches(".cfs-cl-nc"))d={accion:"compartida",nombre:f.nombre.value,quien:Array.prototype.map.call(f.quien.selectedOptions,function(o){return o.value}),cambio:f.cambio.value,nota:f.nota.value};'
+		. 'else if(f.matches(".cfs-cl-ng"))d={accion:"gestor_nombre",nombre:f.nombre.value};'
+		. 'else if(f.matches(".cfs-cl-ns"))d={accion:"servicio_nuevo",nombre:f.nombre.value,para:f.para.value};'
+		. 'if(d)manda(d,f)})})();</script>';
+}
+add_action( 'wp_head', function () {
+	if ( ! is_page( 'claves' ) ) { return; }
+	echo '<style id="cfs-claves-css">:root{--m216-cl-f-alto:38px;--m216-cl-f-sombra:0 0 0 3px color-mix(in srgb,var(--ttk-color-acento) 55%,transparent)}
+.cfs-cl,.cfs-cl-eq{margin:0 0 var(--ttk-espacio-24)}
+.cfs-cl .cfs-esp-banner,.cfs-cl-eq .cfs-esp-banner{margin-top:var(--ttk-espacio-12)}
+.cfs-cl-m{font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto);min-height:0;margin:0 0 var(--ttk-espacio-8)}.cfs-cl-m:empty{display:none}
+.cfs-cl-f{display:grid;gap:var(--ttk-espacio-12);margin:var(--ttk-espacio-12) 0 0}
+.cfs-cl-f label{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto)}
+.cfs-cl-f input,.cfs-cl-f select{box-sizing:border-box;height:var(--m216-cl-f-alto);background:var(--ttk-color-fondo);color:var(--ttk-color-texto);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:0 var(--ttk-espacio-12);font-size:var(--ttk-letra-campo);font-family:inherit;font-weight:var(--ttk-peso-normal);width:100%}
+.cfs-cl-f select[multiple]{height:auto;padding:var(--ttk-espacio-4) var(--ttk-espacio-8)}
+.cfs-cl-f input:focus,.cfs-cl-f select:focus{outline:none;border-color:var(--ttk-color-control-borde-activo);box-shadow:var(--m216-cl-f-sombra)}
+.cfs-cl-x{margin-left:var(--ttk-espacio-8);background:none;border:0;padding:0;color:var(--ttk-color-texto-suave);font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);text-decoration:underline;cursor:pointer;font-family:inherit}
+</style>';
+} );
+
+/* Pendientes de esta página (componente «[M17 Pendientes]»). */
+add_filter( 'cfs_pend_listas', function ( $l ) {
+	$l['claves'] = array( 'nombre' => 'Claves', 'dir' => CFS_CLAVES_DBX, 'docs' => CFS_CLAVES_DBX . '/Pendientes', 'url' => '/claves/#pendientes', 'puede' => 'cfs_claves_puede' );
+	return $l;
+} );

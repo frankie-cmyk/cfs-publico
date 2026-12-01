@@ -1,0 +1,804 @@
+/* Reflejo en GitHub del fragmento 56 de Madre («[M7 Manual] Claude - comentarios: componente general (Manuales, Certificaciones y puntos de anclaje; atención desde la nube)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* Claude 15-10-2026 (pedido por Frankie): aportaciones de los manuales como comentarios por apartado.
+   1. Dropbox: los enlaces que crea el complemento quedan solo para el equipo de ConfirmSign, no se guarda copia en el servidor
+      y cada envío va a su carpeta: manual / apartado / fecha - autor - entrada N
+      (dentro de Frankie Gomez/Aplicaciones/Gravity Forms Add-On/www.m-cfs.us, la única carpeta donde puede escribir).
+   2. Web: en cada apartado de un manual, debajo de «Volver al índice», un hilo de comentarios plegado («N comentarios · último hace…»).
+      Cada comentario es un envío del formulario 1 (autor, hora, texto o código, archivos, estado) y debajo sus respuestas.
+      Claude contesta en el hilo al procesarlo. Al final del hilo, el campo «Escribe un comentario…» (el formulario 1, con archivos).
+      El botón «</> Añadir código» abre el hilo y lleva a ese campo.
+   3. Para la tarea de Claude (solo administradores): lista de envíos y cambio de estado. Menciones con @ a los miembros de Slack (el aviso de #cfs_us los menciona de verdad). Las respuestas se envían con el mismo formulario (campo oculto 5 «Responde a»), así que admiten código, imágenes y archivos.
+   Sustituye a los fragmentos 34 (ventana emergente) y 38 (registro en tarjetas), que quedan desactivados. Revertir: desactivar este fragmento y reactivar el 34 y el 38. */
+
+add_filter( 'gform_dropbox_shareable_link_settings_1', function ( $s ) { $s['requested_visibility'] = 'team_only'; return $s; }, 10, 5 );
+add_filter( 'gform_dropbox_store_local_version_1', '__return_false', 10, 6 );
+add_filter( 'gform_dropbox_folder_path_1', function ( $path, $form, $field_id, $entry, $feed, $file_url ) {
+	$lim = function ( $t ) {
+		$t = remove_accents( wp_strip_all_tags( (string) $t ) );
+		$t = trim( preg_replace( '/\s+/', ' ', preg_replace( '/[^A-Za-z0-9 ._-]+/', '', $t ) ) );
+		$t = trim( substr( $t, 0, 60 ) );
+		return '' === $t ? 'sin-dato' : $t;
+	};
+	return rtrim( $path, '/' ) . '/' . $lim( rgar( $entry, '4' ) ) . '/' . $lim( rgar( $entry, '1' ) ) . '/' . get_date_from_gmt( rgar( $entry, 'date_created' ), 'Y-m-d H.i' ) . ' - ' . $lim( cfs_aporta_nombre( (int) rgar( $entry, 'created_by' ) ) ) . ' - entrada ' . (int) rgar( $entry, 'id' ) . ( (int) rgar( $entry, '5' ) ? ' (respuesta a ' . (int) rgar( $entry, '5' ) . ')' : '' );
+}, 10, 6 );
+
+if ( ! function_exists( 'cfs_aporta_nombre' ) ) { function cfs_aporta_nombre( $uid ) {
+	$u = $uid ? get_userdata( $uid ) : false;
+	if ( ! $u ) { return 'Desconocido'; }
+	$n = trim( $u->first_name . ' ' . $u->last_name );
+	return '' !== $n ? $n : $u->display_name;
+} }
+if ( ! function_exists( 'cfs_aporta_estados' ) ) { function cfs_aporta_estados() {
+	return array( 'pendiente' => 'Pendiente', 'incorporado' => 'Incorporado', 'revision' => 'Necesita revisión', 'descartado' => 'No se incorpora' );
+} }
+if ( ! function_exists( 'cfs_aporta_iso' ) ) { function cfs_aporta_iso( $gmt ) {
+	$t = strtotime( $gmt . ' UTC' ); return $t ? gmdate( 'c', $t ) : '';
+} }
+if ( ! function_exists( 'cfs_aporta_foto' ) ) { function cfs_aporta_foto( $uid ) {
+	return $uid ? (string) get_avatar_url( $uid, array( 'size' => 64, 'default' => '404' ) ) : '';
+} }
+if ( ! function_exists( 'cfs_aporta_lista' ) ) { function cfs_aporta_lista( $post_id = 0 ) {
+	if ( ! class_exists( 'GFAPI' ) ) { return array(); }
+	$entries = GFAPI::get_entries( 1, array( 'status' => 'active' ), array( 'key' => 'id', 'direction' => 'ASC', 'is_numeric' => true ), array( 'offset' => 0, 'page_size' => 1000 ) );
+	if ( is_wp_error( $entries ) ) { return array(); }
+	$path = $post_id ? untrailingslashit( (string) wp_parse_url( get_permalink( $post_id ), PHP_URL_PATH ) ) : '';
+	$est  = cfs_aporta_estados();
+	$re   = '/```|\{[^}]*\}|<\/?[a-z][^>]*>|=>|\bfunction\s*\(|\bSELECT\b[\s\S]*\bFROM\b|\$[A-Za-z_]\w*|;\s*$/mi';
+	$arch = function ( $e ) {
+		$raw   = (string) rgar( $e, '3' );
+		$files = json_decode( $raw, true );
+		if ( ! is_array( $files ) ) { $files = '' !== $raw ? array( $raw ) : array(); }
+		return array_values( array_map( function ( $f, $i ) use ( $e ) {
+			$nom = rawurldecode( basename( (string) strtok( $f, '?' ) ) );
+			$img = (bool) preg_match( '/\.(png|jpe?g|gif|webp)$/i', $nom );
+			return array( 'nombre' => $nom, 'url' => $f, 'ver' => $img ? add_query_arg( array( 'id' => (int) $e['id'], 'n' => (int) $i ), rest_url( 'cfs-aporta/v1/ver' ) ) : '' );
+		}, $files, array_keys( $files ) ) );
+	};
+	$out = array(); $hijos = array();
+	foreach ( $entries as $e ) {
+		$src = untrailingslashit( (string) wp_parse_url( (string) rgar( $e, 'source_url' ), PHP_URL_PATH ) );
+		if ( $path && $src !== $path ) { continue; }
+		$txt   = (string) rgar( $e, '2' );
+		$uid   = (int) rgar( $e, 'created_by' );
+		$padre = (int) rgar( $e, '5' );
+		if ( $padre ) {
+			$hijos[ $padre ][] = array(
+				'id' => (int) $e['id'], 'uid' => $uid, 'tipo' => 'entrada', 'editado' => (bool) gform_get_meta( $e['id'], 'cfs_editado' ), 'quien' => cfs_aporta_nombre( $uid ), 'foto' => cfs_aporta_foto( $uid ), 'claude' => false,
+				'iso' => cfs_aporta_iso( $e['date_created'] ), 'fecha' => get_date_from_gmt( $e['date_created'], 'd-m-Y H:i' ),
+				'texto' => $txt, 'codigo' => (bool) preg_match( $re, $txt ), 'archivos' => $arch( $e ),
+			);
+			continue;
+		}
+		$st = (string) gform_get_meta( $e['id'], 'cfs_estado' );
+		if ( ! isset( $est[ $st ] ) ) { $st = 'pendiente'; }
+		$resp  = array();
+		$notes = GFAPI::get_notes( array( 'entry_id' => (int) $e['id'] ), array( 'key' => 'id', 'direction' => 'ASC' ) );
+		if ( is_array( $notes ) ) {
+			foreach ( $notes as $n ) {
+				$claude = ( in_array( $n->user_name, array( 'Claude', 'Madre' ), true ) || 'cfs_estado' === $n->note_type );
+				if ( ! $claude && 'cfs_reply' !== $n->note_type ) { continue; }
+				if ( gform_get_meta( $e['id'], 'cfs_nborrada_' . $n->id ) ) { continue; }
+				$resp[] = array(
+					'id'       => (int) $n->id,
+					'uid'      => $claude ? 0 : (int) $n->user_id,
+					'tipo'     => 'nota',
+					'padre'    => (int) $e['id'],
+					'editado'  => (bool) gform_get_meta( $e['id'], 'cfs_neditada_' . $n->id ),
+					'quien'    => $claude ? 'Madre' : cfs_aporta_nombre( (int) $n->user_id ),
+					'foto'     => $claude ? '' : cfs_aporta_foto( (int) $n->user_id ),
+					'claude'   => $claude,
+					'iso'      => cfs_aporta_iso( $n->date_created ),
+					'texto'    => (string) $n->value,
+					'codigo'   => false,
+					'archivos' => array(),
+				);
+			}
+		}
+		$out[] = array(
+			'id'         => (int) $e['id'],
+			'uid'        => $uid,
+			'tipo'       => 'entrada',
+			'editado'    => (bool) gform_get_meta( $e['id'], 'cfs_editado' ),
+			'iso'        => cfs_aporta_iso( $e['date_created'] ),
+			'fecha'      => get_date_from_gmt( $e['date_created'], 'd-m-Y H:i' ),
+			'quien'      => cfs_aporta_nombre( $uid ),
+			'foto'       => cfs_aporta_foto( $uid ),
+			'apartado'   => (string) rgar( $e, '1' ),
+			'pagina'     => (string) rgar( $e, '4' ),
+			'url'        => (string) rgar( $e, 'source_url' ),
+			'texto'      => $txt,
+			'codigo'     => (bool) preg_match( $re, $txt ),
+			'archivos'   => $arch( $e ),
+			'estado'     => $st,
+			'estado_t'   => $est[ $st ],
+			'nota'       => (string) gform_get_meta( $e['id'], 'cfs_nota' ),
+			'cuando'     => (string) gform_get_meta( $e['id'], 'cfs_cuando' ),
+			'respuestas' => $resp,
+		);
+	}
+	foreach ( $out as $k => $o ) {
+		if ( empty( $hijos[ $o['id'] ] ) ) { continue; }
+		$r = array_merge( $o['respuestas'], $hijos[ $o['id'] ] );
+		usort( $r, function ( $a, $b ) { return strcmp( $a['iso'], $b['iso'] ); } );
+		$out[ $k ]['respuestas'] = $r;
+	}
+	/* 16-10-2026 (Frankie): editar o borrar solo el autor, y solo mientras nadie haya contestado debajo; los administradores siempre. */
+	$yo = (int) get_current_user_id(); $adm = current_user_can( 'manage_options' );
+	foreach ( $out as $k => $o ) {
+		$nr = count( $o['respuestas'] );
+		$out[ $k ]['puedo'] = $adm || ( $yo && (int) $o['uid'] === $yo && 0 === $nr );
+		foreach ( $o['respuestas'] as $j => $rr ) {
+			$out[ $k ]['respuestas'][ $j ]['puedo'] = $adm || ( $yo && ! empty( $rr['uid'] ) && (int) $rr['uid'] === $yo && $j === $nr - 1 );
+		}
+	}
+	return $out;
+} }
+if ( ! function_exists( 'cfs_aporta_buscar' ) ) { function cfs_aporta_buscar( $tipo, $id ) {
+	foreach ( cfs_aporta_lista( 0 ) as $o ) {
+		if ( 'entrada' === $tipo && (int) $o['id'] === $id ) { return $o; }
+		foreach ( $o['respuestas'] as $rr ) { if ( ( $rr['tipo'] ?? '' ) === $tipo && (int) ( $rr['id'] ?? 0 ) === $id ) { return $rr; } }
+	}
+	return null;
+} }
+
+if ( ! function_exists( 'cfs_slack_miembros' ) ) { function cfs_slack_miembros() {
+	$c = get_transient( 'cfs_slack_miembros' );
+	if ( is_array( $c ) ) { return $c; }
+	if ( ! function_exists( 'gf_slack' ) ) { return array(); }
+	$tok = gf_slack()->get_plugin_setting( 'auth_token' );
+	if ( ! is_string( $tok ) || '' === $tok ) { return array(); }
+	$r = wp_remote_get( 'https://slack.com/api/users.list?limit=500', array( 'timeout' => 15, 'headers' => array( 'Authorization' => 'Bearer ' . $tok ) ) );
+	$j = json_decode( wp_remote_retrieve_body( $r ), true );
+	if ( empty( $j['ok'] ) ) { return array(); }
+	$out = array();
+	foreach ( (array) $j['members'] as $u ) {
+		if ( ! empty( $u['deleted'] ) || ! empty( $u['is_bot'] ) || 'USLACKBOT' === $u['id'] ) { continue; }
+		$n = trim( (string) ( ! empty( $u['profile']['real_name'] ) ? $u['profile']['real_name'] : ( ! empty( $u['real_name'] ) ? $u['real_name'] : $u['name'] ) ) );
+		if ( '' === $n ) { continue; }
+		$out[] = array( 'id' => (string) $u['id'], 'nombre' => $n, 'foto' => (string) ( $u['profile']['image_48'] ?? '' ) );
+	}
+	usort( $out, function ( $a, $b ) { return strcasecmp( $a['nombre'], $b['nombre'] ); } );
+	set_transient( 'cfs_slack_miembros', $out, 12 * HOUR_IN_SECONDS );
+	return $out;
+} }
+/* Menciones: en el aviso de Slack se usa {Qué aportas:2:slack}; ese «:slack» convierte «@Nombre Apellido» en una mención real de Slack. */
+add_filter( 'gform_merge_tag_filter', function ( $value, $merge_tag, $modifier, $field, $raw_value, $format ) {
+	if ( 'slack' !== $modifier || ! is_string( $value ) || false === strpos( $value, '@' ) ) { return $value; }
+	$m = cfs_slack_miembros();
+	usort( $m, function ( $a, $b ) { return strlen( $b['nombre'] ) - strlen( $a['nombre'] ); } );
+	foreach ( $m as $u ) { $value = str_replace( '@' . $u['nombre'], '<@' . $u['id'] . '>', $value ); }
+	return $value;
+}, 10, 6 );
+
+add_action( 'rest_api_init', function () {
+	$admin = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-aporta/v1', '/lista', array(
+		'methods' => 'GET', 'permission_callback' => $admin,
+		'callback' => function () { return cfs_aporta_lista( 0 ); },
+	) );
+	register_rest_route( 'cfs-aporta/v1', '/estado', array(
+		'methods' => 'POST', 'permission_callback' => $admin,
+		'callback' => function ( $r ) {
+			$id = (int) $r['id']; $st = (string) $r['estado'];
+			if ( ! $id || ! isset( cfs_aporta_estados()[ $st ] ) || ! class_exists( 'GFAPI' ) || ! GFAPI::entry_exists( $id ) ) { return new WP_Error( 'cfs_mal', 'Datos no válidos', array( 'status' => 400 ) ); }
+			$nota = sanitize_textarea_field( (string) $r['nota'] );
+			gform_update_meta( $id, 'cfs_estado', $st );
+			gform_update_meta( $id, 'cfs_nota', $nota );
+			gform_update_meta( $id, 'cfs_cuando', current_time( 'd-m-Y H:i' ) );
+			GFAPI::add_note( $id, get_current_user_id(), 'Madre', cfs_aporta_estados()[ $st ] . ( $nota ? '. ' . $nota : '' ), 'cfs_estado' );
+			return array( 'ok' => true, 'id' => $id, 'estado' => $st );
+		},
+	) );
+	register_rest_route( 'cfs-aporta/v1', '/responder', array(
+		'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); },
+		'callback' => function ( $r ) {
+			$id = (int) $r['id']; $txt = trim( sanitize_textarea_field( (string) $r['texto'] ) );
+			if ( ! $id || '' === $txt || ! class_exists( 'GFAPI' ) || ! GFAPI::entry_exists( $id ) ) { return new WP_Error( 'cfs_mal', 'Datos no válidos', array( 'status' => 400 ) ); }
+			$e = GFAPI::get_entry( $id );
+			if ( is_wp_error( $e ) || 1 !== (int) $e['form_id'] ) { return new WP_Error( 'cfs_mal', 'Datos no válidos', array( 'status' => 400 ) ); }
+			GFAPI::add_note( $id, get_current_user_id(), cfs_aporta_nombre( get_current_user_id() ), $txt, 'cfs_reply' );
+			return array( 'ok' => true );
+		},
+	) );
+	/* 16-10-2026: editar y borrar comentarios y respuestas. Se comprueba en el servidor quién puede. Borrar no elimina: la entrada va a la papelera de Gravity Forms y la nota queda marcada como oculta. */
+	register_rest_route( 'cfs-aporta/v1', '/editar', array(
+		'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); },
+		'callback' => function ( $r ) {
+			$tipo = (string) $r['tipo']; $id = (int) $r['id']; $txt = trim( sanitize_textarea_field( (string) $r['texto'] ) );
+			if ( ! in_array( $tipo, array( 'entrada', 'nota' ), true ) || ! $id || '' === $txt || ! class_exists( 'GFAPI' ) ) { return new WP_Error( 'cfs_mal', 'Datos no válidos', array( 'status' => 400 ) ); }
+			$x = cfs_aporta_buscar( $tipo, $id );
+			if ( ! $x || empty( $x['puedo'] ) ) { return new WP_Error( 'cfs_no', 'Este comentario ya no se puede editar.', array( 'status' => 403 ) ); }
+			if ( 'entrada' === $tipo ) { GFAPI::update_entry_field( $id, '2', $txt ); gform_update_meta( $id, 'cfs_editado', current_time( 'mysql' ) ); }
+			else { global $wpdb; $wpdb->update( GFFormsModel::get_entry_notes_table_name(), array( 'value' => $txt ), array( 'id' => $id ) ); gform_update_meta( (int) $x['padre'], 'cfs_neditada_' . $id, current_time( 'mysql' ) ); }
+			return array( 'ok' => true );
+		},
+	) );
+	register_rest_route( 'cfs-aporta/v1', '/borrar', array(
+		'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); },
+		'callback' => function ( $r ) {
+			$tipo = (string) $r['tipo']; $id = (int) $r['id'];
+			if ( ! in_array( $tipo, array( 'entrada', 'nota' ), true ) || ! $id || ! class_exists( 'GFAPI' ) ) { return new WP_Error( 'cfs_mal', 'Datos no válidos', array( 'status' => 400 ) ); }
+			$x = cfs_aporta_buscar( $tipo, $id );
+			if ( ! $x || empty( $x['puedo'] ) ) { return new WP_Error( 'cfs_no', 'Este comentario ya no se puede borrar.', array( 'status' => 403 ) ); }
+			if ( 'entrada' === $tipo ) { GFAPI::update_entry_property( $id, 'status', 'trash' ); }
+			else { gform_update_meta( (int) $x['padre'], 'cfs_nborrada_' . $id, current_time( 'mysql' ) ); }
+			return array( 'ok' => true );
+		},
+	) );
+	/* Vista previa de imágenes: el servidor la lee de Dropbox con la conexión del complemento (solo usuarios con sesión y solo archivos de este formulario). */
+	register_rest_route( 'cfs-aporta/v1', '/ver', array(
+		'methods' => 'GET', 'permission_callback' => function () { return is_user_logged_in(); },
+		'callback' => function ( $r ) {
+			$no = new WP_Error( 'cfs_no', 'No disponible', array( 'status' => 404 ) );
+			$id = (int) $r['id']; $n = (int) $r['n'];
+			if ( ! $id || ! class_exists( 'GFAPI' ) || ! function_exists( 'gf_dropbox' ) ) { return $no; }
+			$e = GFAPI::get_entry( $id );
+			if ( is_wp_error( $e ) || 1 !== (int) $e['form_id'] ) { return $no; }
+			$raw = (string) rgar( $e, '3' ); $files = json_decode( $raw, true );
+			if ( ! is_array( $files ) ) { $files = '' !== $raw ? array( $raw ) : array(); }
+			$url  = isset( $files[ $n ] ) ? (string) $files[ $n ] : '';
+			$ext  = strtolower( pathinfo( (string) strtok( $url, '?' ), PATHINFO_EXTENSION ) );
+			$tipo = array( 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp' );
+			if ( '' === $url || ! isset( $tipo[ $ext ] ) || 0 !== strpos( $url, 'https://www.dropbox.com/' ) ) { return $no; }
+			$tok = function_exists( 'cfs_dbx99_token' ) ? cfs_dbx99_token() : '';
+			if ( ! is_string( $tok ) || '' === $tok ) { $a = gf_dropbox(); $a->initialize_api(); $tok = $a->get_plugin_setting( 'accessToken' ); }			if ( ! is_string( $tok ) || '' === $tok ) { return $no; }
+			$res = wp_remote_post( 'https://content.dropboxapi.com/2/sharing/get_shared_link_file', array( 'timeout' => 30, 'headers' => array( 'Authorization' => 'Bearer ' . $tok, 'Dropbox-API-Arg' => wp_json_encode( array( 'url' => $url ) ), 'Content-Type' => '' ), 'body' => '' ) );
+			if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) { return new WP_Error( 'cfs_no', 'No se pudo cargar la imagen', array( 'status' => 502 ) ); }
+			$body = wp_remote_retrieve_body( $res );
+			header( 'Content-Type: ' . $tipo[ $ext ] );
+			header( 'Content-Length: ' . strlen( $body ) );
+			header( 'Cache-Control: private, max-age=86400' );
+			header( 'X-Content-Type-Options: nosniff' );
+			echo $body; // phpcs:ignore
+			exit;
+		},
+	) );
+} );
+
+add_action( 'wp_enqueue_scripts', function () {
+	if ( cfs_com_aplica() && function_exists( 'gravity_form_enqueue_scripts' ) ) { gravity_form_enqueue_scripts( 1, true ); }
+}, 20 );
+
+add_action( 'wp_footer', function () {
+	if ( ! cfs_com_aplica() || ! class_exists( 'GFAPI' ) || ! function_exists( 'gravity_form' ) ) { return; }
+	$lista = cfs_aporta_lista( get_queried_object_id() );
+	$yo    = cfs_aporta_nombre( get_current_user_id() );
+	echo '<div id="cfs-composer" hidden>';
+	gravity_form( 1, false, false, false, null, true );
+	echo '</div>';
+	?>
+<style id="cfs-com-css">:root{--m56-hilo-ancho:16px;--m56-hilo-alto:16px;--m56-c-columnas:32px 1fr;--m56-av-ancho:32px;--m56-av-alto:32px;--m56-code-alto-max:320px;--m56-c-columnas-2:26px 1fr;--m56-av-ancho-2:26px;--m56-av-alto-2:26px;--m56-nuevo-t-alto-min:64px;--m56-nuevo-columnas:32px 1fr;--m56-composer-alto-min:76px;--m56-composer-alto:76px;--m56-c-columnas-3:32px minmax(0,1fr);--m56-c-columnas-4:26px minmax(0,1fr);--m56-nuevo-columnas-2:32px minmax(0,1fr);--m56-thumb-ancho:168px;--m56-thumb-alto:112px;--m56-lb-fondo:rgba(10,20,40,.82);--m56-lb-x-ancho:32px;--m56-lb-x-alto:32px;--m56-hilo-ancho-2:8px;--m56-hilo-alto-2:8px;--m56-ult-columnas:26px minmax(0,1fr);--m56-falso-alto-min:44px;--m56-menu-ancho-min:240px;--m56-menu-alto-max:280px;--m56-av-ancho-3:24px;--m56-av-alto-3:24px;--m56-com-n-alineado:1px}
+.cfs-volver{display:flex;gap:var(--ttk-espacio-16);align-items:center;justify-content:flex-end}
+.cfs-addcode{display:inline-flex;align-items:center;gap:var(--ttk-espacio-4);font:inherit;font-size:1em;line-height:1.2;padding:var(--ttk-espacio-4) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo);color:var(--ttk-color-texto);cursor:pointer}
+.cfs-addcode:hover{background:var(--ttk-color-fondo-suave);border-color:var(--ttk-color-control-borde-activo)}
+.cfs-addcode .cfs-ic{font-family:var(--cfs-mono,monospace);font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-normal,16px)}
+.cfs-hilo{margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-32);font-size:var(--cfs-letra-normal,16px);color:var(--ttk-color-texto-suave)}
+.cfs-hilo > summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:var(--ttk-espacio-8);color:var(--ttk-color-texto-suave);font-size:var(--cfs-letra-peque,14px);padding:var(--ttk-espacio-4) 0}
+.cfs-hilo > summary::-webkit-details-marker{display:none}
+.cfs-hilo > summary:hover{color:var(--ttk-color-texto)}
+.cfs-hilo > summary svg{width:var(--m56-hilo-ancho);height:var(--m56-hilo-alto)}
+.cfs-hilo > summary b{color:var(--ttk-color-texto)}
+.cfs-hilo-in{margin-top:var(--ttk-espacio-8);border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave);padding-top:var(--ttk-espacio-4)}
+.cfs-c{display:grid;grid-template-columns:var(--m56-c-columnas);gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) 0;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-c:last-of-type{border-bottom:0}
+.cfs-av{width:var(--m56-av-ancho);height:var(--m56-av-alto);border-radius:50%;background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);display:flex;align-items:center;justify-content:center;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);letter-spacing:var(--ttk-espaciado-mayusculas);flex:0 0 auto}
+.cfs-av.claude{background:var(--ttk-color-acento);color:var(--ttk-color-texto)}
+.cfs-cm{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario)}
+.cfs-cm strong{color:var(--ttk-color-texto);font-size:var(--cfs-letra-peque,14px)}
+.cfs-tag{font-size:var(--cfs-letra-mini,12px);border-radius:var(--ttk-radio-grande);padding:0 var(--ttk-espacio-4);background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-secundario)}
+.cfs-tag.pendiente{background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion)}
+.cfs-tag.incorporado{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}
+.cfs-tag.revision{background:var(--ttk-color-atencion-fondo);color:var(--ttk-paleta-rojo-400)}
+.cfs-tx{margin:var(--ttk-espacio-4) 0 0;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+.cfs-tx.corto{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cfs-mas,.cfs-acc{background:none;border:0;padding:0;font:inherit;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave);cursor:pointer}
+.cfs-code{position:relative;margin:var(--ttk-espacio-8) 0 0}
+.cfs-code pre{margin:0;background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-12);font-family:var(--cfs-mono,monospace);font-size:var(--cfs-letra-peque,14px);line-height:1.5;overflow:auto;max-height:var(--m56-code-alto-max);white-space:pre}
+.cfs-copy{position:absolute;top:var(--ttk-espacio-4);right:var(--ttk-espacio-4);background:color-mix(in srgb,var(--ttk-color-fondo) 12%,transparent);color:var(--ttk-color-texto-sobre-oscuro);border:0;border-radius:var(--ttk-radio-grande);font-size:var(--cfs-letra-mini,12px);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);cursor:pointer}
+.cfs-fs{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);margin:var(--ttk-espacio-8) 0 0}
+.cfs-f{display:inline-flex;align-items:center;gap:var(--ttk-espacio-4);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto);text-decoration:none;max-width:100%}
+.cfs-f:hover{border-color:var(--ttk-color-control-borde-activo)}
+.cfs-f i{font-style:normal;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-sobre-oscuro);background:var(--ttk-color-texto-secundario);border-radius:var(--ttk-radio-grande);padding:0 var(--ttk-espacio-4);text-transform:uppercase}
+.cfs-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfs-acts{display:flex;gap:var(--ttk-espacio-12);margin:var(--ttk-espacio-4) 0 0}
+.cfs-rs{margin:var(--ttk-espacio-8) 0 0;padding-left:var(--ttk-espacio-12);border-left:var(--ttk-foco) solid var(--ttk-color-linea-suave)}
+.cfs-rs .cfs-c{grid-template-columns:var(--m56-c-columnas-2);padding:var(--ttk-espacio-8) 0;border:0}
+.cfs-rs .cfs-av{width:var(--m56-av-ancho-2);height:var(--m56-av-alto-2);font-size:var(--cfs-letra-mini,12px)}
+.cfs-rf{margin:var(--ttk-espacio-8) 0 0;display:none}
+.cfs-rf.on{display:block}
+.cfs-rf textarea,.cfs-nuevo-t{width:100%;min-height:var(--m56-nuevo-t-alto-min);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-8);font:inherit;font-size:var(--cfs-letra-peque,14px);resize:vertical;box-sizing:border-box}
+.cfs-rf-b{display:flex;gap:var(--ttk-espacio-8);justify-content:flex-end;margin-top:var(--ttk-espacio-4)}
+.cfs-btn{font:inherit;font-size:var(--cfs-letra-peque,14px);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);cursor:pointer;border:var(--ttk-borde) solid var(--ttk-color-control-borde-activo);background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-btn.sec{background:var(--ttk-color-fondo);color:var(--ttk-color-texto);border-color:var(--ttk-color-linea)}
+.cfs-nuevo{display:grid;grid-template-columns:var(--m56-nuevo-columnas);gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) 0 0}
+#cfs-composer .gform_wrapper{margin:0 !important}
+#cfs-composer .gform_heading,#cfs-composer .gfield--type-textarea .gfield_label,#cfs-composer .gfield--type-textarea .gfield_description{display:none !important}
+#cfs-composer .gform_fields{row-gap:var(--ttk-espacio-8) !important}
+#cfs-composer textarea{min-height:var(--m56-composer-alto-min) !important;height:var(--m56-composer-alto);border-radius:var(--ttk-radio-grande) !important;font-size:var(--cfs-letra-peque,14px) !important}
+#cfs-composer .gfield--type-fileupload .gfield_label,#cfs-composer .gform_fileupload_rules{display:none !important}
+#cfs-composer .gform_drop_area{display:flex !important;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-4) var(--ttk-espacio-8) !important;border-radius:var(--ttk-radio-grande) !important;text-align:left !important}
+#cfs-composer .gform_drop_area .gform_drop_instructions{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);margin:0 !important;order:2}
+#cfs-composer .gform_drop_area .gform_button_select_files{order:1;margin:0 !important;background:var(--ttk-color-fondo) !important;color:var(--ttk-color-texto) !important;border:var(--ttk-borde) solid var(--ttk-color-linea) !important;font-size:var(--cfs-letra-peque,14px) !important;padding:var(--ttk-espacio-4) var(--ttk-espacio-12) !important;min-height:0 !important;border-radius:var(--ttk-radio-pildora) !important}
+#cfs-composer .gform_drop_area::before{display:none !important}
+#cfs-composer .gform_fileupload_rules{font-size:var(--cfs-letra-mini,12px) !important}
+#cfs-composer .gform_footer{margin:var(--ttk-espacio-4) 0 0 !important;padding:0 !important;justify-content:flex-end;display:flex}
+#cfs-composer .gform_footer .gform_button{font-size:var(--cfs-letra-peque,14px) !important;padding:var(--ttk-espacio-4) var(--ttk-espacio-12) !important;border-radius:var(--ttk-radio-grande) !important;background:var(--ttk-color-fondo-oscuro) !important}
+#cfs-composer .gform_drop_area.cfs-drop-on{border-color:var(--ttk-color-texto-suave) !important;background:var(--ttk-color-fondo-suave) !important}
+#cfs-composer .moxie-shim{z-index:3 !important}
+.cfs-vacio{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-peque,14px);margin:var(--ttk-espacio-4) 0 0}
+.cfs-c,.cfs-rs .cfs-c{grid-template-columns:var(--m56-c-columnas-3)}
+.cfs-rs .cfs-c{grid-template-columns:var(--m56-c-columnas-4)}
+.cfs-nuevo{grid-template-columns:var(--m56-nuevo-columnas-2)}
+.cfs-c > div,.cfs-nuevo > div{min-width:0}
+.cfs-f i,#cfs-composer .gform_button_select_files{white-space:nowrap;flex:0 0 auto}
+.cfs-hilo,.cfs-hilo-in{max-width:100%;min-width:0}
+.cfs-imgs{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8);margin:var(--ttk-espacio-8) 0 0}
+.cfs-thumb{padding:0;margin:0;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);overflow:hidden;background:var(--ttk-color-fondo-suave);cursor:zoom-in;width:var(--m56-thumb-ancho);height:var(--m56-thumb-alto);max-width:100%}
+.cfs-thumb:hover{border-color:var(--ttk-color-control-borde-activo)}
+.cfs-thumb img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block}
+dialog.cfs-lb{border:0;padding:0;background:transparent;max-width:94vw;max-height:94vh;overflow:visible}
+dialog.cfs-lb::backdrop{background:var(--m56-lb-fondo)}
+.cfs-lb img{display:block;max-width:94vw;max-height:84vh;border-radius:var(--ttk-radio-grande);cursor:zoom-out;background:var(--ttk-color-fondo)}
+.cfs-lb-b{display:flex;justify-content:space-between;gap:var(--ttk-espacio-12);margin-top:var(--ttk-espacio-8);color:var(--ttk-color-texto-sobre-oscuro);font-size:var(--cfs-letra-peque,14px)}
+.cfs-lb-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfs-lb-b a{color:var(--ttk-color-texto-sobre-oscuro);white-space:nowrap}
+.cfs-lb-x{position:absolute;top:calc(-1 * var(--ttk-espacio-12));right:calc(-1 * var(--ttk-espacio-12));width:var(--m56-lb-x-ancho);height:var(--m56-lb-x-alto);border-radius:50%;border:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);font-size:var(--cfs-letra-grande,20px);line-height:1;cursor:pointer;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-ed-m{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil);font-style:italic}
+.cfs-err{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-paleta-rojo-400)}
+.cfs-acc.cfs-peligro{color:var(--ttk-paleta-rojo-400);font-weight:var(--cfs-peso-negrita,700)}
+/* Cuadro propio de los comentarios, separado del contenido del manual */
+.cfs-addcode{margin-right:var(--ttk-espacio-12)}
+.cfs-hilo{background:var(--ttk-color-fondo-suave);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:0 var(--ttk-espacio-16);margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-32)}
+.cfs-hilo > summary{display:flex;width:100%;box-sizing:border-box;padding:var(--ttk-espacio-8) 0;font-size:var(--cfs-letra-peque,14px)}
+.cfs-hilo > summary::after{content:'';margin-left:auto;width:var(--m56-hilo-ancho-2);height:var(--m56-hilo-alto-2);border-right:var(--ttk-foco) solid var(--ttk-color-control-borde);border-bottom:var(--ttk-foco) solid var(--ttk-color-control-borde);transform:rotate(45deg);transition:transform var(--ttk-tiempo-rapido)}
+.cfs-hilo[open] > summary::after{transform:rotate(-135deg)}
+.cfs-hilo[open]{padding-bottom:var(--ttk-espacio-12)}
+.cfs-hilo-in{margin-top:0;border-top:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-c{border-bottom-color:var(--ttk-color-linea)}
+.cfs-rs{border-left-color:var(--ttk-color-linea)}
+#cfs-composer textarea,.cfs-rf textarea{background:var(--ttk-color-fondo)}
+#cfs-composer .gform_drop_area{background:var(--ttk-color-fondo) !important}
+.cfs-hilo > summary{flex-wrap:wrap}
+.cfs-ult{flex-basis:100%;order:3;display:grid;grid-template-columns:var(--m56-ult-columnas);gap:var(--ttk-espacio-8);margin-top:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) 0 var(--ttk-espacio-4);border-top:var(--ttk-borde) solid var(--ttk-color-linea);color:var(--ttk-color-texto-suave)}
+.cfs-ult .cfs-av{width:var(--m56-av-ancho-2);height:var(--m56-av-alto-2);font-size:var(--cfs-letra-mini,12px)}
+.cfs-ult .cfs-cm{font-size:var(--cfs-letra-peque,14px)}
+.cfs-ult-t{margin-top:var(--ttk-espacio-4);font-size:var(--cfs-letra-peque,14px);line-height:1.5;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cfs-hilo[open] .cfs-ult{display:none}
+.cfs-falso{display:block;width:100%;box-sizing:border-box;text-align:left;min-height:var(--m56-falso-alto-min);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);color:var(--ttk-color-texto-secundario);font:inherit;font-size:var(--cfs-letra-peque,14px);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);cursor:text}
+.cfs-falso:hover{border-color:var(--ttk-color-control-borde-activo)}
+.cfs-falso[hidden]{display:none}
+.cfs-hilo-in > .cfs-nuevo:first-child{padding-top:var(--ttk-espacio-12)}
+.cfs-av{position:relative;overflow:hidden}
+.cfs-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.cfs-rslot:empty{display:none}
+.cfs-rslot{margin-top:var(--ttk-espacio-8)}
+#cfs-composer .cfs-cancel{display:none !important;margin:0 !important;background:var(--ttk-color-fondo) !important;color:var(--ttk-color-texto) !important;border:var(--ttk-borde) solid var(--ttk-color-linea) !important;font-size:var(--cfs-letra-peque,14px) !important;padding:var(--ttk-espacio-4) var(--ttk-espacio-12) !important;border-radius:var(--ttk-radio-grande) !important;box-shadow:none !important}
+#cfs-composer.resp .cfs-cancel{display:inline-block !important}
+.cfs-menu{position:absolute;left:0;top:100%;z-index:30;margin-top:var(--ttk-espacio-4);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));min-width:var(--m56-menu-ancho-min);max-width:100%;max-height:var(--m56-menu-alto-max);overflow:auto;padding:var(--ttk-espacio-4)}
+.cfs-menu[hidden]{display:none}
+.cfs-mi{display:flex;align-items:center;gap:var(--ttk-espacio-8);width:100%;border:0;background:none;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande);font:inherit;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto);cursor:pointer;text-align:left}
+.cfs-mi.on,.cfs-mi:hover{background:var(--ttk-color-fondo-suave)}
+.cfs-mi .cfs-av{width:var(--m56-av-ancho-3);height:var(--m56-av-alto-3);font-size:var(--cfs-letra-mini,12px)}
+#cfs-composer .cfs-menu .cfs-mi{display:flex !important;width:100% !important;min-height:0 !important;margin:0 !important;border:0 !important;background:transparent !important;color:var(--ttk-color-texto) !important;padding:var(--ttk-espacio-4) var(--ttk-espacio-8) !important;border-radius:var(--ttk-radio-grande) !important;font-size:var(--cfs-letra-peque,14px) !important;font-weight:var(--cfs-peso-normal,400) !important;box-shadow:none !important;justify-content:flex-start !important;line-height:1.3 !important}
+#cfs-composer .cfs-menu .cfs-mi.on,#cfs-composer .cfs-menu .cfs-mi:hover{background:var(--ttk-color-fondo-suave) !important}
+.cfs-men{color:var(--ttk-color-texto-suave);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);padding:0 var(--ttk-espacio-4);font-weight:var(--cfs-peso-negrita,700)}
+#cfs-composer .gform_footer{gap:var(--ttk-espacio-8);align-items:center}
+/* 20-10-2026: hilo dentro de un punto de anclaje (por ejemplo, una obligación de Certificaciones) */
+.cfs-com-ancla .cfs-hilo{margin:var(--ttk-espacio-4) 0 0}
+.cfs-com-n{display:inline-block;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);margin-left:var(--ttk-espacio-4);vertical-align:var(--m56-com-n-alineado)}
+.cfs-com-n[hidden]{display:none}
+</style>
+<script id="cfs-com-js">
+(function(){
+  var L = <?php echo wp_json_encode( $lista, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;
+  var YO = <?php echo wp_json_encode( $yo, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;
+  var SL = <?php echo wp_json_encode( cfs_slack_miembros(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;
+  var YOF = <?php echo wp_json_encode( cfs_aporta_foto( get_current_user_id() ) ); ?>;
+  var NONCE = <?php echo wp_json_encode( wp_create_nonce( 'wp_rest' ) ); ?>;
+  var API = <?php echo wp_json_encode( esc_url_raw( rest_url( 'cfs-aporta/v1/' ) ) ); ?>;
+  var MANUAL = <?php echo has_term( 48, 'doc_category', get_queried_object_id() ) ? 'true' : 'false'; ?>; /* los hilos por apartado, solo en Manuales */
+  var comp = document.getElementById('cfs-composer');
+  var pend = [];
+  var lb = null;
+  function verImagen(src, a){
+    if (!lb) {
+      lb = el('dialog', 'cfs-lb'); var x = el('button', 'cfs-lb-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar');
+      var im = el('img'), pie = el('div', 'cfs-lb-b'), en = el('a', null, 'Abrir en Dropbox'); en.target = '_blank'; en.rel = 'noopener';
+      pie.appendChild(el('span')); pie.appendChild(en); lb.appendChild(x); lb.appendChild(im); lb.appendChild(pie); document.body.appendChild(lb);
+      x.addEventListener('click', function(){ lb.close(); }); im.addEventListener('click', function(){ lb.close(); });
+      lb.addEventListener('click', function(e){ if (e.target === lb) { lb.close(); } });
+    }
+    var i = lb.querySelector('img'); i.src = src; i.alt = a.nombre;
+    lb.querySelector('.cfs-lb-b span').textContent = a.nombre; lb.querySelector('.cfs-lb-b a').href = a.url;
+    lb.showModal();
+  }
+  function revisar(){ pend = pend.filter(function(p){ if (!p.offsetParent) { return true; } if (p.scrollHeight > p.clientHeight + 2) { var m = el('button', 'cfs-mas', 'Ver más'); m.type = 'button'; m.addEventListener('click', function(){ var on = p.classList.toggle('corto'); m.textContent = on ? 'Ver más' : 'Ver menos'; }); p.after(m); } return false; }); }
+  function norm(s){ return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function el(tag, cls, txt){ var e = document.createElement(tag); if (cls) { e.className = cls; } if (txt != null) { e.textContent = txt; } return e; }
+  function ini(n){ if (n === 'Claude' || n === 'Madre') { return '✦'; } var p = (n || '?').trim().split(/\s+/); return ((p[0] || '?').charAt(0) + (p[1] ? p[1].charAt(0) : (p[0] || '').charAt(1) || '')).toUpperCase(); }
+  function av(n, foto, claude){
+    var a = el('div', 'cfs-av' + (claude ? ' claude' : ''), ini(n));
+    if (foto) { var i = el('img'); i.alt = ''; i.loading = 'lazy'; i.onerror = function(){ i.remove(); }; i.src = foto; a.appendChild(i); }
+    return a;
+  }
+  function adjuntos(b, lista){
+    if (!lista || !lista.length) { return; }
+    var gi = el('div', 'cfs-imgs'), fs = el('div', 'cfs-fs');
+    lista.forEach(function(a){
+      if (a.ver) { var tb = el('button', 'cfs-thumb'); tb.type = 'button'; tb.title = a.nombre; var im = el('img'); im.loading = 'lazy'; im.alt = a.nombre; im.src = a.ver + '&_wpnonce=' + NONCE; tb.appendChild(im); tb.addEventListener('click', function(){ verImagen(im.src, a); }); gi.appendChild(tb); return; }
+      var f = el('a', 'cfs-f'); f.href = a.url; f.target = '_blank'; f.rel = 'noopener'; var ext = (a.nombre.split('.').pop() || '').slice(0, 4); f.appendChild(el('i', null, ext)); f.appendChild(el('span', null, a.nombre)); fs.appendChild(f);
+    });
+    if (gi.children.length) { b.appendChild(gi); }
+    if (fs.children.length) { b.appendChild(fs); }
+  }
+  function hace(iso){
+    var t = Date.parse(iso); if (!t) { return ''; }
+    var s = Math.round((Date.now() - t) / 1000), d = new Date(t);
+    var hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    if (s < 60) { return 'ahora mismo'; }
+    if (s < 3600) { var m = Math.round(s / 60); return 'hace ' + m + (m === 1 ? ' minuto' : ' minutos'); }
+    var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    if (t >= hoy.getTime()) { var h = Math.round(s / 3600); return 'hace ' + h + (h === 1 ? ' hora' : ' horas'); }
+    if (t >= hoy.getTime() - 86400000) { return 'ayer a las ' + hm; }
+    return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: (d.getFullYear() === hoy.getFullYear() ? undefined : 'numeric') }) + ' a las ' + hm;
+  }
+  function apartado(p){
+    var h = p.previousElementSibling;
+    while (h && h.tagName !== 'H2') { h = h.previousElementSibling; }
+    if (!h) { return ''; }
+    var t = h.cloneNode(true);
+    t.querySelectorAll('a').forEach(function(a){ if (a.textContent.trim() === '#') { a.remove(); } });
+    return t.textContent.replace(/^\s*\d+\.\s*/, '').replace(/\s*#\s*$/, '').trim();
+  }
+  var RX = SL.length ? new RegExp('@(' + SL.map(function(u){ return u.nombre; }).sort(function(a, b){ return b.length - a.length; }).map(function(n){ return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'g') : null;
+  function marcar(p, t){
+    if (!RX) { p.textContent = t; return; }
+    var i = 0;
+    t.replace(RX, function(m, n, pos){ if (pos > i) { p.appendChild(document.createTextNode(t.slice(i, pos))); } p.appendChild(el('span', 'cfs-men', m)); i = pos + m.length; return m; });
+    if (i < t.length) { p.appendChild(document.createTextNode(t.slice(i))); }
+  }
+  function cuerpo(txt, esCodigo){
+    var w = el('div');
+    var trozos = txt.indexOf('```') > -1 ? txt.split(/```[a-zA-Z0-9]*\n?/) : (esCodigo ? ['', txt] : [txt]);
+    trozos.forEach(function(tr, i){
+      if (!tr.trim()) { return; }
+      if (i % 2 === 1) {
+        var c = el('div', 'cfs-code'), pre = el('pre'), code = el('code', null, tr.replace(/\n$/, ''));
+        pre.appendChild(code); c.appendChild(pre);
+        var b = el('button', 'cfs-copy', 'Copiar'); b.type = 'button';
+        b.addEventListener('click', function(){ try { navigator.clipboard.writeText(code.textContent); b.textContent = 'Copiado'; setTimeout(function(){ b.textContent = 'Copiar'; }, 1500); } catch (e) {} });
+        c.appendChild(b); w.appendChild(c);
+      } else {
+        var p = el('p', 'cfs-tx corto'); marcar(p, tr.trim()); w.appendChild(p);
+        pend.push(p);
+      }
+    });
+    return w;
+  }
+  function comentario(x, d, ap){
+    var c = el('div', 'cfs-c'); c.appendChild(av(x.quien, x.foto));
+    var b = el('div'); var m = el('div', 'cfs-cm');
+    m.appendChild(el('strong', null, x.quien));
+    var t = el('span', null, hace(x.iso)); t.title = x.fecha; m.appendChild(t);
+    m.appendChild(el('span', 'cfs-tag ' + x.estado, x.estado_t));
+    if (x.editado) { m.appendChild(el('span', 'cfs-ed-m', 'editado')); }
+    var cu = cuerpo(x.texto, x.codigo); b.appendChild(m); b.appendChild(cu);
+    adjuntos(b, x.archivos);
+    var acts = el('div', 'cfs-acts'); var rb = el('button', 'cfs-acc', 'Responder'); rb.type = 'button'; acts.appendChild(rb); propias(x, b, acts, cu); b.appendChild(acts);
+    var rs = el('div', 'cfs-rs'); if (!x.respuestas.length) { rs.style.display = 'none'; }
+    x.respuestas.forEach(function(r){ rs.appendChild(respuesta(r)); });
+    b.appendChild(rs);
+    var rslot = el('div', 'cfs-rslot'); b.appendChild(rslot);
+    rb.addEventListener('click', function(){ abrirComposer(d, ap, rslot, x); var ta = comp.querySelector('textarea'); if (ta) { ta.focus(); } });
+    c.appendChild(b); return c;
+  }
+  function respuesta(r){
+    var c = el('div', 'cfs-c'); c.appendChild(av(r.quien, r.foto, r.claude));
+    var b = el('div'); var m = el('div', 'cfs-cm'); m.appendChild(el('strong', null, r.quien)); var t = el('span', null, hace(r.iso)); if (r.fecha) { t.title = r.fecha; } m.appendChild(t);
+    if (r.editado) { m.appendChild(el('span', 'cfs-ed-m', 'editado')); }
+    var cu = cuerpo(r.texto, r.codigo); b.appendChild(m); b.appendChild(cu); adjuntos(b, r.archivos);
+    if (r.puedo) { var acts = el('div', 'cfs-acts'); propias(r, b, acts, cu); b.appendChild(acts); }
+    c.appendChild(b); return c;
+  }
+  /* 16-10-2026: Editar y Borrar, solo si el servidor dice que se puede (autor sin respuestas debajo, o administrador). */
+  function llamar(que, datos, aviso){
+    fetch(API + que, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': NONCE }, body: JSON.stringify(datos) })
+      .then(function(r){ return r.json().then(function(j){ if (!r.ok) { throw j; } return j; }); })
+      .then(function(){ try { sessionStorage.setItem('cfsY', window.scrollY); } catch (e) {} location.reload(); })
+      .catch(function(e){ aviso.textContent = (e && e.message) || 'No se ha podido hacer el cambio.'; aviso.hidden = false; });
+  }
+  function propias(x, b, acts, cu){
+    if (!x.puedo || !x.tipo) { return; }
+    var eb = el('button', 'cfs-acc', 'Editar'), db = el('button', 'cfs-acc', 'Borrar'), av2 = el('span', 'cfs-err'); eb.type = 'button'; db.type = 'button'; av2.hidden = true;
+    acts.appendChild(eb); acts.appendChild(db); acts.appendChild(av2);
+    eb.addEventListener('click', function(){
+      if (b.querySelector('.cfs-ed')) { return; }
+      var f = el('div', 'cfs-rf on cfs-ed'), ta = el('textarea'); ta.value = x.texto; f.appendChild(ta);
+      var bb = el('div', 'cfs-rf-b'), ca = el('button', 'cfs-btn sec', 'Cancelar'), gu = el('button', 'cfs-btn', 'Guardar'); ca.type = 'button'; gu.type = 'button'; bb.appendChild(ca); bb.appendChild(gu); f.appendChild(bb);
+      cu.hidden = true; acts.hidden = true; cu.after(f); ta.focus();
+      ca.addEventListener('click', function(){ f.remove(); cu.hidden = false; acts.hidden = false; });
+      gu.addEventListener('click', function(){ var t = ta.value.trim(); if (!t) { return; } gu.disabled = true; acts.hidden = false; llamar('editar', { tipo: x.tipo, id: x.id, texto: t }, av2); });
+    });
+    db.addEventListener('click', function(){
+      if (db.dataset.ok) { db.disabled = true; llamar('borrar', { tipo: x.tipo, id: x.id }, av2); return; }
+      db.dataset.ok = '1'; db.textContent = 'Pulsa otra vez para borrar'; db.classList.add('cfs-peligro');
+      setTimeout(function(){ if (db.isConnected && !db.disabled) { delete db.dataset.ok; db.textContent = 'Borrar'; db.classList.remove('cfs-peligro'); } }, 4000);
+    });
+  }
+  function ultimo(items){
+    var u = null;
+    items.forEach(function(x){ [x].concat(x.respuestas).forEach(function(m){ if (!u || (Date.parse(m.iso) || 0) >= (Date.parse(u.m.iso) || 0)) { u = { m: m, x: x }; } }); });
+    var m = u.m, w = el('div', 'cfs-ult');
+    w.appendChild(av(m.quien, m.foto, m.claude));
+    var b = el('div'), cm = el('div', 'cfs-cm'); cm.appendChild(el('strong', null, m.quien)); cm.appendChild(el('span', null, hace(m.iso)));
+    if (m !== u.x) { cm.appendChild(el('span', null, 'respondiendo a ' + u.x.quien)); } else if (m.estado) { cm.appendChild(el('span', 'cfs-tag ' + m.estado, m.estado_t)); }
+    b.appendChild(cm);
+    var t = (m.texto || '').replace(/```[\s\S]*?(```|$)/g, ' ‹código› ').trim();
+    if (m.codigo && t.indexOf('‹código›') < 0) { t = '‹código› ' + t.split('\n')[0]; }
+    var n = m.archivos ? m.archivos.length : 0;
+    if (n) { t += (t ? '  · ' : '') + n + (n === 1 ? ' archivo' : ' archivos'); }
+    b.appendChild(el('div', 'cfs-ult-t', t)); w.appendChild(b); return w;
+  }
+  function resumen(items){
+    var ult = items.length ? items.reduce(function(a, x){ var t = Date.parse(x.iso); x.respuestas.forEach(function(r){ t = Math.max(t, Date.parse(r.iso) || 0); }); return Math.max(a, t); }, 0) : 0;
+    var s = el('summary');
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+    if (!items.length) { s.appendChild(el('span', null, 'Comentar este punto')); }
+    else { var n = el('b', null, items.length + (items.length === 1 ? ' comentario' : ' comentarios')); s.appendChild(n); s.appendChild(el('span', null, '· último ' + hace(new Date(ult).toISOString()))); }
+    if (items.length) { s.appendChild(ultimo(items)); }
+    return s;
+  }
+  function cargador(){
+    if (!window.gfMultiFileUploader) { return; }
+    setTimeout(function(){
+      comp.querySelectorAll('.gform_fileupload_multifile').forEach(function(e){ if (!gfMultiFileUploader.uploaders[e.id] && !e.querySelector('.moxie-shim')) { try { gfMultiFileUploader.setup(e); } catch (x) {} } });
+      var ups = gfMultiFileUploader.uploaders || {};
+      Object.keys(ups).forEach(function(k){ try { var u = ups[k], url = u.getOption('url'), a = document.createElement('a'); a.href = url; if (a.host !== location.host) { u.setOption('url', location.origin + a.pathname + a.search); } u.refresh(); } catch (x) {} });
+    }, 300);
+  }
+  function tieneArchivos(e){ var t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, 'Files') > -1; }
+  ['dragenter', 'dragover'].forEach(function(t){ comp.addEventListener(t, function(e){ if (tieneArchivos(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; var a = comp.querySelector('.gform_drop_area'); if (a) { a.classList.add('cfs-drop-on'); } } }, true); });
+  comp.addEventListener('dragleave', function(e){ if (!comp.contains(e.relatedTarget)) { var a = comp.querySelector('.gform_drop_area'); if (a) { a.classList.remove('cfs-drop-on'); } } }, true);
+  comp.addEventListener('drop', function(e){
+    if (!tieneArchivos(e)) { return; }
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    var a = comp.querySelector('.gform_drop_area'); if (a) { a.classList.remove('cfs-drop-on'); }
+    var ups = (window.gfMultiFileUploader && gfMultiFileUploader.uploaders) || {}, u = ups[Object.keys(ups)[0]]; if (!u) { return; }
+    Array.prototype.forEach.call(e.dataTransfer.files, function(f){ try { u.addFile(f); } catch (x) {} });
+  }, true);
+  var enviado = false;
+  if (window.jQuery) { jQuery(document).on('gform_confirmation_loaded', function(ev, id){ if (+id === 1) { enviado = true; try { sessionStorage.setItem('cfsY', window.scrollY); } catch (x) {} setTimeout(function(){ location.reload(); }, 1200); } }); }
+  try { var y = sessionStorage.getItem('cfsY'); if (y) { sessionStorage.removeItem('cfsY'); window.addEventListener('load', function(){ window.scrollTo(0, +y); }); } } catch (x) {}
+  var menu = el('div', 'cfs-menu'), mLista = [], mIdx = 0, mIni = -1; menu.hidden = true;
+  function taComp(){ return comp.querySelector('textarea'); }
+  function cerrarMenu(){ menu.hidden = true; mIni = -1; }
+  function pintarMenu(){
+    menu.innerHTML = '';
+    mLista.forEach(function(u, i){
+      var b = el('button', 'cfs-mi' + (i === mIdx ? ' on' : '')); b.type = 'button';
+      b.appendChild(av(u.nombre, u.foto)); b.appendChild(el('span', null, u.nombre));
+      b.addEventListener('mousedown', function(e){ e.preventDefault(); elegir(u); });
+      menu.appendChild(b);
+    });
+    menu.hidden = !mLista.length;
+  }
+  function elegir(u){
+    var ta = taComp(); if (!ta || mIni < 0) { return; }
+    var v = ta.value, c = ta.selectionStart;
+    ta.value = v.slice(0, mIni) + '@' + u.nombre + ' ' + v.slice(c);
+    var p = mIni + u.nombre.length + 2; ta.focus(); ta.setSelectionRange(p, p); cerrarMenu();
+  }
+  function buscar(){
+    var ta = taComp(); if (!ta || !SL.length) { return; }
+    var c = ta.selectionStart, m = ta.value.slice(0, c).match(/(^|\s)@([^\s@]{0,30})$/);
+    if (!m) { cerrarMenu(); return; }
+    mIni = c - m[2].length - 1; var q = norm(m[2]);
+    mLista = SL.filter(function(u){ var n = norm(u.nombre); return !q || n.indexOf(q) === 0 || n.split(' ').some(function(w){ return w.indexOf(q) === 0; }); }).slice(0, 8);
+    mIdx = 0; pintarMenu();
+  }
+  comp.addEventListener('input', function(e){ if (e.target.tagName === 'TEXTAREA') { buscar(); } });
+  comp.addEventListener('keydown', function(e){
+    if (menu.hidden || e.target.tagName !== 'TEXTAREA') { return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mIdx = (mIdx + (e.key === 'ArrowDown' ? 1 : -1) + mLista.length) % mLista.length; pintarMenu(); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); elegir(mLista[mIdx]); }
+    else if (e.key === 'Escape') { e.preventDefault(); cerrarMenu(); }
+  });
+  comp.addEventListener('focusout', function(){ setTimeout(cerrarMenu, 150); });
+  var cancelar = null;
+  function abrirComposer(d, ap, slot, padre){
+    var hid = comp.querySelector('input[name="input_1"]'); if (hid) { hid.value = ap; }
+    var hp = comp.querySelector('input[name="input_5"]'); if (hp) { hp.value = padre ? String(padre.id) : ''; }
+    slot.appendChild(comp); comp.hidden = false; d.open = true;
+    comp.classList.toggle('resp', !!padre);
+    if (!menu.parentNode) { var tc = taComp(); if (tc) { tc.parentNode.style.position = 'relative'; tc.parentNode.appendChild(menu); } }
+    if (!cancelar) { var ft = comp.querySelector('.gform_footer'); if (ft) { cancelar = el('button', 'cfs-btn sec cfs-cancel', 'Cancelar'); cancelar.type = 'button'; ft.insertBefore(cancelar, ft.firstChild); } }
+    if (cancelar) { cancelar.onclick = function(){ abrirComposer(d, ap, d._slot); }; }
+    document.querySelectorAll('.cfs-falso').forEach(function(f){ f.hidden = (f.parentNode === slot); });
+    var ta = comp.querySelector('textarea'); if (ta) { ta.placeholder = (padre ? 'Responde a ' + padre.quien + '…' : 'Escribe un comentario…') + ' Usa @ para mencionar a alguien. Para código, ponlo entre ```.'; }
+    var bs = comp.querySelector('.gform_button_select_files'); if (bs) { bs.textContent = '📎 Adjuntar'; }
+    var di = comp.querySelector('.gform_drop_instructions'); if (di) { di.textContent = 'o suelta aquí archivos (máx. 5, 20 MB)'; }
+    var sb = comp.querySelector('.gform_footer .gform_button'); if (sb) { sb.textContent = padre ? 'Responder' : 'Comentar'; }
+    cargador();
+  }
+  var intentos = 0;
+  function hilo(ap){
+    var items = L.filter(function(x){ return norm(x.apartado) === norm(ap); });
+    var d = el('details', 'cfs-hilo'); d.appendChild(resumen(items));
+    var inn = el('div', 'cfs-hilo-in');
+    items.forEach(function(x){ inn.appendChild(comentario(x, d, ap)); });
+    var nuevo = el('div', 'cfs-nuevo'); nuevo.appendChild(av(YO, YOF)); var slot = el('div'); d._slot = slot; var fx = el('button', 'cfs-falso', 'Escribe un comentario…'); fx.type = 'button'; slot.appendChild(fx); nuevo.appendChild(slot); inn.appendChild(nuevo);
+    fx.addEventListener('click', function(){ abrirComposer(d, ap, slot); var ta = comp.querySelector('textarea'); if (ta) { ta.focus(); } });
+    d.appendChild(inn);
+    d.addEventListener('toggle', function(){ if (d.open) { setTimeout(revisar, 0); } if (d.open && comp.parentNode !== slot) { abrirComposer(d, ap, slot); } if (d.open && !items.length) { setTimeout(function(){ var ta = comp.querySelector('textarea'); if (ta) { ta.focus({ preventScroll: true }); } }, 60); } });
+    return { d: d, slot: slot, n: items.length };
+  }
+  /* 20-10-2026: además de los apartados de los manuales, cualquier punto de anclaje <div class="cfs-com-ancla" data-apartado="…">. Los contadores <span class="cfs-com-n" data-apartado="…"> muestran cuántos comentarios tiene ese punto. */
+  function poner(){
+    var ps = MANUAL ? document.querySelectorAll('p.cfs-volver') : [], an = document.querySelectorAll('.cfs-com-ancla[data-apartado]');
+    if (!ps.length && !an.length && intentos++ < 40) { setTimeout(poner, 150); return; }
+    ps.forEach(function(p){
+      if (p.querySelector('.cfs-addcode')) { return; }
+      var ap = apartado(p), h = hilo(ap), d = h.d, slot = h.slot;
+      p.parentNode.insertBefore(d, p.nextSibling);
+      var b = el('button', 'cfs-addcode'); b.type = 'button'; b.innerHTML = '<span class="cfs-ic">&lt;/&gt;</span> Añadir código';
+      b.addEventListener('click', function(){ abrirComposer(d, ap, slot); setTimeout(function(){ var ta = comp.querySelector('textarea'); if (ta) { ta.focus(); ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 50); });
+      p.insertBefore(b, p.firstChild);
+    });
+    an.forEach(function(a){ if (a._cfsHecho) { return; } a._cfsHecho = true; a.appendChild(hilo(a.getAttribute('data-apartado')).d); });
+    document.querySelectorAll('.cfs-com-n[data-apartado]').forEach(function(s){
+      var ap = norm(s.getAttribute('data-apartado')), n = L.filter(function(x){ return norm(x.apartado) === ap; }).length;
+      s.textContent = n ? n + (n === 1 ? ' comentario' : ' comentarios') : ''; s.hidden = !n;
+    });
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function(){ setTimeout(poner, 0); }); } else { setTimeout(poner, 0); }
+})();
+</script>
+	<?php
+}, 5 );
+
+/* ==== Claude 20-10-2026 · Componente general «Comentarios» (pedido por Frankie: «crea el componente de comentarios y su funcionamiento;
+ * ya lo hay en manuales; crea un plan transversal para donde aparezcan comentarios», plan aprobado con «ok»).
+ * 1. Sirve en cualquier ficha: Manuales (un hilo por apartado, como hasta ahora) y donde haya un punto de anclaje
+ *    <div class="cfs-com-ancla" data-apartado="…"></div> (por ejemplo, cada obligación de «Cuánto cumplimos» en Certificaciones).
+ *    cfs_com_aplica() decide en qué fichas se carga; otras secciones pueden sumarse con el filtro «cfs_com_aplica».
+ * 2. Quién contesta, sin depender del ordenador de Frankie: la web deja en Dropbox (CFS_COM_DIR/00 Comentarios por atender.json)
+ *    los comentarios que esperan respuesta; la revisión en la nube los atiende y deja su respuesta en CFS_COM_DIR/Respuestas;
+ *    la web las recoge (cada hora, al abrir una ficha con comentarios cada 5 minutos como mucho, o con /cfs-com/v1/aplicar)
+ *    y las publica en el hilo firmadas por Madre (antes «Claude»; cambiado el 05-11-2026, Frankie: «SI»), con su estado. Si la respuesta trae un cambio de un apartado de la ficha,
+ *    la web lo aplica solo si el apartado no pierde texto (las fichas nunca van a peor) y queda en el historial de revisiones.
+ * Revertir: quitar este bloque (la parte de arriba sigue funcionando como antes en Manuales).
+ */
+define( 'CFS_COM_DIR', '/MKT_Drop/99_cfs.us/zz_Comentarios de Madre' );
+function cfs_com_aplica( $id = 0 ) {
+	if ( ! $id ) { if ( ! is_singular( 'docs' ) ) { return false; } $id = (int) get_queried_object_id(); }
+	if ( ! $id || 'docs' !== get_post_type( $id ) ) { return false; }
+	if ( has_term( 48, 'doc_category', $id ) ) { return true; }
+	$c = (string) get_post_field( 'post_content', $id );
+	if ( preg_match( '#\[cfs_cumplimiento[^\]]*clave=#', $c ) || false !== strpos( $c, 'cfs-com-ancla' ) ) { return true; }
+	return (bool) apply_filters( 'cfs_com_aplica', false, $id );
+}
+function cfs_com_norm( $t ) {
+	$t = wp_strip_all_tags( (string) $t );
+	$t = preg_replace( '/\s*#\s*$/u', '', preg_replace( '/^\s*\d+\.\s*/u', '', $t ) );
+	return strtolower( trim( preg_replace( '/\s+/u', ' ', remove_accents( html_entity_decode( $t, ENT_QUOTES, 'UTF-8' ) ) ) ) );
+}
+/* Trozo del texto de una ficha que va desde el título de un apartado (h2) hasta el siguiente: array( inicio, fin ) o null. */
+function cfs_com_seccion( $html, $apartado ) {
+	if ( ! preg_match_all( '#<h2\b[^>]*>(.*?)</h2>#is', (string) $html, $m, PREG_OFFSET_CAPTURE ) ) { return null; }
+	$q = cfs_com_norm( $apartado );
+	foreach ( $m[0] as $i => $h ) {
+		if ( cfs_com_norm( $m[1][ $i ][0] ) !== $q ) { continue; }
+		$ini = $h[1] + strlen( $h[0] );
+		$fin = isset( $m[0][ $i + 1 ] ) ? $m[0][ $i + 1 ][1] : strlen( $html );
+		return array( $ini, $fin );
+	}
+	return null;
+}
+function cfs_com_ultima( $x ) { $u = (string) $x['iso']; foreach ( $x['respuestas'] as $r ) { if ( strcmp( (string) $r['iso'], $u ) > 0 ) { $u = (string) $r['iso']; } } return $u; }
+/* Los que esperan respuesta: pendientes, y los ya contestados en los que una persona ha escrito después de la última respuesta de Claude. */
+function cfs_com_por_atender() {
+	$out = array();
+	foreach ( cfs_aporta_lista( 0 ) as $x ) {
+		$uc = ''; $up = '';
+		foreach ( $x['respuestas'] as $r ) { if ( ! empty( $r['claude'] ) ) { $uc = max( $uc, (string) $r['iso'] ); } else { $up = max( $up, (string) $r['iso'] ); } }
+		if ( 'pendiente' !== $x['estado'] && ! ( $up && strcmp( $up, $uc ) > 0 && in_array( $x['estado'], array( 'revision', 'incorporado' ), true ) ) ) { continue; }
+		$pid = (int) url_to_postid( (string) $x['url'] ); if ( ! $pid ) { $po = get_page_by_path( basename( untrailingslashit( (string) wp_parse_url( (string) $x['url'], PHP_URL_PATH ) ) ), OBJECT, 'docs' ); $pid = $po ? (int) $po->ID : 0; }
+		$c = $pid ? (string) get_post_field( 'post_content', $pid ) : '';
+		$x['post_id'] = $pid; $x['ficha'] = $pid ? get_the_title( $pid ) : ''; $x['ultima_actividad'] = cfs_com_ultima( $x );
+		$x['tipo'] = 'otro';
+		if ( $pid && preg_match( '/^([A-Z]{2,5}-\d+)\s*·/u', (string) $x['apartado'], $ob ) && preg_match( '#\[cfs_cumplimiento[^\]]*clave="([a-z0-9-]+)"#', $c, $cl ) ) {
+			$x['tipo'] = 'certificacion'; $x['clave'] = $cl[1]; $x['obligacion'] = $ob[1];
+		} elseif ( $pid && has_term( 48, 'doc_category', $pid ) ) {
+			$x['tipo'] = 'manual'; $s = cfs_com_seccion( $c, $x['apartado'] ); $x['seccion_html'] = $s ? substr( $c, $s[0], $s[1] - $s[0] ) : '';
+		}
+		unset( $x['puedo'], $x['foto'] );
+		foreach ( $x['respuestas'] as $k => $r ) { unset( $x['respuestas'][ $k ]['puedo'], $x['respuestas'][ $k ]['foto'] ); }
+		$out[] = $x;
+	}
+	return $out;
+}
+function cfs_com_exportar( $forzar = false ) {
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) ) { return new WP_Error( 'cfs_com', 'Sin conexión a Dropbox.' ); }
+	$p = cfs_com_por_atender();
+	$d = array( 'por_atender' => $p, 'errores' => array_slice( (array) get_option( 'cfs_com_errores', array() ), -20 ), 'aplicadas' => array_slice( array_keys( (array) get_option( 'cfs_com_aplicadas', array() ) ), -60 ) );
+	$h = md5( wp_json_encode( $d ) ); $g = (array) get_option( 'cfs_com_export', array() );
+	if ( ! $forzar && ( $g['h'] ?? '' ) === $h && ( time() - (int) ( $g['t'] ?? 0 ) ) < 6 * HOUR_IN_SECONDS ) { return true; }
+	$d = array( 'generado' => current_time( 'c' ), 'explicacion' => 'Lo escribe la web Madre. Comentarios que esperan respuesta de Claude. Procedimiento: «00 Cómo se atienden los comentarios.md».' ) + $d;
+	$ok = cfs_ed_dbx_sube( CFS_COM_DIR . '/00 Comentarios por atender.json', wp_json_encode( $d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT ) );
+	if ( true === $ok ) { update_option( 'cfs_com_export', array( 'h' => $h, 't' => time(), 'n' => count( $p ) ), false ); }
+	return $ok;
+}
+function cfs_com_error( $archivo, $msg ) { $e = (array) get_option( 'cfs_com_errores', array() ); $e[] = array( 'fecha' => current_time( 'c' ), 'archivo' => $archivo, 'error' => $msg ); update_option( 'cfs_com_errores', array_slice( $e, -50 ), false ); }
+/* Recoge las respuestas de la revisión en la nube y las publica. Cada archivo se aplica una sola vez. */
+function cfs_com_aplicar() {
+	if ( ! function_exists( 'cfs_ed_dbx_lista' ) || ! class_exists( 'GFAPI' ) ) { return array( 'ok' => false ); }
+	$l = cfs_ed_dbx_lista( CFS_COM_DIR . '/Respuestas' );
+	if ( is_wp_error( $l ) ) { return array( 'ok' => false, 'error' => $l->get_error_message() ); }
+	$hechas = (array) get_option( 'cfs_com_aplicadas', array() ); $n = 0; $res = array();
+	foreach ( $l as $f ) {
+		$nom = basename( $f['p'] );
+		if ( isset( $hechas[ $nom ] ) || ! preg_match( '/\.json$/i', $nom ) || false !== stripos( $f['p'], '/Respuestas/zz_' ) ) { continue; }
+		$hechas[ $nom ] = time();
+		$b = cfs_ed_dbx_baja( $f['p'] );
+		$j = is_wp_error( $b ) ? null : json_decode( preg_replace( '/^\xEF\xBB\xBF/', '', $b['cuerpo'] ), true );
+		$id = (int) ( $j['id'] ?? 0 ); $st = (string) ( $j['estado'] ?? '' );
+		if ( ! $id || ! isset( cfs_aporta_estados()[ $st ] ) || ! GFAPI::entry_exists( $id ) ) { cfs_com_error( $nom, 'Respuesta no válida o comentario inexistente.' ); continue; }
+		$e = GFAPI::get_entry( $id );
+		if ( is_wp_error( $e ) || 1 !== (int) $e['form_id'] || (int) rgar( $e, '5' ) ) { cfs_com_error( $nom, 'El id no es un comentario principal.' ); continue; }
+		$nota = sanitize_textarea_field( (string) ( $j['nota'] ?? '' ) );
+		if ( ! empty( $j['cambio']['seccion_html'] ) ) {
+			$r = cfs_com_cambiar( $j['cambio'], $id );
+			if ( is_wp_error( $r ) ) { cfs_com_error( $nom, $r->get_error_message() ); $st = 'revision'; $nota = trim( $nota . ' (El cambio en la ficha no se ha podido aplicar: ' . $r->get_error_message() . ')' ); }
+		}
+		gform_update_meta( $id, 'cfs_estado', $st );
+		gform_update_meta( $id, 'cfs_nota', $nota );
+		gform_update_meta( $id, 'cfs_cuando', current_time( 'd-m-Y H:i' ) );
+		GFAPI::add_note( $id, 0, 'Madre', cfs_aporta_estados()[ $st ] . ( $nota ? '. ' . $nota : '' ), 'cfs_estado' );
+		$n++; $res[] = $nom;
+	}
+	update_option( 'cfs_com_aplicadas', array_slice( $hechas, -400, null, true ), false );
+	if ( $n ) { cfs_com_exportar( true ); }
+	return array( 'ok' => true, 'aplicadas' => $res );
+}
+function cfs_com_cambiar( $c, $id ) {
+	$pid = (int) ( $c['post_id'] ?? 0 ); $p = $pid ? get_post( $pid ) : null;
+	if ( ! $p || 'docs' !== $p->post_type ) { return new WP_Error( 'cfs_com', 'ficha no encontrada' ); }
+	$s = cfs_com_seccion( $p->post_content, (string) ( $c['apartado'] ?? '' ) );
+	if ( ! $s ) { return new WP_Error( 'cfs_com', 'apartado no encontrado en la ficha' ); }
+	$viejo = substr( $p->post_content, $s[0], $s[1] - $s[0] );
+	$nuevo = wp_kses_post( (string) $c['seccion_html'] );
+	$lv = mb_strlen( trim( wp_strip_all_tags( $viejo ) ) ); $ln = mb_strlen( trim( wp_strip_all_tags( $nuevo ) ) );
+	if ( $ln < $lv * 0.95 ) { return new WP_Error( 'cfs_com', 'el apartado nuevo tiene menos texto que el actual' ); }
+	$html = substr( $p->post_content, 0, $s[0] ) . "\n" . trim( $nuevo ) . "\n\n" . substr( $p->post_content, $s[1] );
+	kses_remove_filters();
+	$r = wp_update_post( array( 'ID' => $pid, 'post_content' => wp_slash( $html ) ), true );
+	kses_init_filters();
+	if ( is_wp_error( $r ) ) { return $r; }
+	update_post_meta( $pid, '_cfs_com_ultimo_cambio', array( 'comentario' => $id, 'fecha' => current_time( 'c' ) ) );
+	return true;
+}
+/* Cuándo se escribe la lista en Dropbox: al comentar, responder, editar, borrar o cambiar un estado, y cada hora. */
+add_action( 'gform_after_submission_1', function () { $GLOBALS['cfs_com_sucio'] = true; } );
+add_filter( 'rest_post_dispatch', function ( $res, $srv, $req ) { if ( 'POST' === $req->get_method() && 0 === strpos( $req->get_route(), '/cfs-aporta/v1/' ) ) { $GLOBALS['cfs_com_sucio'] = true; } return $res; }, 10, 3 );
+add_action( 'shutdown', function () { if ( ! empty( $GLOBALS['cfs_com_sucio'] ) ) { if ( function_exists( 'fastcgi_finish_request' ) ) { fastcgi_finish_request(); } cfs_com_exportar(); } } );
+add_action( 'cfs_com_hora', function () { cfs_com_aplicar(); cfs_com_exportar(); } );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_com_hora' ) ) { wp_schedule_event( time() + 120, 'hourly', 'cfs_com_hora' ); } } );
+add_action( 'wp', function () { if ( cfs_com_aplica() && ! get_transient( 'cfs_com_mirado' ) ) { set_transient( 'cfs_com_mirado', 1, 5 * MINUTE_IN_SECONDS ); cfs_com_aplicar(); } } );
+add_action( 'rest_api_init', function () {
+	$admin = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-com/v1', '/aplicar', array( 'methods' => 'POST', 'permission_callback' => $admin, 'callback' => function () { $r = cfs_com_aplicar(); $r['exportado'] = cfs_com_exportar( true ); return $r; } ) );
+	register_rest_route( 'cfs-com/v1', '/por-atender', array( 'methods' => 'GET', 'permission_callback' => $admin, 'callback' => function () { return array( 'por_atender' => cfs_com_por_atender(), 'errores' => get_option( 'cfs_com_errores', array() ), 'export' => get_option( 'cfs_com_export', array() ) ); } ) );
+} );
+/* Registro central de componentes (fragmento 64): familia «Comentarios». */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['comentarios'] = array( 'nombre' => 'Comentarios (M7)', 'actual' => 'Formularios sueltos o sin comentarios', 'destino' => 'Hilo de comentarios plegado con respuestas, menciones, código, archivos y estado; lo contesta Claude desde la nube (fragmento «[M7 Manual] comentarios»)',
+		'apariciones' => function ( $html, $p = null ) {
+			$o = array();
+			if ( $p && has_term( 48, 'doc_category', $p->ID ) ) { $n = preg_match_all( '#<h2\b#i', (string) $html ); for ( $i = 0; $i < $n; $i++ ) { $o[] = array( 'variante' => 'por apartado (Manuales)', 'local' => '', 'texto' => 'Comentar este punto', 'estado' => 'migrado' ); } }
+			if ( preg_match_all( '#\[cfs_cumplimiento\b(?![^\]]*resumen)[^\]]*clave="([a-z0-9-]+)"#', (string) $html, $m ) ) { foreach ( $m[1] as $k ) { $o[] = array( 'variante' => 'por obligación (Certificaciones)', 'local' => $k, 'texto' => 'Comentarios de cada obligación', 'estado' => 'migrado' ); } }
+			$n = substr_count( (string) $html, 'cfs-com-ancla' ); for ( $i = 0; $i < $n; $i++ ) { $o[] = array( 'variante' => 'punto de anclaje', 'local' => '', 'texto' => 'Comentar', 'estado' => 'migrado' ); }
+			return $o;
+		} );
+	return $f;
+} );

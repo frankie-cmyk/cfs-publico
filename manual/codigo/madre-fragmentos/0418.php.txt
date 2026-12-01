@@ -1,0 +1,107 @@
+/* Reflejo en GitHub del fragmento 418 de Madre («[M35 Certificaciones] Claude - Evolución del cumplimiento: gráfica en la cabecera y antes → ahora en cada tarjeta»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M35 Certificaciones] Claude 05-11-2026 · Evolución del cumplimiento: gráfica en la cabecera de Certificaciones y «antes → ahora» en cada tarjeta.
+ * Pedido por Frankie (05-11-2026): «quiero que se muestre el estado anterior y el posterior al barrido cada día y una gráfica de evolución de todas
+ * las certificaciones en el hero de la página»; «OK».
+ * Datos: «MKT_Drop/99_cfs.us/Certificaciones/Evolución del cumplimiento.json» (un registro por día y norma: porcentaje, puntos sí / a medias / no
+ * y el estado de cada punto). Del 20-10 al 05-11-2026 lo reconstruyó Claude con las versiones guardadas de cada auditoría; desde ahí lo apunta
+ * esta pieza cada hora con lo que enseña Madre (el último del día es el que vale, ya con el barrido de la mañana). Consulta CON-09 (el CON-08 ya era «Consumo por cuenta y dominio»).
+ * La gráfica usa el patrón único de gráficas de Madre (fragmento 52, cfs_graf). Las tarjetas las pinta el fragmento 289, que llama a cfs_cev_tarjeta().
+ * Revertir: desactivar este fragmento (la cabecera y las tarjetas vuelven a ser como antes; el historial se queda en Dropbox).
+ */
+
+define( 'CFS_CEV_DBX', '/MKT_Drop/99_cfs.us/Certificaciones/Evolución del cumplimiento.json' );
+
+function cfs_cev_hist() {
+	$h = get_option( 'cfs_cev_hist' );
+	if ( is_array( $h ) && ! empty( $h['dias'] ) ) { return $h; }
+	if ( function_exists( 'cfs_ed_dbx_baja' ) ) {
+		$r = cfs_ed_dbx_baja( CFS_CEV_DBX );
+		if ( ! is_wp_error( $r ) ) { $d = json_decode( preg_replace( '/^\xEF\xBB\xBF/', '', (string) $r['cuerpo'] ), true ); if ( is_array( $d ) && ! empty( $d['dias'] ) ) { ksort( $d['dias'] ); update_option( 'cfs_cev_hist', $d, false ); return $d; } }
+	}
+	return array( 'nota' => '', 'dias' => array() );
+}
+
+/* Apunta cómo está hoy cada norma (lo mismo que enseña Madre). Si cambia algo, lo guarda también en Dropbox. */
+function cfs_cev_apunta( $forzar = false ) {
+	if ( ! function_exists( 'cfs_cum_claves' ) || ! function_exists( 'cfs_cum_datos' ) || ! function_exists( 'cfs_cum_pct' ) ) { return 'faltan piezas'; }
+	$h = cfs_cev_hist(); $hoy = wp_date( 'Y-m-d' ); $fila = array();
+	foreach ( cfs_cum_claves() as $k ) {
+		$d = cfs_cum_datos( $k, $forzar ); if ( ! $d ) { continue; }
+		list( $cn, $t, $p ) = cfs_cum_pct( $d );
+		$est = array(); foreach ( (array) $d['obligaciones'] as $o ) { $est[ (string) ( $o['id'] ?? '' ) ] = (string) ( $o['estado'] ?? '' ); }
+		$fila[ $k ] = array( 'p' => (int) $p, 'si' => (int) ( $cn['si'] ?? 0 ), 'me' => (int) ( $cn['medias'] ?? 0 ), 'no' => (int) ( $cn['no'] ?? 0 ), 'est' => $est );
+	}
+	if ( ! $fila ) { return 'sin datos'; }
+	if ( ( $h['dias'][ $hoy ] ?? null ) === $fila ) { return 'sin cambios'; }
+	$h['dias'][ $hoy ] = $fila; ksort( $h['dias'] );
+	update_option( 'cfs_cev_hist', $h, false );
+	if ( function_exists( 'cfs_ed_dbx_sube' ) ) { cfs_ed_dbx_sube( CFS_CEV_DBX, wp_json_encode( $h, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ); }
+	return 'apuntado ' . $hoy;
+}
+add_action( 'cfs_cev_cron', function () { cfs_cev_apunta( false ); } );
+add_action( 'init', function () { $t = wp_next_scheduled( 'cfs_cev_cron' ); if ( $t ) { wp_unschedule_event( $t, 'cfs_cev_cron' ); } } ); /* el apunte diario lo dispara el vigía (M45), reloj único de la web (Frankie, 11-11-2026) */
+
+function cfs_cev_fecha( $f ) { return preg_match( '/^\d{4}-(\d{2})-(\d{2})$/', (string) $f, $m ) ? $m[2] . '-' . $m[1] : (string) $f; }
+function cfs_cev_pct( $v ) { return number_format_i18n( (float) $v, 0 ) . ' %'; }
+
+/* «Antes → ahora» de una norma: el último día frente al anterior; si ese día no cambió, cuándo fue el último cambio. */
+function cfs_cev_cambio( $clave ) {
+	$h = cfs_cev_hist(); $dias = array_keys( $h['dias'] ); $n = count( $dias ); if ( $n < 1 ) { return null; }
+	$cuenta = function ( $a, $b ) { $c = 0; foreach ( (array) ( $b['est'] ?? array() ) as $id => $e ) { if ( ( $a['est'][ $id ] ?? '' ) !== $e ) { $c++; } } return $c; };
+	for ( $i = $n - 1; $i >= 1; $i-- ) {
+		$b = $h['dias'][ $dias[ $i ] ][ $clave ] ?? null; $a = $h['dias'][ $dias[ $i - 1 ] ][ $clave ] ?? null;
+		if ( ! $a || ! $b ) { continue; }
+		$pts = $cuenta( $a, $b );
+		if ( $a['p'] !== $b['p'] || $pts ) { return array( 'hoy' => $i === $n - 1, 'fecha' => $dias[ $i ], 'antes' => (int) $a['p'], 'ahora' => (int) $b['p'], 'puntos' => $pts, 'ultimo' => $dias[ $n - 1 ] ); }
+	}
+	return array( 'hoy' => false, 'fecha' => '', 'ultimo' => $dias[ $n - 1 ] );
+}
+
+function cfs_cev_tarjeta( $clave ) {
+	/* Frankie, 05-11-2026: «70 % con su fecha debajo / 88 % con su fecha debajo»; después: «no repitas datos, que lleva a equívoco; gris para el anterior y negro si es positivo y rojo si es negativo en el nuevo dato». El dato nuevo es la cifra grande de la tarjeta (su fecha es «Evaluada»); aquí solo va el anterior, en gris, y la diferencia. */
+	$c = cfs_cev_cambio( $clave ); if ( ! $c || '' === $c['fecha'] ) { return ''; }
+	$h = cfs_cev_hist(); $dias = array_keys( $h['dias'] ); $k = array_search( $c['fecha'], $dias, true ); $fa = ( false !== $k && $k > 0 ) ? $dias[ $k - 1 ] : '';
+	$d = $c['ahora'] - $c['antes']; $cls = $d > 0 ? 'sube' : ( $d < 0 ? 'baja' : 'igual' );
+	$fl = $d > 0 ? '▲ +' . $d : ( $d < 0 ? '▼ −' . abs( $d ) : '=' );
+	return '<span class="cfs-cev-t ' . $cls . '" title="' . esc_attr( $c['puntos'] . ( 1 === $c['puntos'] ? ' punto cambia' : ' puntos cambian' ) ) . '"><span class="v"><b>' . esc_html( cfs_cev_pct( $c['antes'] ) ) . '</b><small>' . esc_html( cfs_cev_fecha( $fa ) ) . '</small></span><i>' . esc_html( $fl ) . '</i></span>';
+}
+
+
+/* Cifra de la tarjeta (Frankie, 05-11-2026: «70 % con su fecha debajo / 88 % con su fecha debajo»; «aquí»; «no repitas datos»): el anterior en gris y el actual en negro (en rojo si bajó), cada uno con su fecha. Sustituye a la cifra grande; sin cambios registrados, no devuelve nada y la tarjeta queda como antes. */
+function cfs_cev_cifras( $clave ) {
+	$c = cfs_cev_cambio( $clave ); if ( ! $c || '' === $c['fecha'] ) { return ''; }
+	$h = cfs_cev_hist(); $dias = array_keys( $h['dias'] ); $k = array_search( $c['fecha'], $dias, true ); $fa = ( false !== $k && $k > 0 ) ? $dias[ $k - 1 ] : '';
+	$baja = $c['ahora'] < $c['antes'];
+	return '<strong class="cfs-cev-c' . ( $baja ? ' baja' : '' ) . '"><span class="a"><b>' . esc_html( cfs_cev_pct( $c['antes'] ) ) . '</b><small>' . esc_html( cfs_cum_fecha( $fa ) ) . '</small></span><span class="s" aria-hidden="true">/</span><span class="n"><b>' . esc_html( cfs_cev_pct( $c['ahora'] ) ) . '</b><small>' . esc_html( cfs_cum_fecha( $c['fecha'] ) ) . '</small></span></strong>';
+}
+
+/* Gráfica de debajo de la cabecera (Frankie, 05-11-2026: «las gráficas van debajo del hero»): una línea por norma, un punto por día. */
+function cfs_cev_grafica() {
+	if ( ! function_exists( 'cfs_graf' ) || ! function_exists( 'cfs_cum_claves' ) ) { return ''; }
+	$h = cfs_cev_hist(); if ( empty( $h['dias'][ wp_date( 'Y-m-d' ) ] ) ) { cfs_cev_apunta( false ); $h = cfs_cev_hist(); }
+	$dias = array_keys( $h['dias'] ); if ( count( $dias ) < 2 ) { return ''; }
+	$z = wp_timezone(); $ts = array(); $et = array(); $marcas = array(); $n = count( $dias ); $paso = max( 1, (int) ceil( $n / 6 ) );
+	foreach ( $dias as $i => $f ) { $t = ( new DateTime( $f . ' 12:00', $z ) )->getTimestamp(); $ts[] = $t; $et[] = cfs_cev_fecha( $f ); if ( 0 === $i % $paso || $i === $n - 1 ) { $marcas[] = array( $t, cfs_cev_fecha( $f ) ); } }
+	$series = array(); $j = 0; $col = array( '#001524', '#334450', '#66737c', '#99a1a7', '#001524', '#334450' );
+	$claves = array(); foreach ( $dias as $f ) { foreach ( array_keys( $h['dias'][ $f ] ) as $k ) { $claves[ $k ] = 1; } }
+	foreach ( array_keys( $claves ) as $k ) {
+		$d = function_exists( 'cfs_cum_datos' ) ? cfs_cum_datos( $k ) : null;
+		$cortos = array( 'proteccion-de-datos' => 'RGPD', 'iso-27001' => 'ISO 27001', 'iso-22301' => 'ISO 22301', 'ens' => 'ENS', 'eidas-ley-6-2020' => 'eIDAS', 'nis2' => 'NIS2' ); /* los nombres de la banda */
+		$nom = $cortos[ $k ] ?? ( $d && function_exists( 'cfs_ps_norma' ) ? cfs_ps_norma( (string) $d['norma'] ) : $k );
+		$v = array(); $ult = null; foreach ( $dias as $f ) { $x = $h['dias'][ $f ][ $k ]['p'] ?? $ult; $v[] = null === $x ? 0 : (int) $x; $ult = $x; }
+		$series[] = array( 'n' => $nom, 'v' => $v, 'c' => $col[ $j++ % count( $col ) ] );
+	}
+	$con = get_page_by_path( 'con-09-evolucion-del-cumplimiento', OBJECT, 'docs' );
+	$g = cfs_graf( array( 'titulo' => 'Evolución del cumplimiento', 'sub' => 'Porcentaje de cada norma al final de cada día, desde el ' . cfs_cev_fecha( $dias[0] ) . '. Pulsa una para verla sola.', 'ts' => $ts, 'h' => $et, 'series' => $series, 'apilado' => false, 'total' => false, 'unidad' => '%', 'marcas' => $marcas, 'prep' => 'el', 'alto' => 200 ) );
+	if ( '' === $g ) { return ''; }
+	return '<div class="cfs-cev">' . $g . ( $con ? '<a class="cfs-cev-con" href="' . esc_url( get_permalink( $con ) ) . '">Cómo se obtienen estos datos</a>' : '' ) . '</div>';
+}
+
+add_action( 'wp_head', function () {
+	if ( is_admin() || ! is_tax( 'doc_category' ) ) { return; }
+	echo '<style id="cfs-cev-css">.cfs-cev{background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16) var(--ttk-espacio-8);margin:0 0 var(--ttk-espacio-24);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);color:var(--cfs-noir,var(--ttk-color-texto))}.cfs-cev .cfs-graf{margin:0!important;border:0!important;box-shadow:none!important;padding:0!important}.cfs-cev .cfs-graf h3{font-size:var(--cfs-letra-normal,16px)!important;margin:0 0 var(--ttk-espacio-4)!important;color:var(--cfs-noir,var(--ttk-color-texto))!important}.cfs-cev svg path[fill^="url"]{fill:none!important}.cfs-cev svg path[stroke]:not([stroke-dasharray]){stroke-width:var(--m418-trazo-1)}.cfs-cev-con{display:inline-block;font-size:var(--cfs-letra-mini,12px);margin-top:var(--ttk-espacio-4);color:var(--ttk-color-texto-suave)!important;text-decoration:underline}'
+		. '.cfs-cev-t{display:flex;align-items:center;gap:var(--ttk-espacio-8);margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-4)}.cfs-cev-t .v{display:flex;flex-direction:column;line-height:1.15}.cfs-cev-t .v b{font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-debil)}.cfs-cev-t .v small{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil)}.cfs-cev-t i{font-style:normal;font-weight:var(--cfs-peso-negrita,700);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);font-size:var(--cfs-letra-mini,12px);white-space:nowrap}.cfs-cev-t.sube i,.cfs-cev-t.igual i{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto)}.cfs-cev-t.baja i{background:var(--ttk-color-atencion-fondo);color:var(--ttk-color-enlace-destacado)}.cfs-ps-norma:has(.cfs-cev-t.baja)>strong{color:var(--ttk-color-enlace-destacado)!important}.cfs-ps-norma:has(.cfs-cev-t)>strong{color:var(--ttk-color-texto)}.cfs-ps-norma .cfs-cev-c{display:flex!important;align-items:flex-start;gap:var(--ttk-espacio-8);font-size:inherit!important;line-height:1!important}.cfs-cev-c>span{display:flex;flex-direction:column}.cfs-cev-c b{font-weight:var(--cfs-peso-negrita,700);letter-spacing:-.02em}.cfs-cev-c .a b{font-size:var(--cfs-letra-titulo,28px);color:var(--ttk-color-texto-debil);margin-top:var(--ttk-espacio-12)}.cfs-cev-c .s{font-size:var(--cfs-letra-titulo,28px);color:var(--ttk-color-linea);margin-top:var(--ttk-espacio-12)}.cfs-cev-c .n b{font-size:var(--cfs-letra-enorme,40px);color:var(--ttk-color-texto)}.cfs-cev-c.baja .n b{color:var(--ttk-color-enlace-destacado)}.cfs-cev-c small{font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-normal,400);color:var(--ttk-color-texto-debil);margin-top:var(--ttk-espacio-4);letter-spacing:0}'
+		. '@media (max-width:767px){.cfs-cev{padding:var(--ttk-espacio-12) var(--ttk-espacio-12) var(--ttk-espacio-8)}}</style>';
+}, 30 );

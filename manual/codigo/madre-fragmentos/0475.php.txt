@@ -1,0 +1,246 @@
+/* Reflejo en GitHub del fragmento 475 de Madre («[M44 Actualizar] Claude - botón «Actualizar» de Master: fuerza la propagación de Dropbox, Eat y las cifras en el momento»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M44 Actualizar] Claude 10-11-2026 (v2): bloque de usuario en la cabecera de la web, fuera del CMS.
+   Donde estaba el boton «Salir» ahora va un solo bloque con el avatar, el nombre y un menu con
+   «Actualizar» (fuerza la propagacion de Dropbox, Eat y las cifras en el momento) y «Cerrar sesion».
+   Quién puede actualizar: hoy Master (filtro cfs_act_puede para abrirlo a mas gente).
+   La lista de pasos crece con el filtro cfs_act_pasos cuando haya secciones o necesidades nuevas.
+   Volver atras: desactivar este fragmento (el «Salir» original vuelve solo). No toca datos. */
+
+function cfs_act_puede() {
+	return (bool) apply_filters( 'cfs_act_puede', current_user_can( 'manage_options' ) );
+}
+
+function cfs_act_transients() {
+	return array( 'cfs_normas2', 'cfs_panic_ctx', 'cfs_chat_ctx2', 'cfs_gw_inv', 'cfs_foto_datos', 'cfs_enl_destinos', 'cfs_show_lista', 'cfs_tickets_anio', 'cfs_rhino_diag', 'cfs_slack_miembros', 'cfs_vac_ics', 'cfs_ed_relee_hoy', 'cfs_wdt_via', 'cfs_ana_vivos' );
+}
+
+/* Pasos de la actualizacion: cada uno con sus llamadas en orden. Otros fragmentos pueden
+   añadir o quitar pasos con add_filter( 'cfs_act_pasos', ... ). */
+function cfs_act_pasos() {
+	$p = array(
+		array( 't' => 'Memorias temporales', 'r' => array( array( 'ruta' => 'cfs-act/v1/caches' ) ), 'det' => array( 'campo' => 'borradas', 'suf' => ' borradas' ) ),
+		array( 't' => 'Eat: documentos pendientes', 'eat' => true ),
+		array( 't' => 'Normas', 'r' => array( array( 'ruta' => 'cfs-normas/v1/sincroniza' ) ) ),
+		array( 't' => 'Instrucciones', 'r' => array( array( 'ruta' => 'cfs-instr/v1/sincroniza' ) ) ),
+		array( 't' => 'Árbol de instrucciones', 'r' => array( array( 'ruta' => 'cfs-arbol/v1/revisa' ), array( 'ruta' => 'cfs-arbol/v1/espejo', 'datos' => array( 'forzar' => 1 ) ) ) ),
+		array( 't' => 'Certificaciones', 'r' => array( array( 'ruta' => 'cfs-act/v1/cumplimiento' ), array( 'ruta' => 'cfs-ps/v1/cert-sync' ) ), 'det' => array( 'campo' => 'tablas', 'suf' => ' tablas releídas' ) ),
+		array( 't' => 'En datos', 'r' => array( array( 'ruta' => 'cfs-ed/v1/actualizar' ) ), 'det' => array( 'campo' => 'msg', 'suf' => '' ) ),
+		array( 't' => 'Facturación', 'r' => array( array( 'ruta' => 'cfs-fact/v1/actualizar' ), array( 'ruta' => 'cfs-cf/v1/relee' ) ), 'det' => array( 'campo' => 'facturas', 'suf' => ' facturas' ) ),
+		array( 't' => 'Competidores', 'r' => array( array( 'ruta' => 'cfs-competidores/v1/actualizar' ), array( 'ruta' => 'cfs-compfin/v1/actualizar', 'suave' => 1 ) ), 'det' => array( 'campo' => 'empresas', 'suf' => ' empresas' ) ),
+		array( 't' => 'Enlaces entre fichas', 'r' => array( array( 'ruta' => 'cfs-enl/v1/revisar-todo' ) ) ),
+		array( 't' => 'Cifras vivas', 'r' => array( array( 'ruta' => 'cfs-cif/v1/repasa' ) ) ),
+	);
+	return apply_filters( 'cfs_act_pasos', $p );
+}
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-act/v1', '/caches', array(
+		'methods'             => 'POST',
+		'permission_callback' => 'cfs_act_puede',
+		'callback'            => function () {
+			$n = 0;
+			foreach ( cfs_act_transients() as $t ) {
+				if ( false !== get_transient( $t ) ) { $n++; }
+				delete_transient( $t );
+			}
+			return array( 'borradas' => $n );
+		},
+	) );
+	register_rest_route( 'cfs-act/v1', '/cumplimiento', array(
+		'methods'             => 'POST',
+		'permission_callback' => 'cfs_act_puede',
+		'callback'            => function () {
+			if ( ! function_exists( 'cfs_cum_claves' ) || ! function_exists( 'cfs_cum_releer' ) ) {
+				return array( 'tablas' => 0 );
+			}
+			@set_time_limit( 180 );
+			$n = 0;
+			foreach ( (array) cfs_cum_claves() as $k ) {
+				if ( '' === $k || ! is_string( $k ) ) { continue; }
+				cfs_cum_releer( $k );
+				$n++;
+			}
+			return array( 'tablas' => $n );
+		},
+	) );
+	register_rest_route( 'cfs-act/v1', '/proximo', array(
+		'methods'             => 'GET',
+		'permission_callback' => 'cfs_act_puede',
+		'callback'            => function () {
+			$ahora = time();
+			$ts    = array();
+			foreach ( cfs_act_transients() as $t ) {
+				$x = (int) get_option( '_transient_timeout_' . $t );
+				if ( $x > $ahora ) { $ts[] = $x; }
+			}
+			$crons = array();
+			foreach ( array( 'cfs_arb_cron', 'cfs_pru_cron', 'cfs_compfin_diario' ) as $h ) {
+				$x = wp_next_scheduled( $h );
+				if ( $x ) { $crons[] = $x; }
+			}
+			$ne = 0;
+			if ( function_exists( 'cfs_eat_lista' ) ) {
+				foreach ( (array) cfs_eat_lista() as $d ) {
+					if ( 'digiriendo' === ( $d['estado'] ?? '' ) ) { $ne++; }
+				}
+			}
+			return array( 'ahora' => $ahora, 'caches_ts' => $ts ? min( $ts ) : 0, 'noct_ts' => $crons ? min( $crons ) : 0, 'eat_n' => $ne );
+		},
+	) );
+} );
+
+/* El bloque de la cabecera: sustituye al «Salir» del tema (bloque loginout con la clase cfs-header__user). */
+add_filter( 'render_block', function ( $html, $block ) {
+	if ( 'core/loginout' !== ( $block['blockName'] ?? '' ) ) { return $html; }
+	if ( false === strpos( (string) ( $block['attrs']['className'] ?? '' ), 'cfs-header__user' ) ) { return $html; }
+	if ( ! is_user_logged_in() ) { return $html; }
+	$u   = wp_get_current_user();
+	$out = '<div class="logged-in cfs-header__user wp-block-loginout cfs-user">';
+	$out .= '<button type="button" class="cfs-user-boton" aria-haspopup="true" aria-expanded="false" aria-label="' . esc_attr( $u->display_name ) . '">';
+	$out .= get_avatar( $u->ID, 64, '', $u->display_name, array( 'class' => 'cfs-user-avatar' ) );
+	$out .= '<span class="cfs-user-nombre">' . esc_html( $u->display_name ) . '</span>';
+	$out .= '<span class="cfs-user-flecha" aria-hidden="true">&#9662;</span></button>';
+	$out .= '<div class="cfs-user-menu" hidden>';
+	if ( cfs_act_puede() ) {
+		$out .= '<button type="button" class="cfs-user-item" id="cfs-user-act"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Actualizar</span></button>';
+		$out .= '<a class="cfs-user-item" href="' . esc_url( home_url( '/salud-de-madre/' ) ) . '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Salud de Madre</span></a>'; /* centro de mando (M46, Frankie 11-11-2026) */
+	}
+	$out .= '<a class="cfs-user-item" href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Cerrar sesi&oacute;n</span></a>';
+	$out .= '</div></div>';
+	return $out;
+}, 10, 2 );
+
+function cfs_act_js() {
+	if ( ! is_user_logged_in() ) { return; }
+	$html = <<<'CFSACT'
+<style>:root{--m475-user-avatar-ancho:32px;--m475-user-avatar-alto:32px;--m475-user-nombre-ancho-max:180px;--m475-user-menu-ancho-min:190px;--m475-act-caja-ancho:340px;--m475-act-conf-fondo:rgba(15,23,42,.5);--m475-conf-ico-ancho:34px;--m475-conf-ico-alto:34px}
+.cfs-user{position:relative;display:inline-flex;align-items:center}
+.cfs-user-boton{display:flex;align-items:center;gap:var(--ttk-espacio-8);background:color-mix(in srgb,var(--ttk-color-fondo) 8%,transparent);border:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 40%,transparent);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-12) var(--ttk-espacio-4) var(--ttk-espacio-4);color:var(--ttk-color-texto-sobre-oscuro);cursor:pointer;font:var(--cfs-letra-peque,14px)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif)}
+.cfs-user-boton:hover{background:color-mix(in srgb,var(--ttk-color-fondo) 16%,transparent)}
+.cfs-user-avatar{width:var(--m475-user-avatar-ancho);height:var(--m475-user-avatar-alto);border-radius:50%;object-fit:cover;display:block}
+.cfs-user-nombre{white-space:nowrap;max-width:var(--m475-user-nombre-ancho-max);overflow:hidden;text-overflow:ellipsis}
+.cfs-user-flecha{font-size:var(--cfs-letra-mini,12px);opacity:.85}
+.cfs-user-menu{position:absolute;right:0;top:calc(100% + var(--ttk-espacio-8));background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-atencion-fondo);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));min-width:var(--m475-user-menu-ancho-min);padding:var(--ttk-espacio-4);z-index:100001}
+.cfs-user-menu .cfs-user-item{display:flex;align-items:center;gap:var(--ttk-espacio-8);width:100%;box-sizing:border-box;text-align:left;background:none;border:0;border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font:var(--cfs-letra-peque,14px)/1.3 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto)!important;cursor:pointer;text-decoration:none!important}
+.cfs-user-menu .cfs-user-item:hover{background:var(--ttk-color-fondo-suave)}
+.cfs-user-menu .cfs-user-item svg{flex:0 0 auto;color:var(--ttk-color-texto-secundario)}
+.cfs-user-menu .cfs-user-item:hover svg{color:var(--ttk-color-texto)}
+@media (max-width:767px){.cfs-user-nombre,.cfs-user-flecha{display:none}.cfs-user-boton{padding:var(--ttk-espacio-4)}}
+#cfs-act-caja{position:fixed;top:var(--ttk-espacio-12);right:var(--ttk-espacio-12);z-index:100002;width:var(--m475-act-caja-ancho);max-width:92vw;background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-atencion-fondo);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));font:var(--cfs-letra-peque,14px)/1.45 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto);display:none}
+#cfs-act-caja h3{margin:0;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);font-size:var(--cfs-letra-normal,16px);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande) var(--ttk-radio-grande) 0 0}
+#cfs-act-caja ul{list-style:none;margin:0;padding:var(--ttk-espacio-8) var(--ttk-espacio-16);max-height:60vh;overflow:auto}
+#cfs-act-caja li{padding:var(--ttk-espacio-4) 0;display:flex;gap:var(--ttk-espacio-8);align-items:baseline;border:0}
+#cfs-act-caja .e{flex:0 0 auto;font-size:var(--cfs-letra-mini,12px)}
+#cfs-act-caja .d{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px);margin-left:auto;text-align:right;max-width:45%}
+#cfs-act-pie{padding:var(--ttk-espacio-8) var(--ttk-espacio-16);border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave);display:flex;gap:var(--ttk-espacio-8);justify-content:flex-end}
+#cfs-act-pie button{border:var(--ttk-borde) solid var(--ttk-color-atencion-fondo);background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);cursor:pointer;font:var(--cfs-letra-peque,14px) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif)}
+#cfs-act-pie button:disabled{opacity:.5;cursor:default}
+#cfs-act-conf{position:fixed;inset:0;z-index:100003;background:var(--m475-act-conf-fondo);display:none;align-items:center;justify-content:center;padding:var(--ttk-espacio-16)}
+#cfs-act-conf .cfs-conf-caja{background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));max-width:min(var(--cfs-5col),100%);width:100%;font:var(--cfs-letra-peque,14px)/1.5 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto);overflow:hidden;text-align:left}
+.cfs-conf-cab{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-color-fondo-oscuro);border-bottom:var(--ttk-acento-fino) solid var(--ttk-color-acento)}
+.cfs-conf-cab svg{color:var(--ttk-color-acento);flex:0 0 auto}
+.cfs-conf-cab h3{margin:0;font-size:var(--cfs-letra-normal,16px);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-conf-cuerpo{padding:var(--ttk-espacio-12) var(--ttk-espacio-16) var(--ttk-espacio-4)}
+.cfs-conf-intro{margin:0 0 var(--ttk-espacio-12);color:var(--ttk-color-texto-suave)}
+.cfs-conf-mini{font-size:var(--cfs-letra-mini,12px);letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-color-texto-debil);margin:0 0 var(--ttk-espacio-4)}
+.cfs-conf-fila{display:flex;align-items:center;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-8) 0;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-conf-ico{flex:0 0 auto;width:var(--m475-conf-ico-ancho);height:var(--m475-conf-ico-alto);border-radius:50%;background:var(--ttk-color-fondo-suave);display:flex;align-items:center;justify-content:center;color:var(--ttk-color-texto)}
+.cfs-conf-fila b{display:block;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto)}
+.cfs-conf-fila small{display:block;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil)}
+.cfs-conf-chip{margin-left:auto;flex:0 0 auto;background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-suave);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font-size:var(--cfs-letra-mini,12px);white-space:nowrap}
+.cfs-conf-chip.ok{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}
+.cfs-conf-chip.avisa{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}
+.cfs-conf-tip{display:flex;align-items:center;gap:var(--ttk-espacio-8);margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-4);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);background:var(--ttk-color-fondo-suave);border:var(--ttk-borde) solid var(--ttk-color-fondo-acento-suave);border-radius:var(--ttk-radio-grande);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-atencion)}
+.cfs-conf-tip svg{flex:0 0 auto}
+.cfs-conf-botones{display:flex;gap:var(--ttk-espacio-8);justify-content:center;padding:var(--ttk-espacio-12) var(--ttk-espacio-16) var(--ttk-espacio-16)}
+.cfs-conf-botones button{border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);cursor:pointer;font:var(--cfs-letra-peque,14px) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif)}
+#cfs-act-si{background:var(--ttk-color-fondo-oscuro);border:var(--ttk-borde) solid var(--ttk-color-control-borde-activo);color:var(--ttk-color-texto-sobre-oscuro)}
+#cfs-act-si:hover{background:var(--ttk-color-fondo-oscuro)}
+#cfs-act-no{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-atencion-fondo);color:var(--ttk-color-texto)}
+#cfs-act-no:hover{background:var(--ttk-color-fondo-suave)}
+</style>
+<div id="cfs-act-caja" role="dialog" aria-label="Actualizacion de estados">
+<h3>Actualizando Madre&hellip;</h3><ul></ul>
+<div id="cfs-act-pie"><button type="button" id="cfs-act-rec" style="display:none">Recargar la p&aacute;gina</button><button type="button" id="cfs-act-cerrar" disabled>Cerrar</button></div>
+</div>
+<div id="cfs-act-conf"><div class="cfs-conf-caja">
+<div class="cfs-conf-cab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><h3>Actualizar Madre</h3></div>
+<div class="cfs-conf-cuerpo">
+<p class="cfs-conf-intro">Pongo Madre al d&iacute;a de una vez: releo el Dropbox, digiero lo pendiente de Eat y refresco las cifras. Unos tres minutos; no cambio ni borro nada.</p>
+<div class="cfs-conf-mini">SIN FORZAR, SE RENUEVA SOLO&hellip;</div>
+<div class="cfs-conf-fila"><span class="cfs-conf-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span><div><b>Uso y tickets</b><small>Rhino, al usar la web</small></div><span class="cfs-conf-chip">cada 15 min</span></div>
+<div class="cfs-conf-fila"><span class="cfs-conf-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span><div><b>Normas, avisos y portada</b><small>memorias de una hora</small></div><span class="cfs-conf-chip" id="cfs-prox-caches">&hellip;</span></div>
+<div class="cfs-conf-fila"><span class="cfs-conf-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><div><b>Dropbox a fondo</b><small>&aacute;rbol, instrucciones, competidores y pruebas</small></div><span class="cfs-conf-chip" id="cfs-prox-noct">&hellip;</span></div>
+<div class="cfs-conf-fila"><span class="cfs-conf-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><b>Eat</b><small>documentos entregados a Madre</small></div><span class="cfs-conf-chip" id="cfs-prox-eat">&hellip;</span></div>
+<p class="cfs-conf-tip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>Fuerza la actualizaci&oacute;n cuando acabes de subir algo y quieras verlo ya.</p>
+</div>
+<div class="cfs-conf-botones"><button type="button" id="cfs-act-si">S&iacute;, actualizar</button><button type="button" id="cfs-act-no">Ahora no</button></div>
+</div></div>
+<script>
+(function(){
+var R='__REST__',N='__NONCE__',PUEDE=__PUEDE__,PASOS=__PASOS__,andando=false;
+document.addEventListener('click',function(ev){
+var bo=ev.target.closest&&ev.target.closest('.cfs-user-boton');
+var menu=document.querySelector('.cfs-user-menu');
+if(bo&&menu){menu.hidden=!menu.hidden;bo.setAttribute('aria-expanded',menu.hidden?'false':'true');return;}
+if(menu&&!menu.hidden&&!(ev.target.closest&&ev.target.closest('.cfs-user'))){menu.hidden=true;}
+if(ev.target&&ev.target.id==='cfs-user-act'){if(menu){menu.hidden=true;}var cf=document.getElementById('cfs-act-conf');if(cf){cf.style.display='flex';llenaProx();}}
+if(ev.target&&ev.target.id==='cfs-act-si'){document.getElementById('cfs-act-conf').style.display='none';arranca();}
+if(ev.target&&(ev.target.id==='cfs-act-no'||ev.target.id==='cfs-act-conf')){document.getElementById('cfs-act-conf').style.display='none';}
+if(ev.target&&ev.target.id==='cfs-act-cerrar'){document.getElementById('cfs-act-caja').style.display='none';}
+if(ev.target&&ev.target.id==='cfs-act-rec'){location.reload();}
+});
+var proxT=null;
+function cfsFmt(s){if(s<0){s=0;}var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),x=s%60;function d(n){return (n<10?'0':'')+n;}return h?(h+':'+d(m)+':'+d(x)):(d(m)+':'+d(x));}
+function llenaProx(){
+if(proxT){clearInterval(proxT);proxT=null;}
+var eC=document.getElementById('cfs-prox-caches'),eN=document.getElementById('cfs-prox-noct'),eE=document.getElementById('cfs-prox-eat');
+if(eC){eC.textContent='…';}if(eN){eN.textContent='…';}if(eE){eE.textContent='…';eE.className='cfs-conf-chip';}
+fetch(R+'cfs-act/v1/proximo',{headers:{'X-WP-Nonce':N},credentials:'same-origin'}).then(function(r){return r.json();}).then(function(p){
+var base=Date.now();
+function resto(ts){return Math.round(ts-p.ahora-(Date.now()-base)/1000);}
+var n=p.eat_n||0;
+if(eE){eE.textContent=n?(n+' esperando'):'nada en cola';eE.className='cfs-conf-chip '+(n?'avisa':'ok');}
+function pinta(){
+if(eC){eC.textContent=p.caches_ts?('en '+cfsFmt(resto(p.caches_ts))):'al usar la web';}
+if(eN){eN.textContent=p.noct_ts?('en '+cfsFmt(resto(p.noct_ts))):'esta madrugada';}
+}
+pinta();proxT=setInterval(function(){var cf=document.getElementById('cfs-act-conf');if(!cf||getComputedStyle(cf).display==='none'){clearInterval(proxT);proxT=null;return;}pinta();},1000);
+}).catch(function(){});}
+if(!PUEDE){return;}
+function post(ruta,datos){var fd=null;if(datos){fd=new FormData();for(var k in datos){fd.append(k,datos[k]);}}
+return fetch(R+ruta,{method:'POST',headers:{'X-WP-Nonce':N},body:fd,credentials:'same-origin'}).then(function(r){return r.json().then(function(j){if(!r.ok){throw new Error((j&&(j.message||j.msg))||('Error '+r.status));}return j;},function(){if(!r.ok){throw new Error('Error '+r.status);}return {};});});}
+function eat(){return fetch(R+'cfs-eat/v1/estado',{headers:{'X-WP-Nonce':N},credentials:'same-origin'}).then(function(r){return r.ok?r.json():[];}).then(function(l){var p=[];(l||[]).forEach(function(x){if(x&&x.estado==='digiriendo'&&!x.paso){p.push(x.id);}});
+if(!p.length){return {_txt:'nada pendiente'};}
+var i=0;function uno(){if(i>=p.length){return {_txt:p.length+' digeridos'};}var id=p[i++];return post('cfs-eat/v1/digerir-ya',{id:id}).then(uno,uno);}return uno();});}
+function corre(paso){
+if(paso.eat){return eat();}
+var rs=paso.r||[],i=0,primero=null;
+function sig(){if(i>=rs.length){return Promise.resolve(primero||{});}
+var q=rs[i++];
+return post(q.ruta,q.datos||null).then(function(j){if(primero===null){primero=j;}return sig();},function(e){if(q.suave){return sig();}throw e;});}
+return sig();}
+function detalle(paso,j){
+if(j&&j._txt){return j._txt;}
+var d=paso.det;if(!d||!j||'undefined'===typeof j[d.campo]||null===j[d.campo]){return '';}
+return String(j[d.campo]).slice(0,60)+(d.suf||'');}
+function arranca(){if(andando){return;}andando=true;
+var caja=document.getElementById('cfs-act-caja'),ul=caja.querySelector('ul'),cerrar=document.getElementById('cfs-act-cerrar'),rec=document.getElementById('cfs-act-rec');
+caja.style.display='block';caja.querySelector('h3').textContent='Actualizando Madre\u2026';cerrar.disabled=true;rec.style.display='none';ul.innerHTML='';
+var filas=PASOS.map(function(p){var li=document.createElement('li');li.innerHTML='<span class="e">\u23F3</span><span>'+p.t+'</span><span class="d"></span>';ul.appendChild(li);return li;});
+var i=0,fallos=0;
+function paso(){if(i>=PASOS.length){caja.querySelector('h3').textContent=fallos?('Terminado con '+fallos+' aviso(s)'):'Todo actualizado';cerrar.disabled=false;rec.style.display='';andando=false;return;}
+var li=filas[i],p=PASOS[i];li.firstChild.textContent='\u27F3';
+corre(p).then(function(j){li.firstChild.textContent='\u2705';li.querySelector('.d').textContent=detalle(p,j);i++;paso();},function(e){fallos++;li.firstChild.textContent='\u26A0\uFE0F';li.querySelector('.d').textContent=String((e&&e.message)||e).slice(0,70);i++;paso();});}
+paso();}
+})();
+</script>
+CFSACT;
+	echo str_replace(
+		array( '__REST__', '__NONCE__', '__PUEDE__', '__PASOS__' ),
+		array( esc_url_raw( rest_url() ), wp_create_nonce( 'wp_rest' ), cfs_act_puede() ? '1' : '0', cfs_act_puede() ? wp_json_encode( cfs_act_pasos() ) : '[]' ),
+		$html
+	);
+}
+add_action( 'wp_footer', 'cfs_act_js', 99 );

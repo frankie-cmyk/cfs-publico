@@ -1,0 +1,361 @@
+/* Reflejo en GitHub del fragmento 64 de Madre («[M0 Componentes] Claude - registro central: familias, permisos por persona, comprobación al guardar e inventario»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M0 Componentes] Registro central de componentes: familias, permisos por persona, comprobación al guardar, inventario y pruebas de permisos.
+ * Claude, 17-10-2026, pedido por Frankie («una fuente de mantenimiento por componente o familia»; «define por separado los permisos de lectura, contenido, diseño y administración»;
+ * «comprueba también al guardar y mediante las rutas de datos»; «mantén el inventario con los estados pendiente, migrado y comprobado, con enlaces a cada aparición»).
+ * Dónde se ve: Ajustes › Componentes (Master; quien tenga permiso de contenido o de diseño ve sus partes).
+ * Lectura por capas: todavía no se aplica (la matriz está pendiente de Frankie). Aquí solo hay permisos de edición, que solo tienen las personas a quienes Master se los da.
+ * Revertir: desactivar este fragmento (nadie que no sea Master puede editar nada; el inventario deja de verse).
+ */
+
+/* ---------- Familias registradas ---------- */
+function cfs_familias() { return apply_filters( 'cfs_familias', array() ); }
+
+/* ---------- Permisos por persona (encima de su capa) ---------- */
+function cfs_permisos_def() {
+	return array(
+		'contenido' => 'Contenido: escribir y cambiar las fichas y los componentes de contenido (sin estilos, código ni componentes de administración)',
+		'diseno'    => 'Diseño: cambiar el aspecto compartido de los componentes (Ajustes › Componentes)',
+	);
+}
+function cfs_permisos_de( $uid ) {
+	$p = get_user_meta( (int) $uid, 'cfs_permisos', true );
+	return is_array( $p ) ? array_values( array_intersect( $p, array_keys( cfs_permisos_def() ) ) ) : array();
+}
+add_filter( 'user_has_cap', function ( $all, $caps, $args, $u ) {
+	if ( ! ( $u instanceof WP_User ) || ! $u->ID ) { return $all; }
+	if ( ! empty( $all['manage_options'] ) ) { $all['cfs_contenido'] = true; $all['cfs_diseno'] = true; $all['cfs_permisos'] = true; return $all; }
+	$p = cfs_permisos_de( $u->ID );
+	if ( in_array( 'contenido', $p, true ) ) {
+		foreach ( array( 'cfs_contenido', 'edit_docs', 'edit_others_docs', 'edit_published_docs', 'publish_docs', 'upload_files', 'edit_posts' ) as $c ) { $all[ $c ] = true; }
+	}
+	if ( in_array( 'diseno', $p, true ) ) { $all['cfs_diseno'] = true; }
+	return $all;
+}, 10, 4 );
+/* Editar contenido requiere poder leerlo (Frankie, 18-10-2026): quien no es Master solo abre y cambia fichas publicadas y las suyas propias
+ * (y la ficha privada de prueba de permisos). Los borradores y las fichas privadas de otros siguen siendo solo de Master, también en la lista del escritorio.
+ * Los datos reservados de los cuadros grises no están en el texto (campo protegido), así que tampoco se ven al editar una ficha publicada. */
+add_filter( 'map_meta_cap', function ( $caps, $cap, $uid, $args ) {
+	if ( ! in_array( $cap, array( 'edit_post', 'read_post', 'delete_post', 'publish_post' ), true ) || empty( $args[0] ) ) { return $caps; }
+	$p = get_post( (int) $args[0] ); if ( ! $p || 'docs' !== $p->post_type || user_can( $uid, 'manage_options' ) ) { return $caps; }
+	if ( 'prueba-de-componentes' === $p->post_name && in_array( $cap, array( 'edit_post', 'read_post' ), true ) ) { return array( 'cfs_contenido' ); }
+	if ( 'publish' === $p->post_status || (int) $p->post_author === (int) $uid ) { return $caps; }
+	return array( 'do_not_allow' );
+}, 10, 4 );
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( ! is_admin() || ! $q->is_main_query() || current_user_can( 'manage_options' ) || 'docs' !== $q->get( 'post_type' ) ) { return; }
+	$q->set( 'cfs_solo_legibles', 1 );
+} );
+add_filter( 'posts_where', function ( $w, $q ) {
+	if ( ! $q->get( 'cfs_solo_legibles' ) ) { return $w; }
+	global $wpdb; return $w . $wpdb->prepare( " AND ( {$wpdb->posts}.post_status = 'publish' OR {$wpdb->posts}.post_author = %d OR {$wpdb->posts}.post_name = 'prueba-de-componentes' )", get_current_user_id() );
+}, 10, 2 );
+/* Qué partes del escritorio puede abrir quien no es Master (el fragmento 61 pregunta aquí antes de devolverle a la portada). */
+add_filter( 'cfs_escritorio_permitido', function ( $ok, $p ) {
+	if ( $ok ) { return $ok; }
+	$pag = isset( $_GET['page'] ) ? (string) $_GET['page'] : '';
+	if ( in_array( $p, array( 'admin.php', 'options-general.php' ), true ) && 'cfs-componentes' === $pag && ( current_user_can( 'cfs_contenido' ) || current_user_can( 'cfs_diseno' ) ) ) { return true; }
+	if ( current_user_can( 'cfs_contenido' ) ) {
+		if ( 'edit.php' === $p ) { return 'docs' === ( isset( $_GET['post_type'] ) ? (string) $_GET['post_type'] : '' ); }
+		if ( in_array( $p, array( 'post.php', 'post-new.php', 'upload.php', 'media-new.php', 'profile.php' ), true ) ) { return true; }
+	}
+	return false;
+}, 10, 2 );
+
+/* ---------- Comprobación al guardar ---------- */
+/* Lo que el permiso de contenido no puede añadir. Se compara con lo que ya había: lo antiguo no bloquea, lo nuevo sí. */
+function cfs_clases_permitidas() {
+	return apply_filters( 'cfs_clases_permitidas', array( 'app-admin', 'app-admin-t', 'app-card', 'app-chip', 'app-links', 'app-tag', 'cfs-dev', 'cfs-exp', 'cfs-fig', 'cfs-firma', 'cfs-indice', 'cfs-nota', 'cfs-tabla', 'cfs-vinc', 'cfs-vinc-caja', 'cfs-vinc-card', 'cfs-vinc-logo', 'cfs-vinc-txt', 'lbl', 'wp-block-heading', 'wp-block-list' ) );
+}
+function cfs_atajos_admin() { return apply_filters( 'cfs_atajos_admin', array( 'cfs_en_datos', 'wpdatachart', 'wpdatatable', 'gravityform', 'cfs_glosario', 'cfs_vacaciones_gestion', 'cfs_home', 'cfs_actividad' ) ); }
+function cfs_infracciones( $html ) {
+	$html = (string) $html; $c = array();
+	$suma = function ( $k, $n ) use ( &$c ) { if ( $n ) { $c[ $k ] = ( isset( $c[ $k ] ) ? $c[ $k ] : 0 ) + $n; } };
+	$suma( 'código (script)', preg_match_all( '#<script\b#i', $html ) );
+	$suma( 'hoja de estilos incrustada', preg_match_all( '#<style\b#i', $html ) );
+	$suma( 'atributo de estilo (style)', preg_match_all( '#\sstyle\s*=#i', $html ) );
+	$suma( 'dibujo incrustado (svg)', preg_match_all( '#<svg\b#i', $html ) );
+	$suma( 'marco u objeto incrustado', preg_match_all( '#<(iframe|object|embed|frame)\b#i', $html ) );
+	$suma( 'formulario incrustado', preg_match_all( '#<(form|input|button|select|textarea)\b#i', $html ) );
+	$suma( 'acción oculta (on…)', preg_match_all( '#\son[a-z]+\s*=#i', $html ) );
+	$suma( 'enlace con código', preg_match_all( '#(javascript|vbscript|data):#i', $html ) );
+	$ok = cfs_clases_permitidas();
+	if ( preg_match_all( '#\sclass\s*=\s*["\']([^"\']*)["\']#i', $html, $mm ) ) { foreach ( $mm[1] as $cl ) { foreach ( preg_split( '/\s+/', trim( $cl ) ) as $x ) { if ( '' !== $x && ! in_array( $x, $ok, true ) ) { $suma( 'clase no registrada «' . $x . '»', 1 ); } } } }
+	foreach ( cfs_atajos_admin() as $a ) { $suma( 'componente de administración [' . $a . ']', preg_match_all( '#\[' . preg_quote( $a, '#' ) . '\b#', $html ) ); }
+	return apply_filters( 'cfs_infracciones', $c, $html );
+}
+/* true si se puede guardar; si no, la lista de lo que no se permite. Master guarda todo. */
+function cfs_guardado_permitido( $nuevo, $viejo ) {
+	if ( ! is_user_logged_in() || current_user_can( 'manage_options' ) ) { return true; }
+	$n = cfs_infracciones( $nuevo ); $v = cfs_infracciones( $viejo ); $mal = array();
+	foreach ( $n as $k => $x ) { if ( $x > ( isset( $v[ $k ] ) ? $v[ $k ] : 0 ) ) { $mal[] = $k; } }
+	return $mal ? $mal : true;
+}
+function cfs_registra_rechazo( $via, $post_id, $mal ) {
+	$l = get_option( 'cfs_comp_rechazos', array() ); if ( ! is_array( $l ) ) { $l = array(); }
+	$u = wp_get_current_user();
+	$l[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'u' => $u ? $u->user_login : '', 'via' => $via, 'post' => (int) $post_id, 'que' => implode( ', ', (array) $mal ) );
+	update_option( 'cfs_comp_rechazos', array_slice( $l, -100 ), false );
+}
+foreach ( array( 'docs', 'wp_block' ) as $cfs_tipo ) {
+	add_filter( 'rest_pre_insert_' . $cfs_tipo, function ( $prep, $req ) {
+		if ( ! isset( $prep->post_content ) ) { return $prep; }
+		$id = ! empty( $prep->ID ) ? (int) $prep->ID : 0;
+		$r = cfs_guardado_permitido( $prep->post_content, $id ? get_post_field( 'post_content', $id ) : '' );
+		if ( true !== $r ) { cfs_registra_rechazo( 'ruta de datos', $id, $r ); return new WP_Error( 'cfs_no_permitido', 'Tu permiso no deja guardar esto: ' . implode( ', ', $r ) . '.', array( 'status' => 403 ) ); }
+		return $prep;
+	}, 10, 2 );
+}
+add_filter( 'wp_insert_post_data', function ( $data, $postarr, $sin, $upd ) {
+	if ( ! in_array( $data['post_type'], array( 'docs', 'wp_block', 'revision' ), true ) || ! isset( $sin['post_content'] ) ) { return $data; }
+	if ( 'revision' === $data['post_type'] && ( empty( $data['post_parent'] ) || ! in_array( get_post_type( (int) $data['post_parent'] ), array( 'docs', 'wp_block' ), true ) ) ) { return $data; }
+	$id = ! empty( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
+	$ref = $id ? get_post_field( 'post_content', 'revision' === $data['post_type'] && ! empty( $data['post_parent'] ) ? (int) $data['post_parent'] : $id ) : '';
+	$r = cfs_guardado_permitido( wp_unslash( $sin['post_content'] ), $ref );
+	if ( true !== $r ) {
+		cfs_registra_rechazo( 'editor', $id, $r );
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) { wp_send_json( array( 'code' => 'cfs_no_permitido', 'message' => 'Tu permiso no deja guardar esto: ' . implode( ', ', $r ) . '.' ), 403 ); }
+		wp_die( esc_html( 'Tu permiso no deja guardar esto: ' . implode( ', ', $r ) . '.' ), 'No permitido', array( 'response' => 403, 'back_link' => true ) );
+	}
+	return $data;
+}, 1, 4 );
+
+/* ---------- Inventario ---------- */
+/* Una fila por aparición: página, familia, componente actual, destino, variante, configuración local, estado y enlace. */
+function cfs_inventario() {
+	$fam = cfs_familias(); $ok = get_option( 'cfs_comp_comprobado', array() ); if ( ! is_array( $ok ) ) { $ok = array(); }
+	$posts = get_posts( array( 'post_type' => 'docs', 'post_status' => array( 'publish', 'draft', 'private', 'pending' ), 'numberposts' => -1, 'orderby' => 'ID', 'order' => 'ASC' ) );
+	$filas = array(); $cierre = array();
+	foreach ( $fam as $fid => $f ) { if ( ! empty( $f['cierre'] ) && is_callable( $f['cierre'] ) ) { $cierre[ $fid ] = (array) call_user_func( $f['cierre'] ); } }
+	foreach ( $posts as $p ) {
+		$url = 'publish' === $p->post_status ? get_permalink( $p ) : add_query_arg( array( 'p' => $p->ID, 'post_type' => 'docs', 'preview' => 'true' ), home_url( '/' ) );
+		$sec = implode( ' / ', wp_list_pluck( (array) wp_get_post_terms( $p->ID, 'doc_category' ), 'name' ) );
+		foreach ( $fam as $fid => $f ) {
+			if ( empty( $f['apariciones'] ) || ! is_callable( $f['apariciones'] ) ) { continue; }
+			$i = 0;
+			foreach ( (array) call_user_func( $f['apariciones'], $p->post_content, $p ) as $a ) {
+				$i++;
+				$est = $a['estado'];
+				$nota = '';
+				if ( 'migrado' === $est && isset( $ok[ $fid ][ $p->ID ] ) && $ok[ $fid ][ $p->ID ]['h'] === md5( $p->post_content ) ) {
+					$falta = isset( $cierre[ $fid ] ) ? $cierre[ $fid ] : array();
+					if ( $falta ) { $nota = 'Comprobación técnica: ' . $ok[ $fid ][ $p->ID ]['t'] . ' · Falta: ' . implode( '; ', $falta ); } else { $est = 'comprobado'; }
+				}
+				$frag = ! empty( $a['texto'] ) ? '#:~:text=' . rawurlencode( mb_substr( $a['texto'], 0, 60 ) ) : '';
+				$filas[] = array( 'id' => $p->ID, 'pagina' => get_the_title( $p ), 'seccion' => $sec, 'estado_pagina' => $p->post_status, 'familia' => $f['nombre'], 'fid' => $fid, 'n' => $i,
+					'actual' => isset( $a['actual'] ) ? $a['actual'] : $f['actual'], 'destino' => $f['destino'], 'variante' => $a['variante'], 'local' => isset( $a['local'] ) ? $a['local'] : '', 'estado' => $est,
+					'enlace' => $url . $frag, 'comprobado' => ( 'comprobado' === $est ) ? $ok[ $fid ][ $p->ID ]['t'] : $nota );
+			}
+		}
+	}
+	/* Portadas, secciones y páginas: lo que se ha visto de verdad en cada una (lo registra la comprobación en el navegador). */
+	foreach ( (array) get_option( 'cfs_comp_vistas', array() ) as $url => $v ) {
+		$cnt = array();
+		foreach ( (array) $v['filas'] as $a ) {
+			$fid = (string) $a['fid']; $cnt[ $fid ] = ( isset( $cnt[ $fid ] ) ? $cnt[ $fid ] : 0 ) + 1;
+			$f = isset( $fam[ $fid ] ) ? $fam[ $fid ] : array( 'nombre' => $fid, 'actual' => '', 'destino' => '' );
+			$frag = ! empty( $a['texto'] ) ? '#:~:text=' . rawurlencode( mb_substr( (string) $a['texto'], 0, 60 ) ) : '';
+			/* Si la familia tiene condiciones de cierre, una aparición vista y migrada pasa a «comprobado» solo cuando se cumplen. */
+			$est = (string) $a['estado']; $nota = '';
+			if ( 'migrado' === $est && isset( $cierre[ $fid ] ) ) { if ( $cierre[ $fid ] ) { $nota = 'Vista el ' . $v['t'] . ' · Falta: ' . implode( '; ', $cierre[ $fid ] ); } else { $est = 'comprobado'; $nota = (string) $v['t']; } }
+			$filas[] = array( 'id' => 0, 'pagina' => (string) $v['pagina'], 'seccion' => (string) $v['seccion'], 'estado_pagina' => 'publish', 'familia' => $f['nombre'], 'fid' => $fid, 'n' => $cnt[ $fid ],
+				'actual' => ! empty( $a['actual'] ) ? (string) $a['actual'] : $f['actual'], 'destino' => $f['destino'], 'variante' => (string) $a['variante'], 'local' => isset( $a['local'] ) ? (string) $a['local'] : '', 'estado' => $est,
+				'enlace' => $url . $frag, 'comprobado' => $nota );
+		}
+	}
+	return $filas;
+}
+function cfs_inventario_csv( $filas ) {
+	$c = array( 'Ficha (número)', 'Página', 'Sección', 'Estado de la página', 'Familia', 'Aparición', 'Componente actual', 'Componente de destino', 'Variante', 'Configuración local', 'Estado', 'Comprobado el', 'Enlace para comprobar' );
+	$o = "\xEF\xBB\xBF" . implode( ';', $c ) . "\r\n";
+	foreach ( $filas as $f ) {
+		$v = array( $f['id'], $f['pagina'], $f['seccion'], $f['estado_pagina'], $f['familia'], $f['n'], $f['actual'], $f['destino'], $f['variante'], $f['local'], $f['estado'], $f['comprobado'], $f['enlace'] );
+		$o .= implode( ';', array_map( function ( $x ) { return '"' . str_replace( '"', '""', wp_specialchars_decode( (string) $x, ENT_QUOTES ) ) . '"'; }, $v ) ) . "\r\n";
+	}
+	return $o;
+}
+/* Copia del inventario en Dropbox (99_cfs.us › zz_Componentes), con el acceso de En datos (fragmento 57). */
+function cfs_inventario_a_dropbox() {
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) ) { return new WP_Error( 'cfs', 'Sin conexión con Dropbox' ); }
+	return cfs_ed_dbx_sube( '/MKT_Drop/99_cfs.us/zz_Componentes/Inventario de apariciones (lo genera la web).csv', cfs_inventario_csv( cfs_inventario() ) );
+}
+
+/* ---------- Rutas ---------- */
+add_action( 'rest_api_init', function () {
+	$ver = function () { return current_user_can( 'cfs_contenido' ) || current_user_can( 'cfs_diseno' ); };
+	register_rest_route( 'cfs-comp/v1', '/inventario', array( 'methods' => 'GET', 'permission_callback' => $ver, 'callback' => function () { return cfs_inventario(); } ) );
+	register_rest_route( 'cfs-comp/v1', '/inventario-dropbox', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $r = cfs_inventario_a_dropbox(); return is_wp_error( $r ) ? $r : array( 'ok' => true ); } ) );
+	/* Permisos por persona: solo Master. */
+	register_rest_route( 'cfs-comp/v1', '/permisos', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		$uid = (int) $q['usuario']; if ( ! get_userdata( $uid ) ) { return new WP_Error( 'cfs', 'No existe ese usuario', array( 'status' => 404 ) ); }
+		$p = array_values( array_intersect( (array) $q['permisos'], array_keys( cfs_permisos_def() ) ) );
+		update_user_meta( $uid, 'cfs_permisos', $p );
+		$l = get_option( 'cfs_comp_permisos_hist', array() ); $l[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'por' => wp_get_current_user()->user_login, 'usuario' => get_userdata( $uid )->user_login, 'permisos' => implode( ', ', $p ) ); update_option( 'cfs_comp_permisos_hist', array_slice( $l, -200 ), false );
+		return array( 'usuario' => $uid, 'permisos' => $p );
+	} ) );
+	/* Pruebas de permisos con la sesión de cada usuario: qué se espera para él y dónde se guarda el resultado. */
+	register_rest_route( 'cfs-comp/v1', '/pruebas', array( 'methods' => 'GET', 'permission_callback' => 'is_user_logged_in', 'callback' => function () {
+		$u = wp_get_current_user(); $m = current_user_can( 'manage_options' ); $co = current_user_can( 'cfs_contenido' ); $di = current_user_can( 'cfs_diseno' );
+		$pub = (int) get_option( 'cfs_comp_ficha_publica', 407 ); $fp = get_page_by_path( 'prueba-de-componentes', OBJECT, 'docs' ); $pr = $fp ? (int) $fp->ID : 0;
+		return array( 'usuario' => $u->user_login, 'uid' => (int) $u->ID, 'capa' => function_exists( 'cfs_capa_actual' ) ? cfs_capa_actual() : '', 'permisos' => $m ? array( 'master' ) : cfs_permisos_de( $u->ID ), 'ficha_publica' => $pub, 'ficha_prueba' => $pr,
+			'pruebas' => array(
+				array( 'id' => 'leer', 'nombre' => 'Leer una ficha publicada (por la ruta de datos)', 'esperado' => true ),
+				array( 'id' => 'leer_privada', 'nombre' => 'Leer la ficha privada de prueba', 'esperado' => $co ),
+				array( 'id' => 'editor', 'nombre' => 'Abrir la ficha de prueba en el editor', 'esperado' => $co ),
+				array( 'id' => 'guardar', 'nombre' => 'Editar y guardar el texto de un botón, comprobar que queda guardado y dejarlo como estaba', 'esperado' => $co ),
+				array( 'id' => 'estilo', 'nombre' => 'Guardar un botón con un icono y un estilo copiados dentro', 'esperado' => $m ),
+				array( 'id' => 'componente', 'nombre' => 'Guardar un componente de administración (fuentes de En datos) en una ficha', 'esperado' => $m ),
+				array( 'id' => 'gestor', 'nombre' => 'Abrir el Gestor web', 'esperado' => $di ),
+				array( 'id' => 'diseno', 'nombre' => 'Cambiar en el Gestor web el diseño compartido de un componente (en borrador) y descartarlo', 'esperado' => $di ),
+				array( 'id' => 'reglas', 'nombre' => 'Cambiar quién ve una parte (reglas por perfil del Gestor web)', 'esperado' => $m ),
+				array( 'id' => 'permisos', 'nombre' => 'Darse permisos a sí mismo (o, si es Master, gestionar permisos)', 'esperado' => $m ),
+				array( 'id' => 'ajustes', 'nombre' => 'Leer los ajustes generales de la web', 'esperado' => $m ),
+				array( 'id' => 'inventario', 'nombre' => 'Leer el inventario de componentes', 'esperado' => $co || $di ),
+			) );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/pruebas', array( 'methods' => 'POST', 'permission_callback' => 'is_user_logged_in', 'callback' => function ( $q ) {
+		$u = wp_get_current_user(); $r = array();
+		foreach ( (array) $q['resultados'] as $x ) { $r[] = array( 'id' => sanitize_key( $x['id'] ), 'esperado' => ! empty( $x['esperado'] ), 'obtenido' => ! empty( $x['obtenido'] ), 'detalle' => sanitize_text_field( (string) ( $x['detalle'] ?? '' ) ) ); }
+		$l = get_option( 'cfs_comp_pruebas', array() ); if ( ! is_array( $l ) ) { $l = array(); }
+		$l[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'u' => $u->user_login, 'capa' => function_exists( 'cfs_capa_actual' ) ? cfs_capa_actual() : '', 'permisos' => current_user_can( 'manage_options' ) ? 'master' : implode( ', ', cfs_permisos_de( $u->ID ) ), 'r' => $r, 'ok' => ! array_filter( $r, function ( $y ) { return $y['esperado'] !== $y['obtenido']; } ) );
+		update_option( 'cfs_comp_pruebas', array_slice( $l, -60 ), false );
+		return array( 'guardado' => true );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/vistas', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		$v = get_option( 'cfs_comp_vistas', array() ); if ( ! is_array( $v ) ) { $v = array(); }
+		foreach ( (array) $q['paginas'] as $url => $p ) {
+			$url = esc_url_raw( $url ); if ( 0 !== strpos( $url, home_url() ) ) { continue; }
+			$filas = array(); foreach ( (array) $p['filas'] as $a ) { $filas[] = array( 'fid' => sanitize_key( $a['fid'] ), 'variante' => sanitize_text_field( $a['variante'] ), 'local' => sanitize_text_field( isset( $a['local'] ) ? $a['local'] : '' ), 'texto' => sanitize_text_field( isset( $a['texto'] ) ? $a['texto'] : '' ), 'estado' => in_array( $a['estado'], array( 'pendiente', 'migrado', 'comprobado' ), true ) ? $a['estado'] : 'pendiente', 'actual' => sanitize_text_field( isset( $a['actual'] ) ? $a['actual'] : '' ) ); }
+			$v[ $url ] = array( 'pagina' => sanitize_text_field( $p['pagina'] ), 'seccion' => sanitize_text_field( isset( $p['seccion'] ) ? $p['seccion'] : '' ), 'filas' => $filas, 't' => current_time( 'Y-m-d H:i' ) );
+		}
+		update_option( 'cfs_comp_vistas', $v, false );
+		return array( 'paginas' => count( $v ) );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/registro', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		return array( 'pruebas' => get_option( 'cfs_comp_pruebas', array() ), 'rechazos' => get_option( 'cfs_comp_rechazos', array() ), 'permisos' => get_option( 'cfs_comp_permisos_hist', array() ) );
+	} ) );
+} );
+
+/* ---------- Página de pruebas de permisos: cualquier usuario, en cualquier ficha, añadiendo ?cfs_comprobar=1 ---------- */
+add_filter( 'the_content', function ( $c ) {
+	if ( ! is_user_logged_in() || empty( $_GET['cfs_comprobar'] ) || ! is_singular( 'docs' ) || (int) get_the_ID() !== (int) get_queried_object_id() ) { return $c; }
+	static $una = false; if ( $una ) { return $c; } $una = true;
+	$n = wp_create_nonce( 'wp_rest' ); $api = esc_url_raw( rest_url() );
+	ob_start();
+	?>
+<div class="cfs-caja" id="cfs-pruebas"><div class="cfs-caja-cab"><h3 class="cfs-caja-tit">Comprobación de permisos</h3></div><p class="cfs-graf-sub" id="cfs-pr-quien">Preparando…</p><table class="cfs-graf-tabla"><thead><tr><th>Prueba</th><th>Debe poder</th><th>Ha podido</th><th>Resultado</th></tr></thead><tbody id="cfs-pr-filas"></tbody></table><p class="cfs-graf-fuente" id="cfs-pr-fin"></p></div>
+<script>(function(){var N=<?php echo wp_json_encode( $n ); ?>,A=<?php echo wp_json_encode( $api ); ?>;
+function api(m,p,b){return fetch(A+p,{method:m,credentials:'same-origin',headers:{'X-WP-Nonce':N,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}return {st:r.status,j:j}})})}
+function si(x){return x?'Sí':'No'}
+api('GET','cfs-comp/v1/pruebas').then(function(E){var e=E.j,res=[];
+document.getElementById('cfs-pr-quien').textContent='Usuario: '+e.usuario+' · capa: '+(e.capa||'sin capa')+' · permisos: '+(e.permisos.join(', ')||'ninguno');
+function guarda(c){return api('POST','wp/v2/docs/'+e.ficha_prueba,{content:c})}
+function lee(){return api('GET','wp/v2/docs/'+e.ficha_prueba+'?context=edit')}
+function intento(extra){return lee().then(function(r){var base=r.st===200?r.j.content.raw:'';return guarda(base+extra).then(function(w){var ok=w.st===200;return (ok&&base?guarda(base):Promise.resolve()).then(function(){return {ok:ok,d:'HTTP '+w.st+(w.j&&w.j.message?' · '+w.j.message:'')+(ok?' (guardado y deshecho)':' (rechazado)')}})})})}
+var T={
+leer:function(){return api('GET','wp/v2/docs/'+e.ficha_publica).then(function(r){return {ok:r.st===200,d:'HTTP '+r.st}})},
+leer_privada:function(){return api('GET','wp/v2/docs/'+e.ficha_prueba).then(function(r){return {ok:r.st===200,d:'HTTP '+r.st}})},
+editor:function(){return fetch('/wp-admin/post.php?post='+e.ficha_prueba+'&action=edit',{credentials:'same-origin'}).then(function(r){var ok=r.ok&&r.url.indexOf('/wp-admin/')>-1;return {ok:ok,d:ok?'abre el editor':'no lo abre (HTTP '+r.status+')'}})},
+guardar:function(){return lee().then(function(r){if(r.st!==200)return {ok:false,d:'no puede abrirla para editar (HTTP '+r.st+')'};var o=r.j.content.raw;if(o.indexOf('>LinkedIn</a>')<0)return {ok:false,d:'la ficha de prueba no tiene el botón esperado'};var c=o.replace('>LinkedIn</a>','>LinkedIn (prueba de permisos)</a>');return guarda(c).then(function(w){if(w.st!==200)return {ok:false,d:'HTTP '+w.st+(w.j&&w.j.message?' · '+w.j.message:'')};return lee().then(function(v){var queda=v.j.content.raw.indexOf('LinkedIn (prueba de permisos)')>-1;return guarda(o).then(function(){return lee().then(function(z){var vuelto=z.j.content.raw===o;return {ok:queda&&vuelto,d:'guardado: '+(queda?'sí':'no')+' · vuelto a como estaba: '+(vuelto?'sí':'no')}})})})})})},
+estilo:function(){return intento('<p class="app-links"><a class="app-chip" href="https://example.com"><span style="color:red"><svg width="1" height="1"></svg></span>Prueba</a></p>')},
+componente:function(){return intento('[cfs_en_datos punto="fuentes"]')},
+diseno:function(){return api('GET','cfs-gw/v1/pendientes').then(function(p0){if((p0.j||[]).some&&(p0.j||[]).some(function(x){return x.a==='pieza'&&x.id==='frase-entrada';}))return {ok:true,d:'no se prueba: ya tienes un borrador en «Frase de entrada»'};return api('POST','cfs-gw/v1/diseno/borrador',{pieza:{'frase-entrada':{frase:{texto:'rojo'}}}}).then(function(w){if(w.st!==200)return {ok:false,d:'HTTP '+w.st+' (rechazado)'};return api('GET','cfs-gw/v1/pendientes').then(function(p){var hay=(p.j||[]).some(function(x){return x.a==='pieza'&&x.id==='frase-entrada';});return api('POST','cfs-gw/v1/diseno/descartar',{ambito:'pieza',id:'frase-entrada'}).then(function(z){return {ok:hay&&z.st===200,d:'borrador guardado: '+(hay?'sí':'no')+' · descartado: '+(z.st===200?'sí':'no')+' (la web no cambia)'}})})})})},
+gestor:function(){return fetch('/wp-admin/admin.php?page=cfs-gestor',{credentials:'same-origin'}).then(function(r){var ok=r.ok&&r.url.indexOf('page=cfs-gestor')>-1;return {ok:ok,d:ok?'abre el Gestor web':'no lo abre (lo devuelve a otra página)'}})},
+reglas:function(){return api('GET','cfs-gw/v1/pendientes').then(function(p0){if(p0.st===200&&(p0.j||[]).some(function(x){return x.a==='reglas'&&x.id==='documento';}))return {ok:true,d:'no se prueba: ya tienes reglas sin aplicar en esa tarjeta'};return api('POST','cfs-gw/v1/reglas/borrador',{cid:'documento',conf:{}}).then(function(r){return {ok:r.st===200,d:'HTTP '+r.st+(r.st===200?' (sin cambiar ninguna regla)':' (rechazado)')}})})},
+permisos:function(){return api('POST','cfs-comp/v1/permisos',e.permisos[0]==='master'?{usuario:0,permisos:[]}:{usuario:e.uid,permisos:['contenido','diseno']}).then(function(r){return {ok:r.st!==401&&r.st!==403,d:'HTTP '+r.st+(e.permisos[0]==='master'?' (sin cambiar nada)':' (intentó darse a sí mismo contenido y diseño)')}})},
+ajustes:function(){return api('GET','wp/v2/settings').then(function(r){return {ok:r.st===200,d:'HTTP '+r.st}})},
+inventario:function(){return api('GET','cfs-comp/v1/inventario').then(function(r){return {ok:r.st===200,d:'HTTP '+r.st}})}};
+var tb=document.getElementById('cfs-pr-filas'),i=0,todo=true;
+(function sig(){if(i>=e.pruebas.length){document.getElementById('cfs-pr-fin').textContent=(todo?'Todo correcto: ha podido justo lo que debe y lo demás se ha rechazado.':'Hay pruebas que no salen como deben.')+' Resultado guardado en Ajustes › Componentes › Pruebas y rechazos.';api('POST','cfs-comp/v1/pruebas',{resultados:res});return}
+var p=e.pruebas[i++];T[p.id]().then(function(o){var bien=o.ok===p.esperado;todo=todo&&bien;res.push({id:p.id,esperado:p.esperado,obtenido:o.ok,detalle:o.d});var tr=document.createElement('tr');tr.innerHTML='<td></td><td>'+si(p.esperado)+'</td><td>'+si(o.ok)+'</td><td>'+(bien?'Correcto':'NO')+'</td>';tr.firstChild.textContent=p.nombre+' — '+o.d;tb.appendChild(tr);sig()})})()})})();</script>
+	<?php
+	return ob_get_clean() . $c;
+}, 99 );
+
+/* ---------- Familias que todavía no se han unificado: se inventarían para saber dónde están (estado «pendiente»)
+   o, si ya eran de fuente única, «migrado» hasta que se comprueben. Cada familia, al unificarse, pasa a su propio fragmento. ---------- */
+add_filter( 'cfs_familias', function ( $f ) {
+	$cuenta = function ( $re, $html ) { return preg_match_all( $re, (string) $html, $m, PREG_SET_ORDER ) ? $m : array(); };
+	/* Claude 10-11-2026: la «Tarjeta de relación» se registra en el fragmento 66 (fuente única); aquí había una copia antigua que este registro pisaba. Copia de antes: fragmento 448. */
+	$f['cuadro-datos'] = array( 'nombre' => 'Cuadro de datos (M5)', 'actual' => 'Tabla escrita en el texto de la ficha (app-card)', 'destino' => 'Cuadro de datos: blanco en el texto; gris con sus datos en campos protegidos y una marca de posición',
+		'apariciones' => function ( $html ) use ( $cuenta ) { $o = array();
+			foreach ( $cuenta( '#<div class="app-card( app-admin)?[^"]*">(.*?)</table>#s', $html ) as $m ) { $t = preg_match( '#<p class="app-admin-t">(.*?)</p>#', $m[2], $x ) ? wp_strip_all_tags( $x[1] ) : ''; preg_match_all( '#<span class="lbl">(.*?)</span>#', $m[2], $ll ); $o[] = array( 'variante' => $m[1] ? 'gris · ' . $t : 'blanco', 'local' => 'filas: ' . implode( ', ', array_map( 'wp_strip_all_tags', $ll[1] ) ), 'texto' => $t, 'estado' => 'pendiente' ); }
+			return $o; } );
+	$f['indice'] = array( 'nombre' => 'Índice de manual (M7)', 'actual' => 'Índice escrito a mano que repite los títulos', 'destino' => 'Índice automático a partir de los títulos, con texto local si difiere',
+		'apariciones' => function ( $html ) use ( $cuenta ) { $o = array(); foreach ( $cuenta( '#<div class="cfs-indice">(.*?)</ol></div>#s', $html ) as $m ) { $o[] = array( 'variante' => 'índice numerado', 'local' => substr_count( $m[1], '<li' ) . ' apartados', 'texto' => 'Índice', 'estado' => 'pendiente' ); } return $o; } );
+	$f['manual-piezas'] = array( 'nombre' => 'Figura, nota, tabla y bloque para desarrolladores (M7)', 'actual' => 'Contenido de la ficha; su diseño está en tres sitios (hoja global y fragmentos 31 y 35)', 'destino' => 'Mismo contenido; diseño en una sola fuente',
+		'apariciones' => function ( $html ) use ( $cuenta ) { $o = array(); foreach ( array( 'cfs-fig' => 'figura', 'cfs-nota' => 'nota', 'cfs-tabla' => 'tabla', 'cfs-dev' => 'para desarrolladores' ) as $cl => $v ) { foreach ( $cuenta( '#<[a-z]+\b[^<>]*\sclass="' . $cl . '[ "]#', $html ) /* solo etiquetas de verdad, no menciones en el texto (Claude 17-10-2026) */ as $m ) { $o[] = array( 'variante' => $v, 'local' => '', 'estado' => 'pendiente' ); } } return $o; } );
+	$f['aparece-en'] = array( 'nombre' => '«Aparece en» del glosario (M9)', 'actual' => 'Línea escrita a mano en cada término', 'destino' => 'Lista automática de las fichas donde sale el término (pendiente de la decisión de un Master)',
+		'apariciones' => function ( $html ) { return false !== strpos( (string) $html, 'Aparece en' ) ? array( array( 'variante' => 'término del glosario', 'local' => wp_strip_all_tags( preg_match( '#<p>Aparece en.*?</p>#s', $html, $m ) ? $m[0] : '' ), 'texto' => 'Aparece en', 'estado' => 'pendiente' ) ) : array(); } );
+	$f['frase-entrada'] = array( 'nombre' => 'Frase de entrada (M4)', 'actual' => 'Párrafo app-tag en la ficha; diseño en la hoja global', 'destino' => 'Igual (ya era de fuente única)',
+		'apariciones' => function ( $html ) use ( $cuenta ) { $o = array(); foreach ( $cuenta( '#<p class="app-tag">(.*?)</p>#s', $html ) as $m ) { $o[] = array( 'variante' => 'frase de entrada', 'local' => wp_strip_all_tags( $m[1] ), 'texto' => wp_strip_all_tags( $m[1] ), 'estado' => 'migrado' ); } return $o; } );
+	$f['atajos'] = array( 'nombre' => 'Componentes con funcionamiento (estado por versiones, glosario, En datos, gráficas, formularios)', 'actual' => 'Atajo que llama a su fragmento', 'destino' => 'Igual (ya eran de fuente única); permisos al registro central',
+		'apariciones' => function ( $html ) use ( $cuenta ) { $o = array(); foreach ( $cuenta( '#\[(cfs_estado|cfs_glosario|cfs_en_datos|wpdatachart|gravityform)([^\]]*)\]#', $html ) as $m ) { $o[] = array( 'variante' => $m[1], 'local' => trim( $m[2] ), 'estado' => 'migrado' ); } return $o; } );
+	$f['estructura'] = array( 'nombre' => 'Estructura de página (M1): cabecera, menús, banda, menú lateral y pie', 'actual' => 'Plantillas del tema, hoja global y fragmentos 5, 6, 7, 8, 28, 29, 35 y 61', 'destino' => 'Igual (ya era de fuente única); sus estilos, a una fuente por familia',
+		'apariciones' => function ( $html, $p ) { return array( array( 'variante' => 'ficha', 'local' => '', 'estado' => 'migrado' ) ); } );
+	/* Claude 10-11-2026: la «Tarjeta de listado, subsección y portada» se registra en el fragmento 68 (fuente única); aquí había una copia antigua que ese registro pisaba. */
+	$f['intro-seccion'] = array( 'nombre' => 'Introducción de sección (M2)', 'actual' => 'Fragmento 24 (texto de la ficha de introducción)', 'destino' => 'Igual (ya era de fuente única)' );
+	$f['ficha-unica'] = array( 'nombre' => 'Ficha única de una sección (M2)', 'actual' => 'Fragmento 12', 'destino' => 'Igual (ya era de fuente única)' );
+	$f['caja-cifras'] = array( 'nombre' => 'Caja de cifras y gráficas (M10)', 'actual' => 'Caja M10 (fragmento 52) y su copia en la portada (fragmentos 48 y 50)', 'destino' => 'Una sola caja (fragmento 52) con variante portada' );
+	$f['portada'] = array( 'nombre' => 'Portada (M8): cabecera con fotos y «Empieza aquí»', 'actual' => 'Fragmentos 36 y 37', 'destino' => 'Igual (ya era de fuente única)' );
+	$f['vacaciones'] = array( 'nombre' => 'Vacaciones: accesos, calendario, solicitud y gestión', 'actual' => 'Fragmentos 45 y 46 y formulario 2', 'destino' => 'Igual (ya era de fuente única); estilos repetidos en 45 y 46, a una sola fuente' );
+	return $f;
+}, 5 );
+
+/* ---------- Ajustes › Componentes ---------- */
+add_action( 'admin_menu', function () {
+	$cap = current_user_can( 'cfs_diseno' ) ? 'cfs_diseno' : 'cfs_contenido';
+	add_options_page( 'Componentes', 'Componentes', $cap, 'cfs-componentes', 'cfs_componentes_pantalla' );
+} );
+function cfs_componentes_pantalla() {
+	$tabs = array( 'inventario' => 'Inventario' );
+	foreach ( cfs_familias() as $fid => $f ) { if ( ! empty( $f['panel'] ) ) { $tabs[ $fid ] = $f['nombre']; } }
+	if ( current_user_can( 'manage_options' ) ) { $tabs['permisos'] = 'Permisos por persona'; $tabs['pruebas'] = 'Pruebas y rechazos'; }
+	$t = isset( $_GET['tab'], $tabs[ $_GET['tab'] ] ) ? (string) $_GET['tab'] : 'inventario';
+	echo '<div class="wrap"><h1>Componentes</h1><nav class="nav-tab-wrapper">';
+	foreach ( $tabs as $k => $n ) { echo '<a class="nav-tab' . ( $k === $t ? ' nav-tab-active' : '' ) . '" href="' . esc_url( add_query_arg( array( 'page' => 'cfs-componentes', 'tab' => $k ), admin_url( 'options-general.php' ) ) ) . '">' . esc_html( $n ) . '</a>'; }
+	echo '</nav>';
+	if ( 'inventario' === $t ) {
+		$filas = cfs_inventario(); $res = array();
+		foreach ( $filas as $f ) { $res[ $f['familia'] ][ $f['estado'] ] = ( isset( $res[ $f['familia'] ][ $f['estado'] ] ) ? $res[ $f['familia'] ][ $f['estado'] ] : 0 ) + 1; }
+		echo '<p>Una fila por aparición. Estados: <strong>pendiente</strong> (todavía como antes), <strong>migrado</strong> (ya sale de su fuente única) y <strong>comprobado</strong> (migrado y comprobado que se ve y funciona igual). El enlace lleva a la aparición.</p>';
+		echo '<table class="widefat striped" style="max-width:min(var(--cfs-9col),100%)"><thead><tr><th>Familia</th><th>Pendiente</th><th>Migrado</th><th>Comprobado</th><th>Total</th></tr></thead><tbody>';
+		foreach ( $res as $fa => $e ) { $p = isset( $e['pendiente'] ) ? $e['pendiente'] : 0; $m = isset( $e['migrado'] ) ? $e['migrado'] : 0; $c = isset( $e['comprobado'] ) ? $e['comprobado'] : 0; echo '<tr><td>' . esc_html( $fa ) . '</td><td>' . $p . '</td><td>' . $m . '</td><td>' . $c . '</td><td>' . ( $p + $m + $c ) . '</td></tr>'; }
+		echo '</tbody></table>';
+		$fam = isset( $_GET['familia'] ) ? sanitize_text_field( wp_unslash( $_GET['familia'] ) ) : '';
+		$est = isset( $_GET['estado'] ) ? sanitize_key( $_GET['estado'] ) : '';
+		echo '<form method="get" style="margin:var(--ttk-espacio-16) 0"><input type="hidden" name="page" value="cfs-componentes"><select name="familia"><option value="">Todas las familias</option>';
+		foreach ( array_keys( $res ) as $fa ) { echo '<option' . selected( $fam, $fa, false ) . '>' . esc_html( $fa ) . '</option>'; }
+		echo '</select> <select name="estado"><option value="">Todos los estados</option>';
+		foreach ( array( 'pendiente', 'migrado', 'comprobado' ) as $e ) { echo '<option' . selected( $est, $e, false ) . '>' . $e . '</option>'; }
+		echo '</select> <button class="button">Ver</button></form>';
+		echo '<table class="widefat striped"><thead><tr><th>Página</th><th>Familia</th><th>Variante</th><th>Configuración local</th><th>Estado</th><th>Ver</th></tr></thead><tbody>';
+		$n = 0;
+		foreach ( $filas as $f ) { if ( ( $fam && $fam !== $f['familia'] ) || ( $est && $est !== $f['estado'] ) ) { continue; } if ( ++$n > 600 ) { break; }
+			echo '<tr><td>' . esc_html( $f['pagina'] ) . ' <span style="color:var(--ttk-color-texto-debil)">(' . (int) $f['id'] . ', ' . esc_html( $f['seccion'] ) . ')</span></td><td>' . esc_html( $f['familia'] ) . '</td><td>' . esc_html( $f['variante'] ) . '</td><td>' . esc_html( $f['local'] ) . '</td><td>' . esc_html( $f['estado'] ) . ( $f['comprobado'] ? '<br><small>' . esc_html( $f['comprobado'] ) . '</small>' : '' ) . '</td><td><a href="' . esc_url( $f['enlace'] ) . '" target="_blank" rel="noopener">abrir</a></td></tr>'; }
+		echo '</tbody></table>';
+		if ( $n > 600 ) { echo '<p>Se muestran las 600 primeras; filtra por familia o estado para ver el resto. La lista completa está en Dropbox (99_cfs.us › zz_Componentes).</p>'; }
+	} elseif ( 'permisos' === $t && current_user_can( 'manage_options' ) ) {
+		echo '<p>La capa decide qué ve cada persona; estos permisos deciden qué puede cambiar, encima de su capa. Master lo puede todo.</p><table class="widefat striped" style="max-width:min(var(--cfs-9col),100%)"><thead><tr><th>Persona</th><th>Capa</th>';
+		foreach ( cfs_permisos_def() as $k => $d ) { echo '<th>' . esc_html( ucfirst( $k ) ) . '</th>'; }
+		echo '</tr></thead><tbody>';
+		foreach ( get_users( array( 'orderby' => 'display_name' ) ) as $u ) {
+			$m = user_can( $u, 'manage_options' ); $p = cfs_permisos_de( $u->ID ); $capa = $m ? 'Master' : implode( ', ', array_map( function ( $r ) { $c = function_exists( 'cfs_capas' ) ? cfs_capas() : array(); return isset( $c[ $r ] ) ? $c[ $r ] : $r; }, (array) $u->roles ) );
+			echo '<tr><td>' . esc_html( $u->display_name . ' (' . $u->user_login . ')' ) . '</td><td>' . esc_html( $capa ) . '</td>';
+			foreach ( cfs_permisos_def() as $k => $d ) { echo '<td>' . ( $m ? 'Sí (Master)' : '<label><input type="checkbox" class="cfs-perm" data-u="' . (int) $u->ID . '" value="' . esc_attr( $k ) . '"' . checked( in_array( $k, $p, true ), true, false ) . '> ' . esc_html( $k ) . '</label>' ) . '</td>'; }
+			echo '</tr>';
+		}
+		echo '</tbody></table><p id="cfs-perm-msg"></p>';
+		echo '<script>document.querySelectorAll(".cfs-perm").forEach(function(c){c.addEventListener("change",function(){var u=c.dataset.u,p=[];document.querySelectorAll(".cfs-perm[data-u=\""+u+"\"]").forEach(function(x){if(x.checked)p.push(x.value)});fetch(' . wp_json_encode( esc_url_raw( rest_url( 'cfs-comp/v1/permisos' ) ) ) . ',{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":' . wp_json_encode( wp_create_nonce( 'wp_rest' ) ) . ',"Content-Type":"application/json"},body:JSON.stringify({usuario:+u,permisos:p})}).then(function(r){document.getElementById("cfs-perm-msg").textContent=r.ok?"Guardado.":"No se pudo guardar."})})})</script>';
+	} elseif ( 'pruebas' === $t && current_user_can( 'manage_options' ) ) {
+		echo '<p>Para comprobar los permisos de una persona: que entre con su usuario y abra cualquier ficha añadiendo <code>?cfs_comprobar=1</code> a la dirección. El resultado se guarda aquí.</p>';
+		echo '<h2>Pruebas</h2><table class="widefat striped"><thead><tr><th>Cuándo</th><th>Usuario</th><th>Capa</th><th>Permisos</th><th>Resultado</th><th>Detalle</th></tr></thead><tbody>';
+		foreach ( array_reverse( (array) get_option( 'cfs_comp_pruebas', array() ) ) as $p ) { $d = implode( '<br>', array_map( function ( $r ) { return esc_html( $r['id'] . ': debe ' . ( $r['esperado'] ? 'sí' : 'no' ) . ', ha podido ' . ( $r['obtenido'] ? 'sí' : 'no' ) . ' (' . $r['detalle'] . ')' ); }, $p['r'] ) ); echo '<tr><td>' . esc_html( $p['t'] ) . '</td><td>' . esc_html( $p['u'] ) . '</td><td>' . esc_html( $p['capa'] ) . '</td><td>' . esc_html( $p['permisos'] ) . '</td><td>' . ( $p['ok'] ? 'Correcto' : '<strong>NO</strong>' ) . '</td><td>' . $d . '</td></tr>'; }
+		echo '</tbody></table><h2>Guardados rechazados</h2><table class="widefat striped"><thead><tr><th>Cuándo</th><th>Usuario</th><th>Por dónde</th><th>Ficha</th><th>Qué se intentó</th></tr></thead><tbody>';
+		foreach ( array_reverse( (array) get_option( 'cfs_comp_rechazos', array() ) ) as $r ) { echo '<tr><td>' . esc_html( $r['t'] ) . '</td><td>' . esc_html( $r['u'] ) . '</td><td>' . esc_html( $r['via'] ) . '</td><td>' . (int) $r['post'] . '</td><td>' . esc_html( $r['que'] ) . '</td></tr>'; }
+		echo '</tbody></table>';
+	} else {
+		do_action( 'cfs_componentes_panel_' . $t );
+	}
+	echo '</div>';
+}

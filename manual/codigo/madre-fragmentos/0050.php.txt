@@ -1,0 +1,320 @@
+/* Reflejo en GitHub del fragmento 50 de Madre («[M8 Portada] Claude - portada: acceso a Rhino y actualización automática»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M8 Portada] Claude 17-10-2026 · Acceso a Rhino para que «Actividad de la plataforma» se actualice sola (pedido por Frankie).
+ * Ajustes > Datos de Rhino: un administrador escribe el usuario y la contraseña de Rhino; se guardan cifrados y no se vuelven a mostrar.
+ * Al abrir la portada si los datos tienen más de 5 minutos, y una vez al día a las 23:50 (desde el 01-12-2026; antes, cada 15 minutos), la web entra en Rhino, lee las estadísticas y las guarda con cfs_rhino_guardar() (fragmento 48).
+ * Con cada entrada renueva también el año en curso de «En datos» (fragmento 53). Esta pantalla muestra además los apartados de En datos y de las gráficas (fragmentos 53 y 54).
+ * Revertir: desactivar este fragmento; la gráfica vuelve a la actualización a mano.
+ */
+
+function cfs_rh_clave() { return hash( 'sha256', wp_salt( 'auth' ) . '|cfs-rhino', true ); }
+function cfs_rh_cifra( $txt ) { $iv = random_bytes( 16 ); return base64_encode( $iv . openssl_encrypt( (string) $txt, 'aes-256-cbc', cfs_rh_clave(), OPENSSL_RAW_DATA, $iv ) ); }
+function cfs_rh_descifra( $b64 ) { $r = base64_decode( (string) $b64, true ); if ( ! $r || strlen( $r ) < 17 ) { return ''; } $t = openssl_decrypt( substr( $r, 16 ), 'aes-256-cbc', cfs_rh_clave(), OPENSSL_RAW_DATA, substr( $r, 0, 16 ) ); return false === $t ? '' : $t; }
+function cfs_rh_cred() { $o = get_option( 'cfs_rhino_acceso' ); if ( ! is_array( $o ) || empty( $o['u'] ) || empty( $o['p'] ) ) { return null; } $u = cfs_rh_descifra( $o['u'] ); $p = cfs_rh_descifra( $o['p'] ); return ( '' === $u || '' === $p ) ? null : array( 'u' => $u, 'p' => $p ); }
+function cfs_rh_estado( $ok, $msg ) { update_option( 'cfs_rhino_estado', array( 't' => time(), 'ok' => (bool) $ok, 'msg' => (string) $msg ), false ); return $ok ? true : new WP_Error( 'cfs_rh', $msg ); }
+
+/* Peticiones a Rhino guardando las cookies de la sesión y siguiendo las redirecciones. */
+function cfs_rh_ir( $url, $args, &$jar ) {
+	for ( $i = 0; $i < 6; $i++ ) {
+		$a = wp_parse_args( $args, array( 'method' => 'GET', 'timeout' => 25, 'redirection' => 0, 'user-agent' => 'Mozilla/5.0 (m-cfs.us; Confirmsign Docs)' ) );
+		$a['cookies'] = array_values( $jar );
+		$r = wp_remote_request( $url, $a );
+		if ( is_wp_error( $r ) ) { return $r; }
+		foreach ( (array) wp_remote_retrieve_cookies( $r ) as $ck ) { $jar[ $ck->name ] = $ck; }
+		$code = (int) wp_remote_retrieve_response_code( $r ); $loc = wp_remote_retrieve_header( $r, 'location' );
+		if ( $code >= 300 && $code < 400 && $loc ) { $url = WP_Http::make_absolute_url( $loc, $url ); $args = array(); continue; }
+		$r['cfs_url'] = $url; return $r;
+	}
+	return new WP_Error( 'cfs_rh', 'Demasiadas redirecciones' );
+}
+function cfs_rh_lineas( $html ) {
+	$h = preg_replace( '#<(script|style|noscript)[^>]*>.*?</\1>#si', ' ', (string) $html );
+	$h = preg_replace( '#<(br|hr)[^>]*>|</(p|div|li|tr|td|th|h[1-6]|dt|dd|section|header|footer|table|ul|ol|label|option|button)>#i', "\n", $h );
+	$h = html_entity_decode( wp_strip_all_tags( $h, false ), ENT_QUOTES, 'UTF-8' );
+	$out = array(); foreach ( preg_split( '/\R/u', $h ) as $l ) { $l = trim( preg_replace( '/\s+/u', ' ', $l ) ); if ( '' !== $l ) { $out[] = $l; } }
+	return $out;
+}
+
+/* Entra en Rhino, lee las estadísticas y las guarda. */
+function cfs_rh_actualizar() {
+	if ( get_transient( 'cfs_rhino_lock' ) ) { return new WP_Error( 'cfs_rh', 'Ya se está actualizando' ); }
+	set_transient( 'cfs_rhino_lock', 1, 120 );
+	$res = cfs_rh_actualizar_ya();
+	delete_transient( 'cfs_rhino_lock' );
+	return $res;
+}
+function cfs_rh_actualizar_ya() {
+	$cred = cfs_rh_cred(); if ( ! $cred ) { return cfs_rh_estado( false, 'No hay usuario de Rhino guardado.' ); }
+	$B = 'https://app.confirmsign.com'; $jar = array(); $diag = array( 't' => time() );
+	/* Claude 01-12-2026 (Frankie: CAMBIALO): se reutiliza la sesión guardada y solo se vuelve a entrar si Rhino la ha cerrado. */
+	$r = null; $diag['sesion'] = 'nueva';
+	$guardada = json_decode( (string) cfs_rh_descifra( (string) get_option( 'cfs_rhino_sesion', '' ) ), true );
+	if ( is_array( $guardada ) && $guardada ) {
+		foreach ( $guardada as $cn => $cv ) { $jar[ (string) $cn ] = new WP_Http_Cookie( array( 'name' => (string) $cn, 'value' => (string) $cv ) ); }
+		$r = cfs_rh_ir( $B . '/rh1no/stats/1', array(), $jar );
+		if ( is_wp_error( $r ) ) { return cfs_rh_estado( false, 'La web no llega a Rhino: ' . $r->get_error_message() ); }
+		if ( false === strpos( $r['cfs_url'], 'login' ) && false === strpos( (string) wp_remote_retrieve_body( $r ), 'name="sena"' ) ) { $diag['sesion'] = 'reutilizada'; } else { $r = null; $jar = array(); delete_option( 'cfs_rhino_sesion' ); }
+	}
+	if ( null === $r ) {
+		$r = cfs_rh_ir( $B . '/rh1no/login.php', array(), $jar );
+		if ( is_wp_error( $r ) ) { return cfs_rh_estado( false, 'La web no llega a Rhino: ' . $r->get_error_message() ); }
+		$r = cfs_rh_ir( $B . '/rh1no/login_rh1no_new.php', array( 'method' => 'POST', 'body' => array( 'santo' => $cred['u'], 'sena' => $cred['p'] ), 'headers' => array( 'Referer' => $B . '/rh1no/login.php', 'Origin' => $B ) ), $jar );
+		if ( is_wp_error( $r ) ) { return cfs_rh_estado( false, 'Error al entrar en Rhino: ' . $r->get_error_message() ); }
+		$r = cfs_rh_ir( $B . '/rh1no/stats/1', array(), $jar );
+		if ( is_wp_error( $r ) ) { return cfs_rh_estado( false, 'Error al abrir las estadísticas: ' . $r->get_error_message() ); }
+		if ( false !== strpos( $r['cfs_url'], 'login' ) || false !== strpos( (string) wp_remote_retrieve_body( $r ), 'name="sena"' ) ) { return cfs_rh_estado( false, 'Rhino no ha aceptado el usuario o la contraseña.' ); }
+	}
+	$sv = array(); foreach ( $jar as $ck ) { if ( is_object( $ck ) && isset( $ck->name ) ) { $sv[ (string) $ck->name ] = (string) $ck->value; } }
+	if ( $sv ) { update_option( 'cfs_rhino_sesion', cfs_rh_cifra( wp_json_encode( $sv ) ), false ); }
+
+	/* Las cifras llegan por las mismas peticiones que hace la página de estadísticas de Rhino (stats.js): POST con fecha, minutos_anteriores y minutos_division vacíos. */
+	$pide = function ( $ruta ) use ( $B, &$jar, &$diag ) {
+		$g = cfs_rh_ir( $B . $ruta, array( 'method' => 'POST', 'body' => array( 'fecha' => '', 'minutos_anteriores' => '', 'minutos_division' => '' ), 'headers' => array( 'X-Requested-With' => 'XMLHttpRequest', 'Referer' => $B . '/rh1no/stats/1' ) ), $jar );
+		if ( is_wp_error( $g ) ) { $diag[ $ruta ] = $g->get_error_message(); return null; }
+		$j = json_decode( (string) wp_remote_retrieve_body( $g ), true );
+		$diag[ $ruta ] = array( 'code' => wp_remote_retrieve_response_code( $g ), 'success' => is_array( $j ) ? ( $j['success'] ?? null ) : 'no es JSON' );
+		return ( is_array( $j ) && ! empty( $j['success'] ) ) ? ( $j['data'] ?? null ) : null;
+	};
+	$f = function ( $v ) { return ( null === $v || '' === $v ) ? 0 : (float) $v; };
+
+	$e = $pide( '/rh1no/stats/obtenerDatosEstimacion/json' );
+	if ( ! is_array( $e ) ) { set_transient( 'cfs_rhino_diag', $diag, HOUR_IN_SECONDS ); return cfs_rh_estado( false, 'Se entra en Rhino, pero no devuelve los totales.' ); }
+	$tot = array( 'hoy' => $f( $e['totalHoy'] ?? null ), 'ayer' => $f( $e['totalAyer'] ?? null ), 'semana' => $f( $e['totalSemana'] ?? null ), 'mes' => $f( $e['totalMes'] ?? null ) );
+	$tot['media_semana'] = round( $tot['semana'] / 7 ); $tot['media_mes'] = round( $tot['mes'] / 30 );
+
+	$ops = array();
+	$o = $pide( '/rh1no/stats/obtenerDatosOperadores/json' );
+	foreach ( is_array( $o ) ? $o : array() as $x ) {
+		if ( ! is_array( $x ) ) { continue; }
+		$n = (string) ( $x['nombreOperador'] ?? '' ); if ( 'confirmsign' === strtolower( $n ) ) { $n = 'Confirmsign'; }
+		$ops[] = array( 'n' => $n, 'hoy' => $f( $x['enviosTotales'] ?? null ) - $f( $x['progressReiteracionesNumber'] ?? null ), 'ayer' => $f( $x['enviosEstimados'] ?? null ), 'm30' => round( $f( $x['enviosEstimadosMes'] ?? null ) / 30, 2 ), 'm7' => round( $f( $x['enviosEstimadosSemana'] ?? null ) / 7, 2 ) );
+	}
+
+	$serie = array();
+	$g = $pide( '/rh1no/stats/obtenerDatosGrafica/json' );
+	if ( is_array( $g ) && isset( $g['values'] ) && is_array( $g['values'] ) ) {
+		$Y = (int) gmdate( 'Y' ); $M = (int) gmdate( 'n' );
+		$nv = function ( $v ) { return ( null === $v || '' === $v ) ? null : (int) $v; };
+		foreach ( $g['values'] as $p ) {
+			if ( ! preg_match( '#(\d+)/(\d+) (\d+):(\d+)#', (string) ( $p['tiempo'] ?? '' ), $q ) ) { continue; }
+			$y = ( (int) $q[2] > $M + 1 ) ? $Y - 1 : $Y;
+			$serie[] = array( gmmktime( (int) $q[3], (int) $q[4], 0, (int) $q[2], (int) $q[1], $y ), $nv( $p['progressDirectosNumber'] ?? null ), $nv( $p['progressFTPNumber'] ?? null ), $nv( $p['progressWebServiceNumber'] ?? null ), $nv( $p['progressReiteracionesNumber'] ?? null ) );
+		}
+	}
+
+	/* Resto de datos estadísticos de Rhino (Frankie, 17-10-2026: «muestra todos los datos estadísticos, elimina los datos de personas»).
+	   Nunca se guardan nombres de clientes, correos de usuarios ni IP: de los listados solo se guardan hora, operador y cifras. */
+	$abbr = array( 1 => 'Confirmsign', 3 => 'MRW', 8 => 'Correos', 17 => 'Correos Chile', 50 => 'Correos', 60 => 'Ricoh', 35 => 'Cerone', 70 => 'Certisimo' );
+	$ts = function ( $s ) { if ( ! preg_match( '#(\d+)/(\d+) (\d+):(\d+)#', (string) $s, $q ) ) { return null; } $Y = (int) gmdate( 'Y' ); $y = ( (int) $q[2] > (int) gmdate( 'n' ) + 1 ) ? $Y - 1 : $Y; return gmmktime( (int) $q[3], (int) $q[4], 0, (int) $q[2], (int) $q[1], $y ); };
+	$ex = array( 't' => time() );
+	$b = $pide( '/rh1no/stats/obtenerDatosGranBarraProgreso/json' );
+	if ( is_array( $b ) ) { $ex['barra'] = array( 'total' => $f( $b['enviosTotales'] ?? null ), 'd' => $f( $b['progressDirectosNumber'] ?? null ), 'ftp' => $f( $b['progressFTPNumber'] ?? null ), 'ws' => $f( $b['progressWebServiceNumber'] ?? null ), 'r' => $f( $b['progressReiteracionesNumber'] ?? null ) ); }
+	$ex['operadores'] = array();
+	foreach ( is_array( $o ) ? $o : array() as $x ) {
+		if ( ! is_array( $x ) ) { continue; }
+		$n = (string) ( $x['nombreOperador'] ?? '' ); if ( 'confirmsign' === strtolower( $n ) ) { $n = 'Confirmsign'; }
+		$ex['operadores'][] = array( 'n' => $n, 'total' => $f( $x['enviosTotales'] ?? null ), 'est' => $f( $x['estimacion'] ?? null ), 'vis' => $f( $x['visitasTotales'] ?? null ), 'vis_est' => $f( $x['visitasEstimadas'] ?? null ), 'd' => $f( $x['progressDirectosNumber'] ?? null ), 'ftp' => $f( $x['progressFTPNumber'] ?? null ), 'ws' => $f( $x['progressWebServiceNumber'] ?? null ), 'r' => $f( $x['progressReiteracionesNumber'] ?? null ), 'ayer' => $f( $x['enviosEstimados'] ?? null ), 'm7' => round( $f( $x['enviosEstimadosSemana'] ?? null ) / 7, 2 ), 'm30' => round( $f( $x['enviosEstimadosMes'] ?? null ) / 30, 2 ) );
+	}
+	$l = $pide( '/rh1no/stats/obtenerDatosGraficaLogins/json' );
+	if ( is_array( $l ) && is_array( $l['values'] ?? null ) ) { $ex['logins'] = array(); foreach ( $l['values'] as $p ) { $t0 = $ts( $p['tiempo'] ?? '' ); if ( null !== $t0 ) { $ex['logins'][] = array( $t0, (int) $f( $p['logins'] ?? null ), (int) $f( $p['procesos'] ?? null ) ); } } $ex['logins_etiquetas'] = array_map( 'sanitize_text_field', (array) ( $l['labels'] ?? array() ) ); }
+	$ca = $pide( '/rh1no/stats/obtenerDatosGraficaCartero/json' );
+	if ( is_array( $ca ) && is_array( $ca['values'] ?? null ) ) { $ex['cartero'] = array( 'objetivo' => $f( $ca['goals'] ?? null ), 'etiquetas' => array_map( 'sanitize_text_field', (array) ( $ca['labels'] ?? array() ) ), 'serie' => array() ); foreach ( $ca['values'] as $p ) { $ex['cartero']['serie'][] = array( sanitize_text_field( (string) ( $p['tiempo'] ?? '' ) ), (int) $f( $p['envios'] ?? null ) ); } }
+	$ul = $pide( '/rh1no/stats/obtenerDatosTablaUltimosLogins/json' );
+	$ex['accesos'] = array(); foreach ( is_array( $ul ) ? $ul : array() as $x ) { if ( is_array( $x ) ) { $ex['accesos'][] = array( 'hora' => sanitize_text_field( (string) ( $x['hora'] ?? '' ) ), 'op' => $abbr[ (int) ( $x['operadorcod'] ?? 0 ) ] ?? '', 'procesos' => (int) $f( $x['procesos'] ?? null ) ); } }
+	$lp = $pide( '/rh1no/stats/obtenerDatosTablaLotes/json' );
+	$ex['lotes'] = array(); foreach ( is_array( $lp ) ? $lp : array() as $x ) { if ( is_array( $x ) ) { $ex['lotes'][] = array( 'hora' => sanitize_text_field( (string) ( $x['hora'] ?? '' ) ), 'valor' => (int) $f( $x['valor'] ?? null ), 'op' => sanitize_text_field( (string) ( $x['openombre'] ?? '' ) ) ); } }
+	$tu = $pide( '/rh1no/stats/obtenerDatosTablaTopUsuarios/json' ); $ex['top_usuarios'] = is_array( $tu ) ? count( $tu ) : 0;
+	$ip = $pide( '/rh1no/stats/obtenerDatosTablaIPBloqueadas/json' ); $ex['ip_bloqueadas'] = is_array( $ip ) ? (int) ( $ip['num_rows'] ?? 0 ) : 0;
+	update_option( 'cfs_rhino_extra', $ex, false );
+	$diag['tot'] = $tot; $diag['ops'] = $ops; $diag['puntos'] = count( $serie );
+	set_transient( 'cfs_rhino_diag', $diag, HOUR_IN_SECONDS );
+	if ( ! $serie ) { return cfs_rh_estado( false, 'Se leen los totales de Rhino, pero falta la gráfica de 24 horas.' ); }
+	if ( ! function_exists( 'cfs_rhino_guardar' ) ) { return cfs_rh_estado( false, 'Falta el fragmento 48.' ); }
+	$res = cfs_rhino_guardar( array( 'actualizado' => time(), 'serie' => $serie, 'tot' => $tot, 'tipos' => array(), 'ops' => $ops ) );
+	if ( is_wp_error( $res ) ) { return cfs_rh_estado( false, 'No se han podido guardar los datos: ' . $res->get_error_message() ); }
+	/* Claude 17-10-2026: «En datos» (fragmento 53) aprovecha esta misma entrada en Rhino para renovar el año en curso. */
+	do_action( 'cfs_rhino_tras_actualizar', $B, $jar );
+	return cfs_rh_estado( true, 'Datos actualizados.' );
+}
+
+/* Claude 01-12-2026 15:50 (Frankie: CAMBIALO): Madre pregunta a Rhino solo cuando alguien abre la portada y lo guardado tiene más de 5 minutos, y una vez al día a las 23:50 (hora de Madrid) para que el histórico de En datos no tenga huecos. Antes (01-12-2026 15:36): cada hora en horario de oficina; y antes, cada 15 minutos a todas horas. */
+function cfs_rh_cada() { return (int) apply_filters( 'cfs_rhino_cada', 5 * MINUTE_IN_SECONDS ); }
+function cfs_rh_diaria() { $o = (array) apply_filters( 'cfs_rhino_diaria', array( 'hora' => '23:50', 'zona' => 'Europe/Madrid' ) ); $z = new DateTimeZone( $o['zona'] ); $h = new DateTime( 'today ' . $o['hora'], $z ); if ( $h->getTimestamp() <= time() ) { $h->modify( '+1 day' ); } return $h->getTimestamp(); }
+/* Salud de Madre: con la lectura diaria, los datos de Rhino solo se dan por atrasados si pasan más de 25 horas sin leerse. */
+add_filter( 'cfs_frescura_fuentes', function ( $f ) { if ( isset( $f['rhino'] ) ) { $f['rhino']['plazo'] = 25 * HOUR_IN_SECONDS; } return $f; } );
+add_filter( 'cron_schedules', function ( $s ) { $s['cfs_15min'] = array( 'interval' => 900, 'display' => 'Cada 15 minutos' ); return $s; } );
+add_action( 'cfs_rhino_cron', 'cfs_rh_actualizar' );
+add_action( 'init', function () {
+	$hay = (bool) get_option( 'cfs_rhino_acceso' ); $sig = wp_next_scheduled( 'cfs_rhino_cron' );
+	if ( $hay && $sig && 'daily' !== wp_get_schedule( 'cfs_rhino_cron' ) ) { wp_clear_scheduled_hook( 'cfs_rhino_cron' ); $sig = false; }
+	if ( $hay && ! $sig ) { wp_schedule_event( cfs_rh_diaria(), 'daily', 'cfs_rhino_cron' ); }
+	if ( ! $hay && $sig ) { wp_clear_scheduled_hook( 'cfs_rhino_cron' ); }
+} );
+
+/* Rutas: bloque fresco para la portada (usuarios con sesión) y diagnóstico (administradores). */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-rhino/v1', '/bloque', array( 'methods' => 'GET', 'permission_callback' => 'is_user_logged_in', 'callback' => function () {
+		$d = get_option( 'cfs_rhino_stats' );
+		if ( time() - (int) ( $d['actualizado'] ?? 0 ) >= cfs_rh_cada() ) { cfs_rh_actualizar(); }
+		return array( 'html' => function_exists( 'cfs_actividad_html' ) ? cfs_actividad_html() : '' );
+	} ) );
+	register_rest_route( 'cfs-rhino/v1', '/diag', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $req ) {
+		if ( $req['probar'] ) { cfs_rh_actualizar(); }
+		return array( 'estado' => get_option( 'cfs_rhino_estado' ), 'diag' => get_transient( 'cfs_rhino_diag' ), 'proxima' => wp_next_scheduled( 'cfs_rhino_cron' ), 'extra' => get_option( 'cfs_rhino_extra' ) );
+	} ) );
+} );
+
+/* Portada: si los datos tienen más de 5 minutos, se piden frescos al abrirla y se sustituye el bloque. */
+add_action( 'wp_footer', function () {
+	if ( ! is_front_page() || ! is_user_logged_in() || ! get_option( 'cfs_rhino_acceso' ) ) { return; }
+	$d = get_option( 'cfs_rhino_stats' ); if ( time() - (int) ( $d['actualizado'] ?? 0 ) < cfs_rh_cada() ) { return; }
+	?>
+<script>(function(){var s=document.getElementById('actividad');if(!s)return;fetch(<?php echo wp_json_encode( esc_url_raw( rest_url( 'cfs-rhino/v1/bloque' ) ) ); ?>,{credentials:'same-origin',headers:{'X-WP-Nonce':<?php echo wp_json_encode( wp_create_nonce( 'wp_rest' ) ); ?>}}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.html)return;var t=document.createElement('div');t.innerHTML=j.html;var n=t.querySelector('#actividad');if(!n)return;s.replaceWith(n);n.querySelectorAll('script').forEach(function(o){var x=document.createElement('script');x.textContent=o.textContent;o.replaceWith(x);});}).catch(function(){});})();</script>
+	<?php
+} );
+
+/* Ajustes > Datos de Rhino. */
+add_action( 'admin_menu', function () { add_options_page( 'Datos de Rhino', 'Datos de Rhino', 'manage_options', 'cfs-rhino', 'cfs_rh_pagina' ); } );
+function cfs_rh_pagina() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$cred = cfs_rh_cred(); $st = get_option( 'cfs_rhino_estado' ); $d = get_option( 'cfs_rhino_stats' ); $sig = wp_next_scheduled( 'cfs_rhino_cron' );
+	$post = esc_url( admin_url( 'admin-post.php' ) );
+	echo '<div class="wrap"><h1>Datos de Rhino</h1>';
+	echo '<p>La gráfica «Actividad de la plataforma» de la portada se actualiza sola ' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( '', 'cfs_rhino_cron' ) : '' ) . ' entrando en Rhino con este usuario. Usa un usuario de Rhino creado solo para esto, con los mínimos permisos posibles.</p>';
+	echo '<p>La contraseña se guarda cifrada y no se vuelve a mostrar. Solo los administradores ven esta pantalla.</p>';
+	if ( is_array( $st ) ) {
+		echo '<div class="notice ' . ( $st['ok'] ? 'notice-success' : 'notice-error' ) . ' inline"><p><strong>Último intento:</strong> ' . esc_html( wp_date( 'j \d\e F, H:i', $st['t'] ) ) . ' · ' . esc_html( $st['msg'] ) . '</p></div>';
+	}
+	if ( ! empty( $d['actualizado'] ) ) { echo '<p>Datos de la portada: ' . esc_html( wp_date( 'j \d\e F, H:i', $d['actualizado'] ) ) . ( $sig ? ' · próxima actualización hacia las ' . esc_html( wp_date( 'H:i', $sig ) ) : '' ) . '.</p>'; }
+	echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="cfs_rh_guardar">' . wp_nonce_field( 'cfs_rh', '_cfsrh', true, false );
+	echo '<table class="form-table" role="presentation"><tr><th scope="row"><label for="cfs-rh-u">Usuario de Rhino</label></th><td><input id="cfs-rh-u" name="u" type="text" class="regular-text" autocomplete="off" value="' . esc_attr( $cred ? $cred['u'] : '' ) . '"></td></tr>';
+	echo '<tr><th scope="row"><label for="cfs-rh-p">Contraseña</label></th><td><input id="cfs-rh-p" name="p" type="password" class="regular-text" autocomplete="new-password" placeholder="' . esc_attr( $cred ? 'Guardada. Déjala vacía para no cambiarla' : '' ) . '"></td></tr></table>';
+	submit_button( 'Guardar y probar' );
+	echo '</form>';
+	if ( $cred ) {
+		echo '<form method="post" action="' . $post . '" style="display:inline-block;margin-right:var(--ttk-espacio-8)"><input type="hidden" name="action" value="cfs_rh_probar">' . wp_nonce_field( 'cfs_rh', '_cfsrh', true, false ) . '<button class="button">Actualizar ahora</button></form>';
+		echo '<form method="post" action="' . $post . '" style="display:inline-block" onsubmit="return confirm(\'¿Quitar el acceso a Rhino? La gráfica dejará de actualizarse sola.\')"><input type="hidden" name="action" value="cfs_rh_quitar">' . wp_nonce_field( 'cfs_rh', '_cfsrh', true, false ) . '<button class="button button-link-delete">Quitar el acceso</button></form>';
+	}
+	/* Apartados de En datos (fragmento 53) y de las gráficas (fragmento 54). */
+	do_action( 'cfs_rh_pagina_extra' );
+	echo '</div>';
+}
+function cfs_rh_volver() { wp_safe_redirect( admin_url( 'options-general.php?page=cfs-rhino' ) ); exit; }
+add_action( 'admin_post_cfs_rh_guardar', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_rh', '_cfsrh' );
+	$u = sanitize_text_field( wp_unslash( $_POST['u'] ?? '' ) ); $p = (string) wp_unslash( $_POST['p'] ?? '' ); $old = get_option( 'cfs_rhino_acceso' );
+	if ( '' === $u ) { cfs_rh_estado( false, 'Falta el usuario.' ); cfs_rh_volver(); }
+	$pc = '' !== $p ? cfs_rh_cifra( $p ) : ( is_array( $old ) && ! empty( $old['p'] ) ? $old['p'] : '' );
+	if ( '' === $pc ) { cfs_rh_estado( false, 'Falta la contraseña.' ); cfs_rh_volver(); }
+	update_option( 'cfs_rhino_acceso', array( 'u' => cfs_rh_cifra( $u ), 'p' => $pc ), false );
+	delete_transient( 'cfs_rhino_lock' ); cfs_rh_actualizar(); cfs_rh_volver();
+} );
+add_action( 'admin_post_cfs_rh_probar', function () { if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_rh', '_cfsrh' ); delete_transient( 'cfs_rhino_lock' ); $GLOBALS['cfs_hist_forzar'] = true; cfs_rh_actualizar(); cfs_rh_volver(); } );
+add_action( 'admin_post_cfs_rh_quitar', function () { if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_rh', '_cfsrh' ); delete_option( 'cfs_rhino_acceso' ); wp_clear_scheduled_hook( 'cfs_rhino_cron' ); cfs_rh_estado( false, 'Acceso quitado: la gráfica ya no se actualiza sola.' ); cfs_rh_volver(); } );
+
+/* Aviso a los administradores si la última actualización falló. */
+add_action( 'admin_notices', function () {
+	if ( ! current_user_can( 'manage_options' ) || ! get_option( 'cfs_rhino_acceso' ) ) { return; }
+	$st = get_option( 'cfs_rhino_estado' ); if ( ! is_array( $st ) || $st['ok'] || ( isset( $_GET['page'] ) && 'cfs-rhino' === $_GET['page'] ) ) { return; }
+	echo '<div class="notice notice-warning"><p>La gráfica de la portada no se ha podido actualizar desde Rhino: ' . esc_html( $st['msg'] ) . ' <a href="' . esc_url( admin_url( 'options-general.php?page=cfs-rhino' ) ) . '">Datos de Rhino</a></p></div>';
+} );
+
+
+/* [M8] Resto de estadísticas de Rhino en el bloque de la portada (Frankie, 17-10-2026). Sin datos de personas. */
+function cfs_rh_n( $n, $d = 0 ) { return number_format_i18n( (float) $n, $d ); }
+function cfs_rh_grafica( $xs, $series, $fmtx, $titulo, $nota ) {
+	/* Claude 17-10-2026 (Frankie): patrón único de gráficas (fragmento 52, [M10]); si no está activo, se dibuja como antes. */
+	if ( function_exists( 'cfs_graf' ) ) { $ss = array(); foreach ( $series as $s ) { $ss[] = array( 'n' => $s['n'], 'v' => $s['v'] ); } $exh = get_option( 'cfs_rhino_extra' ); return cfs_graf( array( 'titulo' => $titulo, 'sub' => $nota, 'ts' => $xs, 'h' => array_map( $fmtx, $xs ), 'series' => $ss, 'hasta' => is_array( $exh ) && ! empty( $exh['t'] ) ? (int) $exh['t'] : 0 ) ); }
+	$W = 960; $H = 200; $L = 44; $R = 12; $T = 16; $B = 28; $n = count( $xs ); if ( $n < 2 ) { return ''; }
+	$max = 1; foreach ( $series as $s ) { foreach ( $s['v'] as $v ) { $max = max( $max, (float) $v ); } }
+	$paso = $max > 500 ? 200 : ( $max > 200 ? 100 : ( $max > 100 ? 50 : ( $max > 40 ? 20 : ( $max > 10 ? 5 : 1 ) ) ) ); $top = (int) ceil( $max / $paso ) * $paso;
+	$x = function ( $i ) use ( $W, $L, $R, $n ) { return round( $L + ( $W - $L - $R ) * $i / ( $n - 1 ), 1 ); };
+	$y = function ( $v ) use ( $H, $T, $B, $top ) { return round( $H - $B - ( $H - $T - $B ) * (float) $v / $top, 1 ); };
+	$svg = '';
+	for ( $k = 0; $k <= 2; $k++ ) { $vv = $top * $k / 2; $yy = $y( $vv ); $svg .= '<line x1="' . $L . '" x2="' . ( $W - $R ) . '" y1="' . $yy . '" y2="' . $yy . '" stroke="#f9efe3"/><text x="' . ( $L - 6 ) . '" y="' . ( $yy + 4 ) . '" text-anchor="end" font-size="12" fill="#66737c">' . cfs_rh_n( $vv ) . '</text>'; }
+	$cada = max( 1, (int) round( $n / 6 ) );
+	for ( $i = 0; $i < $n; $i += $cada ) { $svg .= '<text x="' . $x( $i ) . '" y="' . ( $H - 8 ) . '" text-anchor="middle" font-size="12" fill="#66737c">' . esc_html( $fmtx( $xs[ $i ] ) ) . '</text>'; }
+	foreach ( $series as $s ) {
+		$pts = array(); foreach ( $s['v'] as $i => $v ) { $pts[] = $x( $i ) . ',' . $y( $v ); }
+		if ( ! empty( $s['area'] ) ) { $svg .= '<path d="M' . $x( 0 ) . ',' . $y( 0 ) . ' L' . implode( ' L', $pts ) . ' L' . $x( $n - 1 ) . ',' . $y( 0 ) . ' Z" fill="' . $s['c'] . '" fill-opacity=".18"/>'; }
+		$svg .= '<polyline points="' . implode( ' ', $pts ) . '" fill="none" stroke="' . $s['c'] . '" stroke-width="2" stroke-linejoin="round"/>';
+	}
+	$svg .= '<line class="cfs-act-cruz" x1="0" x2="0" y1="' . $T . '" y2="' . ( $H - $B ) . '" stroke="#001524" stroke-dasharray="3 3" style="display:none"/><rect class="cfs-act-zona" x="' . $L . '" y="' . $T . '" width="' . ( $W - $L - $R ) . '" height="' . ( $H - $T - $B ) . '" fill="transparent"/>';
+	$datos = array( 'W' => $W, 'n' => array(), 'c' => array(), 'p' => array() );
+	foreach ( $series as $s ) { $datos['n'][] = $s['n']; $datos['c'][] = $s['c']; }
+	for ( $i = 0; $i < $n; $i++ ) { $vals = array(); foreach ( $series as $s ) { $vals[] = (int) $s['v'][ $i ]; } $datos['p'][] = array( 'x' => $x( $i ), 'h' => $fmtx( $xs[ $i ] ), 'v' => $vals ); }
+	$ley = ''; foreach ( $series as $s ) { $ley .= '<span><i style="background:' . $s['c'] . '"></i>' . esc_html( $s['n'] ) . '</span>'; }
+	return '<div class="cfs-act-mini" data-p="' . esc_attr( wp_json_encode( $datos ) ) . '"><h3>' . esc_html( $titulo ) . '</h3><div class="cfs-act-lienzo"><svg viewBox="0 0 ' . $W . ' ' . $H . '" role="img" aria-label="' . esc_attr( $titulo ) . '">' . $svg . '</svg><div class="cfs-act-tip"></div></div><div class="cfs-act-ley2">' . $ley . '<em>' . esc_html( $nota ) . '</em></div></div>';
+}
+function cfs_rh_hora_utc( $hm ) { if ( ! preg_match( '/^(\d{1,2}):(\d{2})/', (string) $hm, $q ) ) { return (string) $hm; } return wp_date( 'H:i', gmmktime( (int) $q[1], (int) $q[2], 0, (int) gmdate( 'n' ), (int) gmdate( 'j' ), (int) gmdate( 'Y' ) ) ); }
+
+/* Tabla por operador, más completa que la del fragmento 48. */
+add_filter( 'cfs_actividad_ops', function ( $ops, $d ) {
+	$ex = get_option( 'cfs_rhino_extra' ); if ( empty( $ex['operadores'] ) ) { return $ops; }
+	$filas = ''; $sin = array();
+	foreach ( $ex['operadores'] as $o ) {
+		if ( ! $o['total'] && ! $o['ayer'] && ! $o['m30'] && ! $o['vis'] ) { $sin[] = $o['n']; continue; }
+		$filas .= '<tr><th>' . esc_html( $o['n'] ) . '</th><td><strong>' . cfs_rh_n( $o['total'] - $o['r'] ) . '</strong></td><td>' . cfs_rh_n( $o['r'] ) . '</td><td>' . cfs_rh_n( $o['est'] ) . '</td><td>' . cfs_rh_n( $o['ayer'] ) . '</td><td>' . cfs_rh_n( $o['m7'] ) . '</td><td>' . cfs_rh_n( $o['m30'] ) . '</td><td>' . cfs_rh_n( $o['vis'] ) . '</td><td>' . cfs_rh_n( $o['vis_est'] ) . '</td></tr>';
+	}
+	if ( ! $filas ) { return $ops; }
+	return '<div class="cfs-act-scroll"><table class="cfs-act-ops"><thead><tr><th>Operador</th><th>Hoy</th><th>Reiteraciones hoy</th><th>Previsión hoy</th><th>Ayer</th><th>Media 7 días</th><th>Media 30 días</th><th>Visitas hoy</th><th>Visitas previstas</th></tr></thead><tbody>' . $filas . '</tbody></table></div>' . ( $sin ? '<p class="cfs-act-pie">Sin actividad hoy: ' . esc_html( implode( ', ', $sin ) ) . '.</p>' : '' );
+}, 10, 2 );
+
+/* Reparto de hoy, accesos, envíos por minuto y contadores. */
+add_filter( 'cfs_actividad_extra', function ( $html, $d ) {
+	$ex = get_option( 'cfs_rhino_extra' ); if ( ! is_array( $ex ) ) { return $html; }
+	$o = '';
+	if ( ! empty( $ex['barra']['total'] ) && function_exists( 'cfs_graf_dona' ) ) {
+		/* Claude 17-10-2026 (Frankie): el reparto de hoy va en anillo debajo de la gráfica de procesos (fragmento 48). */
+	} elseif ( ! empty( $ex['barra']['total'] ) && function_exists( 'cfs_graf_barra' ) ) {
+		$b = $ex['barra'];
+		$o .= cfs_graf_barra( 'Hoy por tipo de envío · ' . cfs_rh_n( $b['total'] ) . ' en total', array( array( 'Web services', $b['ws'] ), array( 'FTP', $b['ftp'] ), array( 'Directos', $b['d'] ), array( 'Reiteraciones', $b['r'] ) ) );
+	} elseif ( ! empty( $ex['barra']['total'] ) ) {
+		$b = $ex['barra']; $tt = max( 1, $b['total'] ); $seg = ''; $ley = '';
+		foreach ( array( array( 'd', 'Directos', '#5d9560' ), array( 'ftp', 'FTP', '#66737c' ), array( 'ws', 'Web services', '#334450' ), array( 'r', 'Reiteraciones', '#ec686a' ) ) as $t ) {
+			$v = (float) $b[ $t[0] ]; $pc = $v * 100 / $tt;
+			if ( $v > 0 ) { $seg .= '<span style="width:' . round( $pc, 2 ) . '%;background:' . $t[2] . '" title="' . esc_attr( $t[1] . ': ' . cfs_rh_n( $v ) ) . '"></span>'; }
+			$ley .= '<span><i style="background:' . $t[2] . '"></i>' . esc_html( $t[1] ) . ' <strong>' . cfs_rh_n( $v ) . '</strong> · ' . cfs_rh_n( $pc, 1 ) . ' %</span>';
+		}
+		$o .= '<div class="cfs-act-reparto"><h3>Hoy por tipo de envío · ' . cfs_rh_n( $b['total'] ) . ' en total</h3><div class="cfs-act-barra">' . $seg . '</div><div class="cfs-act-ley2">' . $ley . '</div></div>';
+	}
+	$fh = function ( $t ) { return wp_date( 'H:i', $t ); };
+	$par = ''; /* Claude 17-10-2026 (Frankie): accesos y envíos por minuto, en dos columnas y una fila. */
+	if ( ! empty( $ex['logins'] ) ) {
+		$xs = array_column( $ex['logins'], 0 );
+		$par .= cfs_rh_grafica( $xs, array( array( 'n' => 'Procesos', 'c' => '#334450', 'v' => array_column( $ex['logins'], 2 ), 'area' => true ), array( 'n' => 'Accesos', 'c' => '#dbe64c', 'v' => array_column( $ex['logins'], 1 ) ) ), $fh, 'Accesos y procesos · últimas 24 horas', 'Se pone al día al abrir la portada · hora de Madrid' );
+	}
+	if ( ! empty( $ex['cartero']['serie'] ) ) {
+		$ts = array(); $vs = array(); $Y = (int) gmdate( 'Y' );
+		foreach ( $ex['cartero']['serie'] as $p ) { if ( preg_match( '#(\d+)/(\d+) (\d+):(\d+)#', $p[0], $q ) ) { $ts[] = gmmktime( (int) $q[3], (int) $q[4], 0, (int) $q[2], (int) $q[1], $Y ); $vs[] = (int) $p[1]; } }
+		if ( $ts ) { $par .= cfs_rh_grafica( $ts, array( array( 'n' => 'Envíos', 'c' => '#001524', 'v' => $vs, 'area' => true ) ), $fh, 'Envíos por minuto · última hora', 'Un punto por minuto · hora de Madrid' ); }
+	}
+	if ( '' !== $par ) { $o .= '<div class="cfs-graf-par">' . $par . '</div>'; }
+	$acc = isset( $ex['accesos'] ) ? (array) $ex['accesos'] : array();
+	$cont = '<div class="cfs-act-cont"><div><span>Accesos recientes</span><strong>' . cfs_rh_n( count( $acc ) ) . '</strong>' . ( $acc ? '<em>el último a las ' . esc_html( cfs_rh_hora_utc( $acc[0]['hora'] ) ) . '</em>' : '' ) . '</div>'
+		. '<div><span>Lotes programados</span><strong>' . cfs_rh_n( count( (array) ( $ex['lotes'] ?? array() ) ) ) . '</strong></div>'
+		. '<div><span>IP bloqueadas</span><strong>' . cfs_rh_n( (int) ( $ex['ip_bloqueadas'] ?? 0 ) ) . '</strong></div></div>';
+	$o .= $cont;
+	if ( $acc ) {
+		$f = ''; foreach ( $acc as $a ) { $f .= '<tr><th>' . esc_html( cfs_rh_hora_utc( $a['hora'] ) ) . '</th><td>' . esc_html( $a['op'] ) . '</td><td>' . cfs_rh_n( $a['procesos'] ) . '</td></tr>'; }
+		$o .= '<details class="cfs-act-det"><summary>Ver los accesos recientes</summary><table class="cfs-act-ops"><thead><tr><th>Hora</th><th>Operador</th><th>Procesos</th></tr></thead><tbody>' . $f . '</tbody></table><p class="cfs-act-pie">Sin nombres, correos ni IP: solo la hora, el operador y los procesos.</p></details>';
+	}
+	if ( ! empty( $ex['lotes'] ) ) {
+		$f = ''; foreach ( $ex['lotes'] as $a ) { $f .= '<tr><th>' . esc_html( cfs_rh_hora_utc( $a['hora'] ) ) . '</th><td>' . esc_html( $a['op'] ) . '</td><td>' . cfs_rh_n( $a['valor'] ) . '</td></tr>'; }
+		$o .= '<details class="cfs-act-det"><summary>Ver los lotes programados</summary><table class="cfs-act-ops"><thead><tr><th>Hora</th><th>Operador</th><th>Envíos</th></tr></thead><tbody>' . $f . '</tbody></table></details>';
+	}
+	$css = '<style>:root{--m50-act-ops-ancho-min:760px;--m50-act-barra-alto:16px;--m50-act-ley2-ancho:10px;--m50-act-ley2-alto:10px}
+.cfs-act-scroll{overflow-x:auto;margin:var(--ttk-espacio-16) 0 0}.cfs-act-scroll .cfs-act-ops{margin:0;min-width:var(--m50-act-ops-ancho-min)}
+.cfs-act-pie{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);margin:var(--ttk-espacio-4) 0 0}
+.cfs-act-reparto,.cfs-act-mini{margin:var(--ttk-espacio-24) 0 0}.cfs-act-reparto h3,.cfs-act-mini h3{font-size:var(--cfs-letra-normal,16px);margin:0 0 var(--ttk-espacio-8);color:var(--ttk-color-texto)}
+.cfs-act-barra{display:flex;height:var(--m50-act-barra-alto);border-radius:var(--ttk-radio-grande);overflow:hidden;background:var(--ttk-color-fondo-suave)}.cfs-act-barra span{display:block;height:100%}
+.cfs-act-ley2{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4) var(--ttk-espacio-16);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave);margin:var(--ttk-espacio-8) 0 0;align-items:center}.cfs-act-ley2 i{display:inline-block;width:var(--m50-act-ley2-ancho);height:var(--m50-act-ley2-alto);border-radius:var(--ttk-radio-grande);margin-right:var(--ttk-espacio-4)}.cfs-act-ley2 em{margin-left:auto;font-style:normal;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px)}
+.cfs-act-mini .cfs-act-lienzo{position:relative}.cfs-act-mini svg{display:block;width:100%;height:auto}
+.cfs-act-cont{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ttk-espacio-12);margin:var(--ttk-espacio-24) 0 0}.cfs-act-cont div{background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12)}.cfs-act-cont span{display:block;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario)}.cfs-act-cont strong{display:block;font-size:var(--cfs-letra-grande,20px);color:var(--ttk-color-texto)}.cfs-act-cont em{font-style:normal;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario)}
+.cfs-act-det{margin:var(--ttk-espacio-12) 0 0}.cfs-act-det summary{cursor:pointer;font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-peque,14px)}
+@media (max-width:767px){.cfs-act-cont{grid-template-columns:1fr}.cfs-act-ley2 em{margin-left:0;width:100%}}
+</style>';
+	$js = '<script>(function(){document.querySelectorAll(".cfs-act-mini").forEach(function(g){if(g.dataset.ok)return;g.dataset.ok=1;var D=JSON.parse(g.dataset.p),s=g.querySelector("svg"),z=s.querySelector(".cfs-act-zona"),l=s.querySelector(".cfs-act-cruz"),tip=g.querySelector(".cfs-act-tip");z.addEventListener("mousemove",function(e){var r=s.getBoundingClientRect(),x=(e.clientX-r.left)*D.W/r.width,b=0,dm=1e9;D.p.forEach(function(p,i){var dd=Math.abs(p.x-x);if(dd<dm){dm=dd;b=i;}});var p=D.p[b],h="<b>"+p.h+"</b>";p.v.forEach(function(v,i){h+="<div><i style=\"background:"+D.c[i]+"\"></i>"+D.n[i]+"<span>"+v+"</span></div>";});tip.innerHTML=h;l.setAttribute("x1",p.x);l.setAttribute("x2",p.x);l.style.display="";tip.style.display="block";var px=p.x/D.W*r.width;tip.style.left=(px>r.width/2?px-tip.offsetWidth-12:px+12)+"px";});z.addEventListener("mouseleave",function(){l.style.display="none";tip.style.display="none";});});})();</script>';
+	return $html . $css . $o . $js;
+}, 10, 2 );

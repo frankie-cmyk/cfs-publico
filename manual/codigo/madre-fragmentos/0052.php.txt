@@ -1,0 +1,611 @@
+/* Reflejo en GitHub del fragmento 52 de Madre («[M10 Gráficas] Claude - patrón único para todas las gráficas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M10 Gráficas] Claude 17-10-2026 · Patrón único para todas las gráficas de la web (pedido por Frankie).
+ * Estilo: colores de la casa por tipo (azul petróleo para el total, turquesa, verde, lima y lavanda), curvas suaves,
+ * cada capa con su degradado, rayas de fondo punteadas, pico en etiqueta redondeada, letra de 11-12 px y trazos finos,
+ * dibujadas en el navegador al ancho real (no se agrandan ni se encogen). Escala fija: al elegir una línea las demás pasan a gris.
+ * Uso en PHP: echo cfs_graf( array( 'titulo' => …, 'sub' => …, 'fuente' => …, 'ts' => marcas de tiempo, 'series' => array( array( 'n' => nombre, 'v' => valores ) ), 'apilado' => true|false, 'total' => true|false, 'anillo' => true|false, 'auto' => true|false, 'unidad' => 'procesos', 'orden' => índices de abajo arriba ) );
+ *         Dos gráficas en una fila: envolverlas en <div class="cfs-graf-par">…</div> (en el móvil van una debajo de otra).
+ *         Anillo de reparto del 100 %: echo cfs_graf_dona( título, array( array( nombre, valor ) ), unidad ); tres en una fila: <div class="cfs-graf-trio">…</div>.
+ *         Periodos largos (meses o años): pasar 'marcas' => array( array( marca de tiempo, texto ) ) y 'prep' => 'en' para el título del pico. Tabla de datos: <table class="cfs-graf-tabla">.
+ *         Caja como la de la portada: echo cfs_graf_caja( título, nota, array( array( etiqueta, cifra, debajo ) ), gráficas ).
+ *         echo cfs_graf_barra( título, array( array( nombre, valor ) ) );  · color de un tipo: cfs_graf_color( nombre ).
+ *         Gráfica por años con pérdidas y cifras oficiales o estimadas (Competidores, 18-10-2026): echo cfs_graf_anual( array( titulo, sub, unidad, dinero, puntos ) ); copia anterior: fragmento 112.
+ *         Cuadrante de dos ejes (Competidores, 18-10-2026): echo cfs_graf_cuadrante( array( titulo, sub, fuente, puntos ) ). Copia anterior: fragmento 101.
+ * Revertir: desactivar este fragmento (las gráficas que lo usan dejan de verse; el resto de cada bloque sigue).
+ */
+
+/* 26-11-2026 (Frankie: «o unificas todo o nada»): en todas las gráficas la serie o parte más grande va en el color 1 de la gama, la siguiente en el 2, y así. */
+if ( ! function_exists( 'cfs_graf_con_gama' ) ) { function cfs_graf_con_gama( $D ) { if ( function_exists( 'cfs_manual_valores' ) ) { $D['gama'] = cfs_manual_valores()['gama']; } return $D; } }
+/* Los colores de la gama se leen de cfs-tokens.css de GitHub (cfs_manual_valores, fragmento 1096): aquí no hay colores escritos a mano. */
+/* 26-11-2026 (Frankie: «el color más oscuro debe ser lo más reciente y el más claro lo más antiguo»): si las series o partes son fechas (años, meses), la más reciente va en el color 1, el más oscuro, y la más antigua en el más claro; si no son fechas, la más grande va en el 1. */
+/* ESPEJO del manual: es la misma regla que orden() de manual/codigo/remate-del-manual.js (GitHub), que usan las gráficas en el navegador; esta copia existe solo porque el servidor no puede leer ese archivo. Si se cambia la regla, se cambia allí y aquí. Fechas que reconoce (Claude, 26-11-2026; Frankie: «hay más cosas que años»): años (2026, año 2026, ejercicio 2026), meses (nov, noviembre, nov 2026, noviembre de 2026, 2026-11, 11/2026), días (2026-11-26, 26/11/2026, 26 de noviembre de 2026), trimestres (T1 2026, 1T 2026, Q1 2026, 2026 T1) y semestres (S1 2026). Lo que va entre paréntesis detrás no cuenta: «2026 (previsión)» es 2026. */
+if ( ! function_exists( 'cfs_graf_tiempo' ) ) { function cfs_graf_tiempo( $t ) {
+	$t = function_exists( 'mb_strtolower' ) ? mb_strtolower( trim( (string) $t ) ) : strtolower( trim( (string) $t ) );
+	$t = preg_replace( '/ ?\([^)]*\)$/', '', $t );
+	$t = preg_replace( '/ +/', ' ', str_replace( ' de ', ' ', $t ) );
+	if ( '' === $t ) { return null; }
+	$A = array( 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	$F = array( 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' );
+	$Y = function ( $s ) { if ( ! preg_match( '/^((19|20)[0-9]{2}|[0-9]{2})$/', $s ) ) { return -1; } $y = (int) $s; return $y < 100 ? $y + 2000 : $y; };
+	$mes = function ( $w ) use ( $A, $F ) { $w = rtrim( $w, '.,' ); if ( 'sept' === $w ) { return 9; } $k = array_search( $w, $A, true ); if ( false === $k ) { $k = array_search( $w, $F, true ); } return false === $k ? 0 : $k + 1; };
+	$u = preg_replace( '/^(año|ejercicio) /u', '', $t );
+	if ( preg_match( '/^(19|20)[0-9]{2}$/', $u ) ) { return (int) $u * 10000; }
+	if ( preg_match( '#^((19|20)[0-9]{2})[-/.]([0-9]{1,2})([-/.]([0-9]{1,2}))?$#', $t, $m ) ) { return (int) $m[1] * 10000 + (int) $m[3] * 100 + ( isset( $m[5] ) ? (int) $m[5] : 0 ); }
+	if ( preg_match( '#^(([0-9]{1,2})[-/.])?([0-9]{1,2})[-/.]((19|20)[0-9]{2}|[0-9]{2})$#', $t, $m ) && ( '' !== $m[2] || (int) $m[3] <= 12 ) ) { return $Y( $m[4] ) * 10000 + (int) $m[3] * 100 + ( '' !== $m[2] ? (int) $m[2] : 0 ); }
+	if ( preg_match( '/^(?:([tqs])([1-4])|([1-4])([tqs]))[ -]?((19|20)[0-9]{2}|[0-9]{2})?$/', $t, $m ) ) { $l = '' !== $m[1] ? $m[1] : $m[4]; $q = (int) ( '' !== $m[2] ? $m[2] : $m[3] ); $y = isset( $m[5] ) && '' !== $m[5] ? $Y( $m[5] ) : 0; if ( 's' === $l && $q > 2 ) { return null; } return $y * 10000 + ( 's' === $l ? $q * 6 : $q * 3 ) * 100; }
+	if ( preg_match( '/^((19|20)[0-9]{2}) ?([tqs])([1-4])$/', $t, $m ) ) { $q = (int) $m[4]; if ( 's' === $m[3] && $q > 2 ) { return null; } return (int) $m[1] * 10000 + ( 's' === $m[3] ? $q * 6 : $q * 3 ) * 100; }
+	$p = explode( ' ', $t );
+	$k = $mes( $p[0] );
+	if ( $k ) { if ( count( $p ) > 2 ) { return null; } $y = 0; if ( 2 === count( $p ) ) { $y = $Y( $p[1] ); if ( $y < 0 ) { return null; } } return $y * 10000 + $k * 100; }
+	if ( preg_match( '/^([0-9]{1,2}) ([a-zé]+)\.?( ((19|20)[0-9]{2}))?$/u', $t, $m ) ) { $k = $mes( $m[2] ); if ( $k ) { return ( isset( $m[4] ) && '' !== $m[4] ? (int) $m[4] : 0 ) * 10000 + $k * 100 + (int) $m[1]; } }
+	return null;
+} }
+if ( ! function_exists( 'cfs_graf_rango' ) ) { function cfs_graf_rango( $items, $i ) {
+	$v = array(); $f = array(); $todas = true;
+	foreach ( array_values( $items ) as $k => $it ) { $v[ $k ] = (float) ( isset( $it[1] ) ? $it[1] : 0 ); $tt = cfs_graf_tiempo( isset( $it[0] ) ? $it[0] : '' ); if ( null === $tt ) { $todas = false; } $f[ $k ] = $tt; }
+	if ( count( $v ) < 2 ) { $todas = false; }
+	$orden = array_keys( $v );
+	if ( $todas ) { usort( $orden, function ( $a, $b ) use ( $f ) { if ( $f[ $b ] == $f[ $a ] ) { return $a - $b; } return $f[ $b ] > $f[ $a ] ? 1 : -1; } ); }
+	else { usort( $orden, function ( $a, $b ) use ( $v ) { if ( $v[ $b ] == $v[ $a ] ) { return $a - $b; } return $v[ $b ] > $v[ $a ] ? 1 : -1; } ); }
+	$p = array_search( $i, $orden, true );
+	return false === $p ? $i : $p;
+} }
+
+if ( ! function_exists( 'cfs_graf_color' ) ) { function cfs_graf_color( $nombre, $i = 0 ) {
+	/* 26-11-2026 (Frankie, «A CAMBIALO»): gama de las gráficas del manual (--ttk-grafica-1 a 8); cada serie con nombre conserva su color en todas las gráficas. */
+	$k = function_exists( 'mb_strtolower' ) ? mb_strtolower( trim( (string) $nombre ) ) : strtolower( trim( (string) $nombre ) );
+	/* 26-11-2026 (Frankie: «o unificas todo o nada»): una sola regla, por orden de serie; el nombre ya no decide el color. */
+	$serie = function_exists( 'cfs_manual_valores' ) ? cfs_manual_valores()['gama'] : array( '#001524', '#66737c', '#99a1a7' );
+	return $serie[ abs( (int) $i ) % count( $serie ) ];
+} }
+
+if ( ! function_exists( 'cfs_graf_marcas' ) ) { function cfs_graf_marcas( $t0, $t1 ) {
+	$span = max( 60, $t1 - $t0 ); $paso = 86400;
+	if ( $span > 8 * 86400 ) { return array(); } /* periodos largos: quien llama pasa sus propias marcas ('marcas') */
+	foreach ( array( 60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400 ) as $p ) { if ( $span / $p <= 8 ) { $paso = $p; break; } }
+	$off = wp_timezone()->getOffset( new DateTime( '@' . (int) $t0 ) );
+	$m = array();
+	for ( $ts = (int) ( ceil( ( $t0 + $off ) / $paso ) * $paso - $off ); $ts <= $t1; $ts += $paso ) { $m[] = array( $ts, wp_date( 'H:i', $ts ) ); }
+	return $m;
+} }
+
+if ( ! function_exists( 'cfs_graf' ) ) { function cfs_graf( $a ) {
+	$a = wp_parse_args( $a, array( 'titulo' => '', 'sub' => '', 'fuente' => '', 'ts' => array(), 'h' => array(), 'series' => array(), 'apilado' => false, 'total' => false, 'selector' => true, 'anillo' => false, 'anillo_titulo' => 'Reparto en el periodo', 'auto' => false, 'unidad' => '', 'orden' => null, 'alto' => 240, 'hasta' => 0, 'marcas' => null, 'prep' => 'a las' ) );
+	$ts = array_values( array_map( 'intval', (array) $a['ts'] ) ); $n = count( $ts );
+	/* Fuera el último tramo si aún está en curso cuando se tomaron los datos ('hasta'), para que no caiga a cero (Frankie, 17-10-2026). */
+	if ( ! empty( $a['hasta'] ) && $n > 2 ) { $paso = max( 1, $ts[1] - $ts[0] ); while ( $n > 2 && $ts[ $n - 1 ] > (int) $a['hasta'] - 0.66 * $paso ) { array_pop( $ts ); $n--; } }
+	if ( $n < 2 || empty( $a['series'] ) ) { return ''; }
+	/* Claude 17-10-2026: si la gráfica existe en wpDataTables (fragmento 54), se muestra esa. */
+	$ext = apply_filters( 'cfs_graf_externa', null, 'linea', $a, $ts ); if ( null !== $ext ) { return $ext; }
+	$ns = count( $a['series'] );
+	$D = array( 'n' => array(), 'c' => array(), 'p' => array(), 'm' => is_array( $a['marcas'] ) ? array_values( $a['marcas'] ) : cfs_graf_marcas( $ts[0], $ts[ $n - 1 ] ), 't0' => $ts[0], 't1' => $ts[ $n - 1 ],
+		'o' => array( 'apilado' => (bool) $a['apilado'], 'total' => (bool) $a['total'], 'selector' => (bool) $a['selector'], 'auto' => (bool) $a['auto'], 'unidad' => (string) $a['unidad'], 'prep' => (string) $a['prep'], 'orden' => is_array( $a['orden'] ) ? array_map( 'intval', $a['orden'] ) : range( 0, $ns - 1 ), 'alto' => (int) $a['alto'] ) );
+	foreach ( array_values( $a['series'] ) as $i => $s ) { $D['n'][] = (string) $s['n']; $D['c'][] = cfs_graf_color( $s['n'], $i ); }
+	for ( $i = 0; $i < $n; $i++ ) {
+		$v = array(); foreach ( array_values( $a['series'] ) as $s ) { $vals = array_values( (array) $s['v'] ); $v[] = ( array_key_exists( $i, $vals ) && is_numeric( $vals[ $i ] ) ) ? (float) $vals[ $i ] : null; } /* Un mes sin dato es un hueco, no un cero (norma 37.1). */
+		$D['p'][] = array( 't' => $ts[ $i ], 'h' => isset( $a['h'][ $i ] ) ? (string) $a['h'][ $i ] : wp_date( 'H:i', $ts[ $i ] ), 'v' => $v );
+	}
+	$GLOBALS['cfs_graf_usado'] = true;
+	$der = $a['anillo'] ? '<div class="cfs-graf-der"><p class="cfs-graf-sub">' . esc_html( $a['anillo_titulo'] ) . '</p><div class="cfs-graf-anillo"></div><div class="cfs-graf-anl"></div></div>' : '';
+	return '<div class="cfs-graf" data-g="' . esc_attr( wp_json_encode( cfs_graf_con_gama( $D ) ) ) . '"><div class="cfs-graf-fila"><div class="cfs-graf-izq">'
+		. '<h3>' . esc_html( $a['titulo'] ) . '</h3>' . ( $a['sub'] ? '<p class="cfs-graf-sub">' . esc_html( $a['sub'] ) . '</p>' : '' )
+		. '<div class="cfs-graf-chips" role="group" aria-label="Elegir qué se ve en la gráfica"></div><div class="cfs-graf-lienzo"><div class="cfs-graf-tip"></div></div></div>' . $der . '</div>'
+		. ( $a['fuente'] ? '<p class="cfs-graf-fuente">' . esc_html( $a['fuente'] ) . '</p>' : '' ) . '</div>';
+} }
+
+if ( ! function_exists( 'cfs_graf_cuadrante' ) ) { function cfs_graf_cuadrante( $a ) {
+	/* Claude 18-10-2026 · Cuadrante de dos ejes (Competidores): siempre cuadrado y uno solo, con filtros (pedido por Frankie: «el magic siempre debe ser
+	 * cuadrado; debe mostrar solo uno y discriminar por global/europa/españa; le daremos más filtros más adelante»).
+	 * Escala: 'escala' => 10 (1 a 10) o 100 (0 a 100, con decimales). Con 100 los puntos se reparten mejor cuando hay muchas empresas, y el nombre
+	 * de cada punto sale siempre, colocado donde menos tapa (Frankie, 18-10-2026: «amplía la posición a 100 y muestra siempre el nombre del punto»).
+	 * $a: titulo, sub, fuente, escala, puntos => array( array( 'n' => nombre, 'v' => eje horizontal, 'e' => eje vertical, 'u' => enlace, 'd' => destacado (sale siempre),
+	 *     'f' => array( clave del filtro => valor ) ) ), filtros => array( array( 'k' => clave, 'n' => nombre, 'o' => opciones, 'v' => opción de partida ) ).
+	 * Un filtro nuevo es una entrada más en 'filtros' y su valor en cada punto: no hace falta tocar el dibujo. */
+	$a = wp_parse_args( $a, array( 'titulo' => '', 'sub' => '', 'fuente' => '', 'puntos' => array(), 'filtros' => array(), 'escala' => 10, 'criterios' => array() ) );
+	/* Claude 19-10-2026: quien conozca los datos puede añadir filtros y valores a los puntos (filtro cfs_cuad_args). Un filtro con 'x' => true
+	 * solo cambia el dibujo y no esconde puntos (por ejemplo, con o sin banderas). */
+	$a = (array) apply_filters( 'cfs_cuad_args', $a );
+	if ( empty( $a['puntos'] ) ) { return ''; }
+	$S = 100 === (int) $a['escala'] ? 100 : 10; $mitad = $S / 2; $min = 100 === $S ? 0 : 1;
+	$G = array( array( 'Líderes', '#86af88' ), array( 'Aspirantes', '#5d9560' ), array( 'Visionarios', '#99a1a7' ), array( 'Especialistas', '#dbe64c' ) );
+	$P = array();
+	foreach ( array_values( (array) $a['puntos'] ) as $p ) {
+		$v = max( $min, min( $S, round( (float) $p['v'], 1 ) ) ); $e = max( $min, min( $S, round( (float) $p['e'], 1 ) ) );
+		$q = $v > $mitad && $e > $mitad ? 0 : ( $e > $mitad ? 1 : ( $v > $mitad ? 2 : 3 ) );
+		$P[] = array( 'n' => (string) $p['n'], 'v' => $v, 'e' => $e, 'q' => $q, 'u' => isset( $p['u'] ) ? esc_url_raw( $p['u'] ) : '', 'd' => ! empty( $p['d'] ), 'f' => isset( $p['f'] ) ? (array) $p['f'] : array() );
+		if ( ! empty( $a['criterios'] ) && isset( $p['k'] ) ) { $P[ count( $P ) - 1 ]['k'] = array_map( 'floatval', array_values( (array) $p['k'] ) ); }
+		/* Claude 18-10-2026 · Metodología 1.0 (Frankie: «lo desconocido queda como no disponible… muestra un intervalo o una clasificación provisional»): un punto puede
+		 * traer su intervalo ('x0','x1' en el eje horizontal, 'y0','y1' en el vertical) y se dibuja como un rectángulo, sin inventar un punto medio; 'pv' = provisional
+		 * (borde discontinuo), 'h' = confianza baja (hueco), 'a' = alerta (borde rojo), 'cl' = texto de clasificación y 'tt' = líneas del aviso al pasar ([etiqueta, valor]). */
+		$k_ = count( $P ) - 1;
+		/* Claude 19-10-2026 · Bandera junto al nombre (Frankie: «en el magic, colocar la bandera de cada país con cada empresa, del alto máximo de la fuente,
+		 * en la misma línea»): 'b' => código de país de dos letras; si no viene, lo pone quien conozca el país (filtro cfs_cuad_bandera). */
+		$b_ = isset( $p['b'] ) ? (string) $p['b'] : (string) apply_filters( 'cfs_cuad_bandera', '', $p );
+		if ( preg_match( '/^[a-z]{2}$/', $b_ ) ) { $P[ $k_ ]['b'] = $b_; }
+		if ( isset( $p['x0'], $p['x1'], $p['y0'], $p['y1'] ) ) { foreach ( array( 'x0', 'x1', 'y0', 'y1' ) as $z ) { $P[ $k_ ][ $z ] = max( $min, min( $S, round( (float) $p[ $z ], 1 ) ) ); } }
+		foreach ( array( 'h', 'a', 'pv' ) as $z ) { if ( ! empty( $p[ $z ] ) ) { $P[ $k_ ][ $z ] = 1; } }
+		if ( isset( $p['cl'] ) ) { $P[ $k_ ]['cl'] = (string) $p['cl']; }
+		if ( isset( $p['tt'] ) ) { $P[ $k_ ]['tt'] = array_map( function ( $t ) { return array( (string) $t[0], (string) $t[1] ); }, array_values( (array) $p['tt'] ) ); }
+	}
+	/* 'criterios' => array( array( 'n' => nombre, 'eje' => 'v' o 'e', 'w' => peso ) ) y en cada punto 'k' => notas de 0 a 100 en el mismo orden: con ellos
+	 * el navegador recoloca los puntos según quién queda a la vista (cada criterio se compara solo entre esos). */
+	$C = array(); foreach ( (array) $a['criterios'] as $k ) { $C[] = array( (string) $k['eje'], (float) $k['w'] ); }
+	$F = array(); foreach ( (array) $a['filtros'] as $f ) { $F[] = array( 'k' => (string) $f['k'], 'n' => (string) $f['n'], 'o' => array_values( (array) $f['o'] ), 'v' => (string) ( $f['v'] ?? '' ), 'x' => ! empty( $f['x'] ), 'ab' => ! empty( $f['ab'] ) ); }
+	$GLOBALS['cfs_graf_usado'] = true;
+	return '<div class="cfs-graf cfs-graf-cuad" data-q="' . esc_attr( wp_json_encode( array( 'g' => $G, 'p' => $P, 'f' => $F, 's' => $S, 'c' => $C ) ) ) . '">'
+		. '<h3>' . esc_html( $a['titulo'] ) . '</h3>' . ( $a['sub'] ? '<p class="cfs-graf-sub">' . esc_html( $a['sub'] ) . '</p>' : '' )
+		. '<div class="cfs-graf-chips" role="group" aria-label="Filtrar el cuadrante"></div><div class="cfs-graf-lienzo"><div class="cfs-graf-tip"></div></div>'
+		. ( $a['fuente'] ? '<p class="cfs-graf-fuente">' . esc_html( $a['fuente'] ) . '</p>' : '' ) . '</div>';
+} }
+
+if ( ! function_exists( 'cfs_graf_barra' ) ) { function cfs_graf_barra( $titulo, $items, $sub = '' ) {
+	$total = 0; foreach ( $items as $it ) { $total += (float) $it[1]; }
+	$seg = ''; $ley = '';
+	foreach ( array_values( $items ) as $i => $it ) {
+		$c = cfs_graf_color( $it[0], cfs_graf_rango( $items, $i ) ); $v = (float) $it[1]; $pc = $total > 0 ? $v * 100 / $total : 0;
+		if ( $v > 0 ) { $seg .= '<span style="width:' . round( $pc, 2 ) . '%;background:' . esc_attr( $c ) . '" title="' . esc_attr( $it[0] . ': ' . number_format_i18n( $v ) ) . '"></span>'; }
+		$ley .= '<span><i style="background:' . esc_attr( $c ) . '"></i>' . esc_html( $it[0] ) . ' <strong>' . number_format_i18n( $v ) . '</strong> · ' . number_format_i18n( $pc, 1 ) . ' %</span>';
+	}
+	$GLOBALS['cfs_graf_usado'] = true;
+	return '<div class="cfs-graf cfs-graf-reparto"><h3>' . esc_html( $titulo ) . '</h3>' . ( $sub ? '<p class="cfs-graf-sub">' . esc_html( $sub ) . '</p>' : '' ) . '<div class="cfs-graf-barra">' . $seg . '</div><div class="cfs-graf-ley">' . $ley . '</div></div>';
+} }
+
+if ( ! function_exists( 'cfs_graf_dona' ) ) { function cfs_graf_dona( $titulo, $items, $unidad = '', $nota = '' ) {
+	/* Anillo de reparto del 100 % (Frankie, 17-10-2026). $items: array( array( nombre, valor[, color] ) ); los que valen 0 no salen. */
+	$D = array( 'u' => (string) $unidad, 'n' => array(), 'v' => array(), 'c' => array() );
+	foreach ( array_values( (array) $items ) as $i => $it ) {
+		if ( (float) $it[1] <= 0 ) { continue; }
+		$D['n'][] = (string) $it[0]; $D['v'][] = (float) $it[1]; $D['c'][] = cfs_graf_color( $it[0], cfs_graf_rango( $items, $i ) );
+	}
+	if ( ! $D['n'] ) { return ''; }
+	$ext = apply_filters( 'cfs_graf_externa', null, 'dona', array( 'titulo' => $titulo, 'nota' => $nota, 'unidad' => $unidad, 'items' => $D ), array() ); if ( null !== $ext ) { return $ext; }
+	$GLOBALS['cfs_graf_usado'] = true;
+	return '<div class="cfs-graf-dona" data-a="' . esc_attr( wp_json_encode( cfs_graf_con_gama( $D ) ) ) . '"><h3>' . esc_html( $titulo ) . '</h3>' . ( $nota ? '<p class="cfs-graf-dona-nota">' . esc_html( $nota ) . '</p>' : '' ) . '<div class="cfs-graf-anillo"></div><div class="cfs-graf-anl"></div></div>';
+} }
+
+if ( ! function_exists( 'cfs_graf_caja' ) ) { /* Claude 17-10-2026 (Frankie: «o dos filas de 3 o una de 6, pero así no pueden quedar»): las cifras se reparten en filas completas, nunca una suelta. */
+if ( ! function_exists( 'cfs_caja_cols' ) ) { function cfs_caja_cols( $n ) { $m = array( 1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5, 6 => 3, 7 => 4, 8 => 4, 9 => 3, 10 => 5, 12 => 4 ); return isset( $m[ $n ] ) ? $m[ $n ] : 4; } }
+/* Serie mensual de la casa (norma 37): el año entero, de enero a diciembre, y
+ * los últimos cinco años, uno por línea. Donde todavía no hay dato va un hueco,
+ * no un cero, para que se vea lo que falta por cerrar.
+ * $valor( año, mes ) devuelve el número de ese mes. $cerr es el último mes
+ * cerrado, en AAAA-MM. Claude, 10-11-2026, por encargo de Frankie: «todas las
+ * gráficas muestran el año entero y su comparativa con anteriores» y «siempre
+ * compara los últimos 5 años». */
+function cfs_graf_anio( $valor, $cerr, $cuantos = 5 ) {
+	$nom = array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	$yc = (int) substr( (string) $cerr, 0, 4 );
+	$ts = array(); $hl = array();
+	for ( $m = 1; $m <= 12; $m++ ) { $ts[] = gmmktime( 12, 0, 0, $m, 1, 2001 ); $hl[] = $nom[ $m ]; }
+	$ser = array();
+	for ( $y = $yc - ( (int) $cuantos - 1 ); $y <= $yc; $y++ ) {
+		$v = array();
+		for ( $m = 1; $m <= 12; $m++ ) {
+			$kk = sprintf( '%04d-%02d', $y, $m );
+			$v[] = ( $kk > $cerr ) ? null : call_user_func( $valor, $y, $m );
+		}
+		$ser[] = array( 'n' => (string) $y, 'v' => $v );
+	}
+	return array( 'ts' => $ts, 'h' => $hl, 'series' => $ser, 'marcas' => array_map( null, $ts, $hl ) );
+}
+
+function cfs_graf_caja( $titulo, $nota, $kpis, $cuerpo, $variante = '' ) {
+	/* Caja de datos como la de la portada (Frankie, 17-10-2026): cabecera, recuadros de cifras y debajo las gráficas. $kpis: array( array( etiqueta, cifra[, debajo] ) ). */
+	$k = '';
+	$pre = 'portada' === $variante ? 'cfs-act' : 'cfs-caja'; /* variante «portada»: la caja de Actividad de la plataforma (fragmento 48) */
+	/* Cuarto valor opcional: el estado de la cifra (bien, medias, atender), que
+	 * pinta la rayita del recuadro con la escala de la casa (10-11-2026). */
+	foreach ( (array) $kpis as $x ) {
+		$est = ( isset( $x[3] ) && '' !== $x[3] ) ? ' data-estado="' . esc_attr( $x[3] ) . '"' : '';
+		$k .= '<div class="' . $pre . '-kpi"' . $est . '><span>' . esc_html( $x[0] ) . '</span><strong>' . esc_html( $x[1] ) . '</strong>' . ( ! empty( $x[2] ) ? '<em>' . esc_html( $x[2] ) . '</em>' : '' ) . '</div>';
+	}
+	$GLOBALS['cfs_graf_usado'] = true;
+	if ( 'portada' === $variante ) {
+		return '<section class="cfs-act" id="actividad"><div class="cfs-act-caja"><div class="cfs-act-cab"><h2>' . esc_html( $titulo ) . '</h2><small>' . esc_html( $nota ) . '</small></div><div class="cfs-act-kpis">' . $k . '</div>' . $cuerpo . '</div></section>';
+	}
+	return '<section class="cfs-caja"><div class="cfs-caja-cab"><div class="cfs-caja-tit" role="heading" aria-level="2">' . esc_html( $titulo ) . '</div>' . ( $nota ? '<small>' . esc_html( $nota ) . '</small>' : '' ) . '</div>' . ( $k ? '<div class="cfs-caja-kpis cfs-k' . cfs_caja_cols( count( (array) $kpis ) ) . '">' . $k . '</div>' : '' ) . $cuerpo . '</section>';
+} }
+
+/* Claude 17-10-2026 · Familia «Caja de cifras» (registro central, fragmento 64). El aspecto común de todas las cajas de cifras
+   (fondo, borde, esquinas, cabecera, recuadros de cifras y sus letras) se define aquí una sola vez: lo usan la caja de M10
+   (En datos y fichas) y la variante «portada» (Actividad de la plataforma, fragmento 48). Cambiar un valor aquí cambia todas las cajas.
+   Lo propio de cada variante (márgenes, tamaño de la cifra, columnas en el móvil) sigue en su regla. Copia anterior: fragmento 72. */
+if ( ! function_exists( 'cfs_caja_estilo' ) ) { function cfs_caja_estilo() {
+	return array(
+		'@@caja_fondo@@'      => '#fdfbf8',
+		'@@caja_borde@@'      => '1px solid #ccd0d3',
+		'@@caja_radio@@'      => '14px',
+		'@@caja_relleno@@'    => '20px 22px',
+		'@@cab@@'             => 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 14px',
+		'@@tit_tam@@'         => 'var(--cfs-letra-grande,20px)',
+		'@@tit_color@@'       => '#001524',
+		'@@nota@@'            => 'color:#66737c;font-size:var(--cfs-letra-peque,14px)',
+		'@@kpis_rejilla@@'    => 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px',
+		'@@kpi@@'             => 'background:#f9efe3;border-radius:8px;padding:12px 14px;border-left:4px solid #dbe64c',
+		'@@kpi_et@@'          => 'display:block;font-size:var(--cfs-letra-mini,12px);color:#66737c;text-transform:uppercase;letter-spacing:.04em',
+		'@@kpi_cifra_color@@' => '#001524',
+		'@@kpi_debajo@@'      => 'display:block;font-style:normal;font-size:var(--cfs-letra-mini,12px);color:#334450',
+	);
+} }
+/* Familia «Caja de cifras»: qué falta para pasar a «comprobado» y su panel en Ajustes › Componentes. */
+if ( ! function_exists( 'cfs_caja_cierre' ) ) { function cfs_caja_cierre() {
+	$falta = array();
+	if ( ! get_option( 'cfs_caja_compartido' ) ) { $falta[] = 'cambio compartido: cambiar un valor común de la caja y verlo al día en la portada y en En datos'; }
+	if ( ! get_option( 'cfs_caja_tecnica' ) ) { $falta[] = 'comprobación técnica: cajas idénticas a antes en ordenador y móvil'; }
+	if ( function_exists( 'cfs_be_cierre' ) ) { foreach ( cfs_be_cierre() as $x ) { if ( 0 === strpos( $x, 'prueba de permisos' ) ) { $falta[] = $x; } } }
+	return $falta;
+} }
+add_filter( 'cfs_familias', function ( $f ) {
+	if ( isset( $f['caja-cifras'] ) ) { $f['caja-cifras']['cierre'] = 'cfs_caja_cierre'; $f['caja-cifras']['panel'] = true; $f['caja-cifras']['actual'] = 'Caja M10 (fragmento 52) y caja de la portada (fragmento 48), con el mismo aspecto copiado'; }
+	return $f;
+}, 20 );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-comp/v1', '/caja/comprobar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		if ( ! empty( $q['tecnica'] ) ) { update_option( 'cfs_caja_tecnica', sanitize_text_field( (string) $q['tecnica'] ), false ); }
+		if ( ! empty( $q['compartido'] ) ) { update_option( 'cfs_caja_compartido', sanitize_text_field( (string) $q['compartido'] ), false ); }
+		return array( 'tecnica' => get_option( 'cfs_caja_tecnica' ), 'compartido' => get_option( 'cfs_caja_compartido' ) );
+	} ) );
+} );
+add_action( 'cfs_componentes_panel_caja-cifras', function () {
+	$fal = cfs_caja_cierre();
+	echo '<div class="notice ' . ( $fal ? 'notice-warning' : 'notice-success' ) . ' inline"><p>' . ( $fal ? esc_html( 'Estado: para pasar a comprobado falta: ' . implode( '; ', $fal ) . '.' ) : 'Estado: comprobado.' ) . '</p></div>';
+	echo '<h2>Caja de cifras</h2><p>La caja blanca con recuadros de cifras que encabeza los datos (En datos, fichas con datos y «Actividad de la plataforma» en la portada). Hay una sola caja con dos variantes: la normal (M10) y la de la portada. Lo que es común a las dos (fondo, borde, esquinas, cabecera, recuadros de cifras y sus letras) está en un solo sitio; lo propio de cada variante (márgenes, tamaño de la cifra y columnas en el móvil) sigue en su regla.</p>';
+	echo '<table class="widefat striped" style="max-width:min(var(--cfs-8col),100%)"><thead><tr><th>Valor común</th><th>Ahora</th></tr></thead><tbody>';
+	foreach ( cfs_caja_estilo() as $k => $v ) { echo '<tr><td>' . esc_html( trim( $k, '@' ) ) . '</td><td><code>' . esc_html( $v ) . '</code></td></tr>'; }
+	echo '</tbody></table><p><strong>Dónde se cambia:</strong> fragmento 52, función <code>cfs_caja_estilo</code> (solo Master). <strong>Cómo se usa en una página nueva:</strong> <code>cfs_graf_caja( título, nota, cifras, contenido )</code>; para la portada, la misma llamada con la variante <code>\'portada\'</code>.</p>';
+	echo '<p>Comprobación técnica: ' . esc_html( (string) get_option( 'cfs_caja_tecnica', '—' ) ) . '<br>Cambio compartido: ' . esc_html( (string) get_option( 'cfs_caja_compartido', '—' ) ) . '</p>';
+} );
+
+/* Reglas de la variante «portada» (van dentro del estilo de la portada, en el mismo sitio de siempre). */
+if ( ! function_exists( 'cfs_caja_css' ) ) { function cfs_caja_css( $variante ) {
+	if ( 'portada' === $variante ) {
+		$c = '	.cfs-act{margin:0 0 28px;padding:0;box-sizing:border-box}
+	.cfs-act-caja{background:@@caja_fondo@@;border:@@caja_borde@@;border-radius:@@caja_radio@@;padding:@@caja_relleno@@}
+	.cfs-act-cab{@@cab@@}
+	.cfs-act-cab h2{margin:0;font-size:@@tit_tam@@;color:@@tit_color@@}
+	.cfs-act-cab small{@@nota@@}
+	.cfs-act-kpis{@@kpis_rejilla@@;margin:0 0 16px}
+	.cfs-act-kpi{@@kpi@@}
+	.cfs-act-kpi span{@@kpi_et@@}
+	.cfs-act-kpi strong{display:block;font-size:var(--cfs-letra-titulo,28px);color:@@kpi_cifra_color@@;line-height:1.2}
+	.cfs-act-kpi em{@@kpi_debajo@@}
+';
+	} elseif ( 'portada-movil' === $variante ) {
+		$c = '	@media (max-width:767px){.cfs-act-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+';
+	} else {
+		return '';
+	}
+	return strtr( $c, cfs_caja_estilo() );
+} }
+
+add_action( 'wp_footer', function () {
+	if ( empty( $GLOBALS['cfs_graf_usado'] ) ) { return; }
+	echo '<style id="cfs-graf-css">:root{--m52-graf-izq-base:1 1 420px;--m52-graf-der-base:0 0 180px;--m52-graf-ley-ancho:9px;--m52-graf-ley-alto:9px;--m52-graf-ley-base:0 0 9px;--m52-ley-alto-min:27px;--m52-graf-tip-ancho-min:170px;--m52-graf-tip-ancho:8px;--m52-graf-tip-alto:8px;--m52-graf-anillo-ancho:150px;--m52-graf-anillo-alto:150px;--m52-graf-barra-alto:12px;--m52-graf-anl-ancho-min:38px;--m52-plegada-ancho:7px;--m52-plegada-alto:7px;--m52-graf-tabla-ancho-min:560px}' . "\n";
+	$cfs_caja_txt = <<<'CSS'
+.cfs-graf{margin:var(--ttk-espacio-24) 0 0;color:var(--ttk-color-texto-suave)}
+.cfs-caja{background:@@caja_fondo@@;border:@@caja_borde@@;border-radius:@@caja_radio@@;padding:@@caja_relleno@@;margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-24);box-sizing:border-box}
+.cfs-caja-cab{@@cab@@}
+.cfs-caja-tit{margin:0;font-size:@@tit_tam@@;font-weight:var(--cfs-peso-normal,400);line-height:1.3;color:@@tit_color@@}
+.cfs-caja-cab small{@@nota@@}
+.cfs-caja-kpis{@@kpis_rejilla@@;margin:0 0 var(--ttk-espacio-4)}.cfs-k1{grid-template-columns:1fr}.cfs-k2{grid-template-columns:repeat(2,minmax(0,1fr))}.cfs-k3{grid-template-columns:repeat(3,minmax(0,1fr))}.cfs-k4{grid-template-columns:repeat(4,minmax(0,1fr))}.cfs-k5{grid-template-columns:repeat(5,minmax(0,1fr))}@media (max-width:1023px){.cfs-k4,.cfs-k5{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:767px){.cfs-caja-kpis{grid-template-columns:1fr!important}}
+.cfs-caja-kpi{@@kpi@@}
+.cfs-caja-kpi span{@@kpi_et@@}
+.cfs-caja-kpi strong{display:block;font-size:var(--cfs-letra-titulo,28px);color:@@kpi_cifra_color@@;line-height:1.2}
+.cfs-caja-kpi em{@@kpi_debajo@@}
+.cfs-caja>.cfs-graf:first-of-type,.cfs-caja .cfs-en-datos>.cfs-graf:first-child{margin-top:var(--ttk-espacio-16)}
+.cfs-graf h3{margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);line-height:1.35;color:var(--ttk-color-texto-suave)}
+.cfs-graf-sub{margin:0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--ttk-color-texto-secundario)}
+.cfs-graf-fila{display:flex;gap:var(--ttk-espacio-24);align-items:flex-start;flex-wrap:wrap}
+.cfs-graf-izq{flex:var(--m52-graf-izq-base);min-width:0}
+.cfs-graf-der{flex:var(--m52-graf-der-base);text-align:center}
+.cfs-graf-lienzo{position:relative}
+.cfs-graf-lienzo svg{display:block;max-width:100%}
+.cfs-graf-chips{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);margin:0 0 var(--ttk-espacio-8)}
+.cfs-graf-chips button{display:inline-flex;align-items:center;gap:var(--ttk-espacio-4);border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);color:var(--ttk-color-texto-suave);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font:var(--cfs-peso-normal,400) var(--cfs-letra-mini,12px)/1.4 inherit;cursor:pointer;transition:background var(--ttk-tiempo-rapido),color var(--ttk-tiempo-rapido)}
+.cfs-graf-chips button:hover{border-color:var(--ttk-color-linea)}
+.cfs-graf-chips button.on{color:var(--ttk-color-texto-sobre-oscuro);border-color:transparent}
+.cfs-graf-chips i,.cfs-graf-anl i,.cfs-graf-ley i{width:var(--m52-graf-ley-ancho);height:var(--m52-graf-ley-alto);border-radius:50%;display:inline-block;flex:var(--m52-graf-ley-base)}
+.cfs-graf-chips button.on i{box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-graf-chips.ley{gap:var(--ttk-espacio-4) var(--ttk-espacio-16);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario)}
+.cfs-graf-chips.ley span{display:inline-flex;align-items:center;gap:var(--ttk-espacio-4);min-height:var(--m52-ley-alto-min)}
+.cfs-graf-tip{display:none;position:absolute;top:var(--ttk-espacio-24);min-width:var(--m52-graf-tip-ancho-min);background:var(--ttk-color-fondo-al-pasar);color:var(--ttk-color-texto-sobre-oscuro);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font-size:var(--cfs-letra-mini,12px);line-height:1.7;pointer-events:none;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));z-index:2}
+.cfs-graf-tip b{display:block;font-size:var(--cfs-letra-peque,14px);margin-bottom:var(--ttk-espacio-4)}
+.cfs-graf-tip i{display:inline-block;width:var(--m52-graf-tip-ancho);height:var(--m52-graf-tip-alto);border-radius:50%;margin-right:var(--ttk-espacio-8)}
+.cfs-graf-tip span{float:right;margin-left:var(--ttk-espacio-16);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-graf-tip .t{border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 25%,transparent);margin-top:var(--ttk-espacio-4);padding-top:var(--ttk-espacio-4)}
+.cfs-graf-anillo svg{display:block;width:var(--m52-graf-anillo-ancho);height:var(--m52-graf-anillo-alto);margin:0 auto}
+.cfs-graf-anl{text-align:left;font-size:var(--cfs-letra-mini,12px);line-height:1.9;margin:var(--ttk-espacio-4) 0 0}
+.cfs-graf-anl div{display:flex;align-items:center;gap:var(--ttk-espacio-8);cursor:pointer;transition:opacity var(--ttk-tiempo-rapido)}
+.cfs-graf-anl b,.cfs-graf-ley b{font-weight:var(--cfs-peso-negrita,700);margin-left:auto}
+.cfs-graf-fuente{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil);margin:var(--ttk-espacio-4) 0 0}
+/* dentro del texto de una ficha (betterdocs-content) el tamaño de los párrafos no debe agrandar el subtítulo ni la fuente (17-10-2026) */
+.betterdocs-content .cfs-caja p.cfs-graf-sub{font-size:var(--cfs-letra-peque,14px);line-height:1.5;margin:0 0 var(--ttk-espacio-8)}
+.betterdocs-content .cfs-caja p.cfs-graf-fuente{font-size:var(--cfs-letra-mini,12px);line-height:1.5;margin:var(--ttk-espacio-4) 0 0}
+.betterdocs-content .cfs-caja > p{font-size:var(--cfs-letra-peque,14px);line-height:1.55}
+/* [M10] campos para elegir (filtros, objetivos, escenarios) dentro de los cuadros de datos y las cajas: misma letra y mismo borde que los botones de vista (17-10-2026) */
+.app-card input,.app-card select,.app-card textarea,.cfs-caja input,.cfs-caja select,.cfs-caja textarea{font:inherit;font-size:var(--cfs-letra-peque,14px);line-height:1.3;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);color:var(--ttk-color-texto-suave);max-width:100%;box-sizing:border-box}
+.app-card textarea,.cfs-caja textarea{width:100%}
+.app-card .cfs-vista{margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-4)}
+.cfs-graf-barra{display:flex;gap:var(--ttk-espacio-4);height:var(--m52-graf-barra-alto);border-radius:var(--ttk-radio-pildora);overflow:hidden;background:var(--ttk-color-fondo-suave);margin:var(--ttk-espacio-4) 0 0}
+.cfs-graf-barra span{display:block;height:100%}
+.cfs-graf-ley{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4) var(--ttk-espacio-16);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);margin:var(--ttk-espacio-8) 0 0}
+.cfs-graf-ley span{display:inline-flex;align-items:center;gap:var(--ttk-espacio-4)}
+.cfs-graf-ley strong{color:var(--ttk-color-texto-suave);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-graf-par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--ttk-espacio-32);align-items:start}
+.cfs-graf-par .cfs-graf-izq{flex-basis:100%}
+@media (max-width:767px){.cfs-graf-par{grid-template-columns:1fr}}
+.cfs-graf-trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--cfs-3col),100%),1fr));gap:var(--ttk-espacio-16);margin:var(--ttk-espacio-24) 0 0}
+.cfs-graf-dona .cfs-graf-anl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cfs-graf-dona .cfs-graf-anl em{white-space:nowrap}
+.cfs-graf-dona{background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16) var(--ttk-espacio-12);text-align:center}
+.cfs-graf-dona h3{margin:0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);line-height:1.35;color:var(--ttk-color-texto-suave);text-align:left}
+.cfs-graf-dona .cfs-graf-anl em{font-style:normal;color:var(--ttk-color-texto-debil);margin-left:auto}
+.cfs-graf-dona .cfs-graf-anl b{margin-left:var(--ttk-espacio-8);min-width:var(--m52-graf-anl-ancho-min);text-align:right}
+.cfs-graf-dona .cfs-graf-anl div{cursor:default}
+.cfs-graf-dona-nota{margin:calc(-1 * var(--ttk-espacio-4)) 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-mini,12px);line-height:1.4;color:var(--ttk-color-texto-debil);text-align:left}
+@media (max-width:767px){.cfs-graf-trio{grid-template-columns:1fr}}
+.cfs-graf-tabla-c{margin:var(--ttk-espacio-24) 0 0;overflow-x:auto}
+.cfs-graf-tabla-t{margin:0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave)}
+/* Tabla plegada (Frankie, 10-11-2026): el título hace de botón, con su flecha; cerrada al abrir la página. */
+details.cfs-plegada>summary.cfs-graf-tabla-t{cursor:pointer;list-style:none;display:flex;align-items:center;gap:var(--ttk-espacio-8);margin:0;padding:var(--ttk-espacio-4) 0}
+details.cfs-plegada>summary::-webkit-details-marker{display:none}
+details.cfs-plegada>summary::before{content:"";flex:0 0 auto;width:var(--m52-plegada-ancho);height:var(--m52-plegada-alto);border-right:var(--ttk-foco) solid currentColor;border-bottom:var(--ttk-foco) solid currentColor;transform:rotate(-45deg);transition:transform var(--ttk-tiempo-rapido)}
+details.cfs-plegada[open]>summary::before{transform:rotate(45deg)}
+details.cfs-plegada[open]>summary{margin-bottom:var(--ttk-espacio-8)}
+.cfs-graf-tabla{width:100%;border-collapse:collapse;font-size:var(--cfs-letra-peque,14px);min-width:var(--m52-graf-tabla-ancho-min)}
+.cfs-graf-tabla th,.cfs-graf-tabla td{padding:var(--ttk-espacio-8) var(--ttk-espacio-8);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);text-align:right;font-variant-numeric:tabular-nums}
+.cfs-graf-tabla th:first-child{text-align:left;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave)}
+.cfs-graf-tabla thead th{font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-normal,400);color:var(--ttk-color-texto-debil)}
+.cfs-graf-tabla th em{font-style:normal;font-weight:var(--cfs-peso-normal,400);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil);margin-left:var(--ttk-espacio-4)}
+.cfs-graf-tabla tfoot th,.cfs-graf-tabla tfoot td{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave);border-bottom:0;border-top:var(--ttk-borde) solid var(--ttk-color-linea)}
+CSS;
+	echo strtr( $cfs_caja_txt, cfs_caja_estilo() );
+	echo "\n</style>\n<script id=\"cfs-graf-js\">\n";
+	echo <<<'JS'
+(function(){
+var TOT="#334450",GRIS="#ccd0d3",NS="http://www.w3.org/2000/svg",cuenta=0;
+function claro(h){h=String(h).replace("#","");var r=parseInt(h.substr(0,2),16),g=parseInt(h.substr(2,2),16),b=parseInt(h.substr(4,2),16);return (0.299*r+0.587*g+0.114*b)>165;}
+function nom(t){return /^(Directos|Reiteraciones|Web services|Estimado|Otros|Procesos|Accesos|Envíos|Total)$/.test(t)?t.toLowerCase():t;}
+function fmt(v){return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,".");}
+function suma(a){return a.reduce(function(x,y){return x+y;},0);}
+function curva(Q){
+if(!Q.length)return "";var d="M"+Q[0][0].toFixed(1)+","+Q[0][1].toFixed(1);if(Q.length<2)return d;
+var m=[],i;for(i=0;i<Q.length-1;i++){var dx=Q[i+1][0]-Q[i][0];m.push(dx?(Q[i+1][1]-Q[i][1])/dx:0);}
+var tg=[m[0]];for(i=1;i<Q.length-1;i++)tg.push(m[i-1]*m[i]<=0?0:(m[i-1]+m[i])/2);tg.push(m[m.length-1]);for(i=0;i<m.length;i++){if(m[i]===0){tg[i]=0;tg[i+1]=0;continue;}var al=tg[i]/m[i],be=tg[i+1]/m[i],ss=al*al+be*be;if(al<0)tg[i]=0;if(be<0)tg[i+1]=0;if(ss>9){var ta=3/Math.sqrt(ss);tg[i]=ta*al*m[i];tg[i+1]=ta*be*m[i];}}
+for(i=0;i<Q.length-1;i++){var h=(Q[i+1][0]-Q[i][0])/3;d+=" C"+(Q[i][0]+h).toFixed(1)+","+(Q[i][1]+tg[i]*h).toFixed(1)+" "+(Q[i+1][0]-h).toFixed(1)+","+(Q[i+1][1]-tg[i+1]*h).toFixed(1)+" "+Q[i+1][0].toFixed(1)+","+Q[i+1][1].toFixed(1);}
+return d;}
+function inicia(g){
+if(g.getAttribute("data-ok"))return;g.setAttribute("data-ok","1");
+var D;try{D=JSON.parse(g.getAttribute("data-g"));}catch(e){return;}
+var O=D.o||{},P=D.p,ns=D.n.length,id="cfsg"+(++cuenta);
+var lz=g.querySelector(".cfs-graf-lienzo"),tip=g.querySelector(".cfs-graf-tip"),tit=g.querySelector("h3"),chips=g.querySelector(".cfs-graf-chips");
+var titulo0=tit?tit.textContent:"",orden=(O.orden&&O.orden.length===ns)?O.orden:D.n.map(function(_,j){return j;});
+var arriba=orden.slice().reverse();var S9=D.n.map(function(_,j){var t=0;(P||[]).forEach(function(p){var x=+((p.v||[])[j]);if(x>0)t+=x;});return t;});var R9=(window.cfsManual&&cfsManual.orden)?cfsManual.orden(D.n,S9):D.n.map(function(_,j){return j;}).sort(function(a,b){return S9[b]-S9[a]||a-b;});var G9=D.gama&&D.gama.length?D.gama:null;if(G9)D.c=D.n.map(function(_,j){return G9[R9.indexOf(j)%G9.length];});
+var serie=function(j){return P.map(function(p){return p.v[j];});};
+var tot=P.map(function(p){return suma(p.v);});
+var conTotal=O.apilado||O.total;
+var escala=O.apilado?tot:[].concat.apply([],D.n.map(function(_,j){return serie(j);}));
+var mx0=Math.max.apply(null,escala.concat([1]));function nice(m){var r=Math.max(m/5,1),p=Math.pow(10,Math.floor(Math.log10(r))),f=r/p,ps=Math.max(1,(f<=1?1:f<=2?2:f<=5?5:10)*p);return [ps,Math.ceil(m/ps)*ps];}var es=nice(mx0),paso=es[0],tope=es[1],amp=false;
+var W=0,Ht=O.alto||240,L=Math.max(34,Math.round(14+String(fmt(tope)).length*6.4)),R=12,T=16,B=26,svg=null,cruz=null,elegido=-1;
+function x(t){return L+(W-L-R)*(D.t1>D.t0?(t-D.t0)/(D.t1-D.t0):0);}
+function y(v){return T+(Ht-T-B)*(1-v/tope);}
+function pts(vals){var o=[];P.forEach(function(p,i){var u=vals[i];if(u!==null&&u!==undefined&&isFinite(u))o.push([x(p.t),y(u)]);});return o;}
+function area(vals,j){var Q=pts(vals);if(!Q.length)return "";return '<path d="'+curva(Q)+" L"+Q[Q.length-1][0].toFixed(1)+","+y(0).toFixed(1)+" L"+Q[0][0].toFixed(1)+","+y(0).toFixed(1)+' Z" fill="url(#'+id+"g"+j+')"/>';}
+function linea(vals,c,w){return '<path d="'+curva(pts(vals))+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>';}
+function dibuja(forzar){
+var w=Math.round(lz.clientWidth);if(!w||(w===W&&!forzar))return;W=w;
+var smx=elegido<0?0:Math.max.apply(null,serie(elegido).concat([0]));amp=elegido>=0&&smx>0&&smx<mx0*0.05;es=nice(amp?smx:mx0);paso=es[0];tope=es[1];L=Math.max(34,Math.round(14+String(fmt(tope)).length*6.4));
+var s="<defs>";D.c.forEach(function(c,j){s+='<linearGradient id="'+id+"g"+j+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+c+'" stop-opacity=".55"/><stop offset="1" stop-color="'+c+'" stop-opacity=".04"/></linearGradient>';});s+="</defs>";
+for(var v=0;v<=tope;v+=paso){var yy=y(v).toFixed(1);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" stroke="'+(v?"#f9efe3":"#ccd0d3")+'"'+(v?' stroke-dasharray="2 4"':"")+'/><text x="'+(L-8)+'" y="'+(+yy+4)+'" text-anchor="end" font-size="12" fill="#99a1a7">'+fmt(v)+"</text>";}
+var ux=-1e9;(D.m||[]).forEach(function(k){var xx=x(k[0]);if(xx<L-1||xx>W-R+1||xx-ux<46)return;ux=xx;var an=xx<L+14?"start":(xx>W-R-14?"end":"middle");s+='<text x="'+xx.toFixed(1)+'" y="'+(Ht-7)+'" text-anchor="'+an+'" font-size="12" fill="#99a1a7">'+k[1]+"</text>";});
+var cima,col;
+if(elegido<0){
+if(O.apilado){var acum=P.map(function(){return 0;}),capas=[];
+orden.forEach(function(j){acum=acum.map(function(a,i){return a+P[i].v[j];});capas.push({j:j,v:acum.slice()});});
+for(var k=capas.length-1;k>=0;k--)s+=area(capas[k].v,capas[k].j);
+for(k=0;k<capas.length-(conTotal?1:0);k++)s+=linea(capas[k].v,D.c[capas[k].j],1.4);
+if(conTotal)s+=linea(tot,TOT,2);cima=tot;col=TOT;}
+else{var picos=D.n.map(function(_,j){return Math.max.apply(null,serie(j));}),porPico=D.n.map(function(_,j){return j;}).sort(function(a,b){return picos[b]-picos[a];});
+porPico.forEach(function(j){s+=area(serie(j),j);});porPico.slice().reverse().forEach(function(j){s+=linea(serie(j),D.c[j],ns>1?1.6:2);});
+if(O.total){s+=linea(tot,TOT,2);cima=tot;col=TOT;}else{cima=serie(porPico[0]);col=D.c[porPico[0]];}}
+}else{if(!amp)orden.forEach(function(j){if(j!==elegido)s+=linea(serie(j),GRIS,1.3);});cima=serie(elegido);col=D.c[elegido];s+=area(cima,elegido)+linea(cima,col,2);}
+s+='<line class="cfs-graf-cruz" x1="0" x2="0" y1="'+T+'" y2="'+(Ht-B)+'" stroke="'+TOT+'" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>';
+var pi=0;cima.forEach(function(v,i){if(v>cima[pi])pi=i;});
+if(cima[pi]>0){var px=x(P[pi].t),py=y(cima[pi]),et=fmt(cima[pi])+" · "+P[pi].h,an=et.length*7+22,izq=px+12+an>W-R;
+s+='<circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="5" fill="#fdfbf8" stroke="'+col+'" stroke-width="2"/>';
+s+='<g transform="translate('+(izq?px-12-an:px+12).toFixed(1)+","+(py>Ht-B-30?py-36:Math.max(2,py-12)).toFixed(1)+')"><rect width="'+an+'" height="24" rx="12" fill="'+col+'"/><text x="'+(an/2)+'" y="16" text-anchor="middle" font-size="12" font-weight="700" fill="'+(claro(col)?TOT:"#fdfbf8")+'">'+et+"</text></g>";}
+if(amp)s+='<text x="'+(W-R)+'" y="'+(T-5)+'" text-anchor="end" font-size="12" fill="#d27747">Escala ampliada: '+nom(D.n[elegido])+' es muy pequeño frente al total</text>';
+if(tit&&O.auto){var u=O.unidad||"";tit.textContent=elegido<0?(cima[pi]>0?"Pico: "+fmt(cima[pi])+" "+u+" "+(O.prep||"a las")+" "+P[pi].h:titulo0):(cima[pi]>0?"Pico de "+nom(D.n[elegido])+": "+fmt(cima[pi])+" "+u+" "+(O.prep||"a las")+" "+P[pi].h:"Sin datos de "+nom(D.n[elegido])+" en este periodo");}
+if(svg)svg.remove();
+svg=document.createElementNS(NS,"svg");svg.setAttribute("width",W);svg.setAttribute("height",Ht);svg.setAttribute("role","img");svg.setAttribute("aria-label",tit?tit.textContent:"Gráfica");svg.style.display="block";svg.innerHTML=s;
+lz.insertBefore(svg,tip);cruz=svg.querySelector(".cfs-graf-cruz");
+svg.addEventListener("mousemove",mueve);svg.addEventListener("mouseleave",function(){cruz.style.display="none";tip.style.display="none";});}
+function mueve(e){
+var r=svg.getBoundingClientRect(),mxx=e.clientX-r.left,b=0,dm=1e9;
+P.forEach(function(p,i){var dd=Math.abs(x(p.t)-mxx);if(dd<dm){dm=dd;b=i;}});
+var p=P[b],xx=x(p.t),h="<b>"+p.h+"</b>",lista=elegido<0?arriba:[elegido];
+lista.forEach(function(j){if(elegido<0&&!p.v[j])return;h+='<div><i style="background:'+D.c[j]+'"></i>'+D.n[j]+"<span>"+fmt(p.v[j])+"</span></div>";});
+if(elegido<0&&conTotal&&ns>1)h+='<div class="t">Total<span>'+fmt(tot[b])+"</span></div>";
+tip.innerHTML=h;cruz.setAttribute("x1",xx);cruz.setAttribute("x2",xx);cruz.style.display="";tip.style.display="block";
+tip.style.left=(xx>W/2?xx-tip.offsetWidth-12:xx+12)+"px";}
+function elige(j){elegido=(j===elegido)?-1:j;
+if(chips)Array.prototype.forEach.call(chips.querySelectorAll("button"),function(bt){var k=+bt.getAttribute("data-j"),on=k===elegido;bt.classList.toggle("on",on);bt.setAttribute("aria-pressed",on?"true":"false");bt.style.background=on?(k<0?TOT:D.c[k]):"";bt.style.color=on&&k>=0&&claro(D.c[k])?TOT:"";});
+Array.prototype.forEach.call(g.querySelectorAll(".cfs-graf-anl [data-j],.cfs-graf-anillo [data-j]"),function(el){var k=+el.getAttribute("data-j");el.style.opacity=(elegido<0||k===elegido)?"1":(el.tagName==="circle"?".25":".4");});
+dibuja(true);}
+if(chips){if(O.selector!==false&&ns>1){var h='<button type="button" data-j="-1" class="on" aria-pressed="true" style="background:'+TOT+'">Todos</button>';
+arriba.forEach(function(j){h+='<button type="button" data-j="'+j+'" aria-pressed="false"><i style="background:'+D.c[j]+'"></i>'+D.n[j]+"</button>";});
+chips.innerHTML=h;chips.addEventListener("click",function(e){var bt=e.target.closest("button");if(!bt)return;var k=+bt.getAttribute("data-j");elige(k<0?-1:k);});}
+else{chips.innerHTML=arriba.map(function(j){return '<span><i style="background:'+D.c[j]+'"></i>'+D.n[j]+"</span>";}).join("");chips.classList.add("ley");}}
+var cj=g.querySelector(".cfs-graf-anillo"),ly=g.querySelector(".cfs-graf-anl");
+if(cj&&ly){var sum=D.n.map(function(_,j){return suma(serie(j));}),total=suma(sum)||1,r=58,C=2*Math.PI*r,off=0;
+var a='<svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="Reparto por tipo"><circle cx="75" cy="75" r="'+r+'" fill="none" stroke="#f9efe3" stroke-width="16"/>';
+arriba.forEach(function(j){var l=sum[j]/total*C;if(l>0)a+='<circle data-j="'+j+'" cx="75" cy="75" r="'+r+'" fill="none" stroke="'+D.c[j]+'" stroke-width="16" stroke-dasharray="'+Math.max(l-2,0.5).toFixed(1)+" "+(C-Math.max(l-2,0.5)).toFixed(1)+'" stroke-dashoffset="'+(-off).toFixed(1)+'" transform="rotate(-90 75 75)" style="cursor:pointer;transition:opacity var(--ttk-tiempo-rapido)"/>';off+=l;});
+a+='<text x="75" y="74" text-anchor="middle" font-size="'+(fmt(total).length>7?16:(fmt(total).length>5?19:22))+'" font-weight="700" fill="'+TOT+'">'+fmt(total)+'</text><text x="75" y="93" text-anchor="middle" font-size="12" fill="#99a1a7">'+(O.unidad||"")+"</text></svg>";
+cj.innerHTML=a;ly.innerHTML=arriba.map(function(j){return '<div data-j="'+j+'"><i style="background:'+D.c[j]+'"></i><span>'+D.n[j]+"</span><b>"+Math.round(sum[j]/total*100)+" %</b></div>";}).join("");
+[cj,ly].forEach(function(el){el.addEventListener("click",function(e){var t=e.target.closest("[data-j]");if(t)elige(+t.getAttribute("data-j"));});});}
+dibuja();var tm;window.addEventListener("resize",function(){clearTimeout(tm);tm=setTimeout(dibuja,120);});}
+function dona(el){
+if(el.getAttribute("data-ok"))return;el.setAttribute("data-ok","1");
+var A;try{A=JSON.parse(el.getAttribute("data-a"));}catch(e){return;}
+var cj=el.querySelector(".cfs-graf-anillo"),ly=el.querySelector(".cfs-graf-anl"),total=suma(A.v)||1,r=58,C=2*Math.PI*r,off=0;
+var a='<svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="Reparto"><circle cx="75" cy="75" r="'+r+'" fill="none" stroke="#f9efe3" stroke-width="16"/>';
+A.v.forEach(function(v,j){var l=v/total*C,g=A.v.length>1?2:0;a+='<circle data-j="'+j+'" cx="75" cy="75" r="'+r+'" fill="none" stroke="'+A.c[j]+'" stroke-width="16" stroke-dasharray="'+Math.max(l-g,0.5).toFixed(1)+" "+(C-Math.max(l-g,0.5)).toFixed(1)+'" stroke-dashoffset="'+(-off).toFixed(1)+'" transform="rotate(-90 75 75)" style="transition:opacity var(--ttk-tiempo-rapido)"/>';off+=l;});
+a+='<text x="75" y="74" text-anchor="middle" font-size="'+(fmt(total).length>7?16:(fmt(total).length>5?19:22))+'" font-weight="700" fill="'+TOT+'">'+fmt(total)+'</text><text x="75" y="93" text-anchor="middle" font-size="12" fill="#99a1a7">'+(A.u||"")+"</text></svg>";
+cj.innerHTML=a;
+ly.innerHTML=A.n.map(function(n,j){return '<div data-j="'+j+'"><i style="background:'+A.c[j]+'"></i><span>'+n+"</span><em>"+fmt(A.v[j])+"</em><b>"+Math.round(A.v[j]/total*100)+" %</b></div>";}).join("");
+var marca=function(k){Array.prototype.forEach.call(el.querySelectorAll("[data-j]"),function(x){var j=+x.getAttribute("data-j");x.style.opacity=(k<0||j===k)?"1":(x.tagName==="circle"?".25":".45");});};
+Array.prototype.forEach.call(el.querySelectorAll("[data-j]"),function(x){x.addEventListener("mouseenter",function(){marca(+x.getAttribute("data-j"));});x.addEventListener("mouseleave",function(){marca(-1);});});}
+function cuadrante(g){
+if(g.getAttribute("data-ok"))return;g.setAttribute("data-ok","1");
+var Q;try{Q=JSON.parse(g.getAttribute("data-q"));}catch(e){return;}
+var G=Q.g,P=Q.p,F=Q.f||[],S=Q.s===100?100:10,lz=g.querySelector(".cfs-graf-lienzo"),tip=g.querySelector(".cfs-graf-tip"),chips=g.querySelector(".cfs-graf-chips");
+var C=Q.c||[],W=0,L=34,R=12,T=10,B=24,svg=null,XY=[],V=[],sel={},LO=S===100?0:0.5,HI=S===100?100:10.5,MID=S===100?50:5.5,PASO=S===100?10:1;
+/* Claude 18-10-2026: escala de 0 a 100 cuando el cuadrante la pide y nombre siempre visible en cada punto, colocado donde menos tapa (Frankie). */
+var mide=document.createElement("canvas").getContext("2d"),fam=getComputedStyle(g).fontFamily||"sans-serif";
+function ancho(t,px,peso){mide.font=(peso?peso+" ":"")+px+"px "+fam;return mide.measureText(String(t)).width;}
+F.forEach(function(f){sel[f.k]=f.v||f.o[0];});
+/* Un punto puede estar en varias opciones de un filtro (lista): así «Global» incluye Europa y Europa incluye España (Frankie, 18-10-2026). */
+function en(p,k,o){var x=(p.f||{})[k];return Array.isArray(x)?x.indexOf(o)>=0:x===o;}
+function ve(p){return p.d||F.every(function(f){return f.x||en(p,f.k,sel[f.k]);});}
+function BB(p){return p.b&&!F.some(function(f){return f.x&&sel[f.k]==="Sin banderas";});}
+function X(v){return L+(W-L-R)*(v-LO)/(HI-LO);}
+function Y(v){return T+(W-T-B)*(1-(v-LO)/(HI-LO));}
+function sitios(){var grp={},o=[];P.forEach(function(p,i){if(!V[i])return;var k=p.v+"|"+p.e;(grp[k]=grp[k]||[]).push(i);});
+Object.keys(grp).forEach(function(k){var ix=grp[k],n=ix.length;ix.forEach(function(i,m){var a=n>1?2*Math.PI*m/n-Math.PI/2:0,r=n>1?Math.min(14,5+3*n):0;o[i]=[X(P[i].v)+r*Math.cos(a),Y(P[i].e)+r*Math.sin(a)];});});return o;}
+function esc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function solapa(a,b){var w=Math.min(a[2],b[2])-Math.max(a[0],b[0]),h=Math.min(a[3],b[3])-Math.max(a[1],b[1]);return w>0&&h>0?w*h:0;}
+/* Con criterios: la nota de cada eje es la media ponderada de sus criterios (igual en todos los campos, así el orden entre dos empresas no cambia);
+ * dentro del campo elegido solo se estira la escala: la más baja a la vista va a 10 y la más alta a 90 (Frankie, 18-10-2026). */
+function recoloca(){if(!C.length)return;var ix=P.map(function(_,i){return i;}).filter(function(i){return V[i]&&P[i].k;});if(!ix.length)return;var A={};
+ix.forEach(function(i){var s={v:0,e:0},w={v:0,e:0};C.forEach(function(c,j){s[c[0]]+=P[i].k[j]*c[1];w[c[0]]+=c[1];});A[i]={v:w.v?s.v/w.v:50,e:w.e?s.e/w.e:50};});
+var m={v:[Infinity,-Infinity],e:[Infinity,-Infinity]};ix.forEach(function(i){["v","e"].forEach(function(x){if(A[i][x]<m[x][0])m[x][0]=A[i][x];if(A[i][x]>m[x][1])m[x][1]=A[i][x];});});
+function es(x,y){return m[x][1]>m[x][0]?Math.round((10+80*(y-m[x][0])/(m[x][1]-m[x][0]))*10)/10:50;}
+ix.forEach(function(i){var v=es("v",A[i].v),e=es("e",A[i].e);P[i].v=v;P[i].e=e;P[i].q=v>MID&&e>MID?0:(e>MID?1:(v>MID?2:3));});}
+function dibuja(forzar){
+var w=Math.round(lz.clientWidth);if(!w||(w===W&&!forzar))return;W=w;V=P.map(ve);recoloca();XY=sitios();
+var s="",xm=X(MID),ym=Y(MID),v,yy,xx;
+s+='<rect x="'+xm.toFixed(1)+'" y="'+T+'" width="'+(W-R-xm).toFixed(1)+'" height="'+(ym-T).toFixed(1)+'" fill="'+G[0][1]+'" fill-opacity=".07"/>';
+for(v=PASO;v<=S;v+=PASO){yy=Y(v).toFixed(1);xx=X(v).toFixed(1);
+s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" stroke="#f9efe3" stroke-dasharray="2 4"/><line x1="'+xx+'" x2="'+xx+'" y1="'+T+'" y2="'+(W-B)+'" stroke="#f9efe3" stroke-dasharray="2 4"/>';
+s+='<text x="'+(L-8)+'" y="'+(+yy+4)+'" text-anchor="end" font-size="12" fill="#99a1a7">'+v+'</text><text x="'+xx+'" y="'+(W-7)+'" text-anchor="middle" font-size="12" fill="#99a1a7">'+v+'</text>';}
+s+='<line x1="'+xm.toFixed(1)+'" x2="'+xm.toFixed(1)+'" y1="'+T+'" y2="'+(W-B)+'" stroke="#ccd0d3"/><line x1="'+L+'" x2="'+(W-R)+'" y1="'+ym.toFixed(1)+'" y2="'+ym.toFixed(1)+'" stroke="#ccd0d3"/>';
+var esq=[[0,W-R-8,T+16,"end"],[1,L+8,T+16,"start"],[2,W-R-8,W-B-8,"end"],[3,L+8,W-B-8,"start"]],cajas=[];
+esq.forEach(function(c){var a=ancho(G[c[0]][0],12,"600");s+='<text x="'+c[1]+'" y="'+c[2]+'" text-anchor="'+c[3]+'" font-size="12" font-weight="700" fill="'+G[c[0]][1]+'">'+G[c[0]][0]+'</text>';cajas.push(c[3]==="end"?[c[1]-a,c[2]-12,c[1],c[2]+3]:[c[1],c[2]-12,c[1]+a,c[2]+3]);});
+var vis=P.map(function(_,i){return i;}).filter(function(i){return V[i];});
+vis.slice().sort(function(a,b){return (P[a].d?1:0)-(P[b].d?1:0);}).forEach(function(i){var p=P[i],x=XY[i][0],y=XY[i][1];
+var col=p.pv?"#99a1a7":G[p.q][1],bor=p.a?"#e63539":(p.d?"#334450":col);
+if(p.x0!=null){var rx0=X(p.x0),rx1=X(p.x1),ry0=Y(p.y1),ry1=Y(p.y0),rw=Math.max(rx1-rx0,0),rh=Math.max(ry1-ry0,0);
+if(rw>=4||rh>=4){s+='<rect data-p="1" x="'+(rx0-3).toFixed(1)+'" y="'+(ry0-3).toFixed(1)+'" width="'+(rw+6).toFixed(1)+'" height="'+(rh+6).toFixed(1)+'" rx="4" fill="'+(p.h?"none":col)+'" fill-opacity=".22" stroke="'+bor+'" stroke-width="'+(p.a||p.d?2:1.5)+'"'+(p.pv?' stroke-dasharray="4 3"':'')+'/>';return;}}
+if(p.d){s+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="6" fill="#fdfbf8" stroke="'+(p.a?"#e63539":"#334450")+'" stroke-width="2"/>';}
+else{s+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5" fill="'+(p.h?"#fdfbf8":col)+'" stroke="'+(p.a?"#e63539":(p.h?col:"#fdfbf8"))+'" stroke-width="'+(p.a||p.h?2:1.5)+'"'+(p.pv?' stroke-dasharray="3 2"':'')+'/>';}});
+function coste(b,yo){var c=0;cajas.forEach(function(k){c+=solapa(b,k);});vis.forEach(function(j){if(j!==yo){c+=3*solapa(b,[XY[j][0]-6,XY[j][1]-6,XY[j][0]+6,XY[j][1]+6]);}});if(b[0]<L+2||b[2]>W-R||b[1]<T||b[3]>W-B)c+=1e6;return c;}
+function vecinos(i){var n=0;vis.forEach(function(j){if(j!==i&&Math.abs(XY[j][0]-XY[i][0])<70&&Math.abs(XY[j][1]-XY[i][1])<30)n++;});return n;}
+var et="",lin="";
+vis.slice().sort(function(a,b){return (P[b].d?1:0)-(P[a].d?1:0)||vecinos(b)-vecinos(a);}).forEach(function(i){
+var p=P[i],x=XY[i][0],y=XY[i][1],d=p.d,h=d?24:13,an=(d?ancho(p.n,12,"600")+22:ancho(p.n,11))+(BB(p)?(d?18:15):0),sp=d?12:8,c=[];
+c.push([x+sp,y-h/2,0],[x-sp-an,y-h/2,0],[x-an/2,y-sp-h,0],[x-an/2,y+sp,0],[x+4,y-4-h,0],[x+4,y+4,0],[x-4-an,y-4-h,0],[x-4-an,y+4,0]);
+[1,2,3].forEach(function(k){[-1,1].forEach(function(sg){var dy=sg*k*(h+1);c.push([x+sp+10,y-h/2+dy,1],[x-sp-10-an,y-h/2+dy,1]);});});
+[-1,1].forEach(function(sg){c.push([x-an/2,sg<0?y-sp-2*h-6:y+sp+h+6,1]);});
+var mejor=c[0],mc=Infinity;c.forEach(function(q,ci){var k=coste([q[0],q[1],q[0]+an,q[1]+h],i)+(q[2]?25:0)+ci*0.3;if(k<mc){mc=k;mejor=q;}});
+var b=[mejor[0],mejor[1],mejor[0]+an,mejor[1]+h];cajas.push(b);
+if(mejor[2]){var lx=Math.max(b[0],Math.min(x,b[2])),ly=Math.max(b[1],Math.min(y,b[3]));lin+='<line x1="'+x.toFixed(1)+'" y1="'+y.toFixed(1)+'" x2="'+lx.toFixed(1)+'" y2="'+ly.toFixed(1)+'" stroke="#ccd0d3" stroke-width="1"/>';}
+var fb=function(x0,y0){return BB(p)?'<image href="https://flagcdn.com/w40/'+p.b+'.png" x="'+x0.toFixed(1)+'" y="'+y0.toFixed(1)+'" width="15" height="11" preserveAspectRatio="xMidYMid meet"/>':'';};
+if(d){et+='<g transform="translate('+b[0].toFixed(1)+","+b[1].toFixed(1)+')"><rect width="'+an.toFixed(1)+'" height="24" rx="12" fill="#334450"/>'+fb(11,6.5)+'<text x="'+((an+(BB(p)?18:0))/2).toFixed(1)+'" y="16" text-anchor="middle" font-size="12" font-weight="700" fill="#fdfbf8">'+esc(p.n)+'</text></g>';}
+else{et+=fb(b[0],b[1]+1)+'<text x="'+(b[0]+(BB(p)?15:0)).toFixed(1)+'" y="'+(b[1]+10).toFixed(1)+'" font-size="12" fill="#66737c" stroke="#fdfbf8" stroke-width="3" stroke-linejoin="round" paint-order="stroke">'+esc(p.n)+'</text>';}});
+s=s.replace(/(<circle|<rect data-p)/,lin+"$1")+et;
+if(svg)svg.remove();
+svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("width",W);svg.setAttribute("height",W);svg.setAttribute("role","img");
+svg.setAttribute("aria-label",(g.querySelector("h3")||{}).textContent||"Cuadrante");svg.style.display="block";svg.innerHTML=s;lz.insertBefore(svg,tip);
+svg.addEventListener("mousemove",mueve);svg.addEventListener("mouseleave",function(){tip.style.display="none";svg.style.cursor="";});
+svg.addEventListener("click",function(e){var i=cerca(e);if(i>=0&&P[i].u)location.href=P[i].u;});}
+function cerca(e){var r=svg.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,b=-1,dm=196;
+P.forEach(function(p,i){if(!V[i])return;var c=XY[i],d=(c[0]-mx)*(c[0]-mx)+(c[1]-my)*(c[1]-my);
+if(p.x0!=null&&mx>=X(p.x0)-3&&mx<=X(p.x1)+3&&my>=Y(p.y1)-3&&my<=Y(p.y0)+3)d=Math.min(d,1+(X(p.x1)-X(p.x0)+6)*(Y(p.y0)-Y(p.y1)+6)/1000);if(d<dm){dm=d;b=i;}});return b;}
+function mueve(e){var i=cerca(e);if(i<0){tip.style.display="none";svg.style.cursor="";return;}
+var p=P[i],x=XY[i][0];svg.style.cursor=p.u?"pointer":"";
+tip.innerHTML="<b>"+esc(p.n)+'</b><div><i style="background:'+(p.pv?"#99a1a7":G[p.q][1])+'"></i>'+esc(p.cl||G[p.q][0])+'</div>'+(p.tt?p.tt.map(function(t){return '<div>'+esc(t[0])+'<span>'+esc(t[1])+'</span></div>';}).join(""):'<div>Visión y oferta<span>'+p.v+'</span></div><div>Capacidad de ejecución<span>'+p.e+"</span></div>");
+tip.style.display="block";tip.style.top=Math.max(0,XY[i][1]-20)+"px";tip.style.left=(x>W/2?x-tip.offsetWidth-14:x+14)+"px";}
+function boton(f,o){var on=sel[f.k]===o,c=P.filter(function(p){return !p.d&&en(p,f.k,o);}).length;return '<button type="button" data-k="'+esc(f.k)+'" data-v="'+esc(o)+'" class="'+(on?"on":"")+'" aria-pressed="'+(on?"true":"false")+'"'+(on?' style="background:var(--ttk-color-fondo-al-pasar)"':"")+">"+esc(o)+(f.x?"":" · "+c)+"</button>";}
+/* Claude 19-10-2026: los filtros con 'ab' van debajo del dibujo, cada uno en su fila con su nombre (Frankie: «deben estar abajo y no arriba, se mezclan demasiado»). */
+function pinta(){var h="",ha="";F.forEach(function(f,fi){if(f.ab){ha+='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-4);margin:0 0 var(--ttk-espacio-8)"><span class="cfs-graf-sub" style="flex:0 0 var(--m52-base-1);margin:0">'+esc(f.n)+'</span>'+f.o.map(function(o){return boton(f,o);}).join("")+'</div>';return;}if(h)h+='<span aria-hidden="true" style="width:var(--m52-ancho-1)"></span>';f.o.forEach(function(o){h+=boton(f,o);});});chips.innerHTML=h;if(abajo)abajo.innerHTML=ha;}
+var abajo=null;if(F.some(function(f){return f.ab;})){abajo=document.createElement("div");abajo.className="cfs-graf-chips cfs-graf-chips-abajo";abajo.setAttribute("role","group");abajo.setAttribute("aria-label","Más filtros del cuadrante");abajo.style.cssText="display:block;margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-4)";lz.parentNode.insertBefore(abajo,lz.nextSibling);}
+function pulsa(e){var bt=e.target.closest("button");if(!bt)return;sel[bt.getAttribute("data-k")]=bt.getAttribute("data-v");pinta();tip.style.display="none";dibuja(true);}
+if(chips&&F.length){pinta();chips.addEventListener("click",pulsa);if(abajo)abajo.addEventListener("click",pulsa);}
+dibuja();var tm;window.addEventListener("resize",function(){clearTimeout(tm);tm=setTimeout(dibuja,120);});}
+function todas(){Array.prototype.forEach.call(document.querySelectorAll(".cfs-graf[data-g]"),inicia);Array.prototype.forEach.call(document.querySelectorAll(".cfs-graf[data-q]"),cuadrante);Array.prototype.forEach.call(document.querySelectorAll(".cfs-graf-dona[data-a]"),dona);}
+window.cfsGraf={inicia:inicia,todas:todas};
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",todas);else todas();
+})();
+JS;
+	echo "\n</script>\n";
+}, 5 );
+
+/* Claude 18-10-2026 · Gráfica por años (pedido por Frankie: gráficas de los datos financieros en las fichas de Competidores).
+ * Barras por ejercicio, con valores negativos (pérdidas) hacia abajo y con la distinción entre cifras oficiales (barra llena)
+ * y lo que declara la empresa o es una estimación (barra rayada). Mismos colores, letra y cajas que el resto del patrón.
+ * Uso: echo cfs_graf_anual( array( 'titulo' => …, 'sub' => …, 'unidad' => 'millones de EUR', 'dinero' => true,
+ *        'puntos' => array( array( año, valor o null, 'oficial'|'empresa'|'estimado' ) ) ) );
+ * Varias en rejilla: <div class="cfs-graf-anuales">…</div> (tres por fila; en el móvil, una debajo de otra). */
+if ( ! function_exists( 'cfs_graf_anual_num' ) ) { function cfs_graf_anual_num( $v, $dinero ) {
+	if ( ! $dinero ) { return number_format( round( $v ), 0, ',', '.' ); }
+	$a = abs( $v ); $d = $a >= 100 ? 0 : ( $a >= 10 ? 1 : 2 );
+	return number_format( $v, $d, ',', '.' );
+} }
+if ( ! function_exists( 'cfs_graf_anual' ) ) { function cfs_graf_anual( $a ) {
+	$p = array(); foreach ( (array) ( $a['puntos'] ?? array() ) as $x ) { if ( isset( $x[0] ) ) { $p[ (int) $x[0] ] = $x; } }
+	if ( ! $p ) { return ''; }
+	ksort( $p ); $anos = range( min( array_keys( $p ) ), max( array_keys( $p ) ) );
+	$din = ! isset( $a['dinero'] ) || $a['dinero'];
+	$pos = 0; $neg = 0;
+	foreach ( $p as $x ) { if ( is_numeric( $x[1] ?? null ) ) { $pos = max( $pos, (float) $x[1] ); $neg = max( $neg, -(float) $x[1] ); } }
+	$tot = ( $pos + $neg ) > 0 ? $pos + $neg : 1; $hp = round( 100 * $pos / $tot, 3 ); $hn = round( 100 - $hp, 3 );
+	$cols = ''; $corto = count( $anos ) > 6; /* con muchos años, «’21» en vez de «2021» */
+	foreach ( $anos as $y ) {
+		$ye = $corto ? '’' . substr( (string) $y, 2 ) : (string) $y;
+		$x = $p[ $y ] ?? null; $v = ( $x && is_numeric( $x[1] ?? null ) ) ? (float) $x[1] : null;
+		$tipo = $x ? (string) ( $x[2] ?? 'oficial' ) : '';
+		$tt = array( 'oficial' => 'cuentas oficiales', 'empresa' => 'lo dice la empresa', 'estimado' => 'estimación' );
+		if ( null === $v ) {
+			$cols .= '<div class="cfs-ga-col cfs-ga-sd" title="' . esc_attr( $y . ': sin dato' ) . '"><div class="cfs-ga-p" style="height:' . $hp . '%"><em>s. d.</em></div><div class="cfs-ga-n" style="height:' . $hn . '%"></div><b>' . $ye . '</b></div>';
+			continue;
+		}
+		$cl = 'cfs-ga-b' . ( 'oficial' === $tipo ? '' : ' cfs-ga-est' ) . ( $v < 0 ? ' cfs-ga-neg' : '' );
+		$h = $v >= 0 ? ( $pos > 0 ? round( 80 * $v / $pos, 2 ) : 0 ) : ( $neg > 0 ? round( 80 * -$v / $neg, 2 ) : 0 ); /* el 20 % restante es para la cifra */
+		$txt = cfs_graf_anual_num( $v, $din );
+		$tit = $y . ': ' . $txt . ( ! empty( $a['unidad'] ) ? ' ' . $a['unidad'] : '' ) . ' (' . ( $tt[ $tipo ] ?? $tipo ) . ')';
+		$bar = '<span class="' . $cl . '" style="height:' . $h . '%"></span>';
+		$lab = '<em>' . esc_html( $txt ) . '</em>';
+		$cols .= '<div class="cfs-ga-col" title="' . esc_attr( $tit ) . '"><div class="cfs-ga-p" style="height:' . $hp . '%">' . ( $v >= 0 ? $lab . $bar : '' ) . '</div><div class="cfs-ga-n" style="height:' . $hn . '%">' . ( $v < 0 ? $bar . $lab : '' ) . '</div><b>' . $ye . '</b></div>';
+	}
+	$GLOBALS['cfs_graf_usado'] = true;
+	static $css = false; $st = '';
+	if ( ! $css ) { $css = true; $st = '<style id="cfs-graf-anual">:root{--m52-ga-alto:170px;--m52-ga-b-ancho-max:44px;--m52-ga-b-alto-min:1px;--m52-ga-est-fondo:repeating-linear-gradient(135deg,rgba(19,163,168,.55) 0 2px,rgba(19,163,168,.08) 2px 6px);--m52-ga-est-sombra:inset 0 0 0 1px var(--ttk-paleta-verde-400);--m52-ga-neg-fondo:repeating-linear-gradient(135deg,rgba(224,122,95,.6) 0 2px,rgba(224,122,95,.1) 2px 6px);--m52-ga-neg-sombra:inset 0 0 0 1px var(--ttk-color-atencion);--m52-ga-ley-ancho:12px;--m52-ga-ley-alto:12px;--m52-ga-ley-alineado:-1px}'
+		. '.cfs-graf-anuales{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-3col),100%),1fr));gap:var(--ttk-espacio-24) var(--ttk-espacio-24);margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-4)}'
+		. '.cfs-ga-sd em{font-size:var(--cfs-letra-mini,12px)!important}'
+		. '.cfs-graf-anual h3{font-size:var(--cfs-letra-peque,14px)!important}'
+		. '.cfs-ga{display:flex;align-items:stretch;gap:var(--ttk-espacio-4);height:var(--m52-ga-alto);margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-4);padding-bottom:var(--ttk-espacio-16);position:relative}'
+		. '.cfs-ga-col{flex:1 1 0;display:flex;flex-direction:column;position:relative;min-width:0}'
+		. '.cfs-ga-p{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea)}'
+		. '.cfs-ga-n{display:flex;flex-direction:column;justify-content:flex-start;align-items:center}'
+		. '.cfs-ga-b{display:block;width:70%;max-width:var(--m52-ga-b-ancho-max);background:var(--ttk-paleta-verde-400);border-radius:var(--ttk-radio-grande) var(--ttk-radio-grande) 0 0;min-height:var(--m52-ga-b-alto-min)}'
+		. '.cfs-ga-b.cfs-ga-neg{background:var(--ttk-color-atencion);border-radius:0 0 var(--ttk-radio-grande) var(--ttk-radio-grande)}'
+		. '.cfs-ga-b.cfs-ga-est{background:var(--m52-ga-est-fondo);box-shadow:var(--m52-ga-est-sombra)}'
+		. '.cfs-ga-b.cfs-ga-est.cfs-ga-neg{background:var(--m52-ga-neg-fondo);box-shadow:var(--m52-ga-neg-sombra)}'
+		. '.cfs-ga em{font-style:normal;font-size:var(--cfs-letra-mini,12px);line-height:1.2;color:var(--ttk-color-texto-secundario);margin:var(--ttk-espacio-4) 0;white-space:nowrap;font-variant-numeric:tabular-nums}'
+		. '.cfs-ga-sd em{color:var(--ttk-color-texto-debil)}'
+		. '.cfs-ga b{position:absolute;bottom:calc(-1 * var(--ttk-espacio-16));left:calc(-1 * var(--ttk-espacio-4));right:calc(-1 * var(--ttk-espacio-4));text-align:center;font-weight:var(--cfs-peso-normal,400);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);white-space:nowrap}'
+		. '.cfs-ga-ley{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4) var(--ttk-espacio-16);margin:var(--ttk-espacio-12) 0 0;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario)}'
+		. '.cfs-ga-ley i{display:inline-block;width:var(--m52-ga-ley-ancho);height:var(--m52-ga-ley-alto);border-radius:var(--ttk-radio-grande);margin-right:var(--ttk-espacio-4);vertical-align:var(--m52-ga-ley-alineado);background:var(--ttk-paleta-verde-400)}'
+		. '.cfs-ga-ley i.cfs-ga-est{background:var(--m52-ga-est-fondo);box-shadow:var(--m52-ga-est-sombra)}'
+		. '.cfs-ga-ley i.cfs-ga-neg{background:var(--ttk-color-atencion)}'
+		. '</style>'; }
+	return $st . '<div class="cfs-graf cfs-graf-anual"><h3>' . esc_html( (string) ( $a['titulo'] ?? '' ) ) . '</h3>'
+		. ( ! empty( $a['sub'] ) ? '<p class="cfs-graf-sub">' . esc_html( $a['sub'] ) . '</p>' : '' )
+		. '<div class="cfs-ga" role="img" aria-label="' . esc_attr( (string) ( $a['titulo'] ?? '' ) . ' por año' ) . '">' . $cols . '</div></div>';
+} }
+if ( ! function_exists( 'cfs_graf_anual_leyenda' ) ) { function cfs_graf_anual_leyenda() {
+	return '<div class="cfs-ga-ley"><span><i></i>Cuentas oficiales</span><span><i class="cfs-ga-est"></i>Lo dice la empresa o es una estimación</span><span><i class="cfs-ga-neg"></i>Pérdidas o valor negativo</span><span>«s. d.»: sin dato ese año</span></div>';
+} }

@@ -1,0 +1,65 @@
+/* Reflejo en GitHub del fragmento 171 de Madre («[M7 Tabla legible] Claude - tablas sin palabras partidas y en tarjetas en el móvil»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M7 Tabla legible] Claude 20-10-2026 (pedido por Frankie: «crea un componente para las tablas que sea útil y legible»).
+ * Amplía la tabla del modelo M7 (familia «Figura, nota, tabla…», fragmento 75): toda tabla con la clase cfs-tabla de la web sale así,
+ * sin tocar el texto de las fichas:
+ *   - ninguna palabra se parte: cada columna mide al menos lo que su palabra más larga; las columnas de textos largos tienen un ancho mínimo cómodo;
+ *   - las columnas cortas (eje, peso, fecha, importe) van en una línea; la primera columna, en negrita;
+ *   - si la tabla no cabe, se desplaza a lo ancho dentro de su caja, sin romper la página;
+ *   - en el móvil, con tres columnas o más, una tarjeta por fila con el nombre de cada columna encima de su dato.
+ * Las tablas que ya dibuja el fragmento de las fichas de competidores (M12) no se tocan. Diseño de partida aquí; el color de la cabecera,
+ * en Gestor web › Componentes › Figura, nota, tabla… › Tabla. Revertir: desactivar este fragmento (las tablas vuelven a verse como antes).
+ */
+function cfs_tl_css() {
+	static $hecho = false; if ( $hecho ) { return ''; } $hecho = true;
+	return ''; /* El aspecto de las tablas lo da ahora la pieza común «tabla» del manual (CFS_publico, 25-11-2026); para volver, quitar este return. */
+	return '<style id="cfs-tl-css">'
+	. '.cfs-tl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1em 0 1.4em}.cfs-tl-scroll>table{margin:0!important}'
+	. 'body table.cfs-tl{border-collapse:collapse;width:100%;table-layout:auto}'
+	. 'body table.cfs-tl th,body table.cfs-tl td{word-break:normal!important;overflow-wrap:normal!important;hyphens:manual!important;-webkit-hyphens:manual!important;text-align:left;vertical-align:top;line-height:1.45}'
+	. 'body table.cfs-tl th{vertical-align:bottom;line-height:1.3}'
+	. 'body table.cfs-tl .cfs-tl-corta{width:1%}body table.cfs-tl td.cfs-tl-corta{white-space:nowrap}'
+	. 'body table.cfs-tl tbody td:first-child{font-weight:var(--cfs-peso-negrita,700)}'
+	. '@media (max-width:767px){'
+	. '.cfs-tl-scroll:has(table.cfs-tl-tarjetas){overflow:visible}'
+	. 'body table.cfs-tl-tarjetas thead{display:none}'
+	. 'body table.cfs-tl-tarjetas,body table.cfs-tl-tarjetas tbody,body table.cfs-tl-tarjetas tr,body table.cfs-tl-tarjetas td{display:block;width:auto}'
+	. 'body table.cfs-tl-tarjetas tr{border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);margin:0 0 .8em;padding:.45em 0;background:var(--ttk-color-fondo)}'
+	. 'body table.cfs-tl-tarjetas td{border:0!important;padding:.3em .9em!important;min-width:0!important;width:auto!important;white-space:normal!important;background:transparent!important}'
+	. 'body table.cfs-tl-tarjetas td[data-l]:before{content:attr(data-l);display:block;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-secundario);margin-bottom:.1em}'
+	. 'body table.cfs-tl-tarjetas td:first-child{font-size:var(--cfs-letra-normal,16px)}'
+	. '}</style>';
+}
+function cfs_tl_tabla( $html ) {
+	if ( preg_match( '/\bcfs-(fc|tl|graf)-?/', substr( $html, 0, 300 ) ) || ! class_exists( 'DOMDocument' ) ) { return $html; }
+	$d = new DOMDocument(); $prev = libxml_use_internal_errors( true );
+	$ok = $d->loadHTML( '<?xml encoding="utf-8"?><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD ); libxml_clear_errors(); libxml_use_internal_errors( $prev );
+	if ( ! $ok ) { return $html; } $tb = $d->getElementsByTagName( 'table' )->item( 0 ); if ( ! $tb ) { return $html; }
+	$filas = array(); foreach ( $tb->getElementsByTagName( 'tr' ) as $tr ) { $c = array(); foreach ( $tr->childNodes as $n ) { if ( XML_ELEMENT_NODE === $n->nodeType && in_array( strtolower( $n->nodeName ), array( 'td', 'th' ), true ) ) { $c[] = $n; } } if ( $c ) { $filas[] = $c; } }
+	if ( ! $filas ) { return $html; }
+	$cab = array(); if ( 'th' === strtolower( $filas[0][0]->nodeName ) ) { foreach ( $filas[0] as $n ) { $cab[] = trim( preg_replace( '/\s+/u', ' ', $n->textContent ) ); } }
+	$nc = 0; $lmax = array(); $ltot = array(); $lnum = array(); $pal = array();
+	foreach ( $filas as $i => $f ) { foreach ( $f as $j => $n ) { $t = trim( preg_replace( '/\s+/u', ' ', $n->textContent ) ); $l = mb_strlen( $t );
+		foreach ( preg_split( '/\s+/u', $t ) as $w ) { $pal[ $j ] = max( $pal[ $j ] ?? 0, mb_strlen( $w ) ); }
+		if ( $cab && 0 === $i ) { continue; } $lmax[ $j ] = max( $lmax[ $j ] ?? 0, $l ); $ltot[ $j ] = ( $ltot[ $j ] ?? 0 ) + $l; $lnum[ $j ] = ( $lnum[ $j ] ?? 0 ) + 1; }
+		$nc = max( $nc, count( $f ) ); }
+	$min = array(); $corta = array();
+	for ( $j = 0; $j < $nc; $j++ ) { $media = ( $ltot[ $j ] ?? 0 ) / max( 1, $lnum[ $j ] ?? 0 ); $w = min( 14, max( 3, 0.62 * ( $pal[ $j ] ?? 3 ) + 1.4 ) );
+		if ( $media > 60 ) { $w = max( $w, 15 ); } elseif ( $media > 25 ) { $w = max( $w, 8.5 ); } $min[ $j ] = round( $w, 1 ); $corta[ $j ] = ( $lmax[ $j ] ?? 0 ) <= 16 && ( $pal[ $j ] ?? 0 ) <= 16; }
+	foreach ( $filas as $i => $f ) { foreach ( $f as $j => $n ) {
+		if ( ! empty( $corta[ $j ] ) ) { $n->setAttribute( 'class', trim( $n->getAttribute( 'class' ) . ' cfs-tl-corta' ) ); }
+		if ( 0 === $i ) { $n->setAttribute( 'style', trim( rtrim( $n->getAttribute( 'style' ), '; ' ) . ( $n->getAttribute( 'style' ) ? ';' : '' ) . 'min-width:' . $min[ $j ] . 'em' ) ); }
+		if ( 'td' === strtolower( $n->nodeName ) && isset( $cab[ $j ] ) && '' !== $cab[ $j ] ) { $n->setAttribute( 'data-l', $cab[ $j ] ); }
+	} }
+	$tb->setAttribute( 'class', trim( $tb->getAttribute( 'class' ) . ' cfs-tl' . ( $cab && $nc >= 3 ? ' cfs-tl-tarjetas' : '' ) ) );
+	return cfs_tl_css() . '<div class="cfs-tl-scroll">' . $d->saveHTML( $tb ) . '</div>';
+}
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || false === strpos( $c, 'cfs-tabla' ) ) { return $c; }
+	return preg_replace_callback( '#<table\b[^>]*\bclass="[^"]*\bcfs-tabla\b[^"]*"[^>]*>.*?</table>#su', function ( $m ) { return cfs_tl_tabla( $m[0] ); }, $c );
+}, 1000 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['tabla-legible'] = array( 'nombre' => 'Tabla legible (M7)', 'actual' => 'Tablas con columnas estrechas que partían palabras y cabeceras en vertical', 'destino' => 'Toda tabla cfs-tabla sin palabras partidas, columnas cortas en una línea, desplazamiento a lo ancho y una tarjeta por fila en el móvil (fragmento [M7 Tabla legible])' );
+	return $f;
+}, 20 );

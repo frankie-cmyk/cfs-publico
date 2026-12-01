@@ -1,0 +1,117 @@
+/* Reflejo en GitHub del fragmento 61 de Madre («[M1 Página] Claude - capas de usuarios: solo Master entra en el escritorio»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M1 Página] Claude, 17-10-2026, pedido por Frankie: capas de usuarios de m-cfs.us.
+ * Master (el administrador de WordPress) entra en el escritorio y lo gestiona todo.
+ * Administración, Técnicos, Socios y Visitas solo ven la web publicada: si abren el escritorio vuelven a la portada y no ven la barra de arriba.
+ * Todos ven todo; lo que se esconda a cada capa se añadirá aquí como excepciones (Frankie: «todos ven todo menos algunas cosas»).
+ * Lo que se hace desde la propia web (comentarios, formularios, objetivos de En datos) sigue funcionando para todos.
+ * Revertir: desactivar este fragmento (las capas creadas se quedan, sin efecto).
+ */
+/* Claude 22-10-2026 (Frankie: «este menú no toma la referencia de los roles… que los beba de la base de datos y si hay nuevos, cambian o se
+ * eliminan se muestren aquí»): las capas son los roles que hay en WordPress en cada momento (menos Master y los internos de Matomo),
+ * con su nombre de WordPress. Orden: el de la Tabla de accesos (también si se cambia a mano allí) y, después, los nuevos por orden alfabético; Master siempre el primero. Revertir: copia 390. */
+function cfs_capas() {
+	static $o = null; if ( null !== $o ) { return $o; }
+	$orden = array( 'cfs_administracion', 'cfs_tecnico', 'cfs_equipo', 'cfs_socio', 'cfs_auditor', 'cfs_visita', 'cfs_colaborador_admin', 'cfs_colaborador_equipo', 'cfs_director_tecnico' );
+	$roles = function_exists( 'wp_roles' ) ? (array) wp_roles()->roles : array();
+	$o = array();
+	foreach ( $roles as $k => $r ) { if ( 'administrator' === $k || 0 === strpos( $k, 'matomo' ) ) { continue; } $o[ $k ] = translate_user_role( (string) ( $r['name'] ?? $k ) ); }
+	if ( ! $o ) { return $o = array( 'cfs_administracion' => 'Administración', 'cfs_tecnico' => 'Técnicos', 'cfs_socio' => 'Socios', 'cfs_visita' => 'Visitas' ); }
+	uksort( $o, function ( $a, $b ) use ( $orden, $o ) { $x = array_search( $a, $orden, true ); $y = array_search( $b, $orden, true ); if ( false === $x && false === $y ) { return strcasecmp( $o[ $a ], $o[ $b ] ); } if ( false === $x ) { return 1; } if ( false === $y ) { return -1; } return $x - $y; } );
+	/* Claude 22-10-2026 (Frankie: «este orden debe ser el mismo que aparece en el cuadro de gestión de permisos, siendo siempre Master el
+	 * primero»): si en la Tabla de accesos se ha cambiado a mano el orden de los roles, manda ese orden; los que no estén, detrás. */
+	$g = get_option( 'cfs_ta_orden', array() );
+	if ( is_array( $g ) && ! empty( $g['roles'] ) ) { $r = array(); foreach ( (array) $g['roles'] as $k ) { if ( isset( $o[ $k ] ) ) { $r[ $k ] = $o[ $k ]; } } $o = $r + $o; }
+	return $o;
+}
+/* Crea las capas una sola vez (solo pueden leer: nada de escritorio). */
+add_action( 'init', function () {
+	if ( '1' === get_option( 'cfs_capas_v' ) ) { return; }
+	foreach ( cfs_capas() as $id => $nombre ) { if ( ! get_role( $id ) ) { add_role( $id, $nombre, array( 'read' => true ) ); } }
+	update_option( 'cfs_capas_v', '1', false );
+} );
+/* El administrador de WordPress se llama «Master». */
+add_action( 'init', function () {
+	global $wp_roles; if ( ! isset( $wp_roles ) ) { $wp_roles = wp_roles(); }
+	if ( isset( $wp_roles->roles['administrator'] ) ) { $wp_roles->roles['administrator']['name'] = 'Master'; $wp_roles->role_names['administrator'] = 'Master'; }
+}, 20 );
+/* Solo Master entra en el escritorio. Se dejan pasar las llamadas que usa la propia web por debajo. */
+add_action( 'admin_init', function () {
+	if ( current_user_can( 'manage_options' ) || wp_doing_ajax() || ( defined( 'DOING_CRON' ) && DOING_CRON ) ) { return; }
+	$p = basename( (string) ( $_SERVER['SCRIPT_NAME'] ?? '' ) );
+	if ( in_array( $p, array( 'admin-ajax.php', 'admin-post.php', 'async-upload.php' ), true ) ) { return; }
+	/* Permisos por persona (fragmento «[M0 Componentes] registro central», aprobado por Frankie el 17-10-2026): contenido abre fichas y Medios; diseño, Ajustes › Componentes. */
+	/* Tabla de accesos (Permisos › Tabla de accesos, fila «Escritorio»): el rol que la tenga abierta entra. Claude, 22-10-2026; copia previa 387. */ if ( current_user_can( 'cfs_entrar_escritorio' ) ) { return; }
+	if ( apply_filters( 'cfs_escritorio_permitido', false, $p ) ) { return; }
+	wp_safe_redirect( home_url( '/' ) ); exit;
+} );
+/* La barra negra de arriba, solo para Master. */
+add_filter( 'show_admin_bar', function ( $s ) { return ( current_user_can( 'manage_options' ) || current_user_can( 'cfs_entrar_escritorio' ) ) ? $s : false; } ); /* y quien tenga abierta la fila «Escritorio» de la tabla de accesos (Claude, 22-10-2026) */
+/* Al entrar, quien no es Master va directo a la portada. */
+add_filter( 'login_redirect', function ( $to, $pedido, $u ) {
+	if ( $u instanceof WP_User && ! user_can( $u, 'manage_options' ) ) { return home_url( '/' ); }
+	return $to;
+}, 20, 3 );
+/* Las altas nuevas entran como «Visitas» si no se elige otra capa. */
+add_filter( 'pre_option_default_role', function () { return 'cfs_visita'; } );
+
+/* ---------- «Ver como» (Frankie, 17-10-2026: «un menú flotante solo para admin para poder ver qué ve cada uno») ----------
+ * Solo Master. Botón flotante abajo a la izquierda, con el mismo aspecto que «Volver al índice» (M7). Al elegir una capa, la web publicada
+ * se ve como la vería esa capa: Master pierde, solo en esa vista, sus permisos de administración (barra, lápices, paneles para administración)
+ * y se aplican las excepciones de esa capa. El escritorio de WordPress no cambia. Se guarda un día en el navegador; «Master» lo quita. */
+function cfs_es_master_real() { $u = wp_get_current_user(); return $u && $u->ID && in_array( 'administrator', (array) $u->roles, true ); }
+function cfs_ver_como() { if ( ! cfs_es_master_real() ) { return ''; } $c = sanitize_key( (string) ( $_COOKIE['cfs_ver_como'] ?? '' ) ); return isset( cfs_capas()[ $c ] ) ? $c : ''; }
+function cfs_simulando() { return '' !== cfs_ver_como() && ! is_admin() && ! wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ); }
+add_filter( 'user_has_cap', function ( $todas, $caps, $args, $u ) {
+	static $dentro = false; if ( $dentro ) { return $todas; }
+	$dentro = true; $sim = $u instanceof WP_User && (int) $u->ID === get_current_user_id() && in_array( 'administrator', (array) $u->roles, true ) && cfs_simulando(); $dentro = false;
+	return $sim ? array( 'read' => true, 'exist' => true ) : $todas;
+}, 999, 4 );
+/* Capa con la que se está viendo la web ahora: la simulada, o la del usuario ('master' para el administrador). La usarán las excepciones. */
+function cfs_capa_actual() {
+	if ( cfs_simulando() ) { return cfs_ver_como(); }
+	$u = wp_get_current_user(); if ( ! $u || ! $u->ID ) { return ''; }
+	if ( in_array( 'administrator', (array) $u->roles, true ) ) { return 'master'; }
+	foreach ( cfs_capas() as $id => $n ) { if ( in_array( $id, (array) $u->roles, true ) ) { return $id; } }
+	return '';
+}
+add_action( 'wp_footer', function () {
+	if ( is_admin() || ! cfs_es_master_real() ) { return; }
+	$act = cfs_simulando() ? cfs_ver_como() : '';
+	$ops = array_merge( array( '' => 'Master' ), cfs_capas() );
+	$li = ''; foreach ( $ops as $id => $n ) { $li .= '<button type="button" data-c="' . esc_attr( $id ) . '"' . ( $id === $act ? ' class="on" aria-current="true"' : '' ) . '>' . esc_html( $n ) . '</button>'; }
+	echo '<details class="cfs-vercomo"><summary>' . esc_html( 'Ver como: ' . $ops[ $act ] ) . '</summary><div>' . $li . '</div></details>';
+	echo '<style id="cfs-vercomo">:root{--m61-vercomo-desenfoque:blur(6px);--m61-vercomo-ancho-min:180px;--m61-vercomo-alto-min:44px}/* [M1] «Ver como», con el aspecto del botón flotante «Volver al índice» (M7) */'
+		. '.cfs-vercomo{position:fixed;left:var(--ttk-espacio-32);bottom:var(--ttk-espacio-32);z-index:60;font-size:var(--cfs-letra-peque,14px);line-height:1}'
+		. '.cfs-vercomo summary{list-style:none;display:inline-flex;align-items:center;gap:var(--ttk-espacio-8);min-height:var(--ttk-chip-alto);padding:0 var(--ttk-chip-relleno);border:var(--ttk-borde) solid var(--ttk-color-control-borde-activo);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);cursor:pointer;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}'
+		. '.cfs-vercomo summary::-webkit-details-marker{display:none}.cfs-vercomo summary:hover{background:var(--ttk-color-error)}'
+		. '.cfs-vercomo div{position:absolute;left:0;bottom:calc(var(--ttk-chip-alto) + var(--ttk-espacio-8));display:flex;flex-direction:column;gap:var(--ttk-espacio-4);padding:var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande);background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) 90%,transparent);-webkit-backdrop-filter:var(--m61-vercomo-desenfoque);backdrop-filter:var(--m61-vercomo-desenfoque);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));min-width:var(--m61-vercomo-ancho-min)}'
+		. '.cfs-vercomo button{font:inherit;text-align:left;border:0;border-radius:var(--ttk-radio-pildora);background:none;color:var(--ttk-color-texto-sobre-oscuro);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);cursor:pointer}.cfs-vercomo button:hover,.cfs-vercomo button.on{background:var(--ttk-color-error)}'
+		. '.cfs-vercomo~.cfs-vercomo{bottom:var(--ttk-espacio-80)}' . '@media (max-width:767px){.cfs-vercomo{left:0;bottom:0;width:50%;font-size:var(--cfs-letra-mini,12px)}.cfs-vercomo summary{width:100%;min-height:var(--m61-vercomo-alto-min);border-radius:0;justify-content:center;padding:0 var(--ttk-espacio-8);gap:var(--ttk-espacio-4);background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) 97%,transparent);box-shadow:none;border-right:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 18%,transparent)}.cfs-vercomo~.cfs-vercomo{left:50%;bottom:0}.cfs-vercomo~.cfs-vercomo summary{border-right:0}.cfs-vercomo div{bottom:var(--ttk-espacio-48);left:var(--ttk-espacio-8)}body{padding-bottom:var(--ttk-espacio-48)}}</style>';
+	echo '<script>(function(){var d=document.querySelector(".cfs-vercomo");if(!d)return;d.querySelectorAll("button").forEach(function(b){b.addEventListener("click",function(){var c=b.dataset.c;document.cookie="cfs_ver_como="+c+";path=/;max-age="+(c?86400:0)+";samesite=lax";location.reload()})})})();</script>';
+}, 99 );
+
+/* ---------- [cfs_solo para="master,administracion"] … [/cfs_solo] (Claude 20-10-2026) ----------
+ * Componente general: lo de dentro solo lo ven las capas indicadas (master, administracion, tecnicos, socios, visitas); respeta «Ver como».
+ * Se usa desde el editor de cada página, sin programar. Primer uso: «Qué toca hacer» en Vacaciones. */
+add_shortcode( 'cfs_solo', function ( $a, $contenido = '' ) {
+	$a = shortcode_atts( array( 'para' => 'master' ), $a );
+	$mapa = array( 'master' => 'master', 'administracion' => 'cfs_administracion', 'tecnicos' => 'cfs_tecnico', 'socios' => 'cfs_socio', 'visitas' => 'cfs_visita' );
+	$ok = array(); foreach ( array_map( 'trim', explode( ',', strtolower( remove_accents( (string) $a['para'] ) ) ) ) as $c ) { if ( isset( $mapa[ $c ] ) ) { $ok[] = $mapa[ $c ]; } }
+	$capa = function_exists( 'cfs_capa_actual' ) ? cfs_capa_actual() : ( current_user_can( 'manage_options' ) ? 'master' : '' );
+	return ( $capa && in_array( $capa, $ok, true ) ) ? do_shortcode( $contenido ) : '';
+} );
+
+/* Registro en el Gestor web (normas 17 y 27.7), Claude 22-10-2026 (Frankie: «¿esto debe ser un componente?»). */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['ver_como'] = array( 'nombre' => 'Ver como: botón flotante para ver la web como la ve cada rol (solo Master)', 'actual' => 'Fragmento «[M1 Página] Claude - capas de usuarios: solo Master entra en el escritorio»', 'destino' => 'Igual (fuente única); los roles salen de WordPress', 'global' => true );
+	return $f;
+}, 20 );
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$P['ver_como'] = array( 'v' => array(
+		'boton' => array( 'n' => 'Botón «Ver como»', 'ver' => '.cfs-vercomo', 'sel' => '.cfs-vercomo', 'ej' => '/', 'inv' => '',
+			'ctrl' => array( 'fondo' => array( 'n' => 'Color', 'prop' => 'background-color', 'sub' => '', 'ops' => null ) ),
+			'acceso' => array( 'filas' => array( array( 'Usarlo', 'Master' ) ), 'nota' => 'Claude, 22-10-2026: abajo a la izquierda, solo para Master. La lista son los roles que hay en WordPress en cada momento: si se crea, se cambia o se borra un rol, aparece, cambia o desaparece solo.' ) ),
+	) );
+	return $P;
+} );

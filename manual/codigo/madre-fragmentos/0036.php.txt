@@ -1,0 +1,45 @@
+/* Reflejo en GitHub del fragmento 36 de Madre («[M8 Portada] Claude - portada: secciones, empieza aqui y lo ultimo»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M8 Portada] Portada: «Empieza aquí», secciones y lo último. Las tarjetas de sección (datos, forma, aspecto e imágenes) salen enteras de la familia «Tarjeta» (fragmento 68, desde el 19-10-2026); qué secciones salen, sus iconos y el orden de sus subsecciones, de su configuración. Copia anterior: fragmento 71. */
+add_shortcode('cfs_home', function(){
+  $C = cfs_tarjeta_conf();
+  ob_start();
+  echo '<div class="cfs-home">';
+  echo cfs_tarjeta_html( 'empieza', $C['empieza'] );
+  echo '<h2 class="cfs-home-h">Secciones</h2><div class="cfs-secs">';
+  foreach ( $C['portada'] as $tid => $ico ) { echo cfs_tarjeta_html( 'seccion-portada', array( 'tid' => $tid, 'icono' => $ico ) ); }
+  echo '</div>';
+  $ult = cfs_tarjeta_lo_ultimo( 6 );
+  if ( $ult ) {
+    echo '<h2 class="cfs-home-h">Lo último actualizado</h2><ul class="cfs-recent">';
+    foreach ( $ult as $p ) { echo cfs_tarjeta_html( 'lo-ultimo', array( 'post' => $p ) ); }
+    echo '</ul>';
+  }
+  echo '</div>';
+  return ob_get_clean();
+});
+add_action('wp_head', function(){ if (!is_front_page()) return; ?>
+<style>:root{--m36-start-mueve:translateY(-2px);--m36-start-ico-ancho:56px;--m36-start-ico-alto:56px;--m36-start-ico-ancho-2:32px;--m36-start-ico-alto-2:32px;--m36-start-ico-ancho-3:44px;--m36-start-ico-alto-3:44px;--m36-start-ico-ancho-4:26px;--m36-start-ico-alto-4:26px}
+.cfs-home{max-width:min(var(--cfs-11col),100%);margin:0 auto;padding:var(--ttk-espacio-8) 0 var(--ttk-espacio-64)}
+.cfs-home a{text-decoration:none}
+.cfs-start{display:flex;align-items:center;gap:var(--ttk-espacio-24);padding:var(--ttk-espacio-24) var(--ttk-espacio-24);margin:0 0 var(--ttk-espacio-48);background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));border-radius:var(--ttk-radio-grande);color:var(--ttk-color-texto-sobre-oscuro);transition:transform var(--ttk-tiempo-rapido) ease,box-shadow var(--ttk-tiempo-rapido) ease}
+.cfs-start:hover{transform:var(--m36-start-mueve);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-start-ico{flex:none;width:var(--m36-start-ico-ancho);height:var(--m36-start-ico-alto);border-radius:50%;background:var(--ttk-color-fondo);display:flex;align-items:center;justify-content:center}
+.cfs-start-ico img{width:var(--m36-start-ico-ancho-2);height:var(--m36-start-ico-alto-2);object-fit:contain}
+.cfs-start-tx{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);flex:1}
+.cfs-start-tx strong{font-size:var(--cfs-letra-grande,20px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-start-tx span:last-child{color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 78%,transparent);font-size:var(--cfs-letra-normal,16px);line-height:1.45}
+.cfs-eyebrow{font-size:var(--cfs-letra-mini,12px);color:var(--cfs-lime,var(--ttk-color-acento));font-weight:var(--cfs-peso-negrita,700)}
+.cfs-start-arrow{font-size:var(--cfs-letra-titulo,28px);color:var(--cfs-lime,var(--ttk-color-acento))}
+.cfs-home-h{font-size:var(--cfs-letra-peque,14px) !important;color:var(--cfs-text,var(--ttk-color-texto-secundario)) !important;font-weight:var(--cfs-peso-negrita,700) !important;margin:0 0 var(--ttk-espacio-16) !important;padding:0 !important;border:0 !important}
+.cfs-home-h::before,.cfs-home-h::after{display:none !important}
+.cfs-recent{list-style:none !important;margin:0 !important;padding:0 !important;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-4col),100%),1fr));gap:0 var(--ttk-espacio-32);border-top:var(--ttk-borde) solid var(--cfs-line,#ccd0d3)}
+.cfs-recent li{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);padding:var(--ttk-espacio-12) 0 !important;margin:0 !important;border-bottom:var(--ttk-borde) solid var(--cfs-line,#ccd0d3)}
+.cfs-recent li::before{display:none !important}
+.cfs-recent a{color:var(--cfs-noir,var(--ttk-color-texto));font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-normal,16px)}
+.cfs-recent a:hover{color:var(--ttk-color-enlace-destacado)}
+.cfs-recent span{font-size:var(--cfs-letra-peque,14px);color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+@media (max-width:767px){.cfs-start{padding:var(--ttk-espacio-16);gap:var(--ttk-espacio-12);align-items:flex-start}.cfs-start-ico{width:var(--m36-start-ico-ancho-3);height:var(--m36-start-ico-alto-3)}.cfs-start-ico img{width:var(--m36-start-ico-ancho-4);height:var(--m36-start-ico-alto-4)}.cfs-start-tx strong{font-size:var(--cfs-letra-grande,20px)}.cfs-start-arrow{display:none}.cfs-recent{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.cfs-start{transition:none}.cfs-start:hover{transform:none}}
+</style>
+<?php });

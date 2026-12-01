@@ -1,0 +1,228 @@
+/* Reflejo en GitHub del fragmento 65 de Madre («[M4 Ficha] Claude - familia «Botón de enlace»: fuente única (iconos, aspecto y migración)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M4 Ficha] Familia «Botón de enlace» — fuente única (Claude, 17-10-2026, pedido por Frankie: «si un mismo elemento se utiliza en varias páginas, debemos mantenerlo desde un único lugar»).
+ * Qué es: los botones de enlace de las fichas (web, LinkedIn, X, YouTube, Instagram, Facebook, GitHub y enlaces a otra ficha).
+ * Dónde se mantiene:
+ *  - Iconos de cada variante: aquí (cfs_be_variantes), una sola vez para toda la web.
+ *  - Forma y colores (CSS de la familia): bloque «Botón de enlace» de la hoja de estilos global, como forma de partida (no se edita); los cambios de diseño se hacen en Gestor web › Componentes › Botón de enlace (permiso Diseño), desde el 18-10-2026.
+ *  - Lo de cada aparición (dirección, texto, variante si se fuerza): en la ficha, como <a class="app-chip" data-icono="…" href="…">Texto</a>.
+ * Antes cada ficha llevaba copiado el icono con su color; ahora la web lo pone al mostrar la página, idéntico al de antes.
+ * Revertir: Ajustes › Componentes › Botón de enlace › «Deshacer la migración» (devuelve a cada ficha su texto anterior) y desactivar este fragmento.
+ */
+function cfs_be_variantes() {
+	return array(
+		'web'       => array( 'nombre' => 'Web', 'hosts' => array(), 'icono' => '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4M12 2.8c2.6 2.4 3.9 5.6 3.9 9.2s-1.3 6.8-3.9 9.2c-2.6-2.4-3.9-5.6-3.9-9.2s1.3-6.8 3.9-9.2z"/></svg></span>' ),
+		'x'         => array( 'nombre' => 'X (Twitter)', 'hosts' => array( 'x.com', 'twitter.com' ), 'icono' => '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zM17.083 19.77h1.833L7.084 4.126H5.117z"/></svg></span>' ),
+		'linkedin'  => array( 'nombre' => 'LinkedIn', 'hosts' => array( 'linkedin.com' ), 'icono' => '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></span>' ),
+		'instagram' => array( 'nombre' => 'Instagram', 'hosts' => array( 'instagram.com' ), 'icono' => '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zm0 10.162a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg></span>' ),
+		'youtube'   => array( 'nombre' => 'YouTube', 'hosts' => array( 'youtube.com', 'youtu.be' ), 'icono' => '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></span>' ),
+		'facebook'  => array( 'nombre' => 'Facebook', 'hosts' => array( 'facebook.com' ), 'icono' => '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg></span>' ),
+		'github'    => array( 'nombre' => 'GitHub', 'hosts' => array( 'github.com' ), 'icono' => '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span>' ),
+		'canva'     => array( 'nombre' => 'Presentación (Canva)', 'hosts' => array( 'canva.com' ), 'icono' => '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg></span>' ), /* Claude 10-11-2026: botón de las presentaciones (Pruebas y Análisis) */
+		'interno'   => array( 'nombre' => 'Enlace a otra ficha (sin icono)', 'hosts' => array(), 'icono' => '' ),
+	);
+}
+/* Variante de un enlace: la forzada en la aparición o, si no, la que toca por su dirección. */
+function cfs_be_variante_de( $href, $forzada = '' ) {
+	$V = cfs_be_variantes();
+	if ( '' !== $forzada && isset( $V[ $forzada ] ) ) { return $forzada; }
+	$h = strtolower( (string) wp_parse_url( $href, PHP_URL_HOST ) );
+	$mio = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	if ( '' === $h || $h === $mio || preg_replace( '/^www\./', '', $h ) === preg_replace( '/^www\./', '', $mio ) ) { return 'interno'; }
+	foreach ( $V as $k => $v ) { foreach ( $v['hosts'] as $d ) { if ( $h === $d || substr( $h, -strlen( '.' . $d ) ) === '.' . $d ) { return $k; } } }
+	return 'web';
+}
+/* Pintar: cada botón guardado como referencia (sin icono dentro) sale con el icono de su variante, igual que antes.
+   Va lo primero (prioridad 1), para que el resto de la web vea exactamente lo mismo que veía. */
+function cfs_be_pinta( $html ) {
+	if ( false === strpos( (string) $html, 'app-chip' ) ) { return $html; }
+	return preg_replace_callback( '#<a class="app-chip"((?:(?!>).)*)>(?!<span)#s', function ( $m ) {
+		$a = $m[1];
+		$forz = preg_match( '# data-icono="([a-z]*)"#', $a, $f ) ? $f[1] : '';
+		$a = preg_replace( '# data-icono="[a-z]*"#', '', $a );
+		$href = preg_match( '#href="([^"]*)"#', $a, $h ) ? html_entity_decode( $h[1] ) : '';
+		$var = cfs_be_variante_de( $href, $forz );
+		if ( 'interno' !== $var && false === strpos( $a, 'target=' ) ) { $a .= ' target="_blank" rel="noopener"'; }
+		$V = cfs_be_variantes();
+		return '<a class="app-chip"' . $a . '>' . $V[ $var ]['icono'];
+	}, $html );
+}
+add_filter( 'the_content', 'cfs_be_pinta', 1 );
+/* Claude 11-11-2026 (Frankie: «algunas muestran el nombre de la red y otras las del user»): texto unificado al mostrar.
+   Si el botón dice solo el nombre de la red (X, Twitter, Instagram, YouTube) y la dirección lleva el usuario, se enseña el usuario
+   (el icono ya dice la red). Los textos propios («Sala de prensa», un @usuario ya escrito…) no se tocan. Las fichas no cambian. */
+function cfs_be_usuario( $href ) {
+ $u = wp_parse_url( $href );
+ $host = preg_replace( '#^www\.#', '', strtolower( $u['host'] ?? '' ) );
+ $seg = array_values( array_filter( explode( '/', trim( (string) ( $u['path'] ?? '' ), '/' ) ) ) );
+ if ( in_array( $host, array( 'x.com', 'twitter.com' ), true ) && ! empty( $seg[0] ) && ! in_array( $seg[0], array( 'intent', 'share', 'home', 'search', 'hashtag', 'i' ), true ) ) { return '@' . $seg[0]; }
+ if ( 'instagram.com' === $host && ! empty( $seg[0] ) && ! in_array( $seg[0], array( 'p', 'reel', 'explore' ), true ) ) { return '@' . $seg[0]; }
+ if ( 'youtube.com' === $host && ! empty( $seg[0] ) && '@' === substr( $seg[0], 0, 1 ) ) { return $seg[0]; }
+ return '';
+}
+function cfs_be_texto( $html ) {
+ if ( false === strpos( (string) $html, 'app-chip' ) ) { return $html; }
+ /* Botón a botón (nunca cruza de un </a> al siguiente), para no saltarse ninguno. */
+ return preg_replace_callback( '#<a class="app-chip"[^>]*>(?:(?!</a>).)*</a>#s', function ( $m ) {
+  $a = $m[0];
+  if ( ! preg_match( '#href="([^"]*)"#', $a, $h ) ) { return $a; }
+  if ( ! preg_match( '#>(\s*(?:X|Twitter|Instagram|YouTube)\s*)</a>$#', $a, $t ) ) { return $a; }
+  $u = cfs_be_usuario( html_entity_decode( $h[1] ) );
+  if ( '' === $u ) { return $a; }
+  return preg_replace( '#>' . preg_quote( $t[1], '#' ) . '</a>$#', '>' . $u . '</a>', $a );
+ }, $html );
+}
+add_filter( 'the_content', 'cfs_be_texto', 2 );
+/* Guardar como referencia: quita el icono copiado y deja la variante. Solo si al volver a pintarlo sale idéntico. */
+function cfs_be_a_referencia( $html ) {
+	$V = cfs_be_variantes();
+	return preg_replace_callback( '#<a class="app-chip"((?:(?!>).)*)>(<span style="display:inline-flex;color:\var(--ttk-color-enlace-destacado);"><svg(?:(?!</svg>).)*</svg></span>)#s', function ( $m ) use ( $V ) {
+		foreach ( $V as $k => $v ) { if ( '' !== $v['icono'] && $v['icono'] === $m[2] ) { return '<a class="app-chip" data-icono="' . $k . '"' . $m[1] . '>'; } }
+		return $m[0];
+	}, $html );
+}
+/* Apariciones de la familia en un texto (para el inventario). */
+function cfs_be_apariciones( $html ) {
+	$o = array();
+	if ( preg_match_all( '#<a class="app-chip"((?:(?!>).)*)>(.*?)</a>#s', (string) $html, $mm, PREG_SET_ORDER ) ) {
+		foreach ( $mm as $m ) {
+			$href = preg_match( '#href="([^"]*)"#', $m[1], $h ) ? html_entity_decode( $h[1] ) : '';
+			$forz = preg_match( '# data-icono="([a-z]*)"#', $m[1], $f ) ? $f[1] : '';
+			$vieja = 0 === strpos( $m[2], '<span' );
+			$txt = trim( wp_strip_all_tags( $m[2] ) );
+			$o[] = array( 'href' => $href, 'texto' => $txt, 'variante' => cfs_be_variante_de( $href, $forz ), 'forzada' => $forz, 'estado' => $vieja ? 'pendiente' : 'migrado' );
+		}
+	}
+	return $o;
+}
+
+/* ---------- Diseño compartido: el bloque «Botón de enlace» de la hoja de estilos global ---------- */
+define( 'CFS_BE_INI', '/* === [Familia] Botón de enlace: se edita en Ajustes › Componentes › Botón de enlace === */' );
+define( 'CFS_BE_FIN', '/* === fin Botón de enlace === */' );
+function cfs_be_estilos_post() {
+	$q = get_posts( array( 'post_type' => 'wp_global_styles', 'post_status' => array( 'publish', 'draft' ), 'numberposts' => 1, 'tax_query' => array( array( 'taxonomy' => 'wp_theme', 'field' => 'name', 'terms' => get_stylesheet() ) ) ) );
+	return $q ? $q[0] : null;
+}
+function cfs_be_css_global( $p = null ) { $p = $p ? $p : cfs_be_estilos_post(); if ( ! $p ) { return ''; } $j = json_decode( $p->post_content, true ); return isset( $j['styles']['css'] ) ? (string) $j['styles']['css'] : ''; }
+function cfs_be_bloque() {
+	$c = cfs_be_css_global(); $a = strpos( $c, CFS_BE_INI ); $b = strpos( $c, CFS_BE_FIN );
+	return ( false !== $a && false !== $b ) ? trim( substr( $c, $a + strlen( CFS_BE_INI ), $b - $a - strlen( CFS_BE_INI ) ) ) : '';
+}
+/* Guarda el bloque en su sitio de la hoja global (mismo orden que antes: nada cambia de prioridad). Se guarda copia de cada versión. */
+function cfs_be_guarda_bloque( $nuevo, $prueba = false ) {
+	$nuevo = trim( (string) $nuevo );
+	if ( preg_match( '#</?style|<script|javascript:|expression\s*\(|@import|url\s*\(#i', $nuevo ) ) { return new WP_Error( 'cfs', 'El estilo no puede llevar código, importaciones ni archivos externos.', array( 'status' => 400 ) ); }
+	$p = cfs_be_estilos_post(); if ( ! $p ) { return new WP_Error( 'cfs', 'No se encuentra la hoja de estilos global.' ); }
+	$j = json_decode( $p->post_content, true ); $c = isset( $j['styles']['css'] ) ? (string) $j['styles']['css'] : '';
+	$a = strpos( $c, CFS_BE_INI ); $b = strpos( $c, CFS_BE_FIN ); if ( false === $a || false === $b ) { return new WP_Error( 'cfs', 'No se encuentra el bloque de la familia en la hoja global.' ); }
+	$antes = trim( substr( $c, $a + strlen( CFS_BE_INI ), $b - $a - strlen( CFS_BE_INI ) ) );
+	if ( $antes === $nuevo ) { return true; }
+	$h = get_option( 'cfs_be_hist', array() ); if ( ! is_array( $h ) ) { $h = array(); } $h[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'u' => wp_get_current_user()->user_login, 'antes' => $antes, 'despues' => $nuevo, 'prueba' => (bool) $prueba ); update_option( 'cfs_be_hist', array_slice( $h, -30 ), false );
+	$esperado = substr( $c, 0, $a + strlen( CFS_BE_INI ) ) . "\n" . $nuevo . "\n" . substr( $c, $b );
+	$j['styles']['css'] = $esperado; $previo = $p->post_content;
+	kses_remove_filters(); /* sin esto, WordPress borraría toda la hoja global al guardar quien no es Master */
+	$r = wp_update_post( wp_slash( array( 'ID' => $p->ID, 'post_content' => wp_json_encode( $j ) ) ), true );
+	kses_init();
+	if ( is_wp_error( $r ) ) { return $r; }
+	if ( cfs_be_css_global( get_post( $p->ID ) ) !== $esperado ) { global $wpdb; $wpdb->update( $wpdb->posts, array( 'post_content' => $previo ), array( 'ID' => $p->ID ) ); clean_post_cache( $p->ID ); return new WP_Error( 'cfs', 'La hoja global no quedó como debía; se ha dejado como estaba.' ); }
+	if ( class_exists( 'WP_Theme_JSON_Resolver' ) ) { WP_Theme_JSON_Resolver::clean_cached_data(); }
+	if ( function_exists( 'wp_clean_theme_json_cache' ) ) { wp_clean_theme_json_cache(); }
+	return true;
+}
+
+/* ---------- Cierre de la familia: lo que falta para pasar de «migrado» a «comprobado» (Frankie, 17-10-2026) ----------
+ * 1. Cambio compartido: un cambio de aspecto guardado desde el panel (no de prueba de permisos) y después deshecho, con el aspecto final igual al de antes.
+ * 2. Permisos con usuarios reales: la comprobación correcta de al menos un usuario con permiso de contenido, uno con permiso de diseño y uno sin permisos (no Master). */
+function cfs_be_cierre() {
+	$falta = array();
+	$h = array_values( array_filter( (array) get_option( 'cfs_be_hist', array() ), function ( $x ) { return empty( $x['prueba'] ); } ) );
+	$ahora = cfs_be_bloque(); $hecho = false;
+	foreach ( $h as $i => $x ) { if ( $x['antes'] === $ahora && $x['despues'] !== $ahora ) { for ( $k = $i + 1; $k < count( $h ); $k++ ) { if ( $h[ $k ]['despues'] === $ahora ) { $hecho = true; break 2; } } } }
+	foreach ( (array) get_option( 'cfs_gw_hist', array() ) as $x ) { if ( ! empty( $x['deshecho'] ) && 0 === strpos( (string) ( $x['nota'] ?? '' ), 'Antes de: Botón de enlace' ) ) { $hecho = true; } }
+	if ( ! $hecho ) { $falta[] = 'cambio compartido hecho y deshecho desde el Gestor web'; }
+	$ult = array(); foreach ( (array) get_option( 'cfs_comp_pruebas', array() ) as $p ) { $ult[ $p['u'] ] = $p; }
+	$tipos = array( 'contenido' => false, 'diseno' => false, 'ninguno' => false );
+	foreach ( $ult as $p ) { if ( empty( $p['ok'] ) || 'master' === $p['permisos'] ) { continue; } $per = array_filter( array_map( 'trim', explode( ',', (string) $p['permisos'] ) ) ); if ( ! $per ) { $tipos['ninguno'] = true; } if ( in_array( 'contenido', $per, true ) && ! in_array( 'diseno', $per, true ) ) { $tipos['contenido'] = true; } if ( in_array( 'diseno', $per, true ) && ! in_array( 'contenido', $per, true ) ) { $tipos['diseno'] = true; } }
+	$n = array( 'contenido' => 'un usuario con permiso de contenido', 'diseno' => 'un usuario con permiso de diseño', 'ninguno' => 'un usuario sin permisos' );
+	$quien = array(); foreach ( $tipos as $k => $v ) { if ( ! $v ) { $quien[] = $n[ $k ]; } }
+	if ( $quien ) { $falta[] = 'prueba de permisos correcta con ' . implode( ', ', $quien ); }
+	return $falta;
+}
+
+/* ---------- Registro de la familia ---------- */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['boton'] = array( 'nombre' => 'Botón de enlace', 'panel' => true, 'cierre' => 'cfs_be_cierre', 'actual' => 'Botón con el icono y su color copiados en la ficha', 'destino' => 'Botón de enlace (fuente única)',
+		'apariciones' => function ( $html, $p ) {
+			$o = array(); $V = cfs_be_variantes();
+			foreach ( cfs_be_apariciones( $html ) as $a ) { $o[] = array( 'variante' => $V[ $a['variante'] ]['nombre'] . ( $a['forzada'] ? '' : ' (por su dirección)' ), 'local' => $a['href'] . ' · texto: ' . $a['texto'], 'texto' => $a['texto'], 'estado' => $a['estado'], 'actual' => 'pendiente' === $a['estado'] ? 'Botón con el icono y su color copiados en la ficha' : 'Botón de enlace (referencia a la familia)' ); }
+			/* Relacionadas automáticas (fragmento 11): mismo botón, variante con logo; las pinta la web, no hay copia.
+			   Se inventarían las que se han visto de verdad en la página publicada (las registra la comprobación). */
+			$vis = get_option( 'cfs_be_rel_vistas', array() );
+			foreach ( (array) ( isset( $vis[ $p->ID ] ) ? $vis[ $p->ID ] : array() ) as $t ) {
+				$o[] = array( 'variante' => 'Relacionada, con logo (la pinta el fragmento 11)', 'local' => 'apunta a ' . $t, 'texto' => $t, 'estado' => 'migrado', 'actual' => 'Botón de enlace generado por la web' );
+			}
+			return $o;
+		} );
+	return $f;
+} );
+
+/* ---------- Migración, comprobación y diseño ---------- */
+function cfs_be_docs_con_copias() {
+	global $wpdb;
+	return $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type='docs' AND post_status IN ('publish','draft','private','pending') AND post_content LIKE '%class=\"app-chip\"%<span style=\"display:inline-flex;color:var(--ttk-color-enlace-destacado);\"><svg%' ORDER BY ID" );
+}
+add_action( 'rest_api_init', function () {
+	$master = function () { return current_user_can( 'manage_options' ); };
+	/* Migrar: cada ficha pasa a guardar referencias. Solo se guarda si al pintarla sale idéntica, carácter a carácter, a la de antes.
+	   Se guarda tal cual en la base de datos (sin cambiar la fecha de la ficha ni crear versiones) y se guarda la anterior para deshacer. */
+	register_rest_route( 'cfs-comp/v1', '/boton/migrar', array( 'methods' => 'POST', 'permission_callback' => $master, 'callback' => function ( $q ) {
+		global $wpdb; $hecho = array(); $no = array(); $solo = (int) $q['solo'];
+		foreach ( ( $solo ? array( $solo ) : cfs_be_docs_con_copias() ) as $id ) {
+			$c = (string) get_post_field( 'post_content', $id ); $n = cfs_be_a_referencia( $c );
+			if ( $n === $c ) { continue; }
+			if ( cfs_be_pinta( $n ) !== $c ) { $no[] = (int) $id; continue; }
+			if ( '' === get_post_meta( $id, '_cfs_be_antes', true ) ) { add_post_meta( $id, '_cfs_be_antes', wp_slash( $c ), true ); }
+			$wpdb->update( $wpdb->posts, array( 'post_content' => $n ), array( 'ID' => (int) $id ) ); clean_post_cache( $id );
+			$hecho[] = (int) $id;
+		}
+		return array( 'migradas' => $hecho, 'no_identicas' => $no );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/boton/deshacer', array( 'methods' => 'POST', 'permission_callback' => $master, 'callback' => function ( $q ) {
+		global $wpdb; $hecho = array(); $solo = (int) $q['solo'];
+		$ids = $solo ? array( $solo ) : $wpdb->get_col( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key='_cfs_be_antes'" );
+		foreach ( $ids as $id ) { $a = get_post_meta( $id, '_cfs_be_antes', true ); if ( '' === $a ) { continue; } if ( cfs_be_pinta( (string) get_post_field( 'post_content', $id ) ) !== $a ) { continue; } $wpdb->update( $wpdb->posts, array( 'post_content' => $a ), array( 'ID' => (int) $id ) ); clean_post_cache( $id ); delete_post_meta( $id, '_cfs_be_antes' ); $hecho[] = (int) $id; }
+		return array( 'deshechas' => $hecho );
+	} ) );
+	/* Comprobación de una ficha: al pintarla sale igual que antes de migrar (o, si se ha editado después, que no queda ningún icono copiado). Lo que se comprueba en el navegador (diseño en ordenador y móvil, enlaces) se registra con «visual». */
+	register_rest_route( 'cfs-comp/v1', '/boton/comprobar', array( 'methods' => 'POST', 'permission_callback' => $master, 'callback' => function ( $q ) {
+		$ok = get_option( 'cfs_comp_comprobado', array() ); if ( ! is_array( $ok ) ) { $ok = array(); }
+		$res = array(); $vis = sanitize_text_field( (string) $q['visual'] );
+		foreach ( (array) $q['ids'] as $id ) { $id = (int) $id; $c = (string) get_post_field( 'post_content', $id ); $a = get_post_meta( $id, '_cfs_be_antes', true );
+			$igual = ( '' !== $a ) ? ( cfs_be_pinta( $c ) === $a ) : ( false === strpos( $c, '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg' ) );
+			$sin_copias = ( false === strpos( $c, '<span style="display:inline-flex;color:var(--ttk-color-enlace-destacado);"><svg' ) );
+			if ( $igual && $sin_copias ) { $ok['boton'][ $id ] = array( 'h' => md5( $c ), 't' => current_time( 'Y-m-d H:i' ) . ( $vis ? ' · ' . $vis : '' ) ); }
+			$res[ $id ] = $igual && $sin_copias; }
+		if ( is_array( $q['rel'] ) ) { $vis = get_option( 'cfs_be_rel_vistas', array() ); if ( ! is_array( $vis ) ) { $vis = array(); } foreach ( $q['rel'] as $rid => $tt ) { $vis[ (int) $rid ] = array_map( 'sanitize_text_field', (array) $tt ); } update_option( 'cfs_be_rel_vistas', $vis, false ); }
+		update_option( 'cfs_comp_comprobado', $ok, false );
+		return $res;
+	} ) );
+	/* El diseño compartido del botón se cambia en el Gestor web (18-10-2026). La vía antigua de este panel está retirada; el bloque de la hoja global queda como forma de partida. */
+} );
+
+/* ---------- Panel en Ajustes › Componentes ---------- */
+add_action( 'cfs_componentes_panel_boton', function () {
+	$V = cfs_be_variantes(); $cuenta = array(); $fichas = array();
+	foreach ( cfs_inventario() as $f ) { if ( 'boton' !== $f['fid'] ) { continue; } $cuenta[ $f['variante'] ] = ( isset( $cuenta[ $f['variante'] ] ) ? $cuenta[ $f['variante'] ] : 0 ) + 1; $fichas[ $f['id'] ] = 1; }
+	echo '<h2>Botón de enlace</h2><p>Los botones de enlace de las fichas. Cada botón guarda solo su dirección y su texto; el icono y el aspecto salen de aquí para toda la web.</p>';
+	$fal = cfs_be_cierre();
+	echo '<div class="notice ' . ( $fal ? 'notice-warning' : 'notice-success' ) . ' inline"><p>' . ( $fal ? esc_html( 'Estado: migrado. Para pasar a comprobado falta: ' . implode( '; ', $fal ) . '.' ) : 'Estado: comprobado (cambio compartido y permisos con usuarios reales hechos).' ) . '</p></div>';
+	echo '<h3>Dónde se mantiene</h3><ul style="list-style:disc;margin-left:var(--ttk-espacio-16)"><li><strong>Aspecto compartido</strong> (forma, colores, efecto al pasar): en el Gestor web (Componentes › Botón de enlace). Lo cambia quien tiene permiso de diseño, y cambia en todas las fichas a la vez.</li><li><strong>Iconos de cada variante</strong>: en el código de la familia (Master).</li><li><strong>Lo de cada botón</strong> (dirección, texto y, si hace falta, su variante): en su ficha.</li></ul>';
+	echo '<h3>Variantes</h3><table class="widefat striped" style="max-width:min(var(--cfs-9col),100%)"><thead><tr><th>Variante</th><th>Icono</th><th>Se elige por la dirección</th></tr></thead><tbody>';
+	foreach ( $V as $k => $v ) { echo '<tr><td>' . esc_html( $v['nombre'] ) . ' <code>' . esc_html( $k ) . '</code></td><td>' . ( $v['icono'] ? $v['icono'] : '—' ) . '</td><td>' . esc_html( $v['hosts'] ? implode( ', ', $v['hosts'] ) : ( 'interno' === $k ? 'enlaces a esta web' : 'cualquier otra web' ) ) . '</td></tr>'; }
+	echo '<tr><td>Relacionada, con logo</td><td>logo de la ficha</td><td>la pinta la web en «Relacionadas»</td></tr></tbody></table>';
+	echo '<p>' . count( $fichas ) . ' fichas con botones. Por variante: ' . esc_html( implode( ' · ', array_map( function ( $k, $n ) { return $k . ': ' . $n; }, array_keys( $cuenta ), $cuenta ) ) ) . '.</p>';
+	echo '<h3>Aspecto compartido</h3><p>Se cambia en el Gestor web, con vista previa, comprobación con la web y vuelta atrás: <a href="' . esc_url( function_exists( 'cfs_gw_url' ) ? cfs_gw_url( array( 'sec' => 'componentes', 'comp' => 'boton' ) ) : admin_url( 'admin.php?page=cfs-gestor' ) ) . '">Gestor web › Componentes › Botón de enlace</a>. La forma de partida sigue en su bloque de la hoja de estilos global, sin cambios.</p>';
+	$h = array_reverse( (array) get_option( 'cfs_be_hist', array() ) );
+	if ( $h && current_user_can( 'cfs_diseno' ) ) { echo '<h3>Historial anterior del aspecto (solo consulta)</h3><table class="widefat striped" style="max-width:min(var(--cfs-9col),100%)"><thead><tr><th>Cuándo</th><th>Quién</th><th>Antes</th></tr></thead><tbody>'; foreach ( $h as $x ) { echo '<tr><td>' . esc_html( $x['t'] ) . '</td><td>' . esc_html( $x['u'] ) . '</td><td><code style="white-space:pre-wrap">' . esc_html( $x['antes'] ) . '</code></td></tr>'; } echo '</tbody></table>'; }
+	echo '<h3>Cómo se añade un botón nuevo</h3><p>En la ficha, dentro del párrafo de botones, se escribe solo el enlace:</p><pre>&lt;p class="app-links"&gt;&lt;a class="app-chip" href="https://www.linkedin.com/in/…"&gt;LinkedIn&lt;/a&gt;&lt;/p&gt;</pre><p>La web le pone el icono que le toca por su dirección (y lo abre en otra pestaña). Para forzar otra variante: <code>data-icono="web"</code> (o linkedin, x, youtube, instagram, facebook, github, interno).</p>';
+} );

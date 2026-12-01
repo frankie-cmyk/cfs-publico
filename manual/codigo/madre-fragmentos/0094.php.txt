@@ -1,0 +1,1394 @@
+/* Reflejo en GitHub del fragmento 94 de Madre («[M0 Componentes] Claude - Gestor web: diseño general, componentes, plantillas y herramientas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M0 Componentes] Claude 18-10-2026 · Gestor web: la pantalla para gestionar la web, separada de las herramientas de auditoría
+ * (pedido por Frankie, 18-10-2026: «Elijo Tarjeta de persona → veo cómo queda → cambio su configuración → comparo perfiles → aplico»).
+ * Cuatro apartados: Diseño general (colores y letras compartidos), Componentes (galería visual y editor de cada pieza: variantes a la izquierda,
+ * vista previa grande en el centro, diseño, contenido y reglas por perfil a la derecha), Plantillas (cómo se componen las páginas) y Herramientas
+ * (inventario, pruebas, permisos, cambios pendientes e historiales: la pantalla Ajustes › Componentes sigue igual y se llega desde aquí).
+ * Usa el motor de presentación (fragmento 85): la vista previa sale del mismo mecanismo que pinta la web, vista con cada perfil.
+ * Diseño general: los colores y las letras del CSS adicional de la web reciben un nombre al pintarse (el texto guardado no se toca); con los
+ * valores de partida todo se ve igual. Lo que se cambia se guarda primero como borrador (solo lo ve quien lo prepara en la vista previa)
+ * y se aplica con un botón; cada aplicación queda en el historial para recuperarla.
+ * Revertir: desactivar este fragmento (la web vuelve a pintarse exactamente como antes de cualquier cambio de diseño hecho aquí).
+ */
+
+/* ---------- Diseño general: colores y letras con nombre (valores de partida = los de hoy) ---------- */
+function cfs_gw_tokens() {
+	return array(
+		/* Paleta de la casa = la del manual común (CFS_publico, 25-11-2026, Frankie: «implanta esta tabla de colores»): 27 colores. 'antes' es el color viejo que se busca en las hojas de estilo para cambiarlo por el nuevo. */
+		'colores' => array(
+			'azul' => array( 'n' => 'Enlace', 'v' => '#334450', 'antes' => '#023453' ),
+			'marino' => array( 'n' => 'Títulos (noche 800)', 'v' => '#001524', 'antes' => '#001524' ),
+			'rojo' => array( 'n' => 'Rojo 800', 'v' => '#e00307', 'antes' => '#c8102e' ),
+			'lima' => array( 'n' => 'Lima 800, acento', 'v' => '#dbe64c', 'antes' => '#dbe64c' ),
+			'texto' => array( 'n' => 'Texto (noche 800)', 'v' => '#001524', 'antes' => '#262626' ),
+			'texto2' => array( 'n' => 'Texto secundario (noche 400)', 'v' => '#66737c', 'antes' => '#736d66' ),
+			'grisazul' => array( 'n' => 'Gris de etiquetas (noche 400)', 'v' => '#66737c', 'antes' => '#5d6673' ),
+			'gris' => array( 'n' => 'Gris claro (noche 200)', 'v' => '#99a1a7', 'antes' => '#9a9a9a' ),
+			'grisfecha' => array( 'n' => 'Gris de fechas e iconos (noche 200)', 'v' => '#99a1a7', 'antes' => '#99a1a7' ),
+			'borde' => array( 'n' => 'Borde (noche 00)', 'v' => '#ccd0d3', 'antes' => '#dedbd7' ),
+			'bordeclaro' => array( 'n' => 'Borde claro (noche 00)', 'v' => '#ccd0d3', 'antes' => '#ececec' ),
+			'fondo' => array( 'n' => 'Fondo (crema)', 'v' => '#f9efe3', 'antes' => '#f4f6f9' ),
+			'crema' => array( 'n' => 'Crema', 'v' => '#f9efe3', 'antes' => '#f9efe3' ),
+			'noche800' => array( 'n' => 'Noche 800', 'v' => '#001524' ),
+			'noche600' => array( 'n' => 'Noche 600', 'v' => '#334450' ),
+			'noche400' => array( 'n' => 'Noche 400', 'v' => '#66737c' ),
+			'noche200' => array( 'n' => 'Noche 200', 'v' => '#99a1a7' ),
+			'noche00' => array( 'n' => 'Noche 00', 'v' => '#ccd0d3' ),
+			'verde800' => array( 'n' => 'Verde 800', 'v' => '#357a38' ),
+			'verde600' => array( 'n' => 'Verde 600', 'v' => '#5d9560' ),
+			'verde400' => array( 'n' => 'Verde 400', 'v' => '#86af88' ),
+			'verde200' => array( 'n' => 'Verde 200', 'v' => '#aecaaf' ),
+			'verde00' => array( 'n' => 'Verde 00', 'v' => '#d7e4d7' ),
+			'lima800' => array( 'n' => 'Lima 800', 'v' => '#dbe64c' ),
+			'lima600' => array( 'n' => 'Lima 600', 'v' => '#e2eb70' ),
+			'lima400' => array( 'n' => 'Lima 400', 'v' => '#e9f094' ),
+			'lima200' => array( 'n' => 'Lima 200', 'v' => '#f1f5b7' ),
+			'lima00' => array( 'n' => 'Lima 00', 'v' => '#f8fadb' ),
+			'rojo800' => array( 'n' => 'Rojo 800', 'v' => '#e00307' ),
+			'rojo600' => array( 'n' => 'Rojo 600', 'v' => '#e63539' ),
+			'rojo400' => array( 'n' => 'Rojo 400', 'v' => '#ec686a' ),
+			'rojo200' => array( 'n' => 'Rojo 200', 'v' => '#f39a9c' ),
+			'rojo00' => array( 'n' => 'Rojo 00', 'v' => '#f9cdcd' ),
+			'naranja800' => array( 'n' => 'Naranja 800', 'v' => '#c75519' ),
+			'naranja600' => array( 'n' => 'Naranja 600', 'v' => '#d27747' ),
+			'naranja400' => array( 'n' => 'Naranja 400', 'v' => '#dd9975' ),
+			'naranja200' => array( 'n' => 'Naranja 200', 'v' => '#e9bba3' ),
+			'naranja00' => array( 'n' => 'Naranja 00', 'v' => '#f4ddd1' ),
+			'papel' => array( 'n' => 'Papel (en lugar del blanco)', 'v' => '#fdfbf8' ),
+		),
+		'letras' => array(
+			'letra' => array( 'n' => 'Letra del texto (los títulos van en Syne y las coletillas en Georgia; lo fija el fragmento 431)', 'v'=>'Poppins,Helvetica,Arial,sans-serif', 'ops' => array(
+				'Poppins,Helvetica,Arial,sans-serif'=>'Poppins (la de ahora: la de Tatanka)','Arial,Helvetica,sans-serif'=>'Arial',
+				'"Inter",sans-serif' => 'Inter',
+				'"DM Sans",sans-serif' => 'DM Sans',
+				'"Source Serif Pro",serif' => 'Source Serif Pro (con remates)',
+				'-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif' => 'La del sistema de cada dispositivo',
+			) ),
+			'mono' => array( 'n' => 'Letra del código', 'v' => '"Courier New",Courier,monospace', 'ops' => array(
+				'"Courier New",Courier,monospace' => 'Courier New (la de ahora)',
+				'"IBM Plex Mono",monospace' => 'IBM Plex Mono',
+			) ),
+		),
+	);
+}
+/* Controles de diseño de las tarjetas, por forma. «Como ahora» (vacío) no añade nada. Los colores se eligen entre los del diseño general. */
+function cfs_gw_controles() {
+	$color = array( 'color' => true );
+	return array(
+		'listado' => array(
+			'logo_tam'     => array( 'n' => 'Tamaño de la foto o el logo', 'ops' => array( '44' => '44 px', '64' => '64 px', '96' => '96 px', '120' => '120 px', '160' => '160 px' ) ),
+			'logo_forma'   => array( 'n' => 'Forma de la foto o el logo', 'ops' => array( 'redonda' => 'Redonda', 'esquinas' => 'Cuadrada con esquinas suaves', 'cuadrada' => 'Cuadrada' ) ),
+			'logo_aro'     => array( 'n' => 'Aro alrededor de la foto', 'ops' => array( 'no' => 'Sin aro', 'fino' => 'Fino', 'grueso' => 'Grueso' ) ),
+			'aro_color'    => array( 'n' => 'Color del aro' ) + $color,
+			'separador'    => array( 'n' => 'Línea entre tarjetas', 'ops' => array( 'no' => 'Sin línea', 'fina' => 'Fina', 'gruesa' => 'Gruesa' ) ),
+			'sep_color'    => array( 'n' => 'Color de la línea' ) + $color,
+			'titulo_tam'   => array( 'n' => 'Tamaño del nombre', 'ops' => array( '16' => '16 px', '19' => '19 px', '22' => '22 px', '26' => '26 px' ) ),
+			'titulo_color' => array( 'n' => 'Color del nombre' ) + $color,
+			'texto_color'  => array( 'n' => 'Color del resumen' ) + $color,
+			'fecha_color'  => array( 'n' => 'Color de la fecha y los datos' ) + $color,
+		),
+		'compacta' => array(
+			'logo_tam'    => array( 'n' => 'Tamaño del logo', 'ops' => array( '16' => '16 px', '20' => '20 px', '24' => '24 px', '32' => '32 px' ) ),
+			'esquinas'    => array( 'n' => 'Esquinas', 'ops' => array( '0' => 'Rectas', '4' => 'Poco redondeadas', '9' => 'Redondeadas', '999' => 'Píldora' ) ),
+			'texto_tam'   => array( 'n' => 'Tamaño del texto', 'ops' => array( '12' => '12 px', '13.5' => '13,5 px', '15' => '15 px' ) ),
+			'texto_color' => array( 'n' => 'Color del texto' ) + $color,
+			'borde_color' => array( 'n' => 'Color del borde' ) + $color,
+			'fondo'       => array( 'n' => 'Color de fondo' ) + $color,
+		),
+	);
+}
+function cfs_gw_puede_disenar() { return current_user_can( 'manage_options' ) || current_user_can( 'cfs_diseno' ); }
+/* Con «Ver como» los permisos se simulan: para la vista previa cuenta quién es de verdad. */
+function cfs_gw_master_real() { return function_exists( 'cfs_mot_es_master_real' ) ? cfs_mot_es_master_real() : current_user_can( 'manage_options' ); }
+function cfs_gw_puede_real() { return cfs_gw_master_real() || cfs_gw_puede_disenar(); }
+function cfs_gw_usa_borrador() { return ! empty( $_GET['cfs_gw_borrador'] ) && is_user_logged_in() && cfs_gw_puede_real(); }
+function cfs_gw_diseno( $borrador = null ) {
+	static $cache = array();
+	if ( null === $borrador ) { $borrador = cfs_gw_usa_borrador(); }
+	$k = $borrador ? 'b' : 'g';
+	if ( isset( $cache[ $k ] ) ) { return $cache[ $k ]; }
+	$d = get_option( 'cfs_gw_diseno' );
+	if ( $borrador ) { $b = get_user_meta( get_current_user_id(), 'cfs_gw_borrador', true ); if ( is_array( $b ) ) { $d = $b; } }
+	if ( ! is_array( $d ) ) { $d = array(); }
+	$d += array( 'general' => array(), 'comp' => array(), 'pieza' => array() );
+	return $cache[ $k ] = $d;
+}
+function cfs_gw_limpia( $d ) {
+	$T = cfs_gw_tokens(); $K = cfs_gw_controles(); $o = array( 'general' => array(), 'comp' => array(), 'pieza' => array() );
+	foreach ( (array) ( $d['general'] ?? array() ) as $k => $v ) {
+		$v = (string) $v;
+		if ( isset( $T['colores'][ $k ] ) && preg_match( '/^#[0-9a-f]{6}$/i', $v ) && strtolower( $v ) !== $T['colores'][ $k ]['v'] ) { $o['general'][ $k ] = strtolower( $v ); }
+		if ( isset( $T['letras'][ $k ] ) && isset( $T['letras'][ $k ]['ops'][ $v ] ) && $v !== $T['letras'][ $k ]['v'] ) { $o['general'][ $k ] = $v; }
+	}
+	$cfgs = function_exists( 'cfs_mot_conf' ) ? array_keys( cfs_mot_conf( false )['configs'] ) : array();
+	foreach ( (array) ( $d['comp'] ?? array() ) as $cid => $fs ) {
+		if ( ! in_array( (string) $cid, $cfgs, true ) ) { continue; }
+		foreach ( (array) $fs as $forma => $vals ) {
+			if ( ! isset( $K[ $forma ] ) ) { continue; }
+			foreach ( (array) $vals as $k => $v ) {
+				$v = (string) $v; if ( ! isset( $K[ $forma ][ $k ] ) || '' === $v ) { continue; }
+				$c = $K[ $forma ][ $k ];
+				if ( ! empty( $c['color'] ) ) { if ( 'blanco' === $v || isset( $T['colores'][ $v ] ) ) { $o['comp'][ $cid ][ $forma ][ $k ] = $v; } }
+				elseif ( isset( $c['ops'][ $v ] ) ) { $o['comp'][ $cid ][ $forma ][ $k ] = $v; }
+			}
+		}
+	}
+	$P = cfs_gw_piezas();
+	foreach ( (array) ( $d['pieza'] ?? array() ) as $fid => $vs ) {
+		foreach ( (array) $vs as $vid => $vals ) {
+			if ( ! isset( $P[ $fid ]['v'][ $vid ] ) ) { continue; }
+			foreach ( (array) $vals as $k => $v ) {
+				$v = (string) $v; $c = $P[ $fid ]['v'][ $vid ]['ctrl'][ $k ] ?? null; if ( ! $c || '' === $v ) { continue; }
+				if ( $c['ops'] ? isset( $c['ops'][ $v ] ) : ( 'blanco' === $v || isset( $T['colores'][ $v ] ) ) ) { $o['pieza'][ $fid ][ $vid ][ $k ] = $v; }
+			}
+		}
+	}
+	return $o;
+}
+
+/* Los colores y las letras del CSS adicional reciben su nombre al pintarse la web (lo guardado no cambia). Solo en la web, no en el escritorio. */
+function cfs_gw_tokeniza( $css ) {
+	$T = cfs_gw_tokens();
+	/* 30-11-2026 (modo noche por papel): primero los valores antiguos pasan a su color actual; luego cada color recibe el nombre de su papel
+	   (fondo, texto o línea, fragmento 1239); al final, los demás colores reciben su nombre del manual. Los nombres que usa el modo noche
+	   (fondo, crema, texto, texto2, borde, bordeclaro, grisazul, gris, grisfecha) ya no se ponen a ciegas, y un color que ya va dentro de un nombre no se vuelve a envolver.
+	   Para volver atrás: copia inactiva 1236. */
+	$papeles = array( 'fondo', 'crema', 'texto', 'texto2', 'borde', 'bordeclaro', 'grisazul', 'gris', 'grisfecha' );
+	foreach ( $T['colores'] as $k => $t ) {
+		if ( isset( $t['antes'] ) && 0 !== strcasecmp( $t['antes'], $t['v'] ) ) {
+			$css = preg_replace( '/(?<![,(])' . preg_quote( $t['antes'], '/' ) . '(?![0-9a-f])/i', $t['v'], $css );
+		}
+	}
+	if ( function_exists( 'cfs_noche_roles' ) ) {
+		$css = cfs_noche_roles( $css );
+	}
+	foreach ( $T['colores'] as $k => $t ) {
+		if ( in_array( $k, $papeles, true ) ) {
+			continue;
+		}
+		$css = preg_replace( '/(?<![,(])' . preg_quote( $t['v'], '/' ) . '(?![0-9a-f])/i', 'var(--cfs-c-' . $k . ',' . $t['v'] . ')', $css );
+	}
+	foreach ( $T['letras'] as $k => $t ) { $css = str_replace( $t['v'], 'var(--cfs-' . $k . ',' . $t['v'] . ')', $css ); }
+	return $css;
+}
+add_filter( 'wp_theme_json_data_user', function ( $tj ) {
+	if ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ! method_exists( $tj, 'update_with' ) ) { return $tj; }
+	$d = $tj->get_data();
+	if ( empty( $d['styles']['css'] ) || ! is_string( $d['styles']['css'] ) ) { return $tj; }
+	$d['styles']['css'] = cfs_gw_tokeniza( $d['styles']['css'] );
+	return $tj->update_with( $d );
+} );
+function cfs_gw_css_original() {
+	if ( ! class_exists( 'WP_Theme_JSON_Resolver' ) ) { return ''; }
+	$id = WP_Theme_JSON_Resolver::get_user_global_styles_post_id(); $p = $id ? get_post( $id ) : null;
+	$j = $p ? json_decode( $p->post_content, true ) : null;
+	return is_array( $j ) && ! empty( $j['styles']['css'] ) ? (string) $j['styles']['css'] : '';
+}
+function cfs_gw_color( $v ) {
+	if ( 'blanco' === $v ) { return '#fdfbf8'; /* papel, el blanco de la casa */ }
+	$T = cfs_gw_tokens()['colores'];
+	return isset( $T[ $v ] ) ? 'var(--cfs-c-' . $v . ',' . $T[ $v ]['v'] . ')' : '';
+}
+function cfs_gw_css( $d ) {
+	$T = cfs_gw_tokens(); $o = ''; $root = '';
+	foreach ( (array) $d['general'] as $k => $v ) {
+		if ( isset( $T['colores'][ $k ] ) ) { $root .= '--cfs-c-' . $k . ':' . $v . ';'; }
+		elseif ( isset( $T['letras'][ $k ] ) ) { $root .= '--cfs-' . $k . ':' . $v . ';'; }
+	}
+	if ( $root ) { $o .= ':root{' . $root . '}'; }
+	foreach ( (array) $d['comp'] as $cid => $fs ) {
+		$a = '[data-cfs-mot^="' . esc_attr( $cid ) . '|"]'; $a3 = $a . $a . $a;
+		if ( ! empty( $fs['listado'] ) ) {
+			$v = $fs['listado']; $P = 'html body ' . $a3 . '.betterdocs-title-excerpt-list.betterdocs-title-excerpt-list';
+			$img = $P . ' img.cfs-card-logo.cfs-card-logo.cfs-card-logo';
+			if ( ! empty( $v['logo_tam'] ) ) { $s = (int) $v['logo_tam']; $o .= $img . '{width:' . $s . 'px!important;height:' . $s . 'px!important;flex-basis:' . $s . 'px!important}'; }
+			if ( ! empty( $v['logo_forma'] ) ) { $r = array( 'redonda' => '50%', 'esquinas' => '14px', 'cuadrada' => '0' ); $o .= $img . '{border-radius:' . $r[ $v['logo_forma'] ] . '!important}'; }
+			if ( ! empty( $v['logo_aro'] ) || ! empty( $v['aro_color'] ) ) {
+				$w = array( 'no' => 0, 'fino' => 2, 'grueso' => 4 ); $w = $w[ $v['logo_aro'] ?? 'grueso' ] ?? 4;
+				$col = ! empty( $v['aro_color'] ) ? cfs_gw_color( $v['aro_color'] ) : cfs_gw_color( 'lima' );
+				$o .= $img . '{box-shadow:' . ( $w ? '0 0 0 ' . $w . 'px ' . $col : 'none' ) . '!important;margin:' . $w . 'px!important}';
+			}
+			if ( ! empty( $v['separador'] ) || ! empty( $v['sep_color'] ) ) {
+				$w = array( 'no' => 0, 'fina' => 1, 'gruesa' => 2 ); $w = $w[ $v['separador'] ?? 'gruesa' ] ?? 2;
+				$col = ! empty( $v['sep_color'] ) ? cfs_gw_color( $v['sep_color'] ) : cfs_gw_color( 'lima' );
+				$o .= $P . '{border-top:' . ( $w ? $w . 'px solid ' . $col : '0' ) . '!important}' . $P . ':first-child{border-top:0!important}';
+			}
+			$dec = '';
+			if ( ! empty( $v['titulo_tam'] ) ) { $dec .= 'font-size:' . (int) $v['titulo_tam'] . 'px!important;'; }
+			if ( ! empty( $v['titulo_color'] ) ) { $dec .= 'color:' . cfs_gw_color( $v['titulo_color'] ) . '!important;'; }
+			if ( $dec ) { $o .= $P . ' h2.betterdocs-entry-title,' . $P . ' .betterdocs-entry-title a,' . $P . ' .betterdocs-entry-title>span{' . $dec . '}'; }
+			if ( ! empty( $v['texto_color'] ) ) { $o .= $P . ' p{color:' . cfs_gw_color( $v['texto_color'] ) . '!important}'; }
+			if ( ! empty( $v['fecha_color'] ) ) { $o .= $P . ' .update-date{color:' . cfs_gw_color( $v['fecha_color'] ) . '!important}'; }
+		}
+		if ( ! empty( $fs['compacta'] ) ) {
+			$v = $fs['compacta']; $Q = 'html body ' . $a3 . '.app-chip.app-chip'; $dec = '';
+			if ( isset( $v['esquinas'] ) && '' !== (string) $v['esquinas'] ) { $dec .= 'border-radius:' . (int) $v['esquinas'] . 'px!important;'; }
+			if ( ! empty( $v['texto_tam'] ) ) { $dec .= 'font-size:' . (float) $v['texto_tam'] . 'px!important;'; }
+			if ( ! empty( $v['texto_color'] ) ) { $dec .= 'color:' . cfs_gw_color( $v['texto_color'] ) . '!important;'; }
+			if ( ! empty( $v['borde_color'] ) ) { $dec .= 'border-color:' . cfs_gw_color( $v['borde_color'] ) . '!important;'; }
+			if ( ! empty( $v['fondo'] ) ) { $dec .= 'background:' . cfs_gw_color( $v['fondo'] ) . '!important;'; }
+			if ( $dec ) { $o .= $Q . '{' . $dec . '}'; }
+			if ( ! empty( $v['logo_tam'] ) ) { $s = (int) $v['logo_tam']; $o .= $Q . ' img{width:' . $s . 'px!important;height:' . $s . 'px!important}'; }
+		}
+	}
+	return $o . cfs_gw_css_piezas( $d );
+}
+add_action( 'wp_head', function () { $c = cfs_gw_css( cfs_gw_diseno() ); if ( $c ) { echo '<style id="cfs-gw-diseno">' . $c . '</style>' . "\n"; } }, 99 );
+
+/* ---------- Piezas: qué es cada una, sus variantes, cómo se aísla y qué controles de diseño tiene ----------
+ * «ver»: lo que se enseña aislado; «sel»: a qué se aplica el diseño; «inv»: qué apariciones del inventario son de esta variante;
+ * «ej»: página de ejemplo. Cada control: nombre, propiedad, parte de la pieza («sub») y opciones (sin opciones = color del diseño general). */
+/* Claude 20-10-2026: las piezas de otros fragmentos (p. ej. «[M16 Espacios]») se añaden con el filtro cfs_gw_piezas. */
+function cfs_gw_piezas() { return (array) apply_filters( 'cfs_gw_piezas', cfs_gw_piezas_base() ); }
+function cfs_gw_piezas_base() {
+	$esq = array( '0' => array( 'Rectas', '0' ), '4' => array( 'Poco redondeadas', '4px' ), '8' => array( 'Redondeadas', '8px' ), '12' => array( 'Muy redondeadas', '12px' ), '999' => array( 'Píldora', '999px' ) );
+	$som = array( 'no' => array( 'Sin sombra', 'none' ), 'suave' => array( 'Suave', '0 1px 4px rgba(0,0,0,.08)' ), 'marcada' => array( 'Marcada', '0 6px 18px rgba(0,0,0,.14)' ) );
+	$gro = array( '0' => array( 'Sin borde', '0' ), '1' => array( 'Fino', '1px' ), '2' => array( 'Grueso', '2px' ) );
+	$pes = array( '400' => array( 'Normal', '400' ), '600' => array( 'Seminegrita', '600' ), '700' => array( 'Negrita', '700' ) );
+	$tam = function ( $l ) { $o = array(); foreach ( $l as $v ) { $o[ (string) $v ] = array( str_replace( '.', ',', (string) $v ) . ' px', $v . 'px' ); } return $o; };
+	$c = function ( $n, $prop, $sub = '', $ops = null ) { return array( 'n' => $n, 'prop' => $prop, 'sub' => $sub, 'ops' => $ops ); };
+	$caja = function ( $extra = array() ) use ( $c, $esq, $som, $gro ) {
+		return array_merge( array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'borde' => $c( 'Color del borde', 'border-color' ), 'grosor' => $c( 'Borde', 'border-width', '', $gro ),
+			'esquinas' => $c( 'Esquinas', 'border-radius', '', $esq ), 'sombra' => $c( 'Sombra', 'box-shadow', '', $som ), 'texto' => $c( 'Color del texto', 'color' ) ), $extra );
+	};
+	$v = function ( $n, $ver, $sel, $ej, $ctrl, $inv = '', $extra = array() ) { return array_merge( array( 'n' => $n, 'ver' => $ver, 'sel' => $sel, 'ej' => $ej, 'ctrl' => $ctrl, 'inv' => $inv ), $extra ); };
+	return array(
+		'boton' => array( 'v' => array(
+			'redes' => $v( 'Botón de web y redes', '.app-links', '.app-links a.app-chip', '/docs/gmail/', array(
+				'fondo' => $c( 'Color de fondo', 'background-color' ), 'texto' => $c( 'Color del texto', 'color' ), 'borde' => $c( 'Color del borde', 'border-color' ),
+				'icono' => $c( 'Color del icono', 'color', ' > span' ), 'esquinas' => $c( 'Esquinas', 'border-radius', '', $esq ), 'tam' => $c( 'Tamaño del texto', 'font-size', '', $tam( array( 12, 13.5, 15, 16 ) ) ),
+				'sombra' => $c( 'Sombra', 'box-shadow', '', $som ) ), '/^(Web|LinkedIn|X |YouTube|Facebook|Instagram|GitHub|Enlace a otra ficha)/i', array( 'motor' => 'enlaces' ) ),
+			'relacionadas' => $v( 'Bloque «Relacionadas»', '.cfs-rel', '', '/docs/gmail/', array(), '/^Relacionada/i', array( 'aviso' => 'Cada bloque reúne los botones con logo de las fichas relacionadas. Aquí se cuentan bloques, no botones. Cada botón es la tarjeta compacta de su tipo de ficha y se diseña en esa tarjeta, en «Botón en relacionadas».', 'bloque' => true, 'boton' => 'a.cfs-rel-i' ) ),
+		) ),
+		'cuadro-datos' => array( 'v' => array(
+			'gris' => $v( 'Cuadro gris (datos protegidos)', '.app-card.app-admin', '.app-card.app-admin', '/docs/gmail/', $caja( array( 'titulo' => $c( 'Color del título', 'color', ' .app-admin-t' ), 'etiqueta' => $c( 'Color de las etiquetas', 'color', ' .lbl' ), 'tam' => $c( 'Tamaño del texto', 'font-size', ' td', $tam( array( 13, 14, 15, 16 ) ) ) ) ), '/^gris/i', array( 'motor' => 'cuadro', 'tit' => '.app-admin-t' ) ),
+			'blanco' => $v( 'Cuadro blanco de resumen', '.app-card:not(.app-admin)', '.app-card:not(.app-admin)', '/docs/manual-del-cfsdata-v2/', $caja( array( 'etiqueta' => $c( 'Color de las etiquetas', 'color', ' .lbl' ), 'tam' => $c( 'Tamaño del texto', 'font-size', ' td', $tam( array( 13, 14, 15, 16 ) ) ) ) ), '/^blanco/i', array( 'motor' => 'blanco' ) ),
+		) ),
+		'frase-entrada' => array( 'v' => array(
+			'frase' => $v( 'Frase de entrada', 'p.app-tag', 'p.app-tag', '/docs/gmail/', array( 'texto' => $c( 'Color del texto', 'color' ), 'tam' => $c( 'Tamaño', 'font-size', '', $tam( array( 16, 18, 20, 22 ) ) ),
+				'peso' => $c( 'Grosor de la letra', 'font-weight', '', $pes ), 'estilo' => $c( 'Estilo', 'font-style', '', array( 'normal' => array( 'Normal', 'normal' ), 'italic' => array( 'Cursiva', 'italic' ) ) ) ) ),
+		) ),
+		'tarjeta-relacion' => array( 'v' => array(
+			'tarjeta' => $v( 'Tarjeta de relación', '.cfs-vinc', 'a.cfs-vinc-card', '/docs/manual-del-cfsdata-v2/', $caja( array( 'logo' => $c( 'Tamaño del logo', 'tamano', ' .cfs-vinc-logo', $tam( array( 24, 32, 40, 48 ) ) ) ) ), '', array( 'motor' => 'bloque.cfs-vinc' ) ),
+		) ),
+		'indice' => array( 'v' => array(
+			'indice' => $v( 'Índice del manual', '.cfs-indice', '.cfs-indice', '/docs/flujo-01-correos-registrados-simples/', $caja( array( 'enlace' => $c( 'Color de los enlaces', 'color', ' a' ) ) ) ),
+			'ancla'  => $v( 'Copiar enlace del apartado', 'a.batterdocs-anchor', 'a.batterdocs-anchor', '/docs/competidor-aruba/', array( 'texto' => $c( 'Color del icono', 'color' ) ), '', array( 'nota' => 'Claude, 19-10-2026: icono de enlace junto a cada título de apartado, en lugar de la #; copia la dirección del apartado y avisa «Enlace copiado». Fuente única: fragmento 139.' ) ),
+			'volver' => $v( 'Volver al índice', '.cfs-volver', '.cfs-volver a', '/docs/competidor-aruba/', array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'texto' => $c( 'Color del texto', 'color' ), 'borde' => $c( 'Color del borde', 'border-color' ) ), '', array( 'nota' => 'Claude, 19-10-2026: pastilla con flecha al final de cada apartado de las fichas con índice, y botón flotante abajo a la derecha. Fuente única: fragmento 33.' ) ),
+		) ),
+		'documento-incrustado' => array( 'v' => array(
+			'visor' => $v( 'Documento incrustado', '.cfs-doc', '.cfs-doc', '/docs/certificacion-eidas-y-ley-6-2020/', $caja( array( 'cabecera' => $c( 'Fondo de la cabecera', 'background-color', ' .cfs-doc-cab' ), 'icono' => $c( 'Color del icono', 'color', ' .cfs-doc-ico' ) ) ), '', array( 'nota' => 'Claude, 20-10-2026: archivo incrustado en una ficha (visor, título, fuente, tamaño y botones «Descargar» y «Abrir en otra pestaña»). Se escribe [cfs_documento id="…" titulo="…" fuente="…"]. Fuente única: fragmento «[M7 Documento]».' ) ),
+		) ),
+		'evaluacion-cumplimiento' => array( 'v' => array(
+			'evaluacion' => $v( 'Evaluación de cumplimiento', '.cfs-cum', '.cfs-cum', '/docs/certificacion-proteccion-de-datos/', $caja( array( 'cifra' => $c( 'Color de la cifra', 'color', ' .cfs-cum-cifra strong' ), 'numero' => $c( 'Fondo del número', 'background-color', ' .cfs-cum-num' ) ) ), '', array( 'nota' => 'Claude, 20-10-2026: «Cuánto cumplimos» de las fichas de Certificaciones. Se escribe [cfs_cumplimiento fecha="…"] con la tabla de obligaciones dentro; la cifra, la barra y los recuentos se calculan solos. Fuente única: fragmento «[M7 Cumplimiento]».' ) ),
+		) ),
+		'comentarios' => array( 'v' => array(
+			'hilo' => $v( 'Comentarios', '.cfs-hilo', '.cfs-hilo', '/docs/certificacion-proteccion-de-datos/', $caja( array( 'fondo' => $c( 'Fondo del cuadro', 'background-color', '' ), 'enlaces' => $c( 'Color de Responder, Editar y Borrar', 'color', ' .cfs-acc' ) ) ), '', array( 'nota' => 'Claude, 20-10-2026: un solo componente de comentarios para toda Madre (hilo plegado, respuestas, menciones con @, código, archivos y estado). Hoy en cada apartado de los Manuales y en cada obligación de «Cuánto cumplimos». En otra ficha se pone <div class="cfs-com-ancla" data-apartado="…"></div>. Los contesta Claude desde la nube a través de Dropbox (zz_Comentarios de Madre). Fuente única: fragmento 56.' ) ),
+		) ),
+		'manual-piezas' => array( 'v' => array(
+			'figura' => $v( 'Figura', '.cfs-fig', '.cfs-fig', '/docs/manual-del-cfsdata-v2/', $caja( array( 'pie' => $c( 'Color del pie de figura', 'color', ' figcaption' ) ) ), '/^figura/i' ),
+			'tabla'  => $v( 'Tabla', '.cfs-tabla', '.cfs-tabla', '/docs/manual-del-cfsdata-v2/', $caja( array( 'cabecera' => $c( 'Fondo de la cabecera', 'background-color', ' th' ) ) ), '/^tabla/i', array( 'aviso' => 'Toda tabla con la clase cfs-tabla sale legible sin tocar el texto: ninguna palabra se parte (cada columna mide al menos su palabra más larga), las columnas cortas van en una línea, la primera columna en negrita, se desplaza a lo ancho si no cabe y, en el móvil, con tres columnas o más, una tarjeta por fila con el nombre de cada columna encima del dato. Fuente única: fragmento [M7 Tabla legible] (Claude, 20-10-2026, pedido por Master). Las tablas de las fichas de competidores las dibuja su fragmento M12.' ) ),
+			'nota'   => $v( 'Nota', '.cfs-nota', '.cfs-nota', '/docs/manual-del-cfsdata-v2/', $caja(), '/^nota/i' ),
+			'falta'  => $v( 'Lo que falta por confirmar', '.cfs-falta', '.cfs-falta', '/docs/competidor-aangetekend-mailen/', $caja(), '/^lo que falta/i', array( 'aviso' => 'Un solo cuadro para decir qué dato falta y dónde se buscará, al final de la conclusión de cada ficha. Se escribe en la ficha como apartado «### Lo que falta por confirmar» con una línea por dato («Dato — dónde se buscará»); sustituye a las notas sueltas sobre la herramienta. Fuente única: fragmento [M7 Lo que falta] (Claude, 20-10-2026, pedido por Master).' ) ),
+			'dev'    => $v( 'Bloque para desarrolladores', '.cfs-dev', '.cfs-dev', '/docs/manual-del-cfsdata-v2/', $caja(), '/desarrolladores/i' ),
+			'fuentes' => $v( 'Pie de fuentes', '.cfs-fuentes', '.cfs-fuentes', '/docs/competidor-logalty/', $caja(), '/fuentes/i', array( 'acceso' => array( 'filas' => array( array( 'Ver las fuentes de una ficha o de una caja de gráficas', 'todos' ) ), 'nota' => 'Plegado, en letra pequeña y gris, al final de la ficha o de la caja, con las fuentes ordenadas por tipo en grupos plegables (oficiales, cuentas e informes, la empresa, directorios, prensa y otras, documentos internos), cada una con su número, y aparte diferencias, pendientes y notas. Lo pone el fragmento 75 (cfs_pie_fuentes y cfs_pie_fuentes_ordenado); en Competidores sustituye al apartado «De dónde sale todo esto» al mostrarse (fragmento 113).' ) ) ),
+		) ),
+		'caja-cifras' => array( 'v' => array(
+			'caja'    => $v( 'Caja de cifras', '.cfs-caja', '.cfs-caja', '/docs/envios-desde-2014/', $caja( array( 'titulo' => $c( 'Color del título', 'color', ' .cfs-caja-tit' ), 'cifra' => $c( 'Color de las cifras', 'color', ' .cfs-caja-kpi' ) ) ), '/caja/i', array( 'acceso' => array( 'filas' => array( array( 'Ver las cifras y las gráficas', 'todos' ), array( 'Cargar datos, ajustes y comprobaciones con Rhino', 'master' ) ), 'nota' => 'Los datos de las gráficas solo se entregan a quien ha entrado en la web, también por su dirección directa.' ) ) ),
+			'grafica' => $v( 'Gráfica', '.cfs-graf', '.cfs-graf', '/docs/envios-desde-2014/', $caja(), '/gráfica/iu', array( 'acceso' => array( 'filas' => array( array( 'Ver las cifras y las gráficas', 'todos' ), array( 'Cargar datos, ajustes y comprobaciones con Rhino', 'master' ) ), 'nota' => 'Los datos de las gráficas solo se entregan a quien ha entrado en la web, también por su dirección directa.' ) ) ),
+			'anual'   => $v( 'Gráfica por años (Competidores)', '.cfs-graf-anual', '.cfs-graf-anual', '/docs/competidor-logalty/', $caja(), '', array( 'acceso' => array( 'filas' => array( array( 'Ver las gráficas y sus fuentes en la ficha', 'todos' ), array( 'Volver a leer los datos de Dropbox', 'master' ) ), 'nota' => 'Barras por ejercicio con pérdidas hacia abajo; llena si son cuentas oficiales, rayada si lo dice la empresa o es una estimación. Los datos salen de la base de competidores (fragmento 113).' ) ) ),
+			'consulta' => $v( 'Enlace «Cómo se obtienen estos datos»', '.cfs-consulta-enlace', '.cfs-consulta-enlace', '/docs-category/en-datos/', array( 'texto' => $c( 'Color del texto', 'color' ), 'enlace' => $c( 'Color del enlace', 'color', ' a' ), 'tam' => $c( 'Tamaño del texto', 'font-size', '', $tam( array( 12, 13, 14 ) ) ) ), '', array( 'nota' => 'Claude, 20-10-2026: al pie de cada caja de gráficas o cifras, enlace a la ficha de su modelo en Recursos › Consultas. Qué caja va con qué ficha y las fechas de cada ficha: fragmento M14 (Ficha de origen, consulta y actualización).' ) ),
+			'guia'    => $v( 'Guía rápida de competidor', '.cfs-cres', '.cfs-cres .cfs-caja', '/docs/competidor-aruba/', $caja(), '', array( 'acceso' => array( 'filas' => array( array( 'Ver la guía rápida en la ficha', 'todos' ), array( 'Volver a leer los datos de Dropbox', 'master' ) ), 'nota' => 'Claude, 19-10-2026: encima del índice de cada ficha de Competidores. Caja de cifras con ingresos, resultado y cuadrante; línea con bandera, sociedad, grupo y país; pastillas de qué vende, dónde opera, clientes y sellos; frase de coincidencia. Datos de la base de Dropbox. Fuente única: fragmento 125 (qué filas lleva: cfs_cres_conf).' ) ) ),
+		) ),
+		'intro-seccion' => array( 'v' => array(
+			'intro' => $v( 'Introducción de sección', '.cfs-intro', '.cfs-intro', '/docs-category/equipos-y-accesos/', $caja( array( 'titulo' => $c( 'Color del título', 'color', ' .cfs-unica-t' ) ) ), '', array( 'js' => true, 'acceso' => array( 'filas' => array( array( 'Ver una introducción publicada', 'todos' ), array( 'Ver una introducción en borrador, con su aviso', 'master' ), array( 'Editarla en el escritorio', 'contenido' ) ), 'nota' => 'Una introducción en borrador no llega a la página de quien no es Master.' ) ) ),
+		) ),
+		'ficha-unica' => array( 'v' => array(
+			'unica' => $v( 'Ficha única de una sección', '.cfs-unica', '.cfs-unica', '/docs-category/en-datos/', $caja( array( 'titulo' => $c( 'Color del título', 'color', ' .cfs-unica-t' ) ) ), '', array( 'js' => true ) ),
+		) ),
+		'tarjeta' => array( 'v' => array(
+			'portada' => $v( 'Sección de la portada', '.cfs-secs', '.cfs-sec', '/', $caja( array( 'titulo' => $c( 'Color del título', 'color', ' .cfs-sec-t' ), 'icono' => $c( 'Color del icono', 'color', ' .cfs-sec-ico' ) ) ), '/portada/i' ),
+			'img-persona' => $v( 'Sección de la portada: imágenes de personas', '.cfs-secs', '.cfs-sec .cfs-nat-persona img', '/', array( 'tam' => $c( 'Tamaño', 'width', '', $tam( array( 20, 22, 24, 28, 32 ) ) ), 'esquinas' => $c( 'Forma', 'border-radius', '', array( '50' => array( 'Redondas', '50%' ), '6' => array( 'Redondeadas', '6px' ), '0' => array( 'Rectas', '0' ) ) ), 'borde' => $c( 'Color del aro', 'border-color' ), 'sombra' => $c( 'Sombra', 'box-shadow', '', $som ) ), '', array( 'aviso' => 'Fotos de las fichas de personas (Compañeros, Socios y sus subsecciones), una a una o montadas unas sobre otras en cada fila. Qué sección es de personas, de logos o de iconos sigue la norma 15.4 de la instrucción de la web. Fuente única: fragmento 68 (Claude, 20-10-2026).' ) ),
+			'img-logo' => $v( 'Sección de la portada: logos', '.cfs-secs', '.cfs-sec .cfs-nat-logo img', '/', array( 'tam' => $c( 'Tamaño', 'width', '', $tam( array( 20, 22, 24, 28, 32 ) ) ), 'esquinas' => $c( 'Esquinas', 'border-radius', '', $esq ), 'sombra' => $c( 'Sombra', 'box-shadow', '', $som ) ), '', array( 'aviso' => 'Logos de empresas, aplicaciones, entornos y manuales de producto: enteros y sin fondo, separados. Fuente única: fragmento 68 (Claude, 20-10-2026).' ) ),
+			'img-icono' => $v( 'Sección de la portada: iconos', '.cfs-secs', '.cfs-sec .cfs-nat-icono img', '/', array( 'tam' => $c( 'Tamaño', 'width', '', $tam( array( 18, 20, 22, 24, 28 ) ) ) ), '', array( 'aviso' => 'Iconos de Hugeicons de lo que no es empresa ni persona (Buenas prácticas, Acuerdos, Equipos, Flujos): dibujo de línea, sin fondo. Fuente única: fragmento 68 (Claude, 20-10-2026).' ) ),
+			'ultimo'  => $v( 'Lo último', '.cfs-recent', '.cfs-recent', '/', $caja( array( 'enlace' => $c( 'Color de los enlaces', 'color', ' a' ) ) ), '/último/iu' ),
+			'listado' => $v( 'Tarjeta del listado de una sección', '.betterdocs-title-excerpt-lists', '', '/docs-category/equipos-y-accesos/', array(), '/listado|subsección/iu', array( 'aviso' => 'Las tarjetas de los listados las pinta ya la tarjeta de cada tipo de ficha (aplicación, persona, proveedor, documento y entorno). Se diseñan allí.', 'ir' => 'documento' ) ),
+		) ),
+		'estructura' => array( 'v' => array(
+			'cabecera' => $v( 'Cabecera', '.cfs-header', '.cfs-header', '/docs/gmail/', array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'texto' => $c( 'Color del texto', 'color' ), 'enlace' => $c( 'Color de los enlaces', 'color', ' a' ) ), '', array( 'todas' => true ) ),
+			'menu'     => $v( 'Menú de secciones', '.cfs-subnav', '.cfs-subnav', '/docs/gmail/', array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'enlace' => $c( 'Color de los enlaces', 'color', ' a' ) ), '', array( 'todas' => true ) ),
+			'pie'      => $v( 'Pie', '.cfs-footer', '.cfs-footer', '/docs/gmail/', array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'texto' => $c( 'Color del texto', 'color' ), 'enlace' => $c( 'Color de los enlaces', 'color', ' a' ) ), '', array( 'todas' => true ) ),
+		) ),
+		'portada' => array( 'v' => array(
+			'cabecera' => $v( 'Cabecera con fotos', '.cfs-hero', '.cfs-hero', '/', array( 'texto' => $c( 'Color del texto', 'color' ) ), '/cabecera/i' ),
+			'empieza'  => $v( '«Empieza aquí»', '.cfs-start', '.cfs-start', '/', $caja( array( 'icono' => $c( 'Color del icono', 'color', ' .cfs-start-ico' ) ) ), '/empieza/i' ),
+		) ),
+		'vacaciones' => array( 'v' => array(
+			'accesos'    => $v( 'Accesos de la página', '.cfs-accesos', '.cfs-accesos', '/vacaciones/', $caja(), '/accesos/i', array( 'acceso' => array( 'filas' => array( array( 'Ver los accesos', 'todos' ) ) ) ) ),
+			'calendario' => $v( 'Calendario', '.cfs-cal', '.cfs-cal', '/vacaciones/', $caja(), '/calendario/i', array( 'acceso' => array( 'filas' => array( array( 'Ver el calendario', 'todos' ), array( 'Elegir qué calendario se muestra (Ajustes › Calendario de vacaciones)', 'master' ) ) ) ) ),
+			'solicitud'  => $v( 'Solicitud de vacaciones', '.cfs-vac-form', '.cfs-vac-form', '/vacaciones/', $caja(), '/solicitud/i', array( 'acceso' => array( 'filas' => array( array( 'Ver el formulario y pedir vacaciones', 'todos' ) ) ) ) ),
+			'gestion'    => $v( 'Gestión de solicitudes', '.cfs-vac-gest', '.cfs-vac-gest', '/vacaciones/', $caja(), '/gestión/iu', array( 'acceso' => array( 'filas' => array( array( 'Ver las solicitudes de todos', 'aprobador' ), array( 'Aprobar o rechazar', 'aprobador' ) ), 'nota' => 'Quien no es aprobador no recibe este bloque en su página. La web comprueba también el permiso al aprobar o rechazar. El papel «Aprobador de vacaciones» se da a cada persona en su usuario.' ) ) ),
+			'mias'       => $v( 'Mis vacaciones', '.cfs-vac-hist', '.cfs-vac-hist', '/vacaciones/', $caja(), '/mis vacaciones/iu', array( 'acceso' => array( 'filas' => array( array( 'Ver sus solicitudes', 'propio' ) ), 'nota' => 'Cada persona ve solo las suyas.' ) ) ),
+		) ),
+		'atajos' => array( 'v' => array(
+			'estado'   => $v( 'Estado por versiones', '.cfs-ver', '.cfs-ver', '/docs/manual-del-cfsdata-v2/', $caja(), '/estado/i', array( 'acceso' => array( 'filas' => array( array( 'Ver el estado de cada versión', 'todos' ), array( 'Cambiarlo (lápiz al pasar el ratón)', 'master' ) ), 'nota' => 'Si una ficha aún no tiene versiones, quien no es Master ve «Pendiente de confirmar». La web comprueba también al guardar que es Master.' ) ) ),
+			'endatos'  => $v( 'En datos', '.cfs-en-datos', '.cfs-en-datos', '/docs/envios-desde-2014/', $caja(), '/datos|wpdatachart/i', array( 'acceso' => array( 'filas' => array( array( 'Ver las cifras y las gráficas', 'todos' ), array( 'Cargar datos, ajustes y comprobaciones con Rhino', 'master' ) ), 'nota' => 'Los datos de las gráficas solo se entregan a quien ha entrado en la web, también por su dirección directa.' ) ) ),
+			'glosario' => $v( 'Término del glosario dentro del texto', '.cfs-glo', '.cfs-glo', '/docs/flujo-01-correos-registrados-simples/', array( 'texto' => $c( 'Color del término', 'color' ), 'subrayado' => $c( 'Color del subrayado', 'border-bottom-color' ) ), '/glosario/i', array( 'acceso' => array( 'filas' => array( array( 'Ver el término y su ventanita', 'todos' ), array( 'Editar o quitar términos desde el glosario (lápiz y papelera)', 'master' ), array( 'Editar la ficha de un término en el escritorio', 'contenido' ) ) ) ) ),
+		) ),
+		'aparece-en' => array( 'v' => array(
+			'linea' => $v( 'Línea «Aparece en»', '', '', '/docs-category/glosario/', array(), '', array( 'aviso' => 'Es una línea de texto dentro de cada término del glosario: tiene el aspecto del texto normal y se cambia en Diseño general.' ) ),
+		) ),
+	);
+}
+/* El diseño de las piezas: las reglas que salen de los controles (con los valores de partida no se añade nada). */
+function cfs_gw_css_piezas( $d ) {
+	$P = cfs_gw_piezas(); $o = '';
+	foreach ( (array) ( $d['pieza'] ?? array() ) as $fid => $vs ) {
+		foreach ( (array) $vs as $vid => $vals ) {
+			$v = $P[ $fid ]['v'][ $vid ] ?? null; if ( ! $v || empty( $v['sel'] ) ) { continue; }
+			$partes = array_map( 'trim', explode( ',', $v['sel'] ) );
+			foreach ( (array) $vals as $k => $val ) {
+				$c = $v['ctrl'][ $k ] ?? null; if ( ! $c ) { continue; }
+				$css = $c['ops'] ? ( $c['ops'][ $val ][1] ?? '' ) : cfs_gw_color( $val ); if ( '' === $css ) { continue; }
+				$sels = implode( ',', array_map( function ( $s ) use ( $c ) { return 'html body ' . $s . ':not(#cfs-gw-z):not(#cfs-gw-z)' . $c['sub']; }, $partes ) );
+				if ( 'tamano' === $c['prop'] ) { $dec = 'width:' . $css . '!important;height:' . $css . '!important;'; }
+				else { $dec = $c['prop'] . ':' . $css . '!important;'; if ( 'border-width' === $c['prop'] && '0' !== $css ) { $dec .= 'border-style:solid!important;'; } }
+				$o .= $sels . '{' . $dec . '}';
+			}
+		}
+	}
+	return $o;
+}
+/* ---------- Vista previa fiel: la página real de la aparición, sin tocar su maquetación ----------
+ * El gestor abre la página de verdad (con el perfil y, si lo hay, el borrador). Aquí solo se busca la aparición concreta,
+ * se desplaza la página hasta ella y se atenúa lo de alrededor con una capa encima: no se esconde ni se mueve nada,
+ * así que el objeto conserva sus contenedores, su tamaño y su distribución. El gestor recibe dónde está y lo amplía en su panel.
+ * Tipos: card (tarjeta del listado, por la dirección de su ficha), rel (botón de relacionadas, por la dirección), pieza (la n.ª de una variante) y ficha (la página entera). */
+add_action( 'template_redirect', function () {
+	if ( empty( $_GET['cfs_gw_foco'] ) || ! is_user_logged_in() || ! cfs_gw_puede_real() ) { return; }
+	show_admin_bar( false ); /* quien visita la web no tiene la barra de administración */
+	add_action( 'wp_head', function () { echo '<style id="cfs-gw-oculta">body{opacity:0!important}</style>'; }, 1 );
+}, 0 );
+add_action( 'wp_footer', function () {
+	if ( empty( $_GET['cfs_gw_foco'] ) || ! is_user_logged_in() || ! cfs_gw_puede_real() ) { return; }
+	$f = sanitize_key( wp_unslash( $_GET['cfs_gw_foco'] ) ); $sel = ''; $tit = '';
+	if ( 'pieza' === $f ) { $a = explode( '.', sanitize_text_field( wp_unslash( $_GET['cfs_gw_pieza'] ?? '' ) ), 2 ); $P = cfs_gw_piezas(); $sel = isset( $P[ $a[0] ]['v'][ $a[1] ?? '' ] ) ? cfs_gw_unidad( $P[ $a[0] ]['v'][ $a[1] ] ) : ''; $tit = (string) ( $P[ $a[0] ]['v'][ $a[1] ?? '' ]['tit'] ?? '' ); }
+	$cfg = array( 'f' => $f, 'tit' => $tit, 'href' => esc_url_raw( wp_unslash( $_GET['cfs_gw_href'] ?? '' ) ), 'sel' => $sel, 'n' => (int) ( $_GET['cfs_gw_n'] ?? 0 ), 't' => sanitize_text_field( wp_unslash( $_GET['cfs_gw_t'] ?? '' ) ), 'id' => sanitize_key( wp_unslash( $_GET['cfs_gw_marco'] ?? '' ) ) );
+	echo '<script>(function(){var C=' . wp_json_encode( $cfg ) . ';' . cfs_gw_js_busca() . '
+function listo(){var el=cfsGwBusca(document,C);if(el&&C.f!=="ficha"){cfsGwCarga(el,function(){cfsGwQuieto(el,function(){fin(el);});});}else{fin(el);}}
+function fin(el){var oc=document.getElementById("cfs-gw-oculta"),o={cfsgw:C.id,ok:!!el};
+if(el&&C.f!=="ficha"){var r=el.getBoundingClientRect();window.scrollTo(0,Math.max(0,r.top+window.pageYOffset-24));r=el.getBoundingClientRect();
+var m=document.createElement("div");m.id="cfs-gw-capa";m.style.cssText="position:absolute;pointer-events:none;z-index:2147483647;left:"+(r.left+window.pageXOffset)+"px;top:"+(r.top+window.pageYOffset)+"px;width:"+r.width+"px;height:"+r.height+"px;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));border-radius:"+getComputedStyle(el).borderRadius;document.body.appendChild(m);
+o.x=r.left;o.y=r.top;o.w=r.width;o.h=r.height;o.medidas=cfsGwMide(window,el);o.resumen=cfsGwResumen(window,el);}
+if(el&&C.f==="ficha"){o.ficha=true;o.informe=cfsGwInforme(window,el);}
+if(oc)oc.remove();if(C.id&&window.parent!==window){window.parent.postMessage(o,location.origin);}
+if(el&&C.f!=="ficha"){var tf=Date.now(),pos=function(){var q=el.getBoundingClientRect();return Math.round(q.top+window.pageYOffset)+"|"+Math.round(q.left)+"|"+Math.round(q.width)+"|"+Math.round(q.height);},p0=pos(),iv=setInterval(function(){if(Date.now()-tf>10000){clearInterval(iv);return;}var p1=pos();if(p1===p0)return;p0=p1;var q=el.getBoundingClientRect();window.scrollTo(0,Math.max(0,q.top+window.pageYOffset-24));q=el.getBoundingClientRect();var mm=document.getElementById("cfs-gw-capa");if(mm){mm.style.left=(q.left+window.pageXOffset)+"px";mm.style.top=(q.top+window.pageYOffset)+"px";mm.style.width=q.width+"px";mm.style.height=q.height+"px";}o.x=q.left;o.y=q.top;o.w=q.width;o.h=q.height;if(C.id&&window.parent!==window){window.parent.postMessage(o,location.origin);}},250);}}
+document.addEventListener("click",function(e){var a=e.target.closest("a");if(a){e.preventDefault();}},true);
+if(document.readyState==="complete"){setTimeout(listo,150);}else{window.addEventListener("load",function(){setTimeout(listo,150);});}})();</script>';
+}, 1000 );
+/* «Abrir esta aparición en la web»: la página normal, con la aparición elegida señalada (solo para quien diseña; no cambia nada de la página). */
+add_action( 'wp_footer', function () {
+	if ( empty( $_GET['cfs_gw_ir'] ) || ! empty( $_GET['cfs_gw_foco'] ) || ! is_user_logged_in() || ! cfs_gw_puede_real() ) { return; }
+	$a = explode( '.', sanitize_text_field( wp_unslash( $_GET['cfs_gw_ir'] ) ), 2 ); $P = cfs_gw_piezas(); $v = $P[ $a[0] ]['v'][ $a[1] ?? '' ] ?? null; if ( ! $v ) { return; }
+	$cfg = array( 'f' => 'pieza', 'sel' => cfs_gw_unidad( $v ), 'n' => (int) ( $_GET['cfs_gw_n'] ?? 0 ), 'nom' => $v['n'], 't' => sanitize_text_field( wp_unslash( $_GET['cfs_gw_t'] ?? '' ) ), 'tit' => (string) ( $v['tit'] ?? '' ) );
+	echo '<script>(function(){var C=' . wp_json_encode( $cfg ) . ';' . cfs_gw_js_busca() . '
+function va(){var l=document.querySelectorAll(C.sel),el=cfsGwBusca(document,C);if(!el)return;cfsGwCarga(el,function(){cfsGwQuieto(el,function(){marca(el,l.length);});});}
+function marca(el,k){var m=document.createElement("div"),t=document.createElement("div");m.style.cssText="position:absolute;pointer-events:none;z-index:2147483646;outline:var(--ttk-foco) solid var(--ttk-color-error);border-radius:var(--ttk-radio-grande)";
+t.textContent=C.nom+(k>1?" · nº "+(C.n+1)+" de "+k+" en esta página":"");t.style.cssText="position:absolute;left:0;top:calc(-1 * var(--ttk-espacio-24));background:var(--ttk-color-error);color:var(--ttk-color-texto-sobre-oscuro);font:var(--ttk-peso-negrita) var(--ttk-letra-minima)/1.6 system-ui,sans-serif;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande);white-space:nowrap";m.appendChild(t);document.body.appendChild(m);
+var ul="",t0=Date.now(),sigue=function(){var r=el.getBoundingClientRect(),y=r.top+window.pageYOffset,x=r.left+window.pageXOffset,q=[x,y,r.width,r.height].map(Math.round).join("|");if(q!==ul){var pri=!ul;ul=q;m.style.left=(x-6)+"px";m.style.top=(y-6)+"px";m.style.width=(r.width+12)+"px";m.style.height=(r.height+12)+"px";if(pri||Date.now()-t0<3000){window.scrollTo({top:Math.max(0,y-120),behavior:pri?"smooth":"auto"});}}if(Date.now()-t0<15000){setTimeout(sigue,250);}};sigue();}
+if(document.readyState==="complete"){setTimeout(va,300);}else{window.addEventListener("load",function(){setTimeout(va,300);});}})();</script>';
+}, 1000 );
+/* Cómo se encuentra y se mide una aparición (lo usan la página y el gestor, para comparar con la web). */
+function cfs_gw_js_busca() {
+	return <<<'GWJS'
+function cfsGwCarga(el,cb){var l=[].slice.call(el.querySelectorAll('img')),t0=Date.now();l.forEach(function(i){if(i.loading==='lazy')i.loading='eager';});(function mira(){if(l.every(function(i){return i.complete;})||Date.now()-t0>4000){setTimeout(cb,60);}else{setTimeout(mira,100);}})();}
+function cfsGwQuieto(el,cb){var w=el.ownerDocument.defaultView,ul=null,ig=0,t0=Date.now();(function mira(){var q=el.getBoundingClientRect(),k=Math.round(q.top+w.pageYOffset)+'|'+Math.round(q.height);ig=k===ul?ig+1:0;ul=k;if(ig>=3||Date.now()-t0>4000){cb();}else{setTimeout(mira,150);}})();}
+function cfsGwNorm(u){try{var a=new URL(u,location.href);return a.origin+a.pathname.replace(/\/$/,'');}catch(e){return u;}}
+function cfsGwBusca(d,C){var i,l;if(C.f==='ficha'){var ec=d.querySelector('.betterdocs-entry-content');return (ec&&ec.closest('.wp-block-column'))||d.querySelector('.wp-site-blocks')||d.body;}
+if(C.f==='card'||C.f==='rel'){var x=C.f==='card'?'listado':'relacionada',k,e,a;l=[].slice.call(d.querySelectorAll('[data-cfs-mot*="|'+x+'|"]')).concat([].slice.call(d.querySelectorAll(C.f==='card'?'.betterdocs-title-excerpt-list':'a.cfs-rel-i')));
+for(k=0;k<l.length;k++){e=l[k];a=e.tagName==='A'?e:e.querySelector('a[href]');if(a&&C.href&&cfsGwNorm(a.getAttribute('href'))===cfsGwNorm(C.href))return e;}
+if(C.t){for(k=0;k<l.length;k++){if((l[k].textContent||'').replace(/\s+/g,' ').indexOf(C.t)>=0)return l[k];}}return null;}
+if(C.f==='pieza'&&C.sel){l=d.querySelectorAll(C.sel);if(C.t&&C.tit){for(i=0;i<l.length;i++){var q=l[i].querySelector(C.tit);if(q&&(q.textContent||'').replace(/\s+/g,' ').trim().slice(0,70)===C.t)return l[i];}return null;}return l[C.n]||null;}return null;}
+function cfsGwMide(w,el){var t=[el].concat([].slice.call(el.querySelectorAll('*'))).slice(0,5000),o=[];t.forEach(function(e){if(e.tagName==='SCRIPT'||e.tagName==='STYLE')return;var c=w.getComputedStyle(e),r=e.getBoundingClientRect();o.push([e.tagName.toLowerCase(),Math.round(r.width),Math.round(r.height),c.display,c.visibility,c.fontSize,c.fontWeight,c.color,c.backgroundColor,c.borderRadius].join('|'));});return o;}
+function cfsGwResumen(w,el){var r=el.getBoundingClientRect(),o={ancho:Math.round(r.width),alto:Math.round(r.height)},img=el.querySelector('img'),f=el.querySelector('.update-date'),t=el.querySelector('h2,h3,strong,a');
+if(img){var ri=img.getBoundingClientRect();o.logo=Math.round(ri.width)+' × '+Math.round(ri.height);}
+if(f){o.fecha=(w.getComputedStyle(f).display!=='none'&&f.getBoundingClientRect().height>0)?'visible':'oculta';}
+if(t){o.titulo=w.getComputedStyle(t).fontSize;}return o;}
+var CFSGW_ZONAS=[['título','h2.wp-block-post-title'],['logo de cabecera','.cfs-title-logo'],['frase de entrada','p.app-tag'],['párrafos','.betterdocs-content p'],['títulos de apartado','.betterdocs-content h2,.betterdocs-content h3,.betterdocs-content h4'],['imágenes','.betterdocs-content img'],['tablas','.betterdocs-content table'],['índice','.cfs-indice'],['cuadros de datos','.app-card'],['botones de enlace','.app-links'],['relacionadas','.cfs-rel'],['tarjetas de relación','.cfs-vinc'],['estado por versiones','.cfs-ver'],['figuras','.cfs-fig'],['notas','.cfs-nota'],['bloques para desarrolladores','.cfs-dev'],['cajas de cifras','.cfs-caja'],['gráficas','.cfs-graf']];
+function cfsGwInforme(w,el){var z=[];CFSGW_ZONAS.forEach(function(q){var l=el.querySelectorAll(q[1]);if(!l.length)return;var m=[];[].forEach.call(l,function(e){m=m.concat(cfsGwMide(w,e));});z.push({n:q[0],k:l.length,med:m});});return {med:cfsGwMide(w,el),zonas:z,texto:(el.innerText||'').replace(/\s+/g,' ').trim()};}
+GWJS;
+}
+
+/* ---------- Vista previa aislada de una tarjeta: la pinta el motor igual que en la web, con el perfil, el sitio y los borradores pedidos ---------- */
+add_action( 'template_redirect', function () {
+	if ( empty( $_GET['cfs_gw_vista'] ) || ! is_user_logged_in() || ! cfs_gw_puede_real() || ! function_exists( 'cfs_mot_tarjeta' ) ) { return; }
+	$p = get_post( (int) ( $_GET['ficha'] ?? 0 ) ); $ctx = sanitize_key( wp_unslash( $_GET['ctx'] ?? 'listado' ) );
+	$perfil = sanitize_key( wp_unslash( $_GET['cfs_mot_perfil'] ?? 'master' ) );
+	if ( ! cfs_gw_master_real() ) { $perfil = cfs_mot_perfil(); } /* solo Master mira con otros perfiles */
+	if ( ! $p || ! in_array( $ctx, array( 'listado', 'relacionada' ), true ) || ( ! cfs_gw_master_real() && 'publish' !== $p->post_status ) ) { wp_die( 'No existe esa ficha.' ); } /* quien no es Master solo ve fichas publicadas: el permiso de diseño no da acceso a más datos */
+	show_admin_bar( false );
+	$GLOBALS['cfs_mot_perfil_forzado'] = $perfil; $GLOBALS['cfs_mot_todas'] = cfs_gw_master_real(); unset( $_GET['cfs_mot_forma'] );
+	$html = cfs_mot_tarjeta( $p, $ctx );
+	$t = wp_get_post_terms( $p->ID, 'doc_category' ); $t = ( $t && ! is_wp_error( $t ) ) ? $t[0] : null;
+	$clases = 'listado' === $ctx ? 'archive tax-doc_category' . ( $t ? ' term-' . $t->slug . ' term-' . $t->term_id : '' ) : 'single single-docs wp-singular postid-' . $p->ID;
+	if ( null === $html ) { $html = '<p class="cfs-gw-aviso">Esta ficha no usa ninguna configuración conectada.</p>'; }
+	elseif ( '' === $html ) { $html = '<p class="cfs-gw-aviso">Con este perfil la tarjeta no se ve.</p>'; }
+	elseif ( false !== strpos( $html, 'betterdocs-title-excerpt-list' ) ) { $html = '<div class="betterdocs-archive-list-shqtgue doc-category-layout-7"><div class="betterdocs-title-excerpt-lists">' . $html . '</div></div>'; }
+	else { $html = '<div class="betterdocs-entry-content betterdocs-blocks"><div class="betterdocs-content"><div class="cfs-rel"><div class="cfs-rel-l">' . $html . '</div></div></div></div>'; }
+	?><!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo( 'charset' ); ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><?php wp_head(); ?>
+<style>html{margin-top:0!important;background:var(--ttk-color-fondo)!important}html body,html body .wp-site-blocks{background:var(--ttk-color-fondo)!important;padding:0!important}.cfs-gw-lienzo{max-width:<?php echo 'listado' === $ctx ? '480px' : '640px'; ?>;margin:0 auto;padding:var(--ttk-espacio-32) var(--ttk-espacio-24)}.cfs-gw-aviso{font:var(--ttk-letra-campo)/1.5 Arial,sans-serif;color:var(--ttk-color-texto-secundario);text-align:center;padding:var(--ttk-espacio-40) 0}</style></head>
+<body class="<?php echo esc_attr( $clases ); ?>"><div class="wp-site-blocks"><div class="cfs-gw-lienzo"><?php echo $html; // phpcs:ignore ?></div></div><?php wp_footer(); ?></body></html><?php
+	exit;
+}, 0 );
+
+/* ---------- Datos para el gestor ---------- */
+function cfs_gw_fichas( $cid ) {
+	$c = cfs_mot_conf( false )['configs'][ $cid ]; $antes = ! empty( $GLOBALS['cfs_mot_todas'] ); $GLOBALS['cfs_mot_todas'] = true; $o = array();
+	foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC',
+		'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => array_map( 'intval', (array) $c['secciones'] ), 'include_children' => false ) ) ) ) as $p ) {
+		if ( cfs_mot_config_de( $p ) === $cid ) { $o[] = array( 'id' => $p->ID, 't' => get_the_title( $p ), 'url' => get_permalink( $p ), 'foto' => has_post_thumbnail( $p ), 'sec' => in_array( (int) ( $c['secciones'][0] ?? 0 ), wp_get_post_terms( $p->ID, 'doc_category', array( 'fields' => 'ids' ) ), true ) ); }
+	}
+	$GLOBALS['cfs_mot_todas'] = $antes;
+	return $o;
+}
+function cfs_gw_inv( $recalcular = false ) {
+	$v = $recalcular ? false : get_transient( 'cfs_gw_inv' );
+	if ( is_array( $v ) ) { return $v; }
+	$v = array();
+	if ( function_exists( 'cfs_inventario' ) ) {
+		foreach ( cfs_inventario() as $f ) { $v[] = array( 'fid' => (string) $f['fid'], 'pagina' => (string) $f['pagina'], 'seccion' => (string) ( $f['seccion'] ?? '' ), 'variante' => wp_strip_all_tags( (string) $f['variante'] ), 'local' => wp_strip_all_tags( (string) ( $f['local'] ?? '' ) ), 'estado' => (string) $f['estado'], 'enlace' => (string) $f['enlace'] ); }
+	}
+	set_transient( 'cfs_gw_inv', $v, 30 * MINUTE_IN_SECONDS );
+	return $v;
+}
+function cfs_gw_familias() {
+	$fam = function_exists( 'cfs_familias' ) ? cfs_familias() : array(); $n = array(); $uno = array();
+	foreach ( cfs_gw_inv() as $f ) { $n[ $f['fid'] ] = ( $n[ $f['fid'] ] ?? 0 ) + 1; if ( ! isset( $uno[ $f['fid'] ] ) && $f['enlace'] ) { $uno[ $f['fid'] ] = $f['enlace']; } }
+	$o = array();
+	foreach ( $fam as $fid => $f ) { if ( ( empty( $n[ $fid ] ) && empty( $f['global'] ) ) || in_array( $fid, array( 'catalogo', 'pendientes' ), true ) ) { continue; } /* Claude 22-10-2026: las piezas que están en todas las páginas (ventanas como Eat o Brunch) salen aunque no aparezcan dentro de las fichas */ $o[ $fid ] = array( 'nombre' => preg_replace( '/\s*\((M\d+)\)/', '', (string) $f['nombre'] ), 'n' => $n[ $fid ] ?? 0, 'ej' => $uno[ $fid ] ?? '', 'panel' => ! empty( $f['panel'] ), 'destino' => (string) ( $f['destino'] ?? '' ) ); }
+	uasort( $o, function ( $a, $b ) { return $b['n'] - $a['n']; } );
+	return $o;
+}
+function cfs_gw_url( $a = array() ) { return add_query_arg( array_merge( array( 'page' => 'cfs-gestor' ), $a ), admin_url( 'admin.php' ) ); }
+function cfs_gw_vista_url( $cid, $ficha, $ctx = 'listado', $perfil = 'master' ) { return add_query_arg( array( 'cfs_gw_vista' => 1, 'cid' => $cid, 'ficha' => (int) $ficha, 'ctx' => $ctx, 'cfs_mot_perfil' => $perfil ), home_url( '/' ) ); }
+
+/* ---------- Rutas del gestor ---------- */
+add_action( 'rest_api_init', function () {
+	$dis = function () { return cfs_gw_puede_disenar(); };
+	register_rest_route( 'cfs-gw/v1', '/donde', array( 'methods' => 'GET', 'permission_callback' => $dis, 'callback' => function ( $r ) {
+		$comp = sanitize_key( (string) $r['comp'] ); $q = mb_strtolower( trim( (string) $r['q'] ) ); $pag = max( 1, (int) $r['pag'] ); $por = 25; $filas = array();
+		if ( function_exists( 'cfs_mot_conf' ) && isset( cfs_mot_conf( false )['configs'][ $comp ] ) ) {
+			$ap = get_transient( 'cfs_gw_ap_' . $comp );
+			if ( ! is_array( $ap ) ) { $ap = cfs_mot_apariciones( $comp ); set_transient( 'cfs_gw_ap_' . $comp, $ap, 10 * MINUTE_IN_SECONDS ); }
+			$ctxs = cfs_mot_contextos();
+			foreach ( $ap as $a ) { $filas[] = array( 't' => $a['nombre'], 's' => ( $ctxs[ $a['ctx'] ] ?? $a['ctx'] ) . ' · ' . $a['donde'], 'url' => (string) $a['url'] ); }
+		} else {
+			foreach ( cfs_gw_inv() as $f ) { if ( $f['fid'] === $comp ) { $filas[] = array( 't' => $f['pagina'], 's' => trim( $f['seccion'] . ' · ' . $f['variante'] . ( $f['local'] ? ' · ' . $f['local'] : '' ), ' ·' ), 'url' => $f['enlace'] ); } }
+		}
+		if ( '' !== $q ) { $filas = array_values( array_filter( $filas, function ( $f ) use ( $q ) { return false !== mb_strpos( mb_strtolower( $f['t'] . ' ' . $f['s'] ), $q ); } ) ); }
+		return array( 'total' => count( $filas ), 'por' => $por, 'pag' => $pag, 'filas' => array_slice( $filas, ( $pag - 1 ) * $por, $por ) );
+	} ) );
+	register_rest_route( 'cfs-gw/v1', '/diseno/borrador', array( 'methods' => 'POST', 'permission_callback' => $dis, 'callback' => function ( $r ) {
+		$b = get_user_meta( get_current_user_id(), 'cfs_gw_borrador', true ); if ( ! is_array( $b ) ) { $b = cfs_gw_diseno( false ); }
+		if ( null !== $r['general'] ) { $b['general'] = (array) $r['general']; }
+		if ( null !== $r['comp'] ) { foreach ( (array) $r['comp'] as $cid => $v ) { $b['comp'][ $cid ] = $v; } }
+		if ( null !== $r['pieza'] ) { foreach ( (array) $r['pieza'] as $fid => $v ) { $b['pieza'][ $fid ] = $v; } }
+		$b = cfs_gw_limpia( $b ); update_user_meta( get_current_user_id(), 'cfs_gw_borrador', $b );
+		return array( 'ok' => true, 'borrador' => $b );
+	} ) );
+	/* Aplicar y descartar van por partes: ver «Cambios sin aplicar, por partes». */
+	register_rest_route( 'cfs-gw/v1', '/diseno/recuperar', array( 'methods' => 'POST', 'permission_callback' => $dis, 'callback' => function ( $r ) {
+		$h = get_option( 'cfs_gw_hist', array() ); $i = (int) $r['i'];
+		if ( ! isset( $h[ $i ]['d'] ) ) { return new WP_Error( 'cfs_no_hay', 'No existe esa versión.', array( 'status' => 404 ) ); }
+		$u = wp_get_current_user();
+		$h[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'u' => $u->display_name, 'nota' => 'Antes de recuperar la versión del ' . $h[ $i ]['t'], 'd' => cfs_gw_diseno( false ) );
+		update_option( 'cfs_gw_diseno', cfs_gw_limpia( $h[ $i ]['d'] ), false ); update_option( 'cfs_gw_hist', array_slice( $h, -30 ), false );
+		return array( 'ok' => true );
+	} ) );
+	register_rest_route( 'cfs-gw/v1', '/inventario/recalcular', array( 'methods' => 'POST', 'permission_callback' => $dis, 'callback' => function () { delete_transient( 'cfs_gw_inv' ); return array( 'ok' => true, 'n' => count( cfs_gw_inv( true ) ) ); } ) );
+} );
+
+/* ---------- Cambios sin aplicar, por partes ----------
+ * Cada parte (el diseño general, el diseño de una tarjeta, el contenido y las reglas de una tarjeta, o una pieza) se aplica o se descarta
+ * por separado: «Aplicar» publica solo la parte que se está editando y lo demás sigue pendiente, tal como estaba. */
+function cfs_gw_canon( $x ) {
+	if ( ! is_array( $x ) ) { return $x; }
+	$o = array(); foreach ( $x as $k => $v ) { $v = cfs_gw_canon( $v ); if ( array() === $v || '' === $v || null === $v ) { continue; } $o[ $k ] = $v; }
+	if ( $o && array_keys( $o ) !== range( 0, count( $o ) - 1 ) ) { ksort( $o ); }
+	return $o;
+}
+function cfs_gw_igual( $a, $b ) { return wp_json_encode( cfs_gw_canon( $a ) ) === wp_json_encode( cfs_gw_canon( $b ) ); }
+function cfs_gw_nombre_parte( $a, $id ) {
+	if ( 'general' === $a ) { return 'Diseño general (colores y letras)'; }
+	if ( 'pieza' === $a ) { $f = cfs_gw_familias(); return $f[ $id ]['nombre'] ?? $id; }
+	$n = function_exists( 'cfs_mot_conf' ) ? ( cfs_mot_conf( false )['configs'][ $id ]['nombre'] ?? $id ) : $id;
+	return 'Tarjeta de ' . mb_strtolower( $n ) . ( 'comp' === $a ? ' (diseño)' : ' (contenido y reglas)' );
+}
+function cfs_gw_pendientes() {
+	$o = array(); $u = get_current_user_id(); $p = cfs_gw_diseno( false ); $b = get_user_meta( $u, 'cfs_gw_borrador', true );
+	$pon = function ( $a, $id ) use ( &$o ) { $o[] = array( 'a' => $a, 'id' => (string) $id, 'n' => cfs_gw_nombre_parte( $a, $id ), 'u' => 'general' === $a ? cfs_gw_url( array( 'sec' => 'diseno' ) ) : cfs_gw_url( array( 'sec' => 'componentes', 'comp' => $id ) ) ); };
+	if ( is_array( $b ) ) {
+		if ( ! cfs_gw_igual( $b['general'] ?? array(), $p['general'] ) ) { $pon( 'general', '' ); }
+		foreach ( array( 'comp', 'pieza' ) as $a ) {
+			foreach ( array_unique( array_merge( array_keys( (array) ( $b[ $a ] ?? array() ) ), array_keys( (array) $p[ $a ] ) ) ) as $id ) { if ( ! cfs_gw_igual( $b[ $a ][ $id ] ?? array(), $p[ $a ][ $id ] ?? array() ) ) { $pon( $a, $id ); } }
+		}
+	}
+	$m = get_user_meta( $u, 'cfs_mot_borrador', true );
+	if ( is_array( $m ) && function_exists( 'cfs_mot_conf_completa' ) ) {
+		$mb = cfs_mot_conf_completa( $m ); $mp = cfs_mot_conf_completa( get_option( 'cfs_mot_conf' ) );
+		foreach ( $mb['configs'] as $id => $c ) { if ( ! cfs_gw_igual( $c, $mp['configs'][ $id ] ?? array() ) ) { $pon( 'reglas', $id ); } }
+	}
+	return $o;
+}
+function cfs_gw_hay( $a, $id ) { foreach ( cfs_gw_pendientes() as $x ) { if ( $x['a'] === $a && $x['id'] === (string) $id ) { return true; } } return false; }
+/* Si el borrador ya no tiene nada distinto de lo publicado, desaparece. */
+function cfs_gw_cierra_borradores() {
+	$u = get_current_user_id(); $b = get_user_meta( $u, 'cfs_gw_borrador', true ); $p = get_option( 'cfs_gw_diseno' );
+	if ( is_array( $b ) && cfs_gw_igual( cfs_gw_limpia( $b ), is_array( $p ) ? $p : array() ) ) { delete_user_meta( $u, 'cfs_gw_borrador' ); }
+	$m = get_user_meta( $u, 'cfs_mot_borrador', true );
+	if ( is_array( $m ) && function_exists( 'cfs_mot_conf_completa' ) && cfs_gw_igual( cfs_mot_conf_completa( $m ), cfs_mot_conf_completa( get_option( 'cfs_mot_conf' ) ) ) ) { delete_user_meta( $u, 'cfs_mot_borrador' ); }
+}
+function cfs_gw_parte_valida( $a, $id ) {
+	if ( 'general' === $a ) { return true; }
+	if ( 'pieza' === $a ) { return isset( cfs_gw_piezas()[ $id ] ); }
+	if ( 'comp' === $a || 'reglas' === $a ) { return function_exists( 'cfs_mot_conf' ) && isset( cfs_mot_conf( false )['configs'][ $id ] ); }
+	return false;
+}
+add_action( 'rest_api_init', function () {
+	$dis = function () { return cfs_gw_puede_disenar(); }; $mst = function () { return current_user_can( 'manage_options' ); };
+	$parte = function ( $r ) { $a = sanitize_key( (string) $r['ambito'] ); $id = sanitize_key( (string) $r['id'] ); return cfs_gw_parte_valida( $a, $id ) ? array( $a, 'general' === $a ? '' : $id ) : null; };
+	register_rest_route( 'cfs-gw/v1', '/pendientes', array( 'methods' => 'GET', 'permission_callback' => $dis, 'callback' => function () { return cfs_gw_pendientes(); } ) );
+	/* Diseño (general, de una tarjeta o de una pieza): se publica solo esa parte. */
+	register_rest_route( 'cfs-gw/v1', '/diseno/aplicar', array( 'methods' => 'POST', 'permission_callback' => $dis, 'callback' => function ( $r ) use ( $parte ) {
+		$x = $parte( $r ); if ( ! $x || 'reglas' === $x[0] ) { return new WP_Error( 'cfs_parte', 'Falta indicar qué parte se aplica.', array( 'status' => 400 ) ); } list( $a, $id ) = $x;
+		$b = get_user_meta( get_current_user_id(), 'cfs_gw_borrador', true ); if ( ! is_array( $b ) ) { return new WP_Error( 'cfs_sin_borrador', 'No hay cambios de diseño en borrador.', array( 'status' => 400 ) ); }
+		$p = cfs_gw_diseno( false ); $n = $p;
+		if ( 'general' === $a ) { $n['general'] = $b['general'] ?? array(); } elseif ( isset( $b[ $a ][ $id ] ) ) { $n[ $a ][ $id ] = $b[ $a ][ $id ]; } else { unset( $n[ $a ][ $id ] ); }
+		$u = wp_get_current_user(); $h = get_option( 'cfs_gw_hist', array() ); if ( ! is_array( $h ) ) { $h = array(); }
+		$h[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'u' => $u->display_name, 'nota' => 'Antes de: ' . cfs_gw_nombre_parte( $a, $id ) . ( '' !== (string) $r['nota'] ? ' · ' . sanitize_text_field( (string) $r['nota'] ) : '' ), 'd' => $p );
+		update_option( 'cfs_gw_hist', array_slice( $h, -30 ), false ); update_option( 'cfs_gw_diseno', cfs_gw_limpia( $n ), false ); cfs_gw_cierra_borradores();
+		return array( 'ok' => true, 'aplicado' => cfs_gw_nombre_parte( $a, $id ), 'pendientes' => cfs_gw_pendientes() );
+	} ) );
+	register_rest_route( 'cfs-gw/v1', '/diseno/descartar', array( 'methods' => 'POST', 'permission_callback' => $dis, 'callback' => function ( $r ) use ( $parte ) {
+		$x = $parte( $r ); if ( ! $x || 'reglas' === $x[0] ) { return new WP_Error( 'cfs_parte', 'Falta indicar qué parte se descarta.', array( 'status' => 400 ) ); } list( $a, $id ) = $x;
+		$b = get_user_meta( get_current_user_id(), 'cfs_gw_borrador', true ); if ( ! is_array( $b ) ) { return array( 'ok' => true, 'pendientes' => cfs_gw_pendientes() ); }
+		$p = cfs_gw_diseno( false );
+		if ( 'general' === $a ) { $b['general'] = $p['general']; } elseif ( isset( $p[ $a ][ $id ] ) ) { $b[ $a ][ $id ] = $p[ $a ][ $id ]; } else { unset( $b[ $a ][ $id ] ); }
+		update_user_meta( get_current_user_id(), 'cfs_gw_borrador', cfs_gw_limpia( $b ) ); cfs_gw_cierra_borradores();
+		return array( 'ok' => true, 'pendientes' => cfs_gw_pendientes() );
+	} ) );
+	/* Contenido y reglas de una tarjeta: el borrador de cada tarjeta se guarda sin tocar el de las demás, y se aplica o descarta por separado. */
+	register_rest_route( 'cfs-gw/v1', '/reglas/borrador', array( 'methods' => 'POST', 'permission_callback' => $mst, 'callback' => function ( $r ) {
+		$id = sanitize_key( (string) $r['cid'] ); if ( ! cfs_gw_parte_valida( 'reglas', $id ) ) { return new WP_Error( 'cfs_no_hay', 'No existe.', array( 'status' => 404 ) ); }
+		$in = cfs_mot_limpia( array( 'configs' => array( $id => (array) $r['conf'] ) ) );
+		$b = get_user_meta( get_current_user_id(), 'cfs_mot_borrador', true ); if ( ! is_array( $b ) ) { $b = get_option( 'cfs_mot_conf' ); } if ( ! is_array( $b ) ) { $b = array( 'configs' => array() ); }
+		if ( isset( $in['configs'][ $id ] ) ) { $b['configs'][ $id ] = $in['configs'][ $id ]; }
+		update_user_meta( get_current_user_id(), 'cfs_mot_borrador', $b ); cfs_gw_cierra_borradores();
+		$nom = cfs_mot_conf( false )['configs'][ $id ]['nombre'];
+		$al = array_values( array_filter( cfs_mot_alcance( cfs_mot_conf( false ), cfs_mot_conf_completa( $b ) ), function ( $c ) use ( $nom ) { return $c['config'] === $nom; } ) );
+		return array( 'ok' => true, 'alcance' => $al, 'pendientes' => cfs_gw_pendientes() );
+	} ) );
+	register_rest_route( 'cfs-gw/v1', '/reglas/aplicar', array( 'methods' => 'POST', 'permission_callback' => $mst, 'callback' => function ( $r ) {
+		$id = sanitize_key( (string) $r['cid'] ); if ( ! cfs_gw_parte_valida( 'reglas', $id ) ) { return new WP_Error( 'cfs_no_hay', 'No existe.', array( 'status' => 404 ) ); }
+		$b = get_user_meta( get_current_user_id(), 'cfs_mot_borrador', true ); if ( ! is_array( $b ) || ! isset( $b['configs'][ $id ] ) ) { return new WP_Error( 'cfs_sin_borrador', 'No hay cambios en borrador.', array( 'status' => 400 ) ); }
+		$op = get_option( 'cfs_mot_conf' ); if ( ! is_array( $op ) ) { $op = array( 'configs' => array() ); }
+		$antes = cfs_mot_conf( false ); $u = wp_get_current_user(); $h = get_option( 'cfs_mot_hist', array() ); if ( ! is_array( $h ) ) { $h = array(); }
+		$h[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'u' => $u->display_name, 'nota' => 'Antes de: ' . cfs_gw_nombre_parte( 'reglas', $id ) . ( '' !== (string) $r['nota'] ? ' · ' . sanitize_text_field( (string) $r['nota'] ) : '' ), 'conf' => $antes );
+		update_option( 'cfs_mot_hist', array_slice( $h, -30 ), false );
+		$op['configs'][ $id ] = $b['configs'][ $id ]; update_option( 'cfs_mot_conf', $op, false ); cfs_gw_cierra_borradores();
+		return array( 'ok' => true, 'aplicado' => cfs_gw_nombre_parte( 'reglas', $id ), 'pendientes' => cfs_gw_pendientes() );
+	} ) );
+	register_rest_route( 'cfs-gw/v1', '/reglas/descartar', array( 'methods' => 'POST', 'permission_callback' => $mst, 'callback' => function ( $r ) {
+		$id = sanitize_key( (string) $r['cid'] ); $b = get_user_meta( get_current_user_id(), 'cfs_mot_borrador', true );
+		if ( is_array( $b ) && cfs_gw_parte_valida( 'reglas', $id ) ) {
+			$op = get_option( 'cfs_mot_conf' ); if ( is_array( $op ) && isset( $op['configs'][ $id ] ) ) { $b['configs'][ $id ] = $op['configs'][ $id ]; } else { unset( $b['configs'][ $id ] ); }
+			update_user_meta( get_current_user_id(), 'cfs_mot_borrador', $b ); cfs_gw_cierra_borradores();
+		}
+		return array( 'ok' => true, 'pendientes' => cfs_gw_pendientes() );
+	} ) );
+} );
+/* ---------- Deshacer por partes ----------
+ * Vuelve una parte (una pieza, el diseño o las reglas de una tarjeta, o el diseño general) a como estaba antes de su último cambio aplicado.
+ * Lo demás de la web no se toca. Las versiones completas siguen disponibles para volver todo a un momento dado. */
+function cfs_gw_ultimo_aplicado( $a, $id ) {
+	$pre = 'Antes de: ' . cfs_gw_nombre_parte( $a, $id );
+	$h = 'reglas' === $a ? get_option( 'cfs_mot_hist', array() ) : get_option( 'cfs_gw_hist', array() ); if ( ! is_array( $h ) ) { return null; }
+	foreach ( array_reverse( $h, true ) as $i => $x ) {
+		$n = (string) ( $x['nota'] ?? '' );
+		if ( empty( $x['deshecho'] ) && ( $n === $pre || 0 === strpos( $n, $pre . ' · ' ) ) ) { return array( 'i' => $i, 't' => (string) $x['t'], 'u' => (string) $x['u'] ); }
+	}
+	return null;
+}
+function cfs_gw_deshacer_lista( $partes ) {
+	$o = array();
+	foreach ( (array) $partes as $p ) {
+		if ( 'reglas' === $p[0] && ! current_user_can( 'manage_options' ) ) { continue; }
+		$u = cfs_gw_ultimo_aplicado( $p[0], $p[1] ); if ( $u ) { $o[] = array( 'a' => $p[0], 'id' => (string) $p[1], 'n' => cfs_gw_nombre_parte( $p[0], $p[1] ), 't' => $u['t'], 'u' => $u['u'] ); }
+	}
+	return $o;
+}
+function cfs_gw_hist_motor() {
+	if ( ! current_user_can( 'manage_options' ) ) { return array(); }
+	$o = array(); foreach ( array_reverse( (array) get_option( 'cfs_mot_hist', array() ), true ) as $i => $x ) { $o[] = array( 'i' => $i, 't' => (string) $x['t'], 'u' => (string) $x['u'], 'nota' => (string) $x['nota'] ); }
+	return $o;
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-gw/v1', '/deshacer', array( 'methods' => 'POST', 'permission_callback' => function ( $r ) { return 'reglas' === sanitize_key( (string) $r['ambito'] ) ? current_user_can( 'manage_options' ) : cfs_gw_puede_disenar(); }, 'callback' => function ( $r ) {
+		$a = sanitize_key( (string) $r['ambito'] ); $id = 'general' === $a ? '' : sanitize_key( (string) $r['id'] );
+		if ( ! cfs_gw_parte_valida( $a, $id ) ) { return new WP_Error( 'cfs_parte', 'Parte no válida.', array( 'status' => 400 ) ); }
+		$x = cfs_gw_ultimo_aplicado( $a, $id ); if ( ! $x ) { return new WP_Error( 'cfs_nada', 'No hay ningún cambio aplicado que deshacer en esta parte.', array( 'status' => 400 ) ); }
+		$u = wp_get_current_user(); $nom = cfs_gw_nombre_parte( $a, $id );
+		if ( 'reglas' === $a ) {
+			$h = get_option( 'cfs_mot_hist', array() ); $antes = $h[ $x['i'] ]['conf']['configs'][ $id ] ?? null;
+			if ( ! $antes ) { return new WP_Error( 'cfs_nada', 'Esa versión no tiene esta tarjeta.', array( 'status' => 400 ) ); }
+			$cl = cfs_mot_limpia( array( 'configs' => array( $id => $antes ) ) ); $op = get_option( 'cfs_mot_conf' ); if ( ! is_array( $op ) ) { $op = array( 'configs' => array() ); }
+			$h[ $x['i'] ]['deshecho'] = true; $h[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'u' => $u->display_name, 'nota' => 'Antes de deshacer: ' . $nom, 'conf' => cfs_mot_conf( false ) );
+			$op['configs'][ $id ] = $cl['configs'][ $id ]; update_option( 'cfs_mot_hist', array_slice( $h, -30 ), false ); update_option( 'cfs_mot_conf', $op, false );
+		} else {
+			$h = get_option( 'cfs_gw_hist', array() ); $d = (array) ( $h[ $x['i'] ]['d'] ?? array() ); $d += array( 'general' => array(), 'comp' => array(), 'pieza' => array() ); $p = cfs_gw_diseno( false ); $n = $p;
+			if ( 'general' === $a ) { $n['general'] = $d['general']; } elseif ( isset( $d[ $a ][ $id ] ) ) { $n[ $a ][ $id ] = $d[ $a ][ $id ]; } else { unset( $n[ $a ][ $id ] ); }
+			$h[ $x['i'] ]['deshecho'] = true; $h[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'u' => $u->display_name, 'nota' => 'Antes de deshacer: ' . $nom, 'd' => $p );
+			update_option( 'cfs_gw_hist', array_slice( $h, -30 ), false ); update_option( 'cfs_gw_diseno', cfs_gw_limpia( $n ), false );
+		}
+		cfs_gw_cierra_borradores();
+		return array( 'ok' => true, 'deshecho' => $nom, 'de' => $x['t'] );
+	} ) );
+} );
+/* Quien tiene el permiso de diseño (sin ser Master) también puede abrir el Gestor web (el fragmento 61 devuelve a la portada lo que no está permitido). */
+add_filter( 'cfs_escritorio_permitido', function ( $ok, $p ) {
+	if ( $ok ) { return $ok; }
+	return 'admin.php' === $p && 'cfs-gestor' === ( isset( $_GET['page'] ) ? (string) $_GET['page'] : '' ) && current_user_can( 'cfs_diseno' );
+}, 10, 2 );
+/* En el panel anterior (Ajustes › Componentes), aviso de dónde se gestiona ahora el diseño compartido y las reglas por perfil. */
+add_action( 'admin_notices', function () {
+	if ( 'cfs-componentes' !== ( isset( $_GET['page'] ) ? (string) $_GET['page'] : '' ) ) { return; }
+	echo '<div class="notice notice-info"><p>El diseño compartido de los componentes y quién ve cada parte se gestionan en <a href="' . esc_url( cfs_gw_url( array( 'sec' => 'componentes' ) ) ) . '">Gestor web</a>. Este panel queda como herramienta de consulta (inventario y pruebas).</p></div>';
+} );
+/* «Catálogo» del panel anterior (Ajustes › Componentes): queda solo como consulta, con enlaces al Gestor web. Las reglas ya no se guardan desde ahí. */
+add_filter( 'cfs_familias', function ( $f ) { return array_merge( array( 'catalogo' => array( 'nombre' => 'Catálogo', 'panel' => true, 'actual' => '', 'destino' => '' ) ), (array) $f ); }, 1 );
+add_action( 'cfs_componentes_panel_catalogo', function () {
+	echo '<h2>Catálogo</h2><p>Las tarjetas, su diseño y quién ve cada parte se gestionan en el Gestor web, por partes y con vuelta atrás. Aquí solo se consultan.</p>';
+	if ( ! function_exists( 'cfs_mot_conf' ) ) { return; }
+	$P = cfs_mot_perfiles(); $nom = function ( $l ) use ( $P ) { return implode( ', ', array_map( function ( $x ) use ( $P ) { return $P[ $x ] ?? $x; }, $l ) ); };
+	echo '<table class="widefat striped" style="max-width:min(var(--cfs-10col),100%)"><thead><tr><th>Tarjeta</th><th>Lo que no ven todos los perfiles</th><th></th></tr></thead><tbody>';
+	foreach ( cfs_mot_conf( false )['configs'] as $cid => $c ) {
+		$ex = array(); $no = array_diff( array_keys( $P ), (array) ( $c['ver'] ?? array() ) ); if ( $no ) { $ex[] = 'La tarjeta entera: no la ven ' . $nom( $no ); }
+		foreach ( (array) $c['campos'] as $f ) { $no = array_diff( array_keys( $P ), (array) ( $f['ver'] ?? array() ) ); if ( $no ) { $ex[] = $f['n'] . ': no lo ven ' . $nom( $no ); } }
+		echo '<tr><td><strong>' . esc_html( $c['nombre'] ) . '</strong></td><td>' . esc_html( $ex ? implode( ' · ', $ex ) : 'Todas sus partes las ven todos los perfiles' ) . '</td><td><a class="button" href="' . esc_url( cfs_gw_url( array( 'sec' => 'componentes', 'comp' => $cid ) ) ) . '">Abrir en el Gestor web</a></td></tr>';
+	}
+	echo '</tbody></table>';
+} );
+/* ---------- Apariciones reales de cada tarjeta ----------
+ * Se sacan de lo que la web pinta de verdad: el gestor abre los listados de sus secciones, sus fichas y las fichas donde puede salir
+ * en relacionadas (vista de Master) y apunta cada tarjeta y cada botón que encuentra. El resultado se guarda y vale mientras no cambie
+ * ninguna ficha, sección o regla de las tarjetas; si cambia algo, el gestor lo vuelve a comprobar al abrirse. */
+/* Prueba de contenido (solo Master, con cfs_gw_sin_fecha en la dirección): cambiar un dato y restaurarlo sin mover la fecha de «Actualizado» de la ficha. */
+function cfs_gw_sin_fecha() { return ! empty( $_GET['cfs_gw_sin_fecha'] ) && current_user_can( 'manage_options' ); }
+add_filter( 'wp_insert_post_data', function ( $d, $raw ) { if ( cfs_gw_sin_fecha() && ! empty( $raw['ID'] ) ) { $p = get_post( (int) $raw['ID'] ); if ( $p ) { $d['post_modified'] = $p->post_modified; $d['post_modified_gmt'] = $p->post_modified_gmt; } } return $d; }, 99, 2 );
+function cfs_gw_marca_cambio() { if ( cfs_gw_sin_fecha() ) { return; } update_option( 'cfs_gw_ultimo', time(), false ); }
+add_action( 'save_post_docs', 'cfs_gw_marca_cambio' );
+add_action( 'deleted_post', 'cfs_gw_marca_cambio' );
+add_action( 'set_object_terms', function ( $id ) { if ( 'docs' === get_post_type( $id ) ) { cfs_gw_marca_cambio(); } } );
+add_action( 'update_option_cfs_mot_conf', 'cfs_gw_marca_cambio' );
+add_action( 'add_option_cfs_mot_conf', 'cfs_gw_marca_cambio' );
+function cfs_gw_paginas_de( $cid ) {
+	$c = cfs_mot_conf( false )['configs'][ $cid ]; $o = array(); $vistas = array();
+	$pon = function ( $u, $t, $id = 0, $tipo = 'ficha' ) use ( &$o, &$vistas ) { $k = untrailingslashit( $u ); if ( isset( $vistas[ $k ] ) || ! $u ) { return; } $vistas[ $k ] = 1; $o[] = array( 'u' => $u, 't' => $t, 'id' => (int) $id, 'tipo' => $tipo ); };
+	foreach ( (array) $c['secciones'] as $s ) { $t = get_term( (int) $s, 'doc_category' ); if ( $t && ! is_wp_error( $t ) ) { $pon( get_term_link( $t ), 'Listado de ' . $t->name, 0, 'listado' ); } }
+	foreach ( cfs_gw_fichas( $cid ) as $f ) { $pon( $f['url'], $f['t'], $f['id'] ); }
+	$ap = get_transient( 'cfs_gw_ap_' . $cid ); if ( ! is_array( $ap ) ) { $ap = cfs_mot_apariciones( $cid ); set_transient( 'cfs_gw_ap_' . $cid, $ap, 10 * MINUTE_IN_SECONDS ); }
+	foreach ( $ap as $a ) { if ( 'relacionada' === $a['ctx'] && ! empty( $a['host'] ) ) { $pon( get_permalink( $a['host'] ), get_the_title( $a['host'] ), $a['host'] ); } }
+	return $o;
+}
+function cfs_gw_apar_de( $cid ) {
+	$all = get_option( 'cfs_gw_apar', array() ); $d = is_array( $all ) && isset( $all[ $cid ] ) ? $all[ $cid ] : null;
+	return array( 'datos' => $d, 'vigente' => $d && (int) $d['ts'] >= (int) get_option( 'cfs_gw_ultimo', 0 ) );
+}
+add_action( 'rest_api_init', function () {
+	$dis = function () { return cfs_gw_puede_disenar(); };
+	register_rest_route( 'cfs-gw/v1', '/apariciones', array( 'methods' => 'POST', 'permission_callback' => $dis, 'callback' => function ( $r ) {
+		$cid = sanitize_key( (string) $r['cid'] ); if ( ! isset( cfs_mot_conf( false )['configs'][ $cid ] ) ) { return new WP_Error( 'cfs_no_hay', 'No existe.', array( 'status' => 404 ) ); }
+		$items = array();
+		foreach ( (array) $r['items'] as $x ) {
+			$ctx = sanitize_key( (string) ( $x['ctx'] ?? '' ) ); if ( ! in_array( $ctx, array( 'listado', 'relacionada', 'ficha' ), true ) ) { continue; }
+			$items[] = array( 'ctx' => $ctx, 'ficha' => (int) ( $x['ficha'] ?? 0 ), 'host' => (int) ( $x['host'] ?? 0 ), 'u' => esc_url_raw( (string) ( $x['u'] ?? '' ) ), 't' => sanitize_text_field( (string) ( $x['t'] ?? '' ) ) );
+		}
+		$all = get_option( 'cfs_gw_apar', array() ); if ( ! is_array( $all ) ) { $all = array(); }
+		$all[ $cid ] = array( 'ts' => time(), 'items' => $items ); update_option( 'cfs_gw_apar', $all, false );
+		return array( 'ok' => true, 'n' => count( $items ), 'ts' => $all[ $cid ]['ts'] );
+	} ) );
+} );
+
+/* ---------- Menú: «Gestor web» ---------- */
+add_action( 'admin_menu', function () {
+	if ( ! cfs_gw_puede_disenar() ) { return; }
+	$cap = current_user_can( 'manage_options' ) ? 'manage_options' : 'cfs_diseno';
+	add_menu_page( 'Gestor web', 'Gestor web', $cap, 'cfs-gestor', 'cfs_gw_pantalla', 'dashicons-art', 3 );
+} );
+
+function cfs_gw_estilos() { ?>
+<style id="cfs-gw-admin">:root{--m94-gw-buscar-ancho:320px;--m94-v-alto:190px;--m94-gw-ed-alto:calc(100vh - 32px - 56px);--m94-gw-3-columnas:230px 1fr 360px;--m94-on-sombra:inset 3px 0 0 var(--ttk-color-error);--m94-gw-marco-alto-min:420px;--m94-movil-ancho:390px;--m94-gw-f-relacionada-alto-min:200px;--m94-gw-f-pieza-alto-min:380px;--m94-gw-zona-alto:300px;--m94-gw-obj-ancho-min:200px;--m94-on-sombra-2:inset 0 -3px 0 var(--ttk-paleta-rojo-600);--m94-gw-exp-alto-min:18px;--m94-gw-mu-ancho:22px;--m94-gw-mu-alto:22px;--m94-gw-mu-base:0 0 22px;--m94-gw-cajon-ancho:520px;--m94-gw-modal-fondo:rgba(0,0,0,.35);--m94-c-ancho:560px;--m94-gw-sw-ancho:18px;--m94-gw-sw-alto:18px;--m94-gw-col-ancho:38px;--m94-gw-col-alto:30px;--m94-gw-3-columnas-2:200px 1fr 320px}
+#wpcontent{padding-left:0}#wpbody-content{padding-bottom:0}#wpfooter{display:none}.cfs-gw{margin:0;font-size:var(--ttk-letra-pequena)}
+.cfs-gw-nav{display:flex;gap:var(--ttk-espacio-4);align-items:flex-end;background:var(--ttk-color-fondo);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);padding:var(--ttk-espacio-12) var(--ttk-espacio-24) 0}
+.cfs-gw-nav h1{font-size:var(--ttk-letra-h2);margin:0 var(--ttk-espacio-24) var(--ttk-espacio-12) 0;padding:0}
+.cfs-gw-nav a{display:block;padding:var(--ttk-espacio-8) var(--ttk-espacio-16);text-decoration:none;color:var(--ttk-color-texto-suave);border-bottom:var(--ttk-acento-fino) solid transparent;font-weight:var(--ttk-peso-normal)}
+.cfs-gw-nav a.on{color:var(--ttk-color-texto);border-bottom-color:var(--ttk-color-error)}
+.cfs-gw-nav a:hover{color:var(--ttk-color-texto)}
+.cfs-gw-cuerpo{padding:var(--ttk-espacio-16) var(--ttk-espacio-24)}
+.cfs-gw-intro{color:var(--ttk-color-texto-suave);max-width:min(var(--cfs-8col),100%);margin:0 0 var(--ttk-espacio-16)}
+.cfs-gw-buscar{width:var(--m94-gw-buscar-ancho);max-width:100%;padding:var(--ttk-espacio-4) var(--ttk-espacio-8)}
+.cfs-gw-grupo{margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-8);font-size:var(--ttk-letra-campo);color:var(--ttk-color-texto)}
+.cfs-gw-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-3col),100%),1fr));gap:var(--ttk-espacio-16)}
+.cfs-gw-t{display:flex;flex-direction:column;background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);overflow:hidden;text-decoration:none;color:inherit;transition:box-shadow var(--ttk-tiempo-rapido),border-color var(--ttk-tiempo-rapido)}
+.cfs-gw-t:hover{border-color:var(--ttk-color-linea-fuerte);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-gw-t .v{height:var(--m94-v-alto);background:var(--ttk-color-fondo);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro);overflow:hidden;position:relative}
+.cfs-gw-t .v iframe{border:0;pointer-events:none;transform-origin:0 0;background:var(--ttk-color-fondo)}
+.cfs-gw-t .v .vacio{display:flex;align-items:center;justify-content:center;height:100%;color:var(--ttk-color-texto-debil);padding:0 var(--ttk-espacio-16);text-align:center}
+.cfs-gw-t .b{padding:var(--ttk-espacio-12) var(--ttk-espacio-12)}.cfs-gw-t .b strong{display:block;font-size:var(--ttk-letra-pequena)}.cfs-gw-t .b span{color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-minima)}
+.cfs-gw-ed{display:flex;flex-direction:column;height:var(--m94-gw-ed-alto)}
+.cfs-gw-top{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) var(--ttk-espacio-24);background:var(--ttk-color-fondo);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);flex-wrap:wrap}
+.cfs-gw-top .miga{font-size:var(--ttk-letra-campo)}.cfs-gw-top .miga a{text-decoration:none}
+.cfs-gw-top .estado{margin-left:auto;color:var(--ttk-color-texto-secundario)}
+.cfs-gw-3{flex:1;display:grid;grid-template-columns:var(--m94-gw-3-columnas);min-height:0}
+.cfs-gw-3>*{overflow:auto;min-height:0}
+.cfs-gw-izq{background:var(--ttk-color-fondo);border-right:var(--ttk-borde) solid var(--ttk-color-linea);padding:var(--ttk-espacio-16)}
+.cfs-gw-izq h3,.cfs-gw-der h3{font-size:var(--ttk-letra-minima);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-color-texto-secundario);margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-8)}
+.cfs-gw-var{display:block;width:100%;text-align:left;background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);margin:0 0 var(--ttk-espacio-8);cursor:pointer}
+.cfs-gw-var strong{display:block}.cfs-gw-var span{color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-minima)}
+.cfs-gw-var.on{background:var(--ttk-color-fondo);border-color:var(--ttk-color-error);box-shadow:var(--m94-on-sombra)}
+.cfs-gw-izq .info{color:var(--ttk-color-texto-suave);font-size:var(--ttk-letra-pequena);margin-top:var(--ttk-espacio-16);border-top:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro);padding-top:var(--ttk-espacio-12)}
+.cfs-gw-centro{background:var(--ttk-color-fondo);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);display:flex;flex-direction:column;gap:var(--ttk-espacio-12)}
+.cfs-gw-barra{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8);align-items:flex-end}
+.cfs-gw-barra label{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);font-size:var(--ttk-letra-minima);color:var(--ttk-color-texto-suave)}
+.cfs-gw-barra .der{margin-left:auto;display:flex;gap:var(--ttk-espacio-8)}
+.gw-prev{display:grid;grid-template-columns:1fr;gap:var(--ttk-espacio-12);flex:1}
+.gw-prev.dos{grid-template-columns:1fr 1fr}
+.gw-marco{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);overflow:hidden;display:flex;flex-direction:column}
+.gw-marco-h{padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro);font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena)}
+.gw-marco iframe{width:100%;border:0;flex:1;min-height:var(--m94-gw-marco-alto-min);background:var(--ttk-color-fondo)}
+.gw-marco.movil iframe{width:var(--m94-movil-ancho);margin:0 auto;border-left:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro);border-right:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro)}
+.gw-marco .gw-f-relacionada{min-height:var(--m94-gw-f-relacionada-alto-min)}
+.gw-marco .gw-f-ficha{min-height:70vh}
+.gw-marco .gw-f-pieza{min-height:var(--m94-gw-f-pieza-alto-min)}
+.gw-zona{position:relative;overflow:hidden;background:var(--ttk-color-fondo);height:var(--m94-gw-zona-alto)}
+.gw-marco .gw-zona iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;min-height:0;flex:none;background:var(--ttk-color-fondo)}
+.gw-objetos{display:flex;gap:var(--ttk-espacio-8);align-items:stretch;padding:var(--ttk-espacio-8) var(--ttk-espacio-24);background:var(--ttk-color-fondo);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);flex-wrap:wrap}
+.gw-obj{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);text-align:left;cursor:pointer;min-width:var(--m94-gw-obj-ancho-min)}
+.gw-obj strong{display:block;font-size:var(--ttk-letra-pequena)}.gw-obj span{color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-minima)}
+.gw-obj.on{background:var(--ttk-color-fondo);border-color:var(--ttk-color-error);box-shadow:var(--m94-on-sombra-2)}
+.gw-obj-nota{align-self:center;color:var(--ttk-color-texto-secundario);margin-left:var(--ttk-espacio-8)}
+.gw-res:empty{display:none}.gw-res{padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);font-size:var(--ttk-letra-pequena)}
+.gw-res.bien{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-control-marcado)}.gw-res.mal{background:var(--ttk-color-fondo);color:var(--ttk-paleta-rojo-400)}
+.gw-aviso{background:var(--ttk-color-fondo-suave);border-left:var(--ttk-acento-fino) solid var(--ttk-color-acento);padding:var(--ttk-espacio-8) var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena);margin:0 0 var(--ttk-espacio-12)}
+.cfs-gw-t .v .gw-marco{border:0;border-radius:0}.cfs-gw-t .v .gw-exp,.cfs-gw-t .v .gw-marco-h{display:none}
+.cfs-gw-acc{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);margin:var(--ttk-espacio-8) 0 var(--ttk-espacio-8)}
+.cfs-gw-chips{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);align-items:center;font-size:var(--ttk-letra-minima)}
+.cfs-gw-chips span{color:var(--ttk-color-texto-secundario)}
+.cfs-gw-chips a{background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);text-decoration:none}
+.gw-exp{padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border-top:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro);color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-minima);min-height:var(--m94-gw-exp-alto-min)}
+.cfs-gw-der{background:var(--ttk-color-fondo);border-left:var(--ttk-borde) solid var(--ttk-color-linea);display:flex;flex-direction:column}
+.gw-tabs{display:flex;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);position:sticky;top:0;background:var(--ttk-color-fondo);z-index:2}
+.gw-tabs button{flex:1;background:none;border:0;border-bottom:var(--ttk-acento-fino) solid transparent;padding:var(--ttk-espacio-12) var(--ttk-espacio-4);cursor:pointer;font-weight:var(--ttk-peso-normal);color:var(--ttk-color-texto-suave)}
+.gw-tabs button.on{color:var(--ttk-color-texto);border-bottom-color:var(--ttk-color-error)}
+.gw-panel{padding:var(--ttk-espacio-16)}
+.gw-panel h4{margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena)}
+.gw-nota{color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-minima);margin:0 0 var(--ttk-espacio-12)}
+.gw-ctl{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);margin:0 0 var(--ttk-espacio-12)}
+.gw-ctl>span:first-child{font-weight:var(--ttk-peso-normal)}
+.gw-ctl-v{display:flex;gap:var(--ttk-espacio-8);align-items:center}.gw-ctl-v select{flex:1}
+.gw-mu{display:inline-block;width:var(--m94-gw-mu-ancho);height:var(--m94-gw-mu-alto);border-radius:var(--ttk-radio-grande);border:var(--ttk-borde) solid var(--ttk-color-linea);flex:var(--m94-gw-mu-base)}
+.gw-chk{display:flex;gap:var(--ttk-espacio-8);align-items:flex-start;margin:0 0 var(--ttk-espacio-8)}
+.gw-chk small{display:block;color:var(--ttk-color-texto-secundario)}
+.gw-tab{width:100%;border-collapse:collapse;font-size:var(--ttk-letra-pequena)}
+.gw-tab th,.gw-tab td{padding:var(--ttk-espacio-4) var(--ttk-espacio-4);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro);text-align:left;vertical-align:middle}
+.gw-tab th{font-weight:var(--ttk-peso-normal);color:var(--ttk-color-texto-suave);font-size:var(--ttk-letra-minima)}
+.gw-tab td.c,.gw-tab th.c{text-align:center}
+.gw-panel details{margin-top:var(--ttk-espacio-16);border-top:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro);padding-top:var(--ttk-espacio-8)}
+.gw-panel summary{cursor:pointer;font-weight:var(--ttk-peso-normal)}
+.cfs-gw-cajon{position:fixed;top:var(--ttk-espacio-32);right:0;bottom:0;width:var(--m94-gw-cajon-ancho);max-width:100%;background:var(--ttk-color-fondo);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));z-index:100000;display:flex;flex-direction:column}
+.cfs-gw-cajon header{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-gw-cajon header h2{margin:0;font-size:var(--ttk-letra-campo);flex:1}
+.cfs-gw-cajon .c{padding:var(--ttk-espacio-12) var(--ttk-espacio-16);overflow:auto;flex:1}
+.cfs-gw-cajon .pag{display:flex;gap:var(--ttk-espacio-8);align-items:center;justify-content:center;padding:var(--ttk-espacio-8);border-top:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-gw-modal{position:fixed;inset:0;background:var(--m94-gw-modal-fondo);z-index:100001;display:flex;align-items:center;justify-content:center}
+.cfs-gw-modal .c{background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-24) var(--ttk-espacio-24);width:var(--m94-c-ancho);max-width:92vw;max-height:80vh;overflow:auto}
+.cfs-gw-modal .c h2{margin-top:0}
+.cfs-gw-modal .acc{display:flex;gap:var(--ttk-espacio-8);justify-content:flex-end;margin-top:var(--ttk-espacio-16)}
+.cfs-gw-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-3col),100%),1fr));gap:var(--ttk-espacio-12)}
+.cfs-gw-card{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-16) var(--ttk-espacio-16)}
+.cfs-gw-card h3{margin:0 0 var(--ttk-espacio-4);font-size:var(--ttk-letra-campo)}.cfs-gw-card p{margin:0 0 var(--ttk-espacio-8);color:var(--ttk-color-texto-suave)}
+.cfs-gw-sw{display:inline-flex;align-items:center;gap:var(--ttk-espacio-4);margin:0 var(--ttk-espacio-8) var(--ttk-espacio-8) 0;font-size:var(--ttk-letra-minima);color:var(--ttk-color-texto-suave)}
+.cfs-gw-sw i{display:inline-block;width:var(--m94-gw-sw-ancho);height:var(--m94-gw-sw-alto);border-radius:var(--ttk-radio-grande);border:var(--ttk-borde) solid var(--ttk-color-linea)}
+.gw-col{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) 0;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-sobre-oscuro)}
+.gw-col input[type=color]{width:var(--m94-gw-col-ancho);height:var(--m94-gw-col-alto);padding:0;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:none}
+.gw-col .n{flex:1}.gw-col .n small{display:block;color:var(--ttk-color-texto-secundario)}
+@media (max-width:1279px){.cfs-gw-3{grid-template-columns:var(--m94-gw-3-columnas-2)}.gw-prev.dos{grid-template-columns:1fr}}
+@media (max-width:1023px){.cfs-gw-ed{height:auto}.cfs-gw-3{grid-template-columns:1fr}.cfs-gw-3>*{overflow:visible}.cfs-gw-izq,.cfs-gw-der{border:0}}
+</style>
+<?php }
+
+/* ---------- Pantalla ---------- */
+function cfs_gw_pantalla() {
+	if ( ! cfs_gw_puede_disenar() ) { wp_die( 'No permitido' ); }
+	$sec = sanitize_key( wp_unslash( $_GET['sec'] ?? 'componentes' ) );
+	if ( ! in_array( $sec, array( 'diseno', 'componentes', 'plantillas', 'herramientas' ), true ) ) { $sec = 'componentes'; }
+	cfs_gw_estilos();
+	echo '<div class="cfs-gw"><nav class="cfs-gw-nav"><h1>Gestor web</h1>';
+	foreach ( array( 'diseno' => 'Diseño general', 'componentes' => 'Componentes', 'plantillas' => 'Plantillas', 'herramientas' => 'Herramientas' ) as $k => $n ) {
+		echo '<a class="' . ( $k === $sec ? 'on' : '' ) . '" href="' . esc_url( cfs_gw_url( array( 'sec' => $k ) ) ) . '">' . esc_html( $n ) . '</a>';
+	}
+	echo '</nav>';
+	if ( ! function_exists( 'cfs_mot_conf' ) ) { echo '<div class="cfs-gw-cuerpo"><p>El motor de presentación (fragmento 85) está desactivado.</p></div></div>'; return; }
+	$comp = sanitize_key( wp_unslash( $_GET['comp'] ?? '' ) );
+	if ( 'componentes' === $sec && $comp ) {
+		if ( isset( cfs_mot_conf( false )['configs'][ $comp ] ) ) { cfs_gw_editor( $comp ); }
+		elseif ( isset( cfs_gw_familias()[ $comp ] ) ) { cfs_gw_editor_familia( $comp ); }
+		else { echo '<div class="cfs-gw-cuerpo"><p>No existe ese componente.</p></div>'; }
+	} elseif ( 'componentes' === $sec ) { cfs_gw_galeria(); }
+	elseif ( 'diseno' === $sec ) { cfs_gw_diseno_general(); }
+	elseif ( 'plantillas' === $sec ) { cfs_gw_plantillas(); }
+	else { cfs_gw_herramientas(); }
+	echo '</div>';
+}
+
+/* Utilidades compartidas por los editores (JS). */
+function cfs_gw_js_base() {
+	return <<<'GWJS'
+function h(t,a,c){var e=document.createElement(t);if(a){for(var k in a){if(a[k]===null||a[k]===undefined)continue;if(k==='text'){e.textContent=a[k];}else if(k==='html'){e.innerHTML=a[k];}else{e.setAttribute(k,a[k]);}}}(c||[]).forEach(function(x){if(x)e.appendChild(typeof x==='string'?document.createTextNode(x):x);});return e;}
+function api(base,r,m,b){return fetch(base+r,{method:m||'GET',headers:{'X-WP-Nonce':GW.nonce,'Content-Type':'application/json'},credentials:'same-origin',body:b?JSON.stringify(b):undefined}).then(function(x){return x.json();});}
+function modal(titulo,cuerpo,botones){var m=h('div',{'class':'cfs-gw-modal'}),c=h('div',{'class':'c'},[h('h2',{text:titulo})].concat(cuerpo)),acc=h('div',{'class':'acc'});botones.forEach(function(b){var x=h('button',{type:'button','class':'button'+(b.p?' button-primary':''),text:b.t});x.addEventListener('click',function(){if(b.f)b.f(x);if(!b.queda)m.remove();});acc.appendChild(x);});c.appendChild(acc);m.appendChild(c);m.addEventListener('click',function(e){if(e.target===m)m.remove();});document.body.appendChild(m);return m;}
+function donde(comp,titulo){var old=document.querySelector('.cfs-gw-cajon');if(old)old.remove();var caj=h('div',{'class':'cfs-gw-cajon'}),cerrar=h('button',{type:'button','class':'button',text:'Cerrar'}),q=h('input',{type:'search',placeholder:'Buscar por página, sección o variante','class':'cfs-gw-buscar',style:'width:100%'}),lst=h('div',{'class':'c'}),pg=h('div',{'class':'pag'}),pag=1,t=null;
+caj.appendChild(h('header',{},[h('h2',{text:'Dónde se usa · '+titulo}),cerrar]));caj.appendChild(h('div',{style:'padding:12px 16px 0'},[q]));caj.appendChild(lst);caj.appendChild(pg);document.body.appendChild(caj);cerrar.addEventListener('click',function(){caj.remove();});
+function carga(){lst.textContent='Cargando…';api(GW.rest.gw,'donde?comp='+encodeURIComponent(comp)+'&q='+encodeURIComponent(q.value)+'&pag='+pag).then(function(r){lst.innerHTML='';lst.appendChild(h('p',{'class':'gw-nota',text:r.total+(r.total===1?' aparición':' apariciones')+(q.value?' con «'+q.value+'»':'')}));var tb=h('table',{'class':'gw-tab'});r.filas.forEach(function(f){tb.appendChild(h('tr',{},[h('td',{},[h('strong',{text:f.t}),h('br'),h('small',{text:f.s,style:'color:#66737c'})]),h('td',{style:'text-align:right'},[f.url?h('a',{href:f.url,target:'_blank',rel:'noopener',text:'Abrir'}):null])]));});lst.appendChild(tb);pg.innerHTML='';var np=Math.max(1,Math.ceil(r.total/r.por));var a=h('button',{type:'button','class':'button',text:'Anterior'}),s=h('button',{type:'button','class':'button',text:'Siguiente'});a.disabled=pag<=1;s.disabled=pag>=np;a.addEventListener('click',function(){pag--;carga();});s.addEventListener('click',function(){pag++;carga();});pg.appendChild(a);pg.appendChild(h('span',{text:'Página '+pag+' de '+np}));pg.appendChild(s);});}
+q.addEventListener('input',function(){clearTimeout(t);t=setTimeout(function(){pag=1;carga();},300);});carga();}
+function versiones(){var old=document.querySelector('.cfs-gw-cajon');if(old)old.remove();var caj=h('div',{'class':'cfs-gw-cajon'}),cerrar=h('button',{type:'button','class':'button',text:'Cerrar'}),c=h('div',{'class':'c'});caj.appendChild(h('header',{},[h('h2',{text:'Deshacer y versiones anteriores'}),cerrar]));caj.appendChild(c);cerrar.addEventListener('click',function(){caj.remove();});
+var fila=function(t,sub,b){return h('tr',{},[h('td',{},[h('strong',{text:t}),h('br'),h('small',{text:sub,style:'color:#66737c'})]),h('td',{style:'text-align:right'},[b])]);};
+c.appendChild(h('h3',{text:'Deshacer el último cambio aplicado'}));var dl=GW.deshacer||[];if(!dl.length)c.appendChild(h('p',{'class':'gw-nota',text:'En lo que estás editando no hay ningún cambio aplicado que deshacer.'}));var t0=h('table',{'class':'gw-tab'});dl.forEach(function(x){var b=h('button',{type:'button','class':'button button-small',text:'Deshacer'});b.addEventListener('click',function(){modal('Deshacer: '+x.n,[h('p',{text:'Vuelve «'+x.n+'» a como estaba antes del cambio aplicado el '+x.t+'. Lo demás de la web no se toca.'})],[{t:'Cancelar'},{t:'Deshacer',p:true,queda:true,f:function(bb){bb.disabled=true;bb.textContent='Deshaciendo…';api(GW.rest.gw,'deshacer','POST',{ambito:x.a,id:x.id}).then(function(){location.reload();});}}]);});t0.appendChild(fila(x.n,'Cambio aplicado el '+x.t+' por '+x.u,b));});c.appendChild(t0);
+c.appendChild(h('h3',{text:'Versiones completas del diseño'}));c.appendChild(h('p',{'class':'gw-nota',text:'«Recuperar» vuelve todo el diseño de la web (colores, letras, tarjetas y piezas) a ese momento; lo de ahora queda también aquí.'}));if(!GW.hist.length)c.appendChild(h('p',{text:'Todavía no hay versiones anteriores.'}));var tb=h('table',{'class':'gw-tab'});GW.hist.forEach(function(x){var b=h('button',{type:'button','class':'button button-small',text:'Recuperar'});b.addEventListener('click',function(){b.disabled=true;b.textContent='Recuperando…';api(GW.rest.gw,'diseno/recuperar','POST',{i:x.i}).then(function(){location.reload();});});tb.appendChild(fila(x.t,x.nota+' · '+x.u,b));});c.appendChild(tb);
+if((GW.histM||[]).length){c.appendChild(h('h3',{text:'Versiones completas de las reglas de las tarjetas'}));c.appendChild(h('p',{'class':'gw-nota',text:'«Recuperar» vuelve las reglas de todas las tarjetas (quién ve cada parte) a ese momento.'}));var tm=h('table',{'class':'gw-tab'});GW.histM.forEach(function(x){var b=h('button',{type:'button','class':'button button-small',text:'Recuperar'});b.addEventListener('click',function(){b.disabled=true;b.textContent='Recuperando…';api(GW.rest.mot,'recuperar','POST',{i:x.i}).then(function(){location.reload();});});tm.appendChild(fila(x.t,x.nota+' · '+x.u,b));});c.appendChild(tm);}
+document.body.appendChild(caj);}
+document.addEventListener('click',function(e){if(e.target&&e.target.id==='gw-versiones'){versiones();}});
+var GWM={};window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.data||!e.data.cfsgw)return;var f=GWM[e.data.cfsgw];if(f)f(e.data);});
+function urlFoco(pag,s,perfil,borr){var q=['cfs_gw_foco='+s.f];if(s.href)q.push('cfs_gw_href='+encodeURIComponent(s.href));if(s.t)q.push('cfs_gw_t='+encodeURIComponent(s.t));if(s.pieza)q.push('cfs_gw_pieza='+encodeURIComponent(s.pieza),'cfs_gw_n='+(s.n||0));if(perfil)q.push('cfs_mot_perfil='+encodeURIComponent(perfil));if(borr&&borr.m)q.push('cfs_mot_borrador=1');if(borr&&borr.d)q.push('cfs_gw_borrador=1');var b=pag.replace(/#.*$/,'');return b+(b.indexOf('?')<0?'?':'&')+q.join('&');}
+function vista(o){var id='m'+Math.random().toString(36).slice(2),W=o.movil?390:1280,HH=o.movil?844:900,caja=h('div',{'class':'gw-marco'}),zona=h('div',{'class':'gw-zona'}),fr=h('iframe',{title:'Vista previa'}),pie=h('div',{'class':'gw-exp',text:'Cargando la página real…'}),ult=null;
+if(o.etiqueta)caja.appendChild(h('div',{'class':'gw-marco-h',text:o.etiqueta}));fr.style.width=W+'px';fr.style.height=HH+'px';zona.appendChild(fr);caja.appendChild(zona);caja.appendChild(pie);
+function ajusta(){var d=ult;if(!d)return;var Z=zona.clientWidth||600,s;
+if(!d.ok){fr.style.visibility='hidden';zona.style.height='var(--m94-alto-1)';pie.textContent=o.noEsta||'Esta aparición no está en esa página con este perfil.';return;}
+fr.style.visibility='';
+if(d.ficha){s=Math.min(1,Z/W);fr.style.transform='scale('+s+')';zona.style.height=Math.round(HH*s)+'px';}
+else{var m=24;s=Math.min(o.movil?1.5:1.6,(Z-8)/(d.w+2*m));if(d.y+d.h+m>HH){fr.style.height=Math.ceil(d.y+d.h+m)+'px';}fr.style.transform='scale('+s+') translate('+(-(d.x-m))+'px,'+(-(d.y-m))+'px)';zona.style.height=Math.round((d.h+2*m)*s)+'px';}
+pie.textContent=(o.movil?'Móvil: la página se carga a 390 px de ancho':'Ordenador: la página se carga a 1280 px de ancho')+(Math.abs(s-1)>0.01?' y aquí se muestra al '+Math.round(s*100)+' %':'')+'.';}
+GWM[id]=function(d){ult=d;ajusta();if(o.alMedir)o.alMedir(d);};window.addEventListener('resize',ajusta);
+fr.src=o.url+'&cfs_gw_marco='+id+'&v='+Date.now();return caja;}
+function comprobar(o){var W=o.movil?390:1280,HH=o.movil?844:900,sal=o.salida,hecho={},P=null,Rr=null,borr=o.borr||{},hayB=!!(borr.m||borr.d),esF=o.spec.f==='ficha',spec=o.spec;sal.className='gw-res';sal.textContent='Comprobando: cargo la misma vista en la web y en el gestor, con el mismo perfil, el mismo ancho y el mismo estado…';
+function marco(u){var f=h('iframe',{title:'Comprobación'});f.style.cssText='position:fixed;left:var(--m94-izquierda-1);top:0;border:0;width:'+W+'px;height:'+HH+'px';f.src=u;document.body.appendChild(f);return f;}
+var id='c'+Math.random().toString(36).slice(2),fp=marco(urlFoco(o.pag,spec,o.perfil,borr)+'&cfs_gw_marco='+id+'&v='+Date.now());
+GWM[id]=function(d){if(hecho.p)return;P=d;hecho.p=1;fin();};
+var base=o.pag.replace(/#.*$/,''),q=[];if(o.perfil)q.push('cfs_mot_perfil='+encodeURIComponent(o.perfil));if(borr.m)q.push('cfs_mot_borrador=1');if(borr.d)q.push('cfs_gw_borrador=1');
+var fr=marco(base+(q.length?(base.indexOf('?')<0?'?':'&')+q.join('&'):''));fr.onload=function(){setTimeout(function(){var el=null;try{el=cfsGwBusca(fr.contentDocument,spec);}catch(e){}var mide=function(){try{Rr=el?(esF?{informe:cfsGwInforme(fr.contentWindow,el)}:{medidas:cfsGwMide(fr.contentWindow,el),resumen:cfsGwResumen(fr.contentWindow,el)}):null;}catch(e){Rr=null;}hecho.r=1;fin();};if(el&&!esF)cfsGwCarga(el,mide);else mide();},1500);};
+var vt=o.nombre+' · '+(o.movil?'móvil (390 px)':'ordenador (1280 px)')+' · '+(hayB?'con tu borrador sin aplicar, comparado con la web pintada con ese mismo borrador':'tal como está publicada')+'.';
+function fin(){if(!hecho.p||!hecho.r)return;fp.remove();fr.remove();
+if(!Rr||!P||!P.ok){sal.className='gw-res mal';sal.textContent='No se ha podido comparar: '+vt+' '+(!Rr?'La aparición no está en la web con este perfil.':'El gestor no ha encontrado la aparición.');return;}
+if(esF){ficha(Rr.informe,P.informe);return;}
+var mR=Rr.medidas,mP=P.medidas||[],dif=0,n=Math.max(mR.length,mP.length);for(var i=0;i<n;i++){if(mR[i]!==mP[i])dif++;}
+var r=Rr.resumen||{},txt='tamaño '+r.ancho+' × '+r.alto+' px'+(r.logo?', logo '+r.logo+' px':'')+(r.fecha?', fecha '+r.fecha:'')+(r.titulo?', título a '+r.titulo:'');
+if(!dif){sal.className='gw-res bien';sal.textContent='Coincide. '+vt+' Web y gestor son iguales en los '+n+' elementos medidos: '+txt+'.';}
+else{var rp=P.resumen||{};sal.className='gw-res mal';sal.textContent='No coincide en '+dif+' de '+n+' elementos. '+vt+' En la web: '+txt+'. En el gestor: tamaño '+rp.ancho+' × '+rp.alto+' px'+(rp.logo?', logo '+rp.logo+' px':'')+(rp.fecha?', fecha '+rp.fecha:'')+'.';}}
+function ficha(a,b){var dif=0,n=Math.max(a.med.length,b.med.length);for(var i=0;i<n;i++){if(a.med[i]!==b.med[i])dif++;}
+var zs=a.zonas.map(function(z){var zb=b.zonas.filter(function(x){return x.n===z.n;})[0]||{k:0,med:[]};return {t:(z.k>1?z.k+' ':'')+z.n,ok:z.k===zb.k&&JSON.stringify(z.med)===JSON.stringify(zb.med)};});
+b.zonas.forEach(function(zb){if(!a.zonas.some(function(z){return z.n===zb.n;}))zs.push({t:zb.n+' (solo en el gestor)',ok:false});});
+var tOk=a.texto===b.texto,mal=zs.filter(function(z){return !z.ok;}),bien=!dif&&tOk&&!mal.length;sal.className='gw-res '+(bien?'bien':'mal');sal.innerHTML='';
+sal.appendChild(h('p',{style:'margin:0 0 6px'},[h('strong',{text:bien?'Coincide. ':'No coincide. '}),vt]));
+sal.appendChild(h('p',{style:'margin:0 0 6px',text:'Comparado: todo el contenido propio de la ficha, desde la ruta de navegación hasta los botones de compartir ('+n+' elementos con su tamaño, letra y color'+(dif?', '+dif+' distintos':'')+'), y su texto completo ('+(tOk?'idéntico':'distinto')+'). Partes encontradas: '+zs.map(function(z){return z.t+(z.ok?'':' (distinto)');}).join(', ')+'.'}));
+sal.appendChild(h('p',{style:'margin:0',text:'Sin comprobar: la cabecera, el menú de secciones, el menú lateral y el pie, que son comunes a todas las páginas (se revisan en «Estructura de página»); lo que hace cada elemento al pulsarlo o desplegarlo; y lo que se carga más tarde, como las gráficas.'}));}}
+function rastrear(cid,paginas,fichas,prog){var mapa={};fichas.forEach(function(f){mapa[cfsGwNorm(f.url)]=f;});var items=[],hechas=0,N=paginas.length,cola=paginas.slice();
+function una(p){var u=p.u+(p.u.indexOf('?')<0?'?':'&')+'cfs_mot_perfil=master';return fetch(u,{credentials:'same-origin'}).then(function(r){return r.ok?r.text():'';}).then(function(t){if(!t)return;var d=new DOMParser().parseFromString(t,'text/html');
+['listado','relacionada'].forEach(function(x){d.querySelectorAll('[data-cfs-mot^="'+cid+'|'+x+'|"]').forEach(function(e){var a=e.tagName==='A'?e:e.querySelector('a[href]'),f=a&&mapa[cfsGwNorm(a.getAttribute('href'))];if(f)items.push({ctx:x,ficha:f.id,host:x==='relacionada'?p.id:0,u:p.u,t:p.t});});});
+var yo=mapa[cfsGwNorm(p.u)];if(p.tipo==='ficha'&&yo&&d.body&&/single-docs/.test(d.body.className))items.push({ctx:'ficha',ficha:yo.id,host:0,u:p.u,t:p.t});}).catch(function(){}).then(function(){hechas++;if(prog)prog(hechas,N);});}
+function trabajador(){var p=cola.shift();if(!p)return Promise.resolve();return una(p).then(trabajador);}
+var ws=[];for(var k=0;k<6;k++)ws.push(trabajador());return Promise.all(ws).then(function(){return items;});}
+function pendTiene(a,id){return (GW.pend||[]).some(function(x){return x.a===a&&x.id===String(id);});}
+function pendOtros(fuera){return (GW.pend||[]).filter(function(x){return !fuera.some(function(f){return f[0]===x.a&&String(f[1])===x.id;});});}
+function pendRefresca(){return api(GW.rest.gw,'pendientes').then(function(r){GW.pend=Array.isArray(r)?r:[];return GW.pend;});}
+function pendNombres(l){return l.map(function(x){return x.n;}).join(', ');}
+function pendAviso(l,txt){if(!l.length)return null;var w=h('p',{'class':'gw-nota'},[txt+' ']);l.forEach(function(x,i){if(i)w.appendChild(document.createTextNode(', '));w.appendChild(h('a',{href:x.u,text:x.n}));});w.appendChild(document.createTextNode('.'));return w;}
+function escala(fr,anchoReal){var p=fr.parentNode;var f=function(){var w=p.clientWidth||260;var s=w/anchoReal;fr.style.width=anchoReal+'px';fr.style.height=(p.clientHeight/s)+'px';fr.style.transform='scale('+s+')';};f();window.addEventListener('resize',f);}
+GWJS;
+}
+function cfs_gw_datos_js( $extra ) {
+	$hist = array(); foreach ( array_reverse( (array) get_option( 'cfs_gw_hist', array() ), true ) as $i => $x ) { $hist[] = array( 'i' => $i, 't' => $x['t'], 'u' => $x['u'], 'nota' => $x['nota'] ); }
+	$base = array( 'nonce' => wp_create_nonce( 'wp_rest' ), 'rest' => array( 'gw' => esc_url_raw( rest_url( 'cfs-gw/v1/' ) ), 'mot' => esc_url_raw( rest_url( 'cfs-comp/v1/motor/' ) ) ), 'hist' => $hist, 'pend' => cfs_gw_pendientes(), 'deshacer' => cfs_gw_deshacer_lista( isset( $extra['partes'] ) ? $extra['partes'] : array() ), 'histM' => cfs_gw_hist_motor() );
+	echo '<script>window.GW=' . wp_json_encode( array_merge( $base, $extra ) ) . ';' . cfs_gw_js_busca() . cfs_gw_js_base() . '</script>'; // phpcs:ignore
+}
+
+/* ---------- Componentes: galería ---------- */
+function cfs_gw_galeria() {
+	$conf = cfs_mot_conf( false )['configs'];
+	echo '<div class="cfs-gw-cuerpo"><p class="cfs-gw-intro">Elige una pieza para ver cómo queda, cambiar su diseño, su contenido y lo que ve cada perfil, y aplicarlo.</p>';
+	echo '<input type="search" class="cfs-gw-buscar" id="gw-buscar" placeholder="Buscar un componente">';
+	echo '<h2 class="cfs-gw-grupo">Tarjetas</h2><div class="cfs-gw-gal">';
+	foreach ( $conf as $id => $c ) {
+		$f = cfs_gw_fichas( $id ); $ej = null; foreach ( $f as $x ) { if ( $x['foto'] && $x['sec'] ) { $ej = $x; break; } } if ( ! $ej && $f ) { $ej = $f[0]; }
+		$pag = ''; $ap = cfs_gw_apar_de( $id )['datos'];
+		if ( $ap ) { foreach ( $ap['items'] as $it ) { if ( 'listado' === $it['ctx'] ) { foreach ( $f as $x ) { if ( $x['id'] === $it['ficha'] ) { $ej = $x; $pag = $it['u']; break 2; } } } } }
+		if ( ! $pag && $ej ) { $t = wp_get_post_terms( $ej['id'], 'doc_category' ); $pag = ( $t && ! is_wp_error( $t ) ) ? get_term_link( $t[0] ) : ''; }
+		$tile = ( $ej && $pag && ! is_wp_error( $pag ) ) ? add_query_arg( array( 'cfs_gw_foco' => 'card', 'cfs_gw_href' => rawurlencode( $ej['url'] ), 'cfs_gw_t' => rawurlencode( $ej['t'] ), 'cfs_mot_perfil' => 'master' ), $pag ) : '';
+		echo '<a class="cfs-gw-t" data-n="' . esc_attr( mb_strtolower( $c['familia'] . ' ' . $c['nombre'] ) ) . '" href="' . esc_url( cfs_gw_url( array( 'sec' => 'componentes', 'comp' => $id ) ) ) . '"><div class="v">' . ( $tile ? '<div class="gw-tile" data-url="' . esc_attr( $tile ) . '"></div>' : '<div class="vacio">Sin fichas</div>' ) . '</div>';
+		echo '<div class="b"><strong>Tarjeta de ' . esc_html( mb_strtolower( $c['nombre'] ) ) . '</strong><span>' . count( $f ) . ' fichas · decide por perfil</span></div></a>';
+	}
+	echo '</div>';
+	$PZ = cfs_gw_piezas(); $FA = cfs_gw_familias(); $FF = function_exists( 'cfs_familias' ) ? cfs_familias() : array();
+	/* Claude 10-11-2026 (Frankie, «venga» a la auditoría de componentes): las funciones de la web (Vacaciones, Ver como, Mantenimiento…) van en su propio grupo, aparte de las piezas. */
+	foreach ( array( 'Otras piezas' => false, 'Funciones de la web' => true ) as $gtit => $gfun ) {
+	$grupo = array(); foreach ( $FA as $k => $x ) { if ( $gfun === ! empty( $FF[ $k ]['funcion'] ) ) { $grupo[ $k ] = $x; } } if ( ! $grupo ) { continue; }
+	echo '<h2 class="cfs-gw-grupo">' . esc_html( $gtit ) . '</h2><div class="cfs-gw-gal">';
+	foreach ( $grupo as $fid => $f ) {
+		$vista = ''; $nv = 0; $nc = 0;
+		foreach ( (array) ( $PZ[ $fid ]['v'] ?? array() ) as $vid => $v ) { $nv++; $nc += count( $v['ctrl'] ); if ( ! $vista && ! empty( $v['ver'] ) ) { $vista = add_query_arg( array( 'cfs_gw_foco' => 'pieza', 'cfs_gw_pieza' => $fid . '.' . $vid, 'cfs_gw_n' => 0 ), home_url( $v['ej'] ) ); } }
+		if ( ! $vista ) { $vv = $PZ[ $fid ]['v'] ?? array(); $v0 = $vv ? reset( $vv ) : null; $vista = $v0 ? add_query_arg( 'cfs_gw_foco', 'ficha', home_url( $v0['ej'] ) ) : ( $f['ej'] ? add_query_arg( 'cfs_gw_foco', 'ficha', preg_replace( '/#.*$/', '', $f['ej'] ) ) : '' ); }
+		echo '<a class="cfs-gw-t" data-n="' . esc_attr( mb_strtolower( $f['nombre'] ) ) . '" href="' . esc_url( cfs_gw_url( array( 'sec' => 'componentes', 'comp' => $fid ) ) ) . '"><div class="v">' . ( $vista ? '<div class="gw-tile" data-url="' . esc_attr( $vista ) . '"></div>' : '<div class="vacio">Está en todas las páginas</div>' ) . '</div>';
+		$apz = cfs_gw_apar_pz_de( $fid )['datos']; $cuenta = (int) $f['n'] . ' apariciones';
+		if ( $apz ) { $nu = 0; $nbq = 0; foreach ( $apz['items'] as $it ) { if ( ! empty( $PZ[ $fid ]['v'][ $it['v'] ]['bloque'] ) ) { $nbq++; } else { $nu++; } } $cuenta = $nu . ( 1 === $nu ? ' aparición real' : ' apariciones reales' ) . ( $nbq ? ' · ' . $nbq . ' bloques «Relacionadas»' : '' ); }
+		echo '<div class="b"><strong>' . esc_html( $f['nombre'] ) . '</strong><span>' . $cuenta . ' · ' . $nv . ( 1 === $nv ? ' variante' : ' variantes' ) . ( $nc ? ' · con controles de diseño' : '' ) . '</span></div></a>';
+	}
+	echo '</div>';
+	}
+	echo '</div>';
+	cfs_gw_datos_js( array() );
+	echo '<script>(function(){document.querySelectorAll(".gw-tile").forEach(function(t){t.appendChild(vista({url:t.getAttribute("data-url"),movil:false}));});var b=document.getElementById("gw-buscar");b.addEventListener("input",function(){var q=b.value.toLowerCase();document.querySelectorAll(".cfs-gw-t").forEach(function(t){t.style.display=!q||t.getAttribute("data-n").indexOf(q)>=0?"":"none";});});})();</script>';
+}
+
+/* ---------- Componentes: editor de una tarjeta del motor ----------
+ * Arriba, qué objeto se edita: la tarjeta del listado, el botón de relacionadas o la ficha completa. A la izquierda, sus apariciones reales
+ * (comprobadas en la web). En el centro, esa aparición en su página real, con el perfil y el ancho elegidos. A la derecha: diseño compartido,
+ * contenido (los datos de la ficha y dónde se verán), cambios de solo esta aparición (donde se permiten) y reglas por perfil. */
+function cfs_gw_editor( $id ) {
+	$b = get_user_meta( get_current_user_id(), 'cfs_mot_borrador', true );
+	$c = is_array( $b ) ? cfs_mot_conf_completa( $b )['configs'][ $id ] : cfs_mot_conf( false )['configs'][ $id ];
+	$db = get_user_meta( get_current_user_id(), 'cfs_gw_borrador', true ); $dis = is_array( $db ) ? $db : cfs_gw_diseno( false );
+	$dz = $dis['comp'][ $id ] ?? array(); $aplicado = cfs_gw_diseno( false )['comp'][ $id ] ?? array();
+	$gen = cfs_gw_diseno( false )['general']; $tok = array();
+	foreach ( cfs_gw_tokens()['colores'] as $k => $t ) { $tok[ $k ] = array( 'n' => $t['n'], 'actual' => $gen[ $k ] ?? $t['v'] ); }
+	$secs = array(); foreach ( get_terms( array( 'taxonomy' => 'doc_category', 'hide_empty' => false ) ) as $t ) { $secs[] = array( 'id' => $t->term_id, 'n' => $t->name, 'p' => $t->parent ); }
+	$fichas = array_map( function ( $f ) { $f['edit'] = (string) get_edit_post_link( $f['id'], 'url' ); return $f; }, cfs_gw_fichas( $id ) );
+	$locs = array(); $apm = get_transient( 'cfs_gw_ap_' . $id ); if ( ! is_array( $apm ) ) { $apm = cfs_mot_apariciones( $id ); set_transient( 'cfs_gw_ap_' . $id, $apm, 10 * MINUTE_IN_SECONDS ); }
+	foreach ( $apm as $a ) { if ( 'relacionada' === $a['ctx'] && ! empty( $a['local'] ) ) { $locs[ $a['host'] . '_' . $a['ficha'] ] = $a['local']; } }
+	$piezas = array(); foreach ( array( 'frase-entrada', 'cuadro-datos', 'boton', 'tarjeta-relacion', 'manual-piezas', 'indice', 'documento-incrustado', 'evaluacion-cumplimiento', 'comentarios' ) as $p ) { $fam = cfs_gw_familias(); if ( isset( $fam[ $p ] ) ) { $piezas[] = array( 'n' => $fam[ $p ]['nombre'], 'u' => cfs_gw_url( array( 'sec' => 'componentes', 'comp' => $p ) ) ); } }
+	$ap = cfs_gw_apar_de( $id ); $titulo = 'Tarjeta de ' . mb_strtolower( $c['nombre'] );
+	echo '<div class="cfs-gw-ed"><div class="cfs-gw-top"><span class="miga"><a href="' . esc_url( cfs_gw_url( array( 'sec' => 'componentes' ) ) ) . '">Componentes</a> › <strong>' . esc_html( $c['nombre'] ) . '</strong></span><span class="estado" id="gw-estado"></span><button class="button" id="gw-versiones" type="button">Versiones anteriores</button><button class="button" id="gw-descartar" type="button">Descartar</button><button class="button button-primary" id="gw-aplicar" type="button">Aplicar en la web</button></div>';
+	echo '<div class="gw-objetos" id="gw-objetos"></div><div class="cfs-gw-3"><aside class="cfs-gw-izq" id="gw-izq"></aside><section class="cfs-gw-centro" id="gw-centro"></section><aside class="cfs-gw-der" id="gw-der"></aside></div></div>';
+	cfs_gw_datos_js( array(
+		'id' => $id, 'titulo' => $titulo, 'nombre' => $c['nombre'], 'funcion' => $c['funcion'], 'conf' => $c, 'hayM' => cfs_gw_hay( 'reglas', $id ), 'hayD' => cfs_gw_hay( 'comp', $id ), 'partes' => array( array( 'comp', $id ), array( 'reglas', $id ) ),
+		'perfiles' => cfs_mot_perfiles(), 'contextos' => cfs_mot_contextos(), 'formas' => array( 'listado' => 'Tarjeta grande', 'compacta' => 'Botón compacto' ), 'locales' => cfs_mot_locales_def(),
+		'fichas' => $fichas, 'ctrl' => cfs_gw_controles(), 'tokens' => $tok, 'dz' => (object) $dz, 'aplicado' => (object) $aplicado, 'secciones' => $secs, 'vista' => home_url( '/' ),
+		'apar' => $ap['datos'], 'vigente' => $ap['vigente'], 'paginas' => cfs_gw_paginas_de( $id ), 'locs' => (object) $locs, 'piezas' => $piezas,
+		'puedeReglas' => current_user_can( 'manage_options' ), 'puedeDiseno' => cfs_gw_puede_disenar(),
+	) );
+	echo <<<'GWJS'
+<script>
+(function(){
+var D=GW,$=function(i){return document.getElementById(i);};
+var C=D.conf,DZ=Array.isArray(D.dz)?{}:D.dz,APL=Array.isArray(D.aplicado)?{}:D.aplicado,hayM=D.hayM,hayD=D.hayD,PK=Object.keys(D.perfiles),AP=D.apar?D.apar.items:[],apTs=D.apar?D.apar.ts:0,listoAp=!!(D.apar&&D.vigente),LOC=Array.isArray(D.locs)?{}:D.locs;
+var VN={listado:'Tarjeta en el listado',relacionada:'Botón en relacionadas',ficha:'Ficha completa'};
+var VD={listado:'La tarjeta de cada ficha en el listado de su sección.',relacionada:'El botón con logo que sale en las relacionadas de otras fichas.',ficha:'La página entera de cada ficha.'};
+var ctx='listado',tab='diseno',elegida=null,ejemplo='',perfil='master',comp='',disp='o',sucioM=false,sucioD=false,tmr=null,alcance=[],filtro='';
+if(Array.isArray(C.perfil_forma))C.perfil_forma={};
+function tog(a,v,on){var i=a.indexOf(v);if(on&&i<0)a.push(v);if(!on&&i>=0)a.splice(i,1);}
+function chk(on,f,dis){var i=h('input',{type:'checkbox'});i.checked=!!on;i.disabled=!!dis;i.addEventListener('change',function(){f(i.checked);});return i;}
+function sel(ops,v,f,vacio,dis){var s=h('select');if(vacio!==undefined&&vacio!==null)s.appendChild(h('option',{value:'',text:vacio}));Object.keys(ops).forEach(function(k){s.appendChild(h('option',{value:k,text:ops[k]}));});s.value=v||'';s.disabled=!!dis;s.addEventListener('change',function(){f(s.value);});return s;}
+function F(id){return D.fichas.filter(function(f){return String(f.id)===String(id);})[0]||{id:id,t:'',url:'',edit:''};}
+function itemsDe(x){return AP.filter(function(a){return a.ctx===x;});}
+function orden(l){return l.slice().sort(function(a,b){return (F(a.ficha).t+' '+a.t).localeCompare(F(b.ficha).t+' '+b.t,'es');});}
+function actual(){if(ejemplo)return {ejemplo:true,ficha:+ejemplo,ctx:ctx,u:'',t:''};if(elegida&&elegida.ctx===ctx)return elegida;var l=orden(itemsDe(ctx));return l[0]||null;}
+function sitio(a){return a.ctx==='listado'?a.t:a.ctx==='relacionada'?'En las relacionadas de '+a.t:'Su propia página';}
+function etiqueta(a,p){var f=F(a.ficha),o=(ctx==='ficha'?'Ficha completa de ':ctx==='listado'?'Tarjeta de ':'Botón de ')+f.t;
+if(a.ejemplo)o+=' · presentación de ejemplo: así no aparece en la web';else if(ctx==='listado')o+=' · '+a.t;else if(ctx==='relacionada')o+=' · en las relacionadas de '+a.t;
+return o+' · vista como '+D.perfiles[p];}
+function spec(a){var f=F(a.ficha);return ctx==='ficha'?{f:'ficha'}:{f:ctx==='listado'?'card':'rel',href:f.url,t:f.t};}
+function pagina(a){return a.ejemplo?D.vista+'?cfs_gw_vista=1&cid='+D.id+'&ficha='+a.ficha+'&ctx='+ctx:a.u;}
+function urlWeb(a){var f=F(a.ficha);return ctx==='ficha'?f.url:a.u.replace(/#.*$/,'')+'#:~:text='+encodeURIComponent(f.t);}
+function hace(ts){var m=Math.round((Date.now()/1000-ts)/60);return m<1?'hace un momento':m<60?'hace '+m+' min':'hace '+Math.round(m/60)+' h';}
+function marcar(t){if(t==='m')sucioM=true;else sucioD=true;$('gw-estado').textContent='Guardando borrador…';clearTimeout(tmr);tmr=setTimeout(guardar,600);}
+function guardar(){clearTimeout(tmr);var ps=[];
+if(sucioM){sucioM=false;ps.push(api(D.rest.gw,'reglas/borrador','POST',{cid:D.id,conf:C}).then(function(r){alcance=r.alcance||[];}));}
+if(sucioD){sucioD=false;var cp={};cp[D.id]=DZ;ps.push(api(D.rest.gw,'diseno/borrador','POST',{comp:cp}));}
+return Promise.all(ps).then(pendRefresca).then(function(){hayM=pendTiene('reglas',D.id);hayD=pendTiene('comp',D.id);estado();verPrev();});}
+function estado(){var on=hayM||hayD,ot=pendOtros([['reglas',D.id],['comp',D.id]]);$('gw-estado').textContent=(on?'Esta tarjeta tiene cambios sin aplicar (solo los ves tú).':'Sin cambios pendientes en esta tarjeta.')+(ot.length?' Pendiente en otras partes, que no se aplican desde aquí: '+pendNombres(ot)+'.':'');$('gw-aplicar').disabled=!on;$('gw-descartar').disabled=!on;}
+function pintaObjetos(){var z=$('gw-objetos');z.innerHTML='';Object.keys(VN).forEach(function(x){var n=itemsDe(x).length,b=h('button',{type:'button','class':'gw-obj'+(x===ctx?' on':'')},[h('strong',{text:VN[x]}),h('span',{text:listoAp?n+(n===1?' aparición real':' apariciones reales'):'comprobando en la web…'})]);b.addEventListener('click',function(){ctx=x;ejemplo='';elegida=null;filtro='';pintaTodo();});z.appendChild(b);});z.appendChild(h('span',{'class':'gw-obj-nota',text:VD[ctx]}));}
+function pintaIzq(){var z=$('gw-izq');z.innerHTML='';z.appendChild(h('h3',{text:'Apariciones reales'}));
+if(!listoAp){z.appendChild(h('p',{'class':'gw-nota',id:'gw-prog',text:'Comprobando en la web dónde aparece…'}));return;}
+var l=orden(itemsDe(ctx)),q=h('input',{type:'search',placeholder:'Buscar ficha o página','class':'cfs-gw-buscar',style:'width:100%;margin-bottom:8px'}),lst=h('div');q.value=filtro;z.appendChild(q);z.appendChild(lst);
+function pinta(){lst.innerHTML='';var a0=actual();l.filter(function(a){return !filtro||(F(a.ficha).t+' '+a.t).toLowerCase().indexOf(filtro.toLowerCase())>=0;}).slice(0,300).forEach(function(a){var on=a0&&!a0.ejemplo&&a0.ficha===a.ficha&&a0.u===a.u,b=h('button',{type:'button','class':'cfs-gw-var'+(on?' on':'')},[h('strong',{text:F(a.ficha).t}),h('span',{text:sitio(a)})]);b.addEventListener('click',function(){elegida=a;ejemplo='';pintaIzq();pintaCentro();pintaDer();});lst.appendChild(b);});if(!l.length)lst.appendChild(h('p',{'class':'gw-nota',text:'No aparece en ningún sitio de este tipo.'}));}
+q.addEventListener('input',function(){filtro=q.value;pinta();});pinta();
+var sin=D.fichas.filter(function(f){return !l.some(function(a){return a.ficha===f.id;});});
+if(ctx!=='ficha'&&sin.length){var s=h('select',{style:'width:100%'});s.appendChild(h('option',{value:'',text:'Elegir una ficha…'}));sin.forEach(function(f){s.appendChild(h('option',{value:String(f.id),text:f.t}));});s.value=ejemplo;s.addEventListener('change',function(){ejemplo=s.value;pintaIzq();pintaCentro();pintaDer();});
+z.appendChild(h('div',{'class':'info'},[h('p',{style:'margin-top:0',text:sin.length+(sin.length===1?' ficha no sale':' fichas no salen')+' como «'+VN[ctx].toLowerCase()+'» (por ejemplo, versiones de un manual). Se pueden ver como presentación de ejemplo, que no es una aparición real:'}),s]));}
+var re=h('a',{href:'#',text:'Comprobar de nuevo'});re.addEventListener('click',function(e){e.preventDefault();cargarAp(true);});
+z.appendChild(h('p',{'class':'gw-nota',style:'margin-top:12px'},['Comprobado en la web '+hace(apTs)+'. ',re]));}
+function pintaCentro(){var z=$('gw-centro');z.innerHTML='';var a=actual(),ps={},co={antes:'Antes y después'};PK.forEach(function(p){ps[p]=D.perfiles[p];co[p]='Otro perfil: '+D.perfiles[p];});var lab=function(t,e){return h('label',{},[h('span',{text:t}),e]);};
+var web=h('a',{'class':'button',target:'_blank',rel:'noopener',text:'Abrir esta aparición en la web'}),cmp=h('button',{type:'button','class':'button',text:'Comprobar con la web'});if(a&&!a.ejemplo){web.href=urlWeb(a);}else{web.style.opacity='.5';web.style.pointerEvents='none';cmp.disabled=true;}
+z.appendChild(h('div',{'class':'cfs-gw-barra'},[lab('Perfil',sel(ps,perfil,function(v){perfil=v;verPrev();})),lab('Comparar',sel(co,comp,function(v){comp=v;verPrev();},'Sin comparar')),lab('Dispositivo',sel({o:'Ordenador',m:'Móvil'},disp,function(v){disp=v;verPrev();})),h('div',{'class':'der'},[cmp,web])]));
+var res=h('div',{'class':'gw-res',id:'gw-res'});z.appendChild(res);cmp.addEventListener('click',function(){var a=actual();comprobar({pag:pagina(a),spec:spec(a),perfil:perfil,movil:disp==='m',salida:res,nombre:etiqueta(a,perfil),borr:{m:hayM,d:hayD}});});
+z.appendChild(h('div',{id:'gw-prev','class':'gw-prev'}));z.appendChild(h('p',{'class':'gw-nota',id:'gw-regla'}));verPrev();}
+function verPrev(){var z=$('gw-prev');if(!z)return;z.innerHTML='';var rr=$('gw-res');if(rr){rr.textContent='';rr.className='gw-res';}var a=actual();if(!a){z.appendChild(h('p',{text:listoAp?'No hay ninguna aparición de este tipo.':'Comprobando dónde aparece…'}));return;}
+var b={m:hayM,d:hayD},l=comp==='antes'?[[perfil,{},'Ahora en la web · '],[perfil,b,'Con tus cambios · ']]:comp?[[perfil,b,''],[comp,b,'']]:[[perfil,b,(hayM||hayD)?'Con tus cambios (borrador) · ':'']];
+z.className='gw-prev'+(l.length>1?' dos':'');l.forEach(function(x){z.appendChild(vista({url:urlFoco(pagina(a),spec(a),x[0],x[1]),movil:disp==='m',etiqueta:x[2]+etiqueta(a,x[0]),noEsta:'Con el perfil '+D.perfiles[x[0]]+' esta aparición no se ve en esa página.'}));});
+var rg=$('gw-regla');if(rg){rg.textContent='';api(D.rest.mot,'explica?ficha='+a.ficha+'&ctx='+ctx+'&perfil='+perfil+(hayM?'&borrador=1':'')).then(function(x){rg.textContent=x.explica?'Regla que decide esta aparición: '+x.explica:'';});}}
+function pintaDer(){var z=$('gw-der');z.innerHTML='';var tb=h('div',{'class':'gw-tabs'});[['diseno','Diseño compartido'],['contenido','Contenido'],['aqui','Solo aquí'],['reglas','Reglas']].forEach(function(t){var b=h('button',{type:'button','class':t[0]===tab?'on':'',text:t[1]});b.addEventListener('click',function(){tab=t[0];pintaDer();});tb.appendChild(b);});z.appendChild(tb);var p=h('div',{'class':'gw-panel'});z.appendChild(p);
+if(tab==='diseno')tabDiseno(p);else if(tab==='contenido')tabContenido(p);else if(tab==='aqui')tabAqui(p);else tabReglas(p);}
+function okCampo(f){var tp=C.campos[f].tipo;return ctx==='ficha'?['enlaces','cuadro','blanco','fila','bloque'].indexOf(tp)>=0:(['logo','nombre','fecha','resumen','fila'].indexOf(tp)>=0||(tp==='cuadro'&&!!C.campos[f].linea));}
+function tabDiseno(z){var R=!D.puedeReglas,cx=C.contextos[ctx],n=itemsDe(ctx).length;
+if(ctx==='ficha'){z.appendChild(h('p',{text:'La ficha completa se compone de otras piezas. Su aspecto se cambia en cada una, y el cambio sale en todas las fichas que la llevan:'}));var ul=h('ul',{style:'list-style:disc;padding-left:20px'});D.piezas.forEach(function(x){ul.appendChild(h('li',{},[h('a',{href:x.u,text:x.n})]));});z.appendChild(ul);
+z.appendChild(h('h4',{text:'Qué datos lleva la ficha'}));z.appendChild(h('p',{'class':'gw-nota',text:'Compartido por las '+n+' fichas completas de este tipo.'}));
+Object.keys(C.campos).forEach(function(f){if(!okCampo(f))return;z.appendChild(h('label',{'class':'gw-chk'},[chk(cx.campos.indexOf(f)>=0,function(on){tog(cx.campos,f,on);marcar('m');},R),h('span',{},[h('strong',{text:C.campos[f].n}),h('small',{text:C.campos[f].o})])]));});return;}
+z.appendChild(h('p',{'class':'gw-aviso',text:'Lo que cambies aquí se aplica a las '+n+' apariciones reales de «'+VN[ctx].toLowerCase()+'» de '+D.nombre.toLowerCase()+', en todas sus páginas.'}));
+z.appendChild(h('h4',{text:'Qué muestra'}));
+z.appendChild(h('label',{'class':'gw-ctl'},[h('span',{text:'Forma'}),sel(D.formas,cx.forma,function(v){cx.forma=v;marcar('m');pintaDer();},null,R)]));
+Object.keys(C.campos).forEach(function(f){if(!okCampo(f))return;z.appendChild(h('label',{'class':'gw-chk'},[chk(cx.campos.indexOf(f)>=0,function(on){tog(cx.campos,f,on);marcar('m');},R),h('span',{},[h('strong',{text:C.campos[f].n}),h('small',{text:C.campos[f].o})])]));});
+var fo=cx.forma,K=D.ctrl[fo]||{};if(!DZ[fo]||Array.isArray(DZ[fo]))DZ[fo]={};
+z.appendChild(h('h4',{text:'Aspecto'}));z.appendChild(h('p',{'class':'gw-nota',text:'«Como ahora» deja el diseño de hoy.'}));
+Object.keys(K).forEach(function(k){var c=K[k],s=h('select'),mu=c.color?h('span',{'class':'gw-mu'}):null;s.appendChild(h('option',{value:'',text:'Como ahora'}));
+if(c.color){s.appendChild(h('option',{value:'blanco',text:'Blanco'}));Object.keys(D.tokens).forEach(function(t){s.appendChild(h('option',{value:t,text:D.tokens[t].n}));});}else{Object.keys(c.ops).forEach(function(o){s.appendChild(h('option',{value:o,text:c.ops[o]}));});}
+s.value=DZ[fo][k]||'';s.disabled=!D.puedeDiseno;var pm=function(){if(!mu)return;var v=s.value;mu.style.background=v==='blanco'?'#fdfbf8':(v?D.tokens[v].actual:'transparent');mu.style.display=v?'':'none';};pm();
+s.addEventListener('change',function(){if(s.value)DZ[fo][k]=s.value;else delete DZ[fo][k];pm();marcar('d');});z.appendChild(h('label',{'class':'gw-ctl'},[h('span',{text:c.n}),h('span',{'class':'gw-ctl-v'},[mu,s])]));});}
+function tabContenido(z){var a=actual();if(!a){z.appendChild(h('p',{text:'Elige una aparición.'}));return;}var f=F(a.ficha);
+z.appendChild(h('p',{},[h('a',{'class':'button button-primary',href:f.edit,target:'_blank',rel:'noopener',text:'Editar el contenido de '+f.t})]));
+var mias=AP.filter(function(x){return x.ficha===f.id;}),ul=h('ul',{style:'list-style:disc;padding-left:20px'}),otras=[];
+mias.forEach(function(x){if(x.ctx==='relacionada'&&otras.indexOf(x.t)<0)otras.push(x.t);ul.appendChild(h('li',{text:x.ctx==='ficha'?'Su ficha':x.ctx==='listado'?'Su tarjeta en el '+x.t.charAt(0).toLowerCase()+x.t.slice(1):'Su botón en las relacionadas de '+x.t}));});
+z.appendChild(h('p',{text:'Al editar '+f.t+' cambian sus datos y todas sus representaciones:'}));z.appendChild(ul);
+if(otras.length)z.appendChild(h('p',{'class':'gw-nota',text:'Esas páginas mostrarán el cambio, pero los datos propios de '+otras.slice(0,3).join(', ')+(otras.length>3?' y '+(otras.length-3)+' más':'')+' no cambian.'}));
+if(a.ejemplo)z.appendChild(h('p',{'class':'gw-nota',text:'Esta ficha no sale como «'+VN[ctx].toLowerCase()+'»: la vista es solo de ejemplo.'}));}
+function tabAqui(z){var a=actual();
+if(ctx!=='relacionada'){z.appendChild(h('p',{text:'En «'+VN[ctx].toLowerCase()+'» no hay cambios de una sola aparición: lo que cambies es diseño compartido o contenido de la ficha.'}));return;}
+if(!a||a.ejemplo){z.appendChild(h('p',{text:'Elige una aparición real.'}));return;}
+if(!C.locales.length){z.appendChild(h('p',{text:'Las reglas de esta tarjeta no permiten cambios de una sola aparición.'}));return;}
+var f=F(a.ficha),lo=LOC[a.host+'_'+a.ficha]||{},oc=h('input',{type:'checkbox'}),ti=h('input',{type:'text','class':'regular-text',style:'width:100%',placeholder:'Título solo aquí'}),ms=h('span',{'class':'gw-nota',style:'margin-left:8px'}),R=!D.puedeReglas;oc.checked=!!lo.oculta;ti.value=lo.titulo||'';oc.disabled=R;ti.disabled=R;
+z.appendChild(h('p',{'class':'gw-aviso',text:'Solo cambia el botón de '+f.t+' en las relacionadas de '+a.t+'. No cambia '+f.t+' ni ninguna otra página. Se guarda al momento.'}));
+if(C.locales.indexOf('oculta')>=0)z.appendChild(h('label',{'class':'gw-chk'},[oc,h('span',{text:'Ocultar este botón solo aquí'})]));
+if(C.locales.indexOf('titulo')>=0)z.appendChild(h('label',{'class':'gw-ctl'},[h('span',{text:'Otro título solo aquí'}),ti]));
+var g=h('button',{type:'button','class':'button button-primary',text:'Guardar solo aquí'});g.disabled=R;g.addEventListener('click',function(){ms.textContent='Guardando…';api(D.rest.mot,'local','POST',{host:a.host,ficha:a.ficha,oculta:oc.checked?1:0,titulo:ti.value}).then(function(r){ms.textContent=r.ok?'Guardado solo en las relacionadas de '+a.t+'.':'Error';LOC[a.host+'_'+a.ficha]=r.local||{};verPrev();});});z.appendChild(h('p',{},[g,ms]));}
+function tabReglas(z){var R=!D.puedeReglas,cx=C.contextos[ctx];
+if(R)z.appendChild(h('p',{'class':'gw-nota',text:'Solo Master cambia las reglas.'}));
+z.appendChild(h('p',{'class':'gw-aviso',text:'Las reglas valen para todas las apariciones de '+D.nombre.toLowerCase()+'.'}));
+var t=h('table',{'class':'gw-tab'}),hr=h('tr',{},[h('th',{text:'Perfil'}),h('th',{'class':'c',text:'Ve la tarjeta'}),h('th',{'class':'c',text:'Puede abrirla'})]);if(ctx!=='ficha')hr.appendChild(h('th',{text:'Forma aquí'}));t.appendChild(hr);
+PK.forEach(function(p){var tr=h('tr',{},[h('td',{text:D.perfiles[p]}),h('td',{'class':'c'},[chk(C.ver.indexOf(p)>=0,function(on){tog(C.ver,p,on);marcar('m');},R)]),h('td',{'class':'c'},[chk(C.acciones.abrir.indexOf(p)>=0,function(on){tog(C.acciones.abrir,p,on);marcar('m');},R)])]);
+if(ctx!=='ficha'){var v=(C.perfil_forma[p]||{})[ctx]||'';tr.appendChild(h('td',{},[sel(D.formas,v,function(val){C.perfil_forma[p]=C.perfil_forma[p]||{};if(val){C.perfil_forma[p][ctx]=val;}else{delete C.perfil_forma[p][ctx];if(!Object.keys(C.perfil_forma[p]).length)delete C.perfil_forma[p];}marcar('m');},'Igual',R)]));}t.appendChild(tr);});z.appendChild(t);
+z.appendChild(h('h4',{text:'Qué datos recibe cada perfil'}));z.appendChild(h('p',{'class':'gw-nota',text:'Un dato que un perfil no recibe no se le envía: ni en la tarjeta, ni en la ficha, ni en las búsquedas.'}));
+var t2=h('table',{'class':'gw-tab'}),h2=h('tr',{},[h('th',{text:'Dato'})]);PK.forEach(function(p){h2.appendChild(h('th',{'class':'c',text:D.perfiles[p],style:'font-size:var(--ttk-letra-minima)'}));});t2.appendChild(h2);
+var lista=Object.keys(C.campos).filter(function(f){return cx.campos.indexOf(f)>=0;});if(!lista.length)t2.appendChild(h('tr',{},[h('td',{colspan:PK.length+1,text:'Esta presentación no lleva datos.'})]));
+lista.forEach(function(f){var tr=h('tr',{},[h('td',{text:C.campos[f].n})]);PK.forEach(function(p){tr.appendChild(h('td',{'class':'c'},[chk(C.campos[f].ver.indexOf(p)>=0,function(on){tog(C.campos[f].ver,p,on);marcar('m');},R)]));});t2.appendChild(tr);});z.appendChild(t2);
+z.appendChild(h('h4',{text:'Cambios permitidos en una sola aparición'}));Object.keys(D.locales).forEach(function(k){z.appendChild(h('label',{'class':'gw-chk'},[chk(C.locales.indexOf(k)>=0,function(on){tog(C.locales,k,on);marcar('m');},R),h('span',{text:D.locales[k]})]));});
+var det=h('details'),sb=h('div',{style:'max-height:220px;overflow:auto;margin:8px 0'});det.appendChild(h('summary',{text:'Cuándo se usa esta tarjeta'}));
+D.secciones.forEach(function(s){sb.appendChild(h('label',{style:'display:block'},[chk(C.secciones.indexOf(s.id)>=0,function(on){tog(C.secciones,s.id,on);marcar('m');},R),' '+(s.p?'— ':'')+s.n]));});
+var pri=h('input',{type:'number',value:C.prioridad,style:'width:70px'});pri.disabled=R;pri.addEventListener('change',function(){C.prioridad=parseInt(pri.value||0,10);marcar('m');});
+det.appendChild(h('p',{'class':'gw-nota',text:'Se aplica sola a las fichas de estas secciones. Si una ficha está en secciones de dos tarjetas, gana la de prioridad más alta.'}));det.appendChild(sb);det.appendChild(h('p',{},['Prioridad: ',pri]));
+det.appendChild(h('label',{style:'display:block'},[chk(!!C.conectada,function(on){C.conectada=on;marcar('m');},R),' Conectada: decide en la web']));z.appendChild(det);}
+function pintaTodo(){pintaObjetos();pintaIzq();pintaCentro();pintaDer();}
+function cargarAp(forzar){if(listoAp&&!forzar)return;listoAp=false;pintaTodo();
+rastrear(D.id,D.paginas,D.fichas,function(n,N){var g=$('gw-prog');if(g)g.textContent='Comprobando en la web dónde aparece: '+n+' de '+N+' páginas…';}).then(function(items){AP=items;return api(D.rest.gw,'apariciones','POST',{cid:D.id,items:items});}).then(function(r){apTs=r&&r.ts?r.ts:Math.round(Date.now()/1000);listoAp=true;pintaTodo();});}
+function resumenCtx(x){var l=itemsDe(x),pg={},o=[];l.forEach(function(a){if(!pg[a.u]){pg[a.u]={t:a.t,n:0};o.push(a.u);}pg[a.u].n++;});return {n:l.length,pags:o.map(function(u){return {u:u,t:pg[u].t,n:pg[u].n};})};}
+function bloqueAlcance(tit,x){var r=resumenCtx(x),w=h('div');w.appendChild(h('p',{},[h('strong',{text:tit+': '}),r.n+(r.n===1?' aparición real':' apariciones reales')+' en '+r.pags.length+(r.pags.length===1?' página':' páginas')+'.']));
+var ul=h('ul',{style:'list-style:disc;padding-left:20px;margin-top:0'});r.pags.slice(0,8).forEach(function(p){ul.appendChild(h('li',{},[h('a',{href:p.u,target:'_blank',rel:'noopener',text:x==='relacionada'?'Relacionadas de '+p.t:p.t}),p.n>1?' ('+p.n+')':'']));});if(r.pags.length>8)ul.appendChild(h('li',{text:'y '+(r.pags.length-8)+' páginas más'}));w.appendChild(ul);return w;}
+$('gw-aplicar').addEventListener('click',function(){if(hayM)sucioM=true;guardar().then(function(){var cu=[];
+['listado','compacta'].forEach(function(fo){if(JSON.stringify(DZ[fo]||{})===JSON.stringify(APL[fo]||{}))return;Object.keys(C.contextos).forEach(function(x){if(x!=='ficha'&&C.contextos[x].forma===fo)cu.push(bloqueAlcance('Diseño de «'+D.formas[fo].toLowerCase()+'» ('+VN[x].toLowerCase()+')',x));});});
+if(hayM){var vistos={};alcance.forEach(function(a){var x=Object.keys(D.contextos).filter(function(k){return D.contextos[k]===a.sitio;})[0];cu.push(h('p',{text:a.sitio+' · '+a.perfil+': '+a.que+'.'}));if(x&&!vistos[x]){vistos[x]=1;cu.push(bloqueAlcance('Afecta a',x));}});if(!alcance.length)cu.push(h('p',{text:'Las reglas no cambian lo que ve ningún perfil.'}));}
+if(!cu.length)cu.push(h('p',{text:'No hay cambios en esta tarjeta.'}));
+var ot=pendAviso(pendOtros([['reglas',D.id],['comp',D.id]]),'Solo se publica esta tarjeta. Siguen pendientes, sin publicar:');if(ot)cu.push(ot);
+var nota=h('input',{type:'text','class':'regular-text',placeholder:'Qué cambias (para el historial)',style:'width:100%'});cu.push(nota);
+modal('Aplicar en la web: «'+D.titulo+'»',cu,[{t:'Cancelar'},{t:'Aplicar solo esta tarjeta',p:true,queda:true,f:function(b){b.disabled=true;b.textContent='Aplicando…';var ps=[];if(hayM)ps.push(api(D.rest.gw,'reglas/aplicar','POST',{cid:D.id,nota:nota.value}));if(hayD)ps.push(api(D.rest.gw,'diseno/aplicar','POST',{ambito:'comp',id:D.id,nota:nota.value}));Promise.all(ps).then(function(){location.reload();});}}]);});});
+$('gw-descartar').addEventListener('click',function(){var qu=[];if(hayD)qu.push('su diseño');if(hayM)qu.push('su contenido y sus reglas');var cu=[h('p',{text:'Se borran los cambios sin aplicar de la '+D.titulo.toLowerCase()+': '+qu.join(' y ')+'. La web no cambia.'})];var ot=pendAviso(pendOtros([['reglas',D.id],['comp',D.id]]),'No se tocan y siguen pendientes:');if(ot)cu.push(ot);
+modal('Descartar los cambios de esta tarjeta',cu,[{t:'Cancelar'},{t:'Descartar solo esta tarjeta',p:true,queda:true,f:function(){var ps=[];if(hayM)ps.push(api(D.rest.gw,'reglas/descartar','POST',{cid:D.id}));if(hayD)ps.push(api(D.rest.gw,'diseno/descartar','POST',{ambito:'comp',id:D.id}));Promise.all(ps).then(function(){location.reload();});}}]);});
+var q=new URLSearchParams(location.search);if(q.get('ctx')&&VN[q.get('ctx')])ctx=q.get('ctx');
+estado();pintaTodo();cargarAp(false);
+if(q.get('ficha')){var esp=function(){var m=AP.filter(function(a){return a.ctx===ctx&&String(a.ficha)===q.get('ficha')&&(!q.get('pag')||a.u.indexOf(q.get('pag'))>=0);})[0];if(m){elegida=m;pintaIzq();pintaCentro();pintaDer();}else if(!listoAp){setTimeout(esp,800);}};esp();}
+})();
+</script>
+GWJS;
+}
+
+/* ---------- Componentes: editor de una pieza (mismo recorrido que las tarjetas) ----------
+ * Arriba, sus variantes. A la izquierda, sus apariciones reales una a una (también cuando hay varias en la misma página), comprobadas en la web.
+ * En el centro, esa aparición concreta en su página real. A la derecha: diseño compartido (con su alcance real), contenido, solo aquí y reglas. */
+function cfs_gw_unidad( $v ) { return ! empty( $v['sel'] ) ? (string) $v['sel'] : (string) $v['ver']; }
+function cfs_gw_paginas_pieza( $fid ) {
+	$P = cfs_gw_piezas(); $o = array(); $vistas = array();
+	$pon = function ( $u, $t ) use ( &$o, &$vistas ) {
+		$u = preg_replace( '/#.*$/', '', (string) $u ); if ( ! $u || false !== strpos( $u, 'preview=true' ) ) { return; }
+		$k = untrailingslashit( $u ); if ( isset( $vistas[ $k ] ) ) { return; } $vistas[ $k ] = 1;
+		$id = url_to_postid( $u ); $o[] = array( 'u' => $u, 't' => $t, 'id' => (int) $id, 'edit' => $id ? (string) get_edit_post_link( $id, 'url' ) : '' );
+	};
+	foreach ( (array) ( $P[ $fid ]['v'] ?? array() ) as $v ) { $u = home_url( $v['ej'] ); $pid = url_to_postid( $u ); $tm = preg_match( '#^/docs-category/([^/]+)#', $v['ej'], $mm ) ? get_term_by( 'slug', $mm[1], 'doc_category' ) : null; $pon( $u, $pid ? get_the_title( $pid ) : ( '/' === $v['ej'] ? 'Portada' : ( $tm ? 'Sección ' . $tm->name : ucfirst( trim( preg_replace( '#^/(docs|docs-category)/#', '', $v['ej'] ), '/' ) ) ) ) ); }
+	foreach ( cfs_gw_inv() as $r ) { if ( $r['fid'] === $fid ) { $pon( $r['enlace'], $r['pagina'] ); } }
+	return $o;
+}
+function cfs_gw_apar_pz_de( $fid ) {
+	$all = get_option( 'cfs_gw_apar_pz', array() ); $d = is_array( $all ) && isset( $all[ $fid ] ) ? $all[ $fid ] : null;
+	$tit = false; foreach ( (array) ( cfs_gw_piezas()[ $fid ]['v'] ?? array() ) as $v ) { if ( ! empty( $v['tit'] ) ) { $tit = true; } }
+	return array( 'datos' => $d, 'vigente' => $d && (int) $d['ts'] >= (int) get_option( 'cfs_gw_ultimo', 0 ) && ( ! $tit || (int) ( $d['v'] ?? 1 ) >= 2 ) );
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-gw/v1', '/apariciones-pieza', array( 'methods' => 'POST', 'permission_callback' => function () { return cfs_gw_puede_disenar(); }, 'callback' => function ( $r ) {
+		$fid = sanitize_key( (string) $r['fid'] ); $P = cfs_gw_piezas(); if ( ! isset( $P[ $fid ] ) ) { return new WP_Error( 'cfs_no_hay', 'No existe.', array( 'status' => 404 ) ); }
+		$items = array();
+		foreach ( (array) $r['items'] as $x ) {
+			$v = sanitize_key( (string) ( $x['v'] ?? '' ) ); if ( ! isset( $P[ $fid ]['v'][ $v ] ) ) { continue; }
+			$items[] = array( 'v' => $v, 'u' => esc_url_raw( (string) ( $x['u'] ?? '' ) ), 't' => sanitize_text_field( (string) ( $x['t'] ?? '' ) ), 'id' => (int) ( $x['id'] ?? 0 ), 'edit' => esc_url_raw( (string) ( $x['edit'] ?? '' ) ), 'n' => (int) ( $x['n'] ?? 0 ), 'k' => (int) ( $x['k'] ?? 1 ), 'txt' => sanitize_text_field( (string) ( $x['txt'] ?? '' ) ), 'nb' => (int) ( $x['nb'] ?? 0 ), 'cids' => sanitize_text_field( (string) ( $x['cids'] ?? '' ) ) );
+		}
+		$all = get_option( 'cfs_gw_apar_pz', array() ); if ( ! is_array( $all ) ) { $all = array(); }
+		$all[ $fid ] = array( 'ts' => time(), 'v' => 2, 'items' => $items ); update_option( 'cfs_gw_apar_pz', $all, false );
+		return array( 'ok' => true, 'n' => count( $items ), 'ts' => $all[ $fid ]['ts'] );
+	} ) );
+} );
+function cfs_gw_pieza_datos( $fid ) {
+	$P = cfs_gw_piezas(); if ( ! isset( $P[ $fid ] ) ) { return null; } $vars = array();
+	foreach ( $P[ $fid ]['v'] as $vid => $v ) {
+		$ctrl = array(); foreach ( $v['ctrl'] as $k => $c ) { $ctrl[ $k ] = array( 'n' => $c['n'], 'ops' => $c['ops'] ? (object) array_map( function ( $o ) { return $o[0]; }, $c['ops'] ) : null ); }
+		$vars[] = array( 'id' => $vid, 'n' => $v['n'], 'ctrl' => (object) $ctrl, 'aviso' => $v['aviso'] ?? '', 'ir' => ! empty( $v['ir'] ) ? cfs_gw_url( array( 'sec' => 'componentes', 'comp' => $v['ir'] ) ) : '',
+			'unidad' => cfs_gw_unidad( $v ), 'js' => ! empty( $v['js'] ), 'todas' => ! empty( $v['todas'] ), 'bloque' => ! empty( $v['bloque'] ), 'boton' => (string) ( $v['boton'] ?? '' ), 'motor' => (string) ( $v['motor'] ?? '' ), 'tit' => (string) ( $v['tit'] ?? '' ), 'acceso' => $v['acceso'] ?? null );
+	}
+	return $vars;
+}
+/* Reglas de quién ve cada cuadro: salen de la tarjeta de cada tipo de ficha (con el borrador de reglas, si lo hay) y se guardan en ella. */
+function cfs_gw_reglas_piezas() {
+	if ( ! function_exists( 'cfs_mot_conf' ) ) { return array( 'reglas' => (object) array(), 'tipo' => (object) array() ); }
+	$m = get_user_meta( get_current_user_id(), 'cfs_mot_borrador', true ); $c = is_array( $m ) ? cfs_mot_conf_completa( $m ) : cfs_mot_conf( false ); $p = cfs_mot_conf_completa( get_option( 'cfs_mot_conf' ) ); $r = array(); $t = array();
+	foreach ( $c['configs'] as $cid => $cf ) {
+		$pub = array(); foreach ( (array) ( $p['configs'][ $cid ]['campos'] ?? array() ) as $k => $f ) { $pub[ $k ] = array_values( (array) ( $f['ver'] ?? array() ) ); }
+		$r[ $cid ] = array( 'n' => 'Tarjeta de ' . mb_strtolower( $cf['nombre'] ), 'conf' => $cf, 'pub' => (object) $pub );
+		foreach ( cfs_gw_fichas( $cid ) as $f ) { $t[ $f['id'] ] = $cid; }
+	}
+	return array( 'reglas' => (object) $r, 'tipo' => (object) $t );
+}
+function cfs_gw_tarjetas_rel() { $o = array(); if ( function_exists( 'cfs_mot_conf' ) ) { foreach ( cfs_mot_conf( false )['configs'] as $cid => $c ) { $o[ $cid ] = array( 'n' => 'Tarjeta de ' . mb_strtolower( $c['nombre'] ), 'u' => cfs_gw_url( array( 'sec' => 'componentes', 'comp' => $cid, 'ctx' => 'relacionada' ) ) ); } } return (object) $o; }
+function cfs_gw_editor_familia( $fid ) {
+	$f = cfs_gw_familias()[ $fid ] ?? array( 'nombre' => $fid, 'destino' => '' ); $vars = cfs_gw_pieza_datos( $fid );
+	if ( null === $vars ) { echo '<div class="cfs-gw-cuerpo"><p>Esta pieza todavía no está en el gestor.</p></div>'; return; }
+	$db = get_user_meta( get_current_user_id(), 'cfs_gw_borrador', true ); $dis = is_array( $db ) ? $db : cfs_gw_diseno( false );
+	$dz = $dis['pieza'][ $fid ] ?? array(); $apl = cfs_gw_diseno( false )['pieza'][ $fid ] ?? array(); $gen = cfs_gw_diseno( false )['general']; $tok = array();
+	foreach ( cfs_gw_tokens()['colores'] as $k => $t ) { $tok[ $k ] = array( 'n' => $t['n'], 'actual' => $gen[ $k ] ?? $t['v'] ); }
+	$ap = cfs_gw_apar_pz_de( $fid );
+	echo '<div class="cfs-gw-ed"><div class="cfs-gw-top"><span class="miga"><a href="' . esc_url( cfs_gw_url( array( 'sec' => 'componentes' ) ) ) . '">Componentes</a> › <strong>' . esc_html( $f['nombre'] ) . '</strong></span><span class="estado" id="gw-estado"></span><button class="button" id="gw-versiones" type="button">Versiones anteriores</button><button class="button" id="gw-descartar" type="button">Descartar</button><button class="button button-primary" id="gw-aplicar" type="button">Aplicar en la web</button></div>';
+	echo '<div class="gw-objetos" id="gw-objetos"></div><div class="cfs-gw-3"><aside class="cfs-gw-izq" id="gw-izq"></aside><section class="cfs-gw-centro" id="gw-centro"></section><aside class="cfs-gw-der" id="gw-der"></aside></div></div>';
+	cfs_gw_datos_js( array( 'id' => $fid, 'titulo' => $f['nombre'], 'destino' => $f['destino'], 'vars' => $vars, 'dz' => (object) $dz, 'aplicado' => (object) $apl, 'hayD' => cfs_gw_hay( 'pieza', $fid ), 'tokens' => $tok, 'puedeDiseno' => cfs_gw_puede_disenar(), 'tarjetas' => cfs_gw_tarjetas_rel(),
+		'paginas' => cfs_gw_paginas_pieza( $fid ), 'apar' => $ap['datos'], 'vigente' => $ap['vigente'],
+		'perfiles' => function_exists( 'cfs_mot_perfiles' ) ? cfs_mot_perfiles() : array( 'master' => 'Master' ), 'puedeReglas' => current_user_can( 'manage_options' ) )
+		+ ( array_filter( $vars, function ( $x ) { return '' !== $x['motor']; } ) ? array( 'reglas' => cfs_gw_reglas_piezas()['reglas'], 'fichaTipo' => cfs_gw_reglas_piezas()['tipo'], 'partes' => array_merge( array( array( 'pieza', $fid ) ), array_map( function ( $c ) { return array( 'reglas', $c ); }, function_exists( 'cfs_mot_conf' ) ? array_keys( cfs_mot_conf( false )['configs'] ) : array() ) ) ) : array( 'reglas' => (object) array(), 'fichaTipo' => (object) array(), 'partes' => array( array( 'pieza', $fid ) ) ) ) );
+	echo <<<'GWJS'
+<script>
+(function(){
+var D=GW,$=function(i){return document.getElementById(i);},DZ=Array.isArray(D.dz)?{}:D.dz,APL=Array.isArray(D.aplicado)?{}:D.aplicado,hayD=D.hayD,vi=0,tab='diseno',aislar=true,comp='',disp='o',perfil='master',ALC={},tmr=null,filtro='',elegida=null,AP=D.apar?D.apar.items:[],apTs=D.apar?D.apar.ts:0,listoAp=!!(D.apar&&D.vigente)&&!D.vars.some(function(v){return v.bloque&&AP.some(function(a){return a.v===v.id&&a.nb===undefined;});});
+function V(){return D.vars[vi];}
+function sel(ops,v,f,vacio){var s=h('select');if(vacio!==undefined&&vacio!==null)s.appendChild(h('option',{value:'',text:vacio}));Object.keys(ops).forEach(function(k){s.appendChild(h('option',{value:k,text:ops[k]}));});s.value=v||'';s.addEventListener('change',function(){f(s.value);});return s;}
+function itemsDe(vid){return AP.filter(function(a){return a.v===vid;});}
+function paginasDe(vid){var s={},o=[];itemsDe(vid).forEach(function(a){if(!s[a.u]){s[a.u]={u:a.u,t:a.t,n:0};o.push(s[a.u]);}s[a.u].n++;});return o;}
+function orden(l){return l.slice().sort(function(a,b){return a.t.localeCompare(b.t,'es')||a.n-b.n;});}
+function actual(){var v=V();if(elegida&&elegida.v===v.id)return elegida;return orden(itemsDe(v.id))[0]||null;}
+function cual(a){if(V().bloque)return a.k>1?'bloque nº '+(a.n+1)+' de '+a.k+' en esta página':'el único bloque de esta página';return a.k>1?'nº '+(a.n+1)+' de '+a.k+' en esta página':'la única en esta página';}
+function cidsDe(a){return (a.cids||'').split(',').filter(Boolean).map(function(x){var q=x.split(':');return {c:q[0],n:+q[1]};});}
+function botTxt(a){return a.nb+(a.nb===1?' botón':' botones')+(a.cids?': '+cidsDe(a).map(function(x){return (D.tarjetas[x.c]?D.tarjetas[x.c].n.replace(/^Tarjeta de /,''):x.c)+' '+x.n;}).join(', '):'');}
+function cuenta(v){var n=itemsDe(v.id).length,pg=paginasDe(v.id).length,P=' en '+pg+(pg===1?' página':' páginas');if(v.bloque){var nb=itemsDe(v.id).reduce(function(s,a){return s+(a.nb||0);},0);return n+(n===1?' bloque':' bloques')+P+' (con '+nb+' botones dentro, que se cuentan en sus tarjetas)';}return n+(n===1?' aparición real':' apariciones reales')+P;}
+function etiqueta(a){if(V().bloque)return 'Bloque «Relacionadas» de '+a.t+' · '+botTxt(a);return '«'+V().n+'»'+(a.txt?' «'+a.txt+'»':'')+' · '+a.t+' · '+cual(a);}
+function spec(a){var v=V(),o={f:'pieza',pieza:D.id+'.'+v.id,n:a.n,sel:v.unidad};if(v.tit&&a.txt){o.t=a.txt;o.tit=v.tit;}return o;}
+function nomP(x){return D.perfiles[x]||x;}
+function reglasPend(){return Object.keys(D.reglas).filter(function(c){return pendTiene('reglas',c);});}
+function hayM(){return reglasPend().length>0;}
+function casa(f,m){var q=m.split('.');return f.tipo===q[0]&&(!q[1]||f.clase===q[1]);}
+function cuadroDe(a){var v=V(),c=D.fichaTipo[a.id];if(!v.motor||!c||!D.reglas[c])return null;var F=D.reglas[c].conf.campos,ks=Object.keys(F).filter(function(k){return casa(F[k],v.motor)&&(v.motor!=='cuadro'||(a.txt||'').indexOf(F[k].t||F[k].n)===0);});return ks.length?{c:c,k:ks[0],f:F[ks[0]]}:null;}
+function cambiado(c,k){var a=(D.reglas[c].conf.campos[k].ver||[]).slice().sort().join(),b=(D.reglas[c].pub[k]||[]).slice().sort().join();return a!==b;}
+function guardaReglas(c){$('gw-estado').textContent='Guardando borrador…';return api(D.rest.gw,'reglas/borrador','POST',{cid:c,conf:D.reglas[c].conf}).then(function(r){ALC[c]=r.alcance||[];return pendRefresca();}).then(function(){estado();pintaDer();prev();});}
+function alcTxt(c){return ALC[c]&&ALC[c].length?ALC[c].map(function(x){return x.sitio+' · '+x.perfil+': '+x.que;}).join('; '):'cambios guardados en borrador';}
+function aplicaReglas(c){var nota=h('input',{type:'text','class':'regular-text',placeholder:'Qué cambias (para el historial)',style:'width:100%'});modal('Aplicar en la web: reglas de la '+D.reglas[c].n.toLowerCase(),[h('p',{text:'Cambia quién ve: '+alcTxt(c)+'.'}),pendAviso(pendOtros([['reglas',c]]),'Solo se publican estas reglas. Siguen pendientes, sin publicar:'),h('p',{'class':'gw-nota',text:'Se puede deshacer con «Versiones anteriores».'}),nota],[{t:'Cancelar'},{t:'Aplicar solo estas reglas',p:true,queda:true,f:function(b){b.disabled=true;b.textContent='Aplicando…';api(D.rest.gw,'reglas/aplicar','POST',{cid:c,nota:nota.value}).then(function(){location.reload();});}}]);}
+function descartaReglas(c){modal('Descartar las reglas sin aplicar de la '+D.reglas[c].n.toLowerCase(),[h('p',{text:'Se borran estos cambios: '+alcTxt(c)+'. La web no cambia.'}),pendAviso(pendOtros([['reglas',c]]),'No se tocan y siguen pendientes:')],[{t:'Cancelar'},{t:'Descartar solo estas reglas',p:true,queda:true,f:function(){api(D.rest.gw,'reglas/descartar','POST',{cid:c}).then(function(){location.reload();});}}]);}
+function filaReglas(c,k,f,on){var tr=h('tr',on?{style:'background:#f8fadb'}:{},[h('td',{},[h('strong',{text:D.reglas[c].n.replace(/^Tarjeta de /,'').replace(/^./,function(m){return m.toUpperCase();})}),' · '+f.n+(cambiado(c,k)?' (cambiado, sin aplicar)':'')])]);Object.keys(D.perfiles).forEach(function(x){var i=h('input',{type:'checkbox'});i.checked=(f.ver||[]).indexOf(x)>=0;i.disabled=!D.puedeReglas||x==='master';i.addEventListener('change',function(){f.ver=f.ver||[];var j=f.ver.indexOf(x);if(i.checked&&j<0)f.ver.push(x);if(!i.checked&&j>=0)f.ver.splice(j,1);guardaReglas(c);});tr.appendChild(h('td',{style:'text-align:center'},[i]));});return tr;}
+function tabAcceso(p,v){var PF=Object.keys(D.perfiles),Q={todos:function(){return 'Sí';},master:function(x){return x==='master'?'Sí':'No';},aprobador:function(x){return x==='master'?'Sí':'Si tiene el papel «Aprobador de vacaciones»';},contenido:function(x){return x==='master'?'Sí':'Si tiene el permiso de contenido';},propio:function(){return 'Solo lo suyo';}};
+p.appendChild(h('p',{text:'Qué puede ver y hacer cada perfil con «'+v.n+'». Toda la web pide entrar con usuario, así que «todos» son los perfiles que han entrado.'}));var tb=h('table',{'class':'gw-tab'});tb.appendChild(h('tr',{},[h('th',{text:'Qué'})].concat(PF.map(function(x){return h('th',{text:nomP(x)});}))));
+(v.acceso.filas||[]).forEach(function(f){tb.appendChild(h('tr',{},[h('td',{text:f[0]})].concat(PF.map(function(x){return h('td',{style:'text-align:center',text:(Q[f[1]]||Q.todos)(x)});}))));});p.appendChild(tb);if(v.acceso.nota)p.appendChild(h('p',{'class':'gw-nota',text:v.acceso.nota}));
+p.appendChild(h('p',{'class':'gw-nota',text:'Esta regla forma parte del funcionamiento de la pieza: no se cambia con casillas. Lo que ve cada perfil se puede comprobar con el selector «Perfil» de la vista previa.'}));}
+function tabReglas(p){var v=V(),a=actual(),PF=Object.keys(D.perfiles),mio=a?cuadroDe(a):null,cab=function(){return h('tr',{},[h('th',{text:'Tarjeta · parte'})].concat(PF.map(function(x){return h('th',{text:nomP(x)});})));};
+var QN={cuadro:'cuadro gris',blanco:'cuadro blanco',enlaces:'grupo de botones de enlace',bloque:'bloque de tarjetas de relación'};p.appendChild(h('p',{text:'Quién ve cada '+QN[v.motor.split('.')[0]]+'. Lo decide la tarjeta de cada tipo de ficha; aquí están todos juntos. Lo que un perfil no ve no llega a su página: se quita antes de enviarla, no se esconde.'}));
+if(mio)p.appendChild(h('p',{'class':'gw-aviso',text:'La aparición elegida es '+(/«/.test(mio.f.n)?mio.f.n:'«'+mio.f.n+'»')+' de la '+D.reglas[mio.c].n.toLowerCase()+'. La ven: '+(mio.f.ver||[]).map(nomP).join(', ')+'.'}));
+var tb=h('table',{'class':'gw-tab'});tb.appendChild(cab());Object.keys(D.reglas).forEach(function(c){var F=D.reglas[c].conf.campos;Object.keys(F).forEach(function(k){if(casa(F[k],v.motor))tb.appendChild(filaReglas(c,k,F[k],mio&&mio.c===c&&mio.k===k));});});p.appendChild(tb);
+var t2=h('table',{'class':'gw-tab'}),nf=0;t2.appendChild(cab());if(['cuadro','blanco'].indexOf(v.motor)>=0)Object.keys(D.reglas).forEach(function(c){var F=D.reglas[c].conf.campos;Object.keys(F).forEach(function(k){if(F[k].tipo==='fila'){nf++;t2.appendChild(filaReglas(c,k,F[k],false));}});});if(nf)p.appendChild(h('details',{style:'margin-top:10px'},[h('summary',{text:'Filas dentro de los cuadros ('+nf+')'}),t2]));
+var rp=reglasPend();if(rp.length){p.appendChild(h('h4',{text:'Reglas sin aplicar'}));rp.forEach(function(c){var ap=h('button',{type:'button','class':'button button-primary',text:'Aplicar'}),de=h('button',{type:'button','class':'button',text:'Descartar'});ap.disabled=de.disabled=!D.puedeReglas;ap.addEventListener('click',function(){aplicaReglas(c);});de.addEventListener('click',function(){descartaReglas(c);});p.appendChild(h('div',{style:'border:1px solid #ccd0d3;border-radius:8px;padding:8px 10px;margin-bottom:8px'},[h('p',{style:'margin:0 0 6px'},[h('strong',{text:D.reglas[c].n+': '}),alcTxt(c)+'.']),h('p',{style:'margin:0'},[ap,' ',de])]));});}
+p.appendChild(h('h4',{text:'Quién gestiona esta pieza'}));var ul=h('ul',{style:'list-style:disc;padding-left:20px'});['Verla: cada perfil según esta tabla. Master la ve siempre.','Cambiar quién la ve (esta tabla): solo Master. Los cambios quedan en borrador hasta aplicarlos.',(v.motor==='cuadro'?'Escribir sus datos: solo Master, en el panel «Administrar» de la ficha (se guardan en campos protegidos).':'Escribir su contenido: Master y quien tenga el permiso de contenido, en la ficha. Los demás perfiles no entran en el escritorio.'),'Cambiar su diseño compartido: Master y quien tenga el permiso de diseño.'].forEach(function(t){ul.appendChild(h('li',{text:t}));});p.appendChild(ul);
+if(!D.puedeReglas)p.appendChild(h('p',{'class':'gw-nota',text:'Puedes ver esta tabla, pero solo Master puede cambiarla.'}));}
+function urlWeb(a){var b=a.u.replace(/#.*$/,''),v=V();return b+(b.indexOf('?')<0?'?':'&')+'cfs_gw_ir='+encodeURIComponent(D.id+'.'+v.id)+'&cfs_gw_n='+a.n+(v.tit&&a.txt?'&cfs_gw_t='+encodeURIComponent(a.txt):'');}
+function hace(ts){var m=Math.round((Date.now()/1000-ts)/60);return m<1?'hace un momento':m<60?'hace '+m+' min':'hace '+Math.round(m/60)+' h';}
+function estado(){var rp=reglasPend(),ot=pendOtros([['pieza',D.id]].concat(rp.map(function(c){return ['reglas',c];})));$('gw-estado').textContent=(hayD?'Esta pieza tiene cambios de diseño sin aplicar (solo los ves tú).':'Sin cambios de diseño pendientes en esta pieza.')+(rp.length?' Reglas de quién la ve sin aplicar en: '+rp.map(function(c){return D.reglas[c].n.toLowerCase();}).join(', ')+' (se aplican en la pestaña «Reglas»).':'')+(ot.length?' Pendiente en otras partes, que no se aplican desde aquí: '+pendNombres(ot)+'.':'');$('gw-aplicar').disabled=!hayD;$('gw-descartar').disabled=!hayD;}
+function valTxt(c,x){return !x?'como en la web original':c.ops?c.ops[x]:(x==='blanco'?'Blanco':(D.tokens[x]?D.tokens[x].n:x));}
+function cambiosDe(v){var a=DZ[v.id]||{},b=APL[v.id]||{},l=[];Object.keys(v.ctrl).forEach(function(k){if((a[k]||'')!==(b[k]||''))l.push(v.ctrl[k].n+': '+valTxt(v.ctrl[k],b[k])+' → '+valTxt(v.ctrl[k],a[k]));});return l;}
+function marcar(){$('gw-estado').textContent='Guardando borrador…';clearTimeout(tmr);tmr=setTimeout(guardar,600);}
+function guardar(){clearTimeout(tmr);var pz={};pz[D.id]=DZ;return api(D.rest.gw,'diseno/borrador','POST',{pieza:pz}).then(pendRefresca).then(function(){hayD=pendTiene('pieza',D.id);estado();prev();});}
+function pintaObjetos(){var z=$('gw-objetos');z.innerHTML='';D.vars.forEach(function(v,i){var n=itemsDe(v.id).length,pg=paginasDe(v.id).length,b=h('button',{type:'button','class':'gw-obj'+(i===vi?' on':'')},[h('strong',{text:v.n}),h('span',{text:listoAp?cuenta(v):'comprobando en la web…'})]);b.addEventListener('click',function(){vi=i;elegida=null;filtro='';pintaTodo();});z.appendChild(b);});}
+function pintaIzq(){var z=$('gw-izq');z.innerHTML='';z.appendChild(h('h3',{text:'Apariciones reales'}));
+if(!listoAp){z.appendChild(h('p',{'class':'gw-nota',id:'gw-prog',text:'Comprobando en la web dónde aparece…'}));return;}
+var l=orden(itemsDe(V().id)),q=h('input',{type:'search',placeholder:'Buscar página o texto','class':'cfs-gw-buscar',style:'width:100%;margin-bottom:8px'}),lst=h('div');q.value=filtro;z.appendChild(q);z.appendChild(lst);
+function pinta(){lst.innerHTML='';var a0=actual();l.filter(function(a){return !filtro||(a.t+' '+a.txt).toLowerCase().indexOf(filtro.toLowerCase())>=0;}).slice(0,400).forEach(function(a){var on=a0&&a0.u===a.u&&a0.n===a.n,b=h('button',{type:'button','class':'cfs-gw-var'+(on?' on':'')},V().bloque?[h('strong',{text:'Relacionadas de '+a.t}),h('span',{text:botTxt(a)})]:[h('strong',{text:a.txt||a.t}),h('span',{text:(a.txt?a.t+' · ':'')+cual(a)})]);b.addEventListener('click',function(){elegida=a;pintaIzq();pintaCentro();pintaDer();});lst.appendChild(b);});if(!l.length)lst.appendChild(h('p',{'class':'gw-nota',text:'No se ha encontrado ninguna aparición de esta variante en la web.'}));}
+q.addEventListener('input',function(){filtro=q.value;pinta();});pinta();
+var re=h('a',{href:'#',text:'Comprobar de nuevo'});re.addEventListener('click',function(e){e.preventDefault();cargarAp(true);});
+z.appendChild(h('p',{'class':'gw-nota',style:'margin-top:12px'},['Comprobado en la web '+hace(apTs)+'. ',re]));if(D.destino)z.appendChild(h('div',{'class':'info'},[h('p',{style:'margin-top:0',text:D.destino})]));}
+function pintaCentro(){var z=$('gw-centro');z.innerHTML='';var a=actual(),lab=function(t,e){return h('label',{},[h('span',{text:t}),e]);};
+var vs=sel({p:'La pieza',w:'Su página entera'},aislar?'p':'w',function(x){aislar=x==='p';prev();});
+var web=h('a',{'class':'button',target:'_blank',rel:'noopener',text:'Abrir esta aparición en la web'}),cm=h('button',{type:'button','class':'button',text:'Comprobar con la web'}),res=h('div',{'class':'gw-res',id:'gw-res'});
+if(a){web.href=urlWeb(a);}else{web.style.opacity='.5';web.style.pointerEvents='none';cm.disabled=true;}
+cm.addEventListener('click',function(){var a=actual();comprobar({pag:a.u,spec:aislar?spec(a):{f:'ficha'},perfil:perfil,movil:disp==='m',salida:res,nombre:(aislar?etiqueta(a):'Página entera de '+a.t)+' · vista como '+nomP(perfil),borr:{d:hayD,m:hayM()}});});
+var co={a:'Antes y después'};Object.keys(D.perfiles).forEach(function(x){if(x!==perfil)co[x]='Otro perfil: '+nomP(x);});if(comp&&!co[comp])comp='';
+z.appendChild(h('div',{'class':'cfs-gw-barra'},[lab('Vista',vs),lab('Perfil',sel(D.perfiles,perfil,function(x){perfil=x;pintaCentro();})),lab('Comparar',sel(co,comp,function(x){comp=x;prev();},'Sin comparar')),lab('Dispositivo',sel({o:'Ordenador',m:'Móvil'},disp,function(x){disp=x;prev();})),h('div',{'class':'der'},[cm,web])]));
+z.appendChild(res);z.appendChild(h('div',{id:'gw-prev','class':'gw-prev'}));prev();}
+function prev(){var z=$('gw-prev');if(!z)return;z.innerHTML='';var rr=$('gw-res');if(rr){rr.textContent='';rr.className='gw-res';}var a=actual();if(!a){z.appendChild(h('p',{text:listoAp?'No hay ninguna aparición de esta variante.':'Comprobando dónde aparece…'}));return;}
+var bo={d:hayD,m:hayM()},hb=bo.d||bo.m,l=comp==='a'?[[{},perfil,'Ahora en la web · '],[bo,perfil,'Con tus cambios · ']]:comp?[[bo,perfil,hb?'Con tus cambios · ':''],[bo,comp,hb?'Con tus cambios · ':'']]:[[bo,perfil,hb?'Con tus cambios (borrador) · ':'']];z.className='gw-prev'+(l.length>1?' dos':'');
+l.forEach(function(x){z.appendChild(vista({url:urlFoco(a.u,aislar?spec(a):{f:'ficha'},x[1],x[0]),movil:disp==='m',etiqueta:x[2]+(aislar?etiqueta(a):'Página entera de '+a.t)+' · vista como '+nomP(x[1]),noEsta:x[1]!=='master'?'Con el perfil «'+nomP(x[1])+'» esta aparición no se ve: no llega a su página.':'Esta aparición ya no está en esa página. Pulsa «Comprobar de nuevo».'}));});}
+function pintaDer(){var z=$('gw-der');z.innerHTML='';var tb=h('div',{'class':'gw-tabs'});[['diseno','Diseño compartido'],['contenido','Contenido'],['aqui','Solo aquí'],['reglas','Reglas']].forEach(function(t){var b=h('button',{type:'button','class':t[0]===tab?'on':'',text:t[1]});b.addEventListener('click',function(){tab=t[0];pintaDer();});tb.appendChild(b);});z.appendChild(tb);var p=h('div',{'class':'gw-panel'});z.appendChild(p);var v=V(),a=actual();
+if(tab==='diseno'){if(v.aviso){p.appendChild(h('p',{text:v.aviso}));if(v.ir)p.appendChild(h('p',{},[h('a',{'class':'button',href:v.ir,text:'Ir a la tarjeta'})]));}
+if(v.bloque){var tot={},nbl={};itemsDe(v.id).forEach(function(x){cidsDe(x).forEach(function(c){tot[c.c]=(tot[c.c]||0)+c.n;nbl[c.c]=(nbl[c.c]||0)+1;});});var lk=function(c,t){var T=D.tarjetas[c];return h('li',{},[T?h('a',{href:T.u,text:T.n}):c,' · '+t]);};
+if(a&&a.nb){p.appendChild(h('h4',{text:'Botones de este bloque ('+a.t+')'}));var u1=h('ul',{style:'list-style:disc;padding-left:20px'});cidsDe(a).forEach(function(c){u1.appendChild(lk(c.c,c.n+(c.n===1?' botón':' botones')));});p.appendChild(u1);}
+p.appendChild(h('h4',{text:'En toda la web'}));var u2=h('ul',{style:'list-style:disc;padding-left:20px'});Object.keys(tot).sort(function(x,y){return tot[y]-tot[x];}).forEach(function(c){u2.appendChild(lk(c,tot[c]+' botones en '+nbl[c]+(nbl[c]===1?' bloque':' bloques')));});p.appendChild(u2);
+p.appendChild(h('p',{'class':'gw-nota',text:'Cada enlace abre la tarjeta en «Botón en relacionadas», donde están sus botones uno a uno.'}));}
+var K=v.ctrl,ks=Object.keys(K);if(!ks.length)return;if(!DZ[v.id]||Array.isArray(DZ[v.id]))DZ[v.id]={};var Z=DZ[v.id],n=itemsDe(v.id).length,pg=paginasDe(v.id).length;
+p.appendChild(h('p',{'class':'gw-aviso',text:alcance(v)}));p.appendChild(h('p',{'class':'gw-nota',text:'«Como ahora» deja el diseño de hoy.'}));
+ks.forEach(function(k){var c=K[k],s=h('select'),mu=c.ops?null:h('span',{'class':'gw-mu'});s.appendChild(h('option',{value:'',text:'Como ahora'}));
+if(c.ops){Object.keys(c.ops).forEach(function(o){s.appendChild(h('option',{value:o,text:c.ops[o]}));});}else{s.appendChild(h('option',{value:'blanco',text:'Blanco'}));Object.keys(D.tokens).forEach(function(t){s.appendChild(h('option',{value:t,text:D.tokens[t].n}));});}
+s.value=Z[k]||'';s.disabled=!D.puedeDiseno;var pm=function(){if(!mu)return;var x=s.value;mu.style.background=x==='blanco'?'#fdfbf8':(x?D.tokens[x].actual:'transparent');mu.style.display=x?'':'none';};pm();
+s.addEventListener('change',function(){if(s.value)Z[k]=s.value;else delete Z[k];pm();marcar();});p.appendChild(h('label',{'class':'gw-ctl'},[h('span',{text:c.n}),h('span',{'class':'gw-ctl-v'},[mu,s])]));});}
+else if(tab==='contenido'){if(!a){p.appendChild(h('p',{text:'Elige una aparición.'}));return;}
+if(a.edit)p.appendChild(h('p',{},[h('a',{'class':'button button-primary',href:a.edit,target:'_blank',rel:'noopener',text:'Editar el contenido de «'+a.t+'»'})]));
+p.appendChild(h('p',{text:'El contenido de esta aparición (su texto, su dirección o sus datos) se escribe en «'+a.t+'». Cambiarlo solo cambia esta aparición y lo demás de esa página; las otras '+(itemsDe(v.id).length-1)+' apariciones no cambian.'}));
+if(D.id==='cuadro-datos')p.appendChild(h('p',{'class':'gw-nota',text:'Si el cuadro lleva datos comunes (por ejemplo, los de una empresa que sale en varias fichas), el panel de la ficha avisa de en cuántas fichas cambian.'}));
+if(!a.edit)p.appendChild(h('p',{'class':'gw-nota',text:'Esta página no es una ficha: su contenido sale de la configuración de la sección o de la propia web.'}));}
+else if(tab==='aqui'){p.appendChild(h('p',{text:'Esta pieza no tiene cambios de una sola aparición: el aspecto es compartido por todas y el contenido se escribe en su ficha.'}));}
+else{if(v.motor){tabReglas(p);return;}if(v.acceso){tabAcceso(p,v);return;}p.appendChild(h('p',{text:'Esta pieza todavía no tiene reglas por perfil: todos los perfiles la ven igual.'}));if(D.id==='cuadro-datos')p.appendChild(h('p',{'class':'gw-nota',text:'Quién recibe los datos de un cuadro gris (por ejemplo, los datos de la empresa) lo decide la tarjeta de cada tipo de ficha, en su pestaña «Reglas».'}));}}
+function alcance(v,ap){var n=itemsDe(v.id).length,pg=paginasDe(v.id).length;if(n===1&&!v.todas)return (ap?'Cambiará la única aparición real':'Lo que cambies aquí se aplica a la única aparición real')+' de «'+v.n.toLowerCase()+'»'+(ap?', en esta página:':'.');if(v.todas)return '«'+v.n+'» está en todas las páginas de la web: '+(ap?'el cambio se verá en toda la web.':'lo que cambies aquí se ve en toda la web.')+' Se han comprobado '+pg+' páginas.';return (ap?'Cambiarán las ':'Lo que cambies aquí se aplica a las ')+n+' apariciones reales de «'+v.n.toLowerCase()+'», en '+pg+(pg===1?' página':' páginas')+(ap?':':'. No solo a la que estás viendo.');}
+function pintaTodo(){pintaObjetos();pintaIzq();pintaCentro();pintaDer();}
+function rastrearPiezas(prog){var items=[],est=D.vars.filter(function(v){return v.unidad&&!v.js;}),js=D.vars.filter(function(v){return v.unidad&&v.js;}),vistosE={},vistosJ={},hechas=0,N=D.paginas.length,cola=D.paginas.slice();
+function txtDe(e){var c=e.querySelector('figcaption'),t=((c?c.textContent:e.textContent)||'').replace(/\s+/g,' ').trim();if(!t){var i=e.querySelector('img');t=i?(i.getAttribute('alt')||''):'';}return t.slice(0,70);}
+function anota(d,p,u,lista){lista.forEach(function(v){var l=d.querySelectorAll(v.unidad);[].forEach.call(l,function(e,i){var tq=v.tit?e.querySelector(v.tit):null,it={v:v.id,u:u,t:p.t,id:p.id,edit:p.edit,n:i,k:l.length,txt:tq?(tq.textContent||'').replace(/\s+/g,' ').trim().slice(0,70):txtDe(e)};if(v.bloque){var bs=e.querySelectorAll(v.boton),cu={};[].forEach.call(bs,function(b){var c=(b.getAttribute('data-cfs-mot')||'').split('|')[0]||'otra';cu[c]=(cu[c]||0)+1;});it.nb=bs.length;it.cids=Object.keys(cu).map(function(c){return c+':'+cu[c];}).join(',');it.txt='';}items.push(it);});});}
+function url0(p){return p.u+(p.u.indexOf('?')<0?'?':'&')+'cfs_mot_perfil=master';}
+function estatica(p){if(!est.length)return Promise.resolve();return fetch(url0(p),{credentials:'same-origin'}).then(function(r){if(!r.ok)return;var k=cfsGwNorm(r.url);if(vistosE[k])return;vistosE[k]=1;return r.text().then(function(t){anota(new DOMParser().parseFromString(t,'text/html'),p,k+'/',est);});}).catch(function(){});}
+function conJs(p){if(!js.length)return Promise.resolve();return new Promise(function(ok){var f=h('iframe',{title:'Comprobación'});f.style.cssText='position:fixed;left:var(--m94-izquierda-1);top:0;border:0;width:var(--m94-ancho-1);height:var(--m94-alto-2)';f.onload=function(){setTimeout(function(){try{var k=cfsGwNorm(f.contentWindow.location.href);if(!vistosJ[k]){vistosJ[k]=1;anota(f.contentDocument,p,k+'/',js);}}catch(e){}f.remove();ok();},700);};f.src=url0(p);document.body.appendChild(f);});}
+function trabajador(){var p=cola.shift();if(!p)return Promise.resolve();return estatica(p).then(function(){return conJs(p);}).then(function(){hechas++;if(prog)prog(hechas,N);return trabajador();});}
+if(!est.length&&!js.length)return Promise.resolve(items);var ws=[];for(var k=0;k<6;k++)ws.push(trabajador());return Promise.all(ws).then(function(){return items;});}
+function cargarAp(forzar){if(listoAp&&!forzar)return;listoAp=false;pintaTodo();
+rastrearPiezas(function(n,N){var g=$('gw-prog');if(g)g.textContent='Comprobando en la web dónde aparece: '+n+' de '+N+' páginas…';}).then(function(items){AP=items;return api(D.rest.gw,'apariciones-pieza','POST',{fid:D.id,items:items});}).then(function(r){apTs=r&&r.ts?r.ts:Math.round(Date.now()/1000);listoAp=true;pintaTodo();});}
+$('gw-aplicar').addEventListener('click',function(){$('gw-estado').textContent='Preparando qué cambiará…';guardar().then(function(){var cu=[];
+D.vars.forEach(function(v){var cb=cambiosDe(v);if(!cb.length)return;var pgs=paginasDe(v.id),w=h('div');w.appendChild(h('p',{},[h('strong',{text:'«'+v.n+'»: '}),cb.join('; ')+'.']));w.appendChild(h('p',{text:alcance(v,true)}));
+var ul=h('ul',{style:'list-style:disc;padding-left:20px;margin-top:0'});pgs.slice(0,8).forEach(function(x){ul.appendChild(h('li',{},[h('a',{href:x.u,target:'_blank',rel:'noopener',text:x.t}),x.n>1?' ('+x.n+')':'']));});if(pgs.length>8)ul.appendChild(h('li',{text:'y '+(pgs.length-8)+' páginas más'}));w.appendChild(ul);cu.push(w);});
+if(!cu.length)cu.push(h('p',{text:'No hay cambios en esta pieza.'}));
+var ot=pendAviso(pendOtros([['pieza',D.id]]),'Solo se publica esta pieza. Siguen pendientes, sin publicar:');if(ot)cu.push(ot);
+cu.push(h('p',{'class':'gw-nota',text:'Se puede volver atrás con «Versiones anteriores».'}));var nota=h('input',{type:'text','class':'regular-text',placeholder:'Qué cambias (para el historial)',style:'width:100%'});cu.push(nota);
+modal('Aplicar en la web: «'+D.titulo+'»',cu,[{t:'Cancelar'},{t:'Aplicar solo esta pieza',p:true,queda:true,f:function(b){b.disabled=true;b.textContent='Aplicando…';api(D.rest.gw,'diseno/aplicar','POST',{ambito:'pieza',id:D.id,nota:nota.value}).then(function(){location.reload();});}}]);});});
+$('gw-descartar').addEventListener('click',function(){var cu=[h('p',{text:'Se borran los cambios sin aplicar de «'+D.titulo+'». La web no cambia.'})];D.vars.forEach(function(v){var cb=cambiosDe(v);if(cb.length)cu.push(h('p',{},[h('strong',{text:'«'+v.n+'»: '}),cb.join('; ')+'.']));});var ot=pendAviso(pendOtros([['pieza',D.id]]),'No se tocan y siguen pendientes:');if(ot)cu.push(ot);
+modal('Descartar los cambios de esta pieza',cu,[{t:'Cancelar'},{t:'Descartar solo esta pieza',p:true,queda:true,f:function(){api(D.rest.gw,'diseno/descartar','POST',{ambito:'pieza',id:D.id}).then(function(){location.reload();});}}]);});
+var q=new URLSearchParams(location.search);if(q.get('var')){D.vars.forEach(function(v,i){if(v.id===q.get('var'))vi=i;});}
+Object.keys(D.reglas).forEach(function(c){var C=D.reglas[c].conf;if(Array.isArray(C.perfil_forma))C.perfil_forma={};});
+reglasPend().forEach(function(c){api(D.rest.gw,'reglas/borrador','POST',{cid:c,conf:D.reglas[c].conf}).then(function(r){ALC[c]=r.alcance||[];if(tab==='reglas')pintaDer();});});
+estado();pintaTodo();cargarAp(false);
+if(q.get('pag')){var esp=function(){var n=parseInt(q.get('n')||'0',10),m=AP.filter(function(a){return a.v===V().id&&a.u.indexOf(q.get('pag'))>=0&&a.n===n;})[0];if(m){elegida=m;pintaIzq();pintaCentro();pintaDer();}else if(!listoAp){setTimeout(esp,800);}};esp();}
+})();
+</script>
+GWJS;
+}
+
+/* ---------- Diseño general ---------- */
+function cfs_gw_diseno_general() {
+	$T = cfs_gw_tokens(); $css = cfs_gw_css_original(); $usos = array(); $sin = array();
+	foreach ( $T['colores'] as $k => $t ) { $usos[ $k ] = preg_match_all( '/' . preg_quote( $t['v'], '/' ) . '(?![0-9a-f])/i', $css ); }
+	foreach ( $T['letras'] as $k => $t ) { $usos[ $k ] = substr_count( $css, $t['v'] ); }
+	$con = array_map( function ( $t ) { return $t['v']; }, $T['colores'] );
+	if ( preg_match_all( '/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/i', $css, $m ) ) { foreach ( $m[0] as $c ) { $c = strtolower( $c ); if ( in_array( $c, $con, true ) || in_array( $c, array( '#fdfbf8', '#fdfbf8', '#001524', '#001524' ), true ) ) { continue; } $sin[ $c ] = ( $sin[ $c ] ?? 0 ) + 1; } }
+	arsort( $sin );
+	$db = get_user_meta( get_current_user_id(), 'cfs_gw_borrador', true );
+	$cat = get_term( 32, 'doc_category' ); $intro = get_posts( array( 'post_type' => 'docs', 'numberposts' => 1, 'tax_query' => array( array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => array( 38 ) ) ) ) );
+	$paginas = array( home_url( '/' ) => 'Portada', ( $cat && ! is_wp_error( $cat ) ? get_term_link( $cat ) : home_url( '/' ) ) => 'Un listado (Compañeros)', get_permalink( 103 ) => 'Una ficha (Gmail)' );
+	echo '<div class="cfs-gw-ed"><div class="cfs-gw-top"><span class="miga"><strong>Diseño general</strong> · colores y letras que comparten todas las páginas</span><span class="estado" id="gw-estado"></span><button class="button" id="gw-versiones" type="button">Versiones anteriores</button><button class="button" id="gw-descartar" type="button">Descartar</button><button class="button button-primary" id="gw-aplicar" type="button">Aplicar en la web</button></div>';
+	echo '<div class="cfs-gw-3"><aside class="cfs-gw-izq" id="gw-izq"></aside><section class="cfs-gw-centro" id="gw-centro"></section><aside class="cfs-gw-der" id="gw-der"></aside></div></div>';
+	$col = array(); foreach ( $T['colores'] as $k => $t ) { $col[ $k ] = array( 'n' => $t['n'], 'v' => $t['v'], 'u' => $usos[ $k ] ); }
+	$let = array(); foreach ( $T['letras'] as $k => $t ) { $let[ $k ] = array( 'n' => $t['n'], 'v' => $t['v'], 'ops' => $t['ops'], 'u' => $usos[ $k ] ); }
+	cfs_gw_datos_js( array( 'col' => $col, 'let' => $let, 'g' => (object) cfs_gw_diseno( false )['general'], 'b' => is_array( $db ) ? (object) $db['general'] : null, 'hayG' => cfs_gw_hay( 'general', '' ), 'partes' => array( array( 'general', '' ) ), 'sin' => $sin, 'paginas' => $paginas ) );
+	echo <<<'GWJS'
+<script>
+(function(){
+var D=GW,$=function(i){return document.getElementById(i);},G=JSON.parse(JSON.stringify(D.b||D.g)),hayD=!!D.hayG,grupo='colores',pag=Object.keys(D.paginas)[0],tmr=null;
+if(Array.isArray(G))G={};
+function estado(){var ot=pendOtros([['general','']]);$('gw-estado').textContent=(hayD?'Los colores o las letras tienen cambios sin aplicar (solo los ves tú).':'Sin cambios pendientes en el diseño general.')+(ot.length?' Pendiente en otras partes, que no se aplican desde aquí: '+pendNombres(ot)+'.':'');$('gw-aplicar').disabled=!hayD;$('gw-descartar').disabled=!hayD;}
+function guardar(){clearTimeout(tmr);$('gw-estado').textContent='Guardando borrador…';tmr=setTimeout(function(){api(D.rest.gw,'diseno/borrador','POST',{general:G}).then(pendRefresca).then(function(){hayD=pendTiene('general','');estado();prev();});},500);}
+function izq(){var z=$('gw-izq');z.innerHTML='';z.appendChild(h('h3',{text:'Apartados'}));[['colores','Colores','Con nombre: se cambian aquí'],['letras','Letras','Tipos de letra'],['sin','Colores sin nombre','Todavía fijos en cada regla']].forEach(function(g){var b=h('button',{type:'button','class':'cfs-gw-var'+(g[0]===grupo?' on':'')},[h('strong',{text:g[1]}),h('span',{text:g[2]})]);b.addEventListener('click',function(){grupo=g[0];izq();der();});z.appendChild(b);});
+z.appendChild(h('div',{'class':'info'},[h('p',{style:'margin-top:0',text:'Cada color y cada letra con nombre se cambia en un solo sitio y cambia en todas las páginas. Los valores de partida son los de hoy.'})]));}
+function prev(){var z=$('gw-prev');if(!z)return;z.innerHTML='';z.appendChild(vista({url:urlFoco(pag,{f:'ficha'},'',hayD?{d:1}:{}),movil:false,etiqueta:(hayD?'Con tus cambios (borrador) · ':'Como está en la web · ')+D.paginas[pag]}));}
+function centro(){var z=$('gw-centro');z.innerHTML='';var s=h('select');Object.keys(D.paginas).forEach(function(k){s.appendChild(h('option',{value:k,text:D.paginas[k]}));});s.value=pag;s.addEventListener('change',function(){pag=s.value;prev();});
+z.appendChild(h('div',{'class':'cfs-gw-barra'},[h('label',{},[h('span',{text:'Página de ejemplo'}),s])]));z.appendChild(h('div',{id:'gw-prev','class':'gw-prev'}));prev();}
+function der(){var z=$('gw-der');z.innerHTML='';var p=h('div',{'class':'gw-panel'});z.appendChild(p);
+if(grupo==='colores'){p.appendChild(h('h3',{text:'Colores'}));Object.keys(D.col).forEach(function(k){var c=D.col[k],i=h('input',{type:'color',value:G[k]||c.v}),r=h('button',{type:'button','class':'button button-small',text:'Como ahora'});r.disabled=!G[k];
+var sm=h('small'),ps=function(){sm.textContent=(G[k]||c.v)+' · en '+c.u+(c.u===1?' regla':' reglas');};ps();
+i.addEventListener('input',function(){if(i.value.toLowerCase()===c.v){delete G[k];}else{G[k]=i.value.toLowerCase();}r.disabled=!G[k];ps();guardar();});r.addEventListener('click',function(){delete G[k];i.value=c.v;r.disabled=true;ps();guardar();});
+p.appendChild(h('div',{'class':'gw-col'},[i,h('div',{'class':'n'},[h('strong',{text:c.n}),sm]),r]));});}
+else if(grupo==='letras'){p.appendChild(h('h3',{text:'Letras'}));Object.keys(D.let).forEach(function(k){var c=D.let[k],s=h('select');Object.keys(c.ops).forEach(function(o){s.appendChild(h('option',{value:o,text:c.ops[o]}));});s.value=G[k]||c.v;s.addEventListener('change',function(){if(s.value===c.v)delete G[k];else G[k]=s.value;guardar();});
+p.appendChild(h('label',{'class':'gw-ctl'},[h('span',{text:c.n}),s,h('small',{style:'color:#66737c',text:'Se usa en '+c.u+(c.u===1?' regla':' reglas')+' del diseño.'})]));});}
+else{p.appendChild(h('h3',{text:'Colores sin nombre'}));p.appendChild(h('p',{'class':'gw-nota',text:'Estos colores todavía están escritos a mano en cada regla. No cambian con los de arriba. Se irán nombrando cuando se trate cada pieza.'}));var w=h('div');Object.keys(D.sin).forEach(function(c){w.appendChild(h('span',{'class':'cfs-gw-sw'},[h('i',{style:'background:'+c}),c+' · '+D.sin[c]]));});p.appendChild(w);}}
+$('gw-aplicar').addEventListener('click',function(){var nota=h('input',{type:'text','class':'regular-text',placeholder:'Qué cambias (para el historial)',style:'width:100%'});var cb=[];Object.keys(D.col).concat(Object.keys(D.let)).forEach(function(k){var a=(D.g&&D.g[k])||'',b=G[k]||'';if(a!==b){var c=D.col[k]||D.let[k];cb.push(c.n+': '+(a||c.v)+' → '+(b||c.v));}});
+modal('Aplicar en la web: Diseño general',[h('p',{text:'Cambian en todas las páginas, para todos: '+(cb.length?cb.join('; '):'nada')+'.'}),pendAviso(pendOtros([['general','']]),'Solo se publica el diseño general. Siguen pendientes, sin publicar:'),nota],[{t:'Cancelar'},{t:'Aplicar solo el diseño general',p:true,queda:true,f:function(b){b.disabled=true;b.textContent='Aplicando…';api(D.rest.gw,'diseno/aplicar','POST',{ambito:'general',nota:nota.value}).then(function(){location.reload();});}}]);});
+$('gw-descartar').addEventListener('click',function(){modal('Descartar los cambios del diseño general',[h('p',{text:'Se borran los cambios sin aplicar de colores y letras. La web no cambia.'}),pendAviso(pendOtros([['general','']]),'No se tocan y siguen pendientes:')],[{t:'Cancelar'},{t:'Descartar solo el diseño general',p:true,queda:true,f:function(){api(D.rest.gw,'diseno/descartar','POST',{ambito:'general'}).then(function(){location.reload();});}}]);});
+estado();izq();centro();der();
+})();
+</script>
+GWJS;
+}
+
+/* ---------- Plantillas: cada tipo de página con su vista, el acceso directo a su editor y las piezas que lleva ---------- */
+function cfs_gw_plantillas() {
+	$se = function ( $id, $tipo = 'wp_template' ) { return admin_url( 'site-editor.php?postType=' . $tipo . '&postId=' . rawurlencode( $id ) . '&canvas=edit' ); };
+	$cat = get_term( 32, 'doc_category' ); $glo = get_term_by( 'slug', 'glosario', 'doc_category' ); $home = (int) get_option( 'page_on_front' );
+	$intro = get_posts( array( 'post_type' => 'docs', 'numberposts' => 1, 'tax_query' => array( array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => array( 38 ) ) ) ) );
+	$conf = cfs_mot_conf( false )['configs']; $fam = cfs_gw_familias();
+	$nom = function ( $id ) use ( $conf, $fam ) { return isset( $conf[ $id ] ) ? 'Tarjeta de ' . mb_strtolower( $conf[ $id ]['nombre'] ) : ( $fam[ $id ]['nombre'] ?? $id ); };
+	$pl = array(
+		array( 'Portada', home_url( '/' ), 'La primera página: cabecera con fotos, «Empieza aquí», actividad, secciones y lo último.',
+			array( array( 'Editar el contenido de la portada', $home ? get_edit_post_link( $home, 'url' ) : '' ), array( 'Editar la plantilla de página', $se( 'twentytwentythree//page' ) ) ), array( 'portada', 'caja-cifras', 'tarjeta', 'estructura' ) ),
+		array( 'Listado de una sección', $cat && ! is_wp_error( $cat ) ? get_term_link( $cat ) : '', 'Introducción de la sección y una tarjeta por ficha. La forma de cada tarjeta la decide la tarjeta de su tipo.',
+			array( array( 'Editar la plantilla de los listados', $se( 'betterdocs/betterdocs//taxonomy-doc_category' ) ), array( 'Editar las secciones', admin_url( 'edit-tags.php?taxonomy=doc_category&post_type=docs' ) ) ), array( 'aplicacion', 'persona', 'proveedor', 'documento', 'entorno', 'intro-seccion', 'estructura' ) ),
+		array( 'Ficha', get_permalink( 103 ), 'Cabecera con foto, nombre y frase de entrada; cuadros de datos, botones de enlace, texto, relacionadas y menú lateral.',
+			array( array( 'Editar la plantilla de las fichas', $se( 'betterdocs/betterdocs//single-docs' ) ), array( 'Editar esta ficha de ejemplo', get_edit_post_link( 103, 'url' ) ) ), array( 'frase-entrada', 'cuadro-datos', 'boton', 'tarjeta-relacion', 'manual-piezas', 'indice', 'documento-incrustado', 'evaluacion-cumplimiento', 'comentarios', 'atajos', 'estructura' ) ),
+		array( 'Introducción de sección', $intro ? get_permalink( $intro[0] ) : '', 'La ficha que presenta una sección, arriba de su listado.',
+			array( array( 'Editar esta introducción', $intro ? get_edit_post_link( $intro[0]->ID, 'url' ) : '' ) ), array( 'intro-seccion', 'ficha-unica' ) ),
+		array( 'Glosario', $glo ? get_term_link( $glo ) : '', 'Diccionario de términos, cada uno con su definición y la línea «Aparece en».',
+			array( array( 'Editar la plantilla de los listados', $se( 'betterdocs/betterdocs//taxonomy-doc_category' ) ) ), array( 'atajos' ) ),
+		array( 'Cabecera y pie (en todas las páginas)', get_permalink( 103 ), 'La cabecera con el menú de secciones y el pie son comunes a todas las páginas.',
+			array( array( 'Editar la cabecera', $se( 'twentytwentythree//header', 'wp_template_part' ) ), array( 'Editar el pie', $se( 'twentytwentythree//footer', 'wp_template_part' ) ) ), array( 'estructura' ) ),
+	);
+	echo '<div class="cfs-gw-cuerpo"><p class="cfs-gw-intro">Cada tipo de página, con su editor y las piezas que lleva. La composición se cambia en el editor de WordPress; el aspecto de cada pieza, desde aquí.</p><div class="cfs-gw-gal" style="grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-4col),100%),1fr))">';
+	foreach ( $pl as $p ) {
+		if ( ! $p[1] || is_wp_error( $p[1] ) ) { continue; }
+		echo '<div class="cfs-gw-t"><div class="v" style="height:var(--m94-alto-3)"><iframe loading="lazy" data-ancho="1280" src="' . esc_url( $p[1] ) . '" title="Vista previa"></iframe></div><div class="b"><strong>' . esc_html( $p[0] ) . '</strong><span>' . esc_html( $p[2] ) . '</span>';
+		echo '<div class="cfs-gw-acc">';
+		foreach ( $p[3] as $a ) { if ( $a[1] ) { echo '<a class="button button-primary" href="' . esc_url( $a[1] ) . '">' . esc_html( $a[0] ) . '</a>'; } }
+		echo '<a class="button" href="' . esc_url( $p[1] ) . '" target="_blank" rel="noopener">Ver en la web</a></div><div class="cfs-gw-chips"><span>Piezas:</span>';
+		foreach ( $p[4] as $id ) { echo '<a href="' . esc_url( cfs_gw_url( array( 'sec' => 'componentes', 'comp' => $id ) ) ) . '">' . esc_html( $nom( $id ) ) . '</a>'; }
+		echo '</div></div></div>';
+	}
+	echo '</div></div>';
+	cfs_gw_datos_js( array() );
+	echo '<script>document.querySelectorAll(".cfs-gw-t iframe").forEach(function(fr){escala(fr,1280);});</script>';
+}
+
+/* ---------- Herramientas ---------- */
+function cfs_gw_herramientas() {
+	$u = function ( $tab ) { return esc_url( add_query_arg( array( 'page' => 'cfs-componentes', 'tab' => $tab ), admin_url( 'options-general.php' ) ) ); };
+	echo '<div class="cfs-gw-cuerpo"><p class="cfs-gw-intro">Para revisar: inventario de la migración, pruebas, permisos e historiales. No hace falta entrar aquí para gestionar la web.</p><div class="cfs-gw-cards">';
+	foreach ( array(
+		array( 'Inventario', 'Todas las apariciones de cada pieza, página por página, y su estado de migración.', $u( 'inventario' ) ),
+		array( 'Catálogo técnico', 'La vista anterior de las tarjetas con todas las tablas de configuración.', $u( 'catalogo' ) ),
+		array( 'Pruebas y rechazos', 'Guardados rechazados y comprobaciones.', $u( 'pruebas' ) ),
+		array( 'Permisos por persona', 'Quién puede cambiar contenido o diseño, encima de su perfil.', $u( 'permisos' ) ),
+		array( 'Cambios pendientes', 'Código preparado por Madre a la espera de aprobación.', $u( 'pendientes' ) ),
+	) as $c ) { echo '<div class="cfs-gw-card"><h3>' . esc_html( $c[0] ) . '</h3><p>' . esc_html( $c[1] ) . '</p><a class="button" href="' . $c[2] . '">Abrir</a></div>'; }
+	do_action( 'cfs_gw_herramientas_tarjetas' ); /* Claude, 23-10-2026: tarjetas de otros fragmentos (p. ej. [M31 Mantenimiento]). */
+	echo '<div class="cfs-gw-card"><h3>Recalcular inventario</h3><p>El gestor guarda el inventario 30 minutos para ir rápido. Recalcúlalo si acabas de cambiar muchas fichas.</p><button class="button" id="gw-inv" type="button">Recalcular</button> <span id="gw-inv-r"></span></div></div>';
+	$hd = array_reverse( (array) get_option( 'cfs_gw_hist', array() ), true ); $hm = array_reverse( (array) get_option( 'cfs_mot_hist', array() ), true );
+	echo '<h2 class="cfs-gw-grupo">Historial de diseño</h2>';
+	if ( ! $hd ) { echo '<p>Todavía no hay versiones anteriores.</p>'; } else { echo '<table class="widefat striped" style="max-width:min(var(--cfs-10col),100%)"><tbody>'; foreach ( $hd as $i => $x ) { echo '<tr><td>' . esc_html( $x['t'] ) . '</td><td>' . esc_html( $x['u'] ) . '</td><td>' . esc_html( $x['nota'] ) . '</td><td><button class="button button-small gw-rec" data-r="diseno" data-i="' . (int) $i . '" type="button">Recuperar esta</button></td></tr>'; } echo '</tbody></table>'; }
+	echo '<h2 class="cfs-gw-grupo">Historial de reglas de las tarjetas</h2>';
+	if ( ! $hm ) { echo '<p>Todavía no hay versiones anteriores.</p>'; } else { echo '<table class="widefat striped" style="max-width:min(var(--cfs-10col),100%)"><tbody>'; foreach ( $hm as $i => $x ) { echo '<tr><td>' . esc_html( $x['t'] ) . '</td><td>' . esc_html( $x['u'] ) . '</td><td>' . esc_html( $x['nota'] ) . '</td><td>' . ( current_user_can( 'manage_options' ) ? '<button class="button button-small gw-rec" data-r="reglas" data-i="' . (int) $i . '" type="button">Recuperar esta</button>' : '' ) . '</td></tr>'; } echo '</tbody></table>'; }
+	echo '</div>';
+	cfs_gw_datos_js( array() );
+	echo '<script>(function(){document.getElementById("gw-inv").addEventListener("click",function(){var r=document.getElementById("gw-inv-r");r.textContent="Recalculando…";api(GW.rest.gw,"inventario/recalcular","POST",{}).then(function(x){r.textContent=x.n+" apariciones.";});});document.querySelectorAll(".gw-rec").forEach(function(b){b.addEventListener("click",function(){var i=b.getAttribute("data-i"),r=b.getAttribute("data-r");modal("Recuperar esta versión",[h("p",{text:"Se vuelve a la configuración de ese momento. La actual queda también en el historial."})],[{t:"Cancelar"},{t:"Recuperar",p:true,queda:true,f:function(){(r==="diseno"?api(GW.rest.gw,"diseno/recuperar","POST",{i:i}):api(GW.rest.mot,"recuperar","POST",{i:i})).then(function(){location.reload();});}}]);});});})();</script>';
+}

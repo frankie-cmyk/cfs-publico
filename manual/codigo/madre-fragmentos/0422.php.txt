@@ -1,0 +1,335 @@
+/* Reflejo en GitHub del fragmento 422 de Madre («[M37 Árbol] Claude - Árbol de las instrucciones: rastreo, copias de Consultas y portada de Recursos»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M37 Árbol] Claude 05-11-2026 · Árbol de las instrucciones: rastreo, copias y portada de Recursos.
+ * Pedido por Frankie (05-11-2026): «todo esto debe tener su respaldo en Dropbox y tener una jerarquía clara; aquí debe verse de lo más mandato
+ * a lo de menos y cada uno debe ser un doc en Dropbox con sus llamadas desde cada instrucción, no quedando ninguno huérfano; si cambia estructura
+ * o contenido esto también debe cambiar»; «y de esto también hay que crear su lógica de rastreo y actualización»; «ok» al plan.
+ * Qué hace:
+ *  1. Árbol: cada madrugada (y con la ruta /cfs-arbol/v1/revisa) parte del mapa de instrucciones (desde la maestra 11, 24-11-2026; antes, de la maestra) y sigue los apartados «Índice» de cada
+ *     instrucción (tablas «Documento | Dónde está | Para qué»). Una llamada a una carpeta vale por sus documentos «00…». Seis niveles:
+ *     1 maestra · 2 generales · 3 por ámbito · 4 normas de Madre (por apartado A–H) · 5 procedimientos · 6 piezas.
+ *  2. Rastreo: comprueba en Dropbox que existe cada documento llamado y busca huérfanos (documentos de las carpetas de instrucciones que nadie
+ *     llama). Lo que encuentra va a la lista de pendientes «Árbol de las instrucciones»; lo que se corrige se cierra solo.
+ *  3. Copias: cada ficha de Recursos › Consultas tiene su copia «CON-NN Título.md» en Recursos/Consultas; se rehace cuando cambia la ficha.
+ *  4. Instrucciones: lo que el árbol añade (niveles 2, 3 y 5) entra solo en Recursos › Instrucciones (fragmento 420), menos el anexo técnico.
+ *  5. Portada de Recursos: el árbol de seis niveles y, solo para Master, el cuadro «Estado del árbol».
+ * Guarda: opción cfs_arbol y «MKT_Drop/99_cfs.us/Recursos/zz_Árbol de las instrucciones/Árbol de las instrucciones.json» (+ Pendientes.csv).
+ * Revertir: desactivar este fragmento (la portada de Recursos vuelve a ser como antes; las copias y el JSON se quedan en Dropbox).
+ */
+
+define( 'CFS_ARB_RAIZ', '/00_Instrucciones/00_mapa_de_instrucciones.md' );
+define( 'CFS_ARB_MADRE', '/00_Instrucciones/00_instruccion_web_m-cfs.md' );
+define( 'CFS_ARB_DIR', '/MKT_Drop/99_cfs.us/Recursos/zz_Árbol de las instrucciones' );
+define( 'CFS_ARB_CON', '/MKT_Drop/99_cfs.us/Recursos/Consultas' );
+
+/* ---------- Consultas nuevas y enlace del modelo de cumplimiento ---------- */
+add_filter( 'cfs_consulta_modelos', function ( $m ) {
+	$m['evolucion-cumplimiento'] = array( 'n' => 'Evolución del cumplimiento de las normas', 'slug' => 'con-09-evolucion-del-cumplimiento' );
+	$m['evaluacion-cumplimiento'] = array( 'n' => 'Evaluación de cumplimiento de cada norma', 'slug' => 'con-10-evaluacion-de-cumplimiento' );
+	$m['lectura-atlassian'] = array( 'n' => 'Lectura de Jira y Confluence', 'slug' => 'con-11-lectura-de-atlassian' );
+	return $m;
+} );
+add_filter( 'cfs_modelos_valoracion', function ( $m ) {
+	if ( isset( $m['cumplimiento'] ) && empty( $m['cumplimiento']['consulta'] ) ) { $m['cumplimiento']['consulta'] = 'evaluacion-cumplimiento'; }
+	return $m;
+}, 50 );
+
+/* ---------- Dropbox: lista de una carpeta (sin bajar a subcarpetas) y mover ---------- */
+function cfs_arb_ls( $dir, $fresco = false ) {
+	static $c = array(); $k = mb_strtolower( $dir ); if ( ! $fresco && isset( $c[ $k ] ) ) { return $c[ $k ]; }
+	if ( ! function_exists( 'cfs_ed_dbx_cab' ) ) { return null; }
+	$h = cfs_ed_dbx_cab( array( 'Content-Type' => 'application/json' ) ); if ( is_wp_error( $h ) ) { return null; }
+	$out = array(); $url = 'https://api.dropboxapi.com/2/files/list_folder'; $body = array( 'path' => $dir, 'recursive' => false, 'limit' => 2000 );
+	for ( $i = 0; $i < 10; $i++ ) {
+		$r = wp_remote_post( $url, array( 'timeout' => 45, 'headers' => $h, 'body' => wp_json_encode( $body ) ) );
+		if ( is_wp_error( $r ) ) { return $c[ $k ] = null; }
+		$j = json_decode( (string) wp_remote_retrieve_body( $r ), true );
+		if ( 200 !== (int) wp_remote_retrieve_response_code( $r ) || ! is_array( $j ) ) { return $c[ $k ] = ( false !== strpos( (string) wp_remote_retrieve_body( $r ), 'not_found' ) ? false : null ); }
+		foreach ( (array) ( $j['entries'] ?? array() ) as $e ) { $out[ mb_strtolower( $e['name'] ) ] = array( 'n' => $e['name'], 'tag' => $e['.tag'], 'm' => $e['server_modified'] ?? '' ); }
+		if ( empty( $j['has_more'] ) ) { break; }
+		$url = 'https://api.dropboxapi.com/2/files/list_folder/continue'; $body = array( 'cursor' => $j['cursor'] );
+	}
+	return $c[ $k ] = $out;
+}
+/* true si existe, false si no, null si no se pudo mirar. */
+function cfs_arb_existe( $ruta, $tipo = 'file' ) {
+	$l = cfs_arb_ls( dirname( $ruta ) ); if ( null === $l ) { return null; } if ( false === $l ) { return false; }
+	$e = $l[ mb_strtolower( basename( $ruta ) ) ] ?? null; return $e && $tipo === $e['tag'];
+}
+function cfs_arb_mueve( $de, $a ) {
+	if ( ! function_exists( 'cfs_ed_dbx_cab' ) ) { return false; }
+	$h = cfs_ed_dbx_cab( array( 'Content-Type' => 'application/json' ) ); if ( is_wp_error( $h ) ) { return false; }
+	$r = wp_remote_post( 'https://api.dropboxapi.com/2/files/move_v2', array( 'timeout' => 45, 'headers' => $h, 'body' => wp_json_encode( array( 'from_path' => $de, 'to_path' => $a, 'autorename' => true ) ) ) );
+	return ! is_wp_error( $r ) && 200 === (int) wp_remote_retrieve_response_code( $r );
+}
+function cfs_arb_baja( $ruta ) {
+	if ( ! function_exists( 'cfs_ed_dbx_baja' ) ) { return false; }
+	$r = cfs_ed_dbx_baja( $ruta ); if ( is_wp_error( $r ) ) { return false; }
+	return preg_replace( '/^\xEF\xBB\xBF/', '', (string) $r['cuerpo'] );
+}
+
+/* ---------- Lectura de los índices ---------- */
+/* Filas de las tablas de los apartados «Índice» (## … Índice …, con sus ### como grupos). */
+function cfs_arb_filas( $texto ) {
+	$filas = array(); $dentro = false; $grupo = '';
+	foreach ( preg_split( '/\r?\n/', (string) $texto ) as $l ) {
+		if ( preg_match( '/^##\s+(?!#)(.*)$/u', $l, $m ) ) { $dentro = false !== mb_stripos( $m[1], 'Índice' ); $grupo = ''; continue; }
+		if ( ! $dentro ) { continue; }
+		if ( preg_match( '/^###\s+(.*)$/u', $l, $m ) ) { $grupo = trim( $m[1] ); continue; }
+		if ( 0 !== strpos( ltrim( $l ), '|' ) ) { continue; }
+		$c = array_map( 'trim', explode( '|', trim( trim( $l ), '|' ) ) );
+		if ( count( $c ) < 2 || preg_match( '/^:?-{3,}/', $c[0] ) || in_array( mb_strtolower( $c[1] ), array( 'dónde está', 'donde está', 'ruta' ), true ) ) { continue; }
+		$filas[] = array( 't' => $c[0], 'donde' => $c[1], 'para' => $c[2] ?? '', 'grupo' => $grupo );
+	}
+	return $filas;
+}
+/* Rutas de la celda «Dónde está»: rutas completas, nombres sueltos tras una ruta y carpetas. Lo que no tiene ruta completa se devuelve aparte. */
+function cfs_arb_rutas( $donde ) {
+	$raiz = '(?:00_Instrucciones|[A-Z]{2,4}_Drop)\/';
+	$docs = array(); $carpetas = array(); $resto = (string) $donde; $ult = '';
+	if ( preg_match_all( '/' . $raiz . '[^|]*?\.(?:md|txt)\b/u', $resto, $m ) ) {
+		foreach ( $m[0] as $r ) { $docs[] = '/' . trim( $r ); $ult = dirname( '/' . trim( $r ) ); $resto = str_replace( $r, ' ', $resto ); }
+	}
+	if ( $ult && preg_match_all( '/(?<![\/\w])([\w\-]+\.(?:md|txt))\b/u', $resto, $m ) ) {
+		foreach ( $m[1] as $r ) { $docs[] = $ult . '/' . $r; $resto = str_replace( $r, ' ', $resto ); }
+	}
+	$resto = preg_replace( '/\([^)]*\)/u', ' ', $resto );
+	if ( preg_match_all( '/' . $raiz . '[^,;|]+/u', $resto, $m ) ) {
+		foreach ( $m[0] as $r ) { foreach ( preg_split( '/\s+y\s+/u', $r ) as $x ) { $x = trim( $x, " .\t" ); if ( preg_match( '/^' . $raiz . '/u', $x ) ) { $carpetas[] = '/' . $x; $resto = str_replace( $x, ' ', $resto ); } } }
+	}
+	/* Sin ruta completa: la celda entera si no trae ninguna ruta; si trae alguna, solo lo que parece una carpeta o un documento sin su raíz. */
+	if ( ! $docs && ! $carpetas ) { $suelto = trim( (string) $donde ); }
+	else { $suelto = preg_match_all( '/(?:zz_[^,;]+|[^\s,;\/]+\/[^,;]+)/u', $resto, $m ) ? implode( ', ', array_map( function ( $x ) { return trim( preg_replace( '/\s+y$/u', '', trim( $x ) ) ); }, $m[0] ) ) : ''; }
+	return array( 'docs' => array_values( array_unique( $docs ) ), 'carpetas' => array_values( array_unique( $carpetas ) ), 'suelto' => $suelto );
+}
+function cfs_arb_nivel( $ruta, $grupo ) {
+	$b = basename( $ruta ); $g = mb_strtolower( $grupo );
+	if ( CFS_ARB_RAIZ === $ruta ) { return 1; }
+	if ( in_array( $b, array( '00_instruccion_dropbox.md', 'Instrucciones_exploracion_catalogo_mantenimiento_ConfirmSign.txt', '00_instruccion_comun.md' ), true ) ) { return 2; }
+	if ( false !== mb_strpos( $g, 'procedimiento' ) || 0 === strpos( $b, '00 Cómo' ) || false !== mb_stripos( $b, 'anexo' ) ) { return 5; }
+	if ( '' === $g && ( 0 === strpos( $b, '00_instruccion' ) || 0 === strpos( $b, '00_norma' ) || false !== mb_strpos( $b, 'Instrucción de MADRE' ) ) ) { return 3; }
+	return 6;
+}
+
+/* ---------- Revisión ---------- */
+function cfs_arb_revisa() {
+	@set_time_limit( 240 );
+	$nodos = array(); $hall = array(); $cola = array( array( CFS_ARB_RAIZ ) ); $leidas = 0;
+	$nodos[ CFS_ARB_RAIZ ] = array( 'r' => CFS_ARB_RAIZ, 't' => 'Mapa de instrucciones', 'para' => 'La lista de los ámbitos y de todas las instrucciones, con su sitio, su versión y de quién depende cada una.', 'n' => 1, 'grupo' => '', 'desde' => array() );
+	$madre_txt = '';
+	$esp = cfs_arb_espejo(); cfs_arb_ls( CFS_ARB_CON, true ); /* primero las copias de Consultas, para que el árbol ya las vea */
+	while ( $cola && $leidas < 40 ) {
+		list( $ruta ) = array_shift( $cola ); $leidas++;
+		if ( ! preg_match( '/\.md$/u', $ruta ) ) { continue; }
+		$t = cfs_arb_baja( $ruta ); if ( false === $t ) { continue; }
+		if ( ! empty( $nodos[ $ruta ]['auto'] ) && preg_match( '/^#\s+(.+)$/mu', $t, $tm ) ) { $nodos[ $ruta ]['t'] = trim( preg_replace( '/\s*·\s*Confirmsign\s*$/u', '', $tm[1] ) ); unset( $nodos[ $ruta ]['auto'] ); } /* título del propio documento */
+		if ( CFS_ARB_MADRE === $ruta ) { $madre_txt = $t; }
+		foreach ( cfs_arb_filas( $t ) as $f ) {
+			$R = cfs_arb_rutas( $f['donde'] ); $hijos = $R['docs'];
+			foreach ( $R['carpetas'] as $cp ) {
+				$l = cfs_arb_ls( $cp );
+				if ( false === $l ) { $hall[] = array( 'rota', $cp, $ruta, 'La carpeta «' . $cp . '» que cita «' . $f['t'] . '» no existe en Dropbox.' ); continue; }
+				if ( ! is_array( $l ) ) { continue; }
+				if ( 0 === strpos( basename( $cp ), 'zz' ) || false !== mb_stripos( $cp, 'Versiones' ) ) { $nodos[ $cp ] = $nodos[ $cp ] ?? array( 'r' => $cp, 't' => $f['t'], 'para' => $f['para'], 'n' => 0, 'grupo' => 'carpeta', 'desde' => array( $ruta ) ); continue; } /* carpetas de archivo o de registros: no son documentos */
+				$h0 = 0; foreach ( $l as $e ) { if ( 'file' === $e['tag'] && 0 === strpos( $e['n'], '00' ) && preg_match( '/\.(md|txt)$/u', $e['n'] ) ) { $hijos[] = $cp . '/' . $e['n']; $h0++; } }
+				if ( ! $h0 ) { $nodos[ $cp ] = $nodos[ $cp ] ?? array( 'r' => $cp, 't' => $f['t'], 'para' => $f['para'], 'n' => 0, 'grupo' => 'carpeta', 'desde' => array( $ruta ) ); }
+			}
+			if ( '' !== $R['suelto'] && mb_strlen( $R['suelto'] ) > 2 ) { $hall[] = array( 'sinruta', $f['t'] . ' · ' . $R['suelto'], $ruta, '«' . $f['t'] . '» se cita sin ruta completa («' . $R['suelto'] . '»): hay que poner en el índice la ruta de cada documento.' ); }
+			foreach ( array_unique( $hijos ) as $h ) {
+				if ( isset( $nodos[ $h ] ) ) { if ( ! in_array( $ruta, $nodos[ $h ]['desde'], true ) ) { $nodos[ $h ]['desde'][] = $ruta; } continue; }
+				$ex = cfs_arb_existe( $h );
+				if ( false === $ex ) { $hall[] = array( 'rota', $h, $ruta, '«' . $f['t'] . '» apunta a un documento que no existe: ' . $h . '.' ); continue; }
+				$tit = ( 1 === count( $hijos ) ) ? $f['t'] : preg_replace( '/\.(md|txt)$/u', '', basename( $h ) );
+				$nodos[ $h ] = array( 'r' => $h, 't' => $tit, 'para' => $f['para'], 'n' => cfs_arb_nivel( $h, $f['grupo'] ), 'grupo' => $f['grupo'], 'desde' => array( $ruta ) );
+				if ( 1 !== count( $hijos ) ) { $nodos[ $h ]['auto'] = 1; }
+				if ( $nodos[ $h ]['n'] <= 3 ) { $cola[] = array( $h ); }
+			}
+		}
+	}
+	/* Nivel 4: normas de Madre por apartado, del «Índice por temas». */
+	$normas = array();
+	if ( $madre_txt && preg_match_all( '/^- ([A-H])\. (.+?): normas? (.+)$/mu', $madre_txt, $m, PREG_SET_ORDER ) ) {
+		foreach ( $m as $x ) { preg_match_all( '/\d+/', $x[3], $nn ); $normas[] = array( 'l' => $x[1], 't' => trim( $x[2] ), 'n' => array_values( array_unique( array_map( 'intval', $nn[0] ) ) ) ); }
+	}
+	/* Huérfanos: documentos de las carpetas de instrucciones que nadie llama. */
+	$llamados = array(); foreach ( $nodos as $r => $n ) { $llamados[ mb_strtolower( $r ) ] = 1; }
+	$vigila = array();
+	$dirs = array( '/00_Instrucciones' => 'todo', '/MKT_Drop/99_cfs.us/zz_Plantillas' => 'todo', '/MKT_Drop/99_cfs.us/Glosario' => 'todo', '/MKT_Drop/99_cfs.us/Recursos' => 'todo' );
+	$top = cfs_arb_ls( '/MKT_Drop/99_cfs.us' );
+	if ( is_array( $top ) ) { foreach ( $top as $e ) { if ( 'folder' === $e['tag'] && ! isset( $dirs[ '/MKT_Drop/99_cfs.us/' . $e['n'] ] ) ) { $dirs[ '/MKT_Drop/99_cfs.us/' . $e['n'] ] = '00'; } } }
+	foreach ( array( '/MKT_Drop/99_cfs.us/Recursos' => 'todo', '/MKT_Drop/99_cfs.us/Certificaciones' => '00' ) as $d => $modo ) {
+		$l = cfs_arb_ls( $d ); if ( ! is_array( $l ) ) { continue; }
+		foreach ( $l as $e ) { if ( 'folder' === $e['tag'] && 0 !== strpos( $e['n'], 'zz' ) ) { $dirs[ $d . '/' . $e['n'] ] = $modo; } }
+	}
+	foreach ( $dirs as $d => $modo ) {
+		$l = cfs_arb_ls( $d ); if ( ! is_array( $l ) ) { continue; }
+		foreach ( $l as $e ) {
+			if ( 'file' !== $e['tag'] || ! preg_match( '/\.(md|txt)$/u', $e['n'] ) ) { continue; }
+			if ( '00' === $modo && 0 !== strpos( $e['n'], '00' ) ) { continue; }
+			if ( '/00_Instrucciones' === $d && false !== strpos( $e['n'], '(Claude)' ) ) { continue; } /* documentos de trabajo de Claude, no instrucciones */
+			$r = $d . '/' . $e['n']; $vigila[] = $r;
+			if ( ! isset( $llamados[ mb_strtolower( $r ) ] ) ) { $hall[] = array( 'huerfano', $r, '', 'Nadie llama a «' . $r . '»: o se añade al índice de la instrucción que lo usa o se mueve a «zz_Versiones anteriores».' ); }
+		}
+	}
+	/* Fichas de Consultas sin copia. */
+	foreach ( (array) ( $esp['sin'] ?? array() ) as $x ) { $hall[] = array( 'sincopia', $x, '', 'La ficha «' . $x . '» de Consultas no tiene copia en Dropbox.' ); }
+	/* Fichas de Instrucciones cuya ruta ya no está en el árbol. */
+	if ( function_exists( 'cfs_instr_lista' ) ) { foreach ( cfs_instr_lista() as $id => $I ) { if ( ! isset( $llamados[ mb_strtolower( $I[2] ) ] ) ) { $hall[] = array( 'sinllamada', $I[2], '', 'La ficha «' . $I[1] . '» de Recursos › Instrucciones enseña un documento que ninguna instrucción llama: ' . $I[2] . '.' ); } } }
+	$A = array( 'fecha' => current_time( 'Y-m-d H:i' ), 'nodos' => array_values( $nodos ), 'normas' => $normas, 'hallazgos' => $hall, 'vigilados' => count( $vigila ), 'leidas' => $leidas );
+	update_option( 'cfs_arbol', $A, false );
+	if ( function_exists( 'cfs_ed_dbx_sube' ) ) { cfs_ed_dbx_sube( CFS_ARB_DIR . '/Árbol de las instrucciones.json', wp_json_encode( $A, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT ) ); }
+	cfs_arb_pendientes( $hall );
+	if ( function_exists( 'cfs_instr_sincroniza' ) ) { cfs_instr_sincroniza(); }
+	return array( 'fecha' => $A['fecha'], 'documentos' => count( $nodos ), 'normas' => count( $normas ), 'hallazgos' => count( $hall ), 'copias' => $esp, 'leidas' => $leidas, 'detalle' => array_map( function ( $h ) { return $h[0] . ': ' . $h[3]; }, $hall ) );
+}
+
+/* ---------- Pendientes ---------- */
+add_filter( 'cfs_pend_listas', function ( $l ) {
+	$l['arbol'] = array( 'nombre' => 'Árbol de las instrucciones', 'dir' => CFS_ARB_DIR, 'docs' => CFS_ARB_DIR . '/Pendientes', 'url' => '/pendientes/', 'puede' => function () { return current_user_can( 'manage_options' ); } );
+	return $l;
+} );
+function cfs_arb_pendientes( $hall ) {
+	if ( ! function_exists( 'cfs_pend_lee' ) || ! function_exists( 'cfs_pend_escribe' ) ) { return; }
+	$f = cfs_pend_lee( 'arbol', true );
+	if ( null === $f ) { if ( false !== cfs_arb_existe( CFS_ARB_DIR . '/Pendientes.csv' ) ) { return; } $f = array(); } /* si existe y no se pudo leer, no se toca; si no existe, se crea */
+	$tit = array( 'rota' => 'Llamada rota', 'sinruta' => 'Llamada sin ruta completa', 'huerfano' => 'Documento huérfano', 'sincopia' => 'Ficha sin copia en Dropbox', 'sinllamada' => 'Ficha sin llamada' );
+	$hoy = array(); foreach ( $hall as $h ) { $hoy[ 'ARB-' . substr( md5( $h[0] . '|' . $h[1] ), 0, 6 ) ] = $h; }
+	$por = array(); foreach ( $f as $i => $r ) { $por[ $r['id'] ] = $i; }
+	$cambia = false; $fecha = wp_date( 'd-m-Y' );
+	foreach ( $f as $i => $r ) {
+		if ( 'resuelto' !== ( $r['estado'] ?? '' ) && ! isset( $hoy[ $r['id'] ] ) ) { $f[ $i ]['estado'] = 'resuelto'; $f[ $i ]['respuesta'] = 'Corregido: ya no sale en la revisión del ' . $fecha . '.'; $f[ $i ]['resuelto por'] = 'Madre'; $f[ $i ]['fecha'] = current_time( 'Y-m-d H:i' ); $cambia = true; }
+	}
+	foreach ( $hoy as $id => $h ) {
+		if ( isset( $por[ $id ] ) ) { if ( 'resuelto' === ( $f[ $por[ $id ] ]['estado'] ?? '' ) ) { $f[ $por[ $id ] ]['estado'] = ''; $f[ $por[ $id ] ]['respuesta'] = 'Ha vuelto a salir el ' . $fecha . '.'; $cambia = true; } continue; }
+		$f[] = array( 'id' => $id, 'paso' => '1', 'tipo' => 'tarea', 'pendiente' => $tit[ $h[0] ] . ': ' . $h[3], 'por qué' => 'Master, 05-11-2026: cada documento en Dropbox, llamado desde su instrucción y ninguno huérfano.', 'responsable' => 'Master', 'correo' => '', 'opciones' => '', 'enlace' => '', 'aplicar' => '', 'estado' => '', 'respuesta' => '', 'documento' => '', 'resuelto por' => '', 'fecha' => '', 'creado' => current_time( 'Y-m-d H:i' ) );
+		$cambia = true;
+	}
+	if ( $cambia ) { cfs_pend_escribe( 'arbol', $f ); }
+}
+
+/* ---------- Copias de las fichas de Consultas ---------- */
+function cfs_arb_codigo( $p ) { return preg_match( '/Identificador de la ficha<\/span><\/td>\s*<td>\s*(CON-\d+)/u', (string) $p->post_content, $m ) ? $m[1] : ''; }
+function cfs_arb_md( $p ) {
+	$h = (string) $p->post_content;
+	$h = preg_replace( '/\[cfs_consulta_estado[^\]]*\]/u', '<p>(En la web, aquí van las fechas de «Cómo saber si está al día», sacadas solo de registros reales.)</p>', $h );
+	$h = preg_replace( '/<div class="cfs-vinc">.*?<\/div>/su', '', $h );
+	$h = preg_replace( '/\[(cfs_cuando|cfs_fuente_estado|cfs_normas_n|cfs_equipo|cfs_peso_cliente|cfs_fact_anio|cfs_fact|cfs_fichas|cfs_carpeta_ultimo|cfs_factura_recibida)\b[^\]]*\]/u', '«dato vivo en la web»', $h ); /* Claude 11-11-2026: lo vivo no se copia, se señala */
+$h = preg_replace( '/\[[a-z_]+[^\]]*\]/u', '', $h );
+	$h = preg_replace_callback( '/<tr>\s*<td>(.*?)<\/td>\s*<td>(.*?)<\/td>\s*<\/tr>/su', function ( $m ) {
+		$v = preg_replace( '/<li[^>]*>(.*?)<\/li>/su', "\n  · $1", $m[2] ); $v = preg_replace( '/<(strong|b)>(.*?)<\/\1>/su', '**$2**', $v );
+		return "\n- " . trim( wp_strip_all_tags( $m[1] ) ) . ': ' . trim( wp_strip_all_tags( $v ) );
+	}, $h );
+	$h = preg_replace( '/<p class="app-admin-t">(.*?)<\/p>/su', "\n\n**$1**\n", $h );
+	$h = preg_replace( '/<h2[^>]*>(.*?)<\/h2>/su', "\n\n## $1\n", $h );
+	$h = preg_replace( '/<p[^>]*>(.*?)<\/p>/su', "\n\n$1\n", $h );
+	$h = preg_replace( '/<(strong|b)>(.*?)<\/\1>/su', '**$2**', $h );
+	$h = html_entity_decode( wp_strip_all_tags( $h ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	$h = trim( preg_replace( "/\n{3,}/", "\n\n", preg_replace( "/[ \t]+\n/", "\n", $h ) ) );
+	return '# ' . cfs_arb_codigo( $p ) . ' · ' . get_the_title( $p ) . "\n\n(Copia de la ficha de m-cfs.us, rehecha sola por la web Madre cada vez que cambia la ficha; última copia: " . wp_date( 'd-m-Y H:i' ) . '. Dirección: ' . get_permalink( $p ) . ". No se edita aquí: se cambia la ficha.)\n\n" . $h . "\n";
+}
+function cfs_arb_espejo( $forzar = false ) {
+	$ls = cfs_arb_ls( CFS_ARB_CON ); if ( ! is_array( $ls ) ) { return array( 'error' => 'no se pudo leer la carpeta de Consultas' ); }
+	$reg = (array) get_option( 'cfs_arb_espejo', array() ); $hechas = array(); $sin = array(); $movidas = array();
+	$ps = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => 55, 'include_children' => false ) ) ) );
+	foreach ( $ps as $p ) {
+		$cod = cfs_arb_codigo( $p ); if ( '' === $cod ) { continue; }
+		$nom = $cod . ' ' . trim( preg_replace( '/[\/\\\\:*?"<>|]+/u', ' ', get_the_title( $p ) ) ) . '.md'; $ruta = CFS_ARB_CON . '/' . $nom;
+		$existe = isset( $ls[ mb_strtolower( $nom ) ] ); $r = $reg[ $p->ID ] ?? null;
+		if ( $r && $r['ruta'] !== $ruta && isset( $ls[ mb_strtolower( basename( $r['ruta'] ) ) ] ) ) { if ( cfs_arb_mueve( $r['ruta'], CFS_ARB_CON . '/zz_Versiones anteriores/' . wp_date( 'Y-m-d' ) . ' ' . basename( $r['ruta'] ) ) ) { $movidas[] = basename( $r['ruta'] ); } }
+		if ( $existe && ! $r && ! $forzar ) { $reg[ $p->ID ] = array( 'ruta' => $ruta, 'mod' => $p->post_modified_gmt ); continue; } /* copia hecha a mano antes: se respeta hasta que cambie la ficha */
+		if ( $existe && $r && $r['mod'] === $p->post_modified_gmt && $r['ruta'] === $ruta && ! $forzar ) { continue; }
+		if ( function_exists( 'cfs_ed_dbx_sube' ) && true === cfs_ed_dbx_sube( $ruta, cfs_arb_md( $p ) ) ) { $reg[ $p->ID ] = array( 'ruta' => $ruta, 'mod' => $p->post_modified_gmt ); $hechas[] = $nom; } else { $sin[] = $cod . ' ' . get_the_title( $p ); }
+	}
+	update_option( 'cfs_arb_espejo', $reg, false );
+	return array( 'hechas' => $hechas, 'sin' => $sin, 'movidas' => $movidas );
+}
+/* Si se guarda una ficha de Consultas, su copia se rehace a los dos minutos. */
+add_action( 'save_post_docs', function ( $id, $p ) { if ( 'publish' === $p->post_status && has_term( 55, 'doc_category', $p ) && ! wp_next_scheduled( 'cfs_arb_espejo_ev' ) ) { wp_schedule_single_event( time() + 120, 'cfs_arb_espejo_ev' ); } }, 20, 2 );
+add_action( 'cfs_arb_espejo_ev', function () { cfs_arb_espejo( false ); } );
+
+/* ---------- Cada madrugada (4:50) y a mano ---------- */
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_arb_cron' ) ) { $t = new DateTime( 'tomorrow 04:50', wp_timezone() ); wp_schedule_event( $t->getTimestamp(), 'daily', 'cfs_arb_cron' ); } } );
+add_action( 'cfs_arb_cron', 'cfs_arb_revisa' );
+add_action( 'rest_api_init', function () {
+	$p = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-arbol/v1', '/revisa', array( 'methods' => 'POST', 'permission_callback' => $p, 'callback' => function () { return cfs_arb_revisa(); } ) );
+	register_rest_route( 'cfs-arbol/v1', '/espejo', array( 'methods' => 'POST', 'permission_callback' => $p, 'callback' => function ( $r ) { return cfs_arb_espejo( (bool) $r->get_param( 'forzar' ) ); } ) );
+} );
+
+/* ---------- Recursos › Instrucciones: lo nuevo del árbol entra solo ---------- */
+add_filter( 'cfs_instr_lista', function ( $L ) {
+	$A = get_option( 'cfs_arbol' ); if ( empty( $A['nodos'] ) ) { return $L; }
+	$ya = array(); foreach ( $L as $I ) { $ya[ mb_strtolower( $I[2] ) ] = 1; }
+	$o = 100;
+	foreach ( $A['nodos'] as $n ) {
+		if ( ! in_array( (int) $n['n'], array( 2, 3, 5 ), true ) || isset( $ya[ mb_strtolower( $n['r'] ) ] ) || false !== mb_stripos( $n['r'], 'anexo' ) || ! preg_match( '/\.(md|txt)$/u', $n['r'] ) ) { continue; }
+		$id = substr( sanitize_title( preg_replace( '/^00[_ ]?(instruccion_)?/u', '', preg_replace( '/\.(md|txt)$/u', '', basename( $n['r'] ) ) ) ), 0, 40 );
+		if ( '' === $id || isset( $L[ $id ] ) ) { continue; }
+		$L[ $id ] = array( $o++, $n['t'], $n['r'], $n['para'] ? $n['para'] : 'Documento llamado desde ' . basename( $n['desde'][0] ?? '' ) . '.' );
+	}
+	return $L;
+} );
+
+/* ---------- Portada de Recursos ---------- */
+function cfs_arb_enlace_nodo( $n ) {
+	static $instr = null, $con = null;
+	if ( null === $instr ) {
+		$instr = array(); if ( function_exists( 'cfs_instr_lista' ) ) { foreach ( cfs_instr_lista() as $id => $I ) { $instr[ mb_strtolower( $I[2] ) ] = $id; } }
+		$con = array(); foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => array( 55, 56 ) ) ) ) ) as $p ) { $c = cfs_arb_codigo( $p ); $con[ $c ? $c : mb_strtolower( get_the_title( $p ) ) ] = get_permalink( $p ); }
+	}
+	$k = mb_strtolower( $n['r'] );
+	if ( isset( $instr[ $k ] ) ) { $p = get_page_by_path( 'instruccion-' . $instr[ $k ], OBJECT, 'docs' ); if ( $p ) { return get_permalink( $p ); } }
+	if ( preg_match( '/\/(CON-\d+) /u', $n['r'], $m ) && isset( $con[ $m[1] ] ) ) { return $con[ $m[1] ]; }
+	$t = mb_strtolower( preg_replace( '/\.(md|txt)$/u', '', basename( $n['r'] ) ) ); if ( isset( $con[ $t ] ) ) { return $con[ $t ]; }
+	if ( false !== mb_strpos( $n['r'], '/Glosario/' ) ) { $g = get_term( 49, 'doc_category' ); if ( $g && ! is_wp_error( $g ) ) { return get_term_link( $g ); } }
+	return function_exists( 'cfs_instr_enlace' ) ? cfs_instr_enlace( $n['r'] ) : '';
+}
+function cfs_arb_portada() {
+	$A = get_option( 'cfs_arbol' ); if ( empty( $A['nodos'] ) ) { return ''; }
+	$niv = array(
+		1 => array( 'Instrucción maestra', 'Manda sobre todo lo demás.' ),
+		2 => array( 'Generales', 'Valen para todo el trabajo.' ),
+		3 => array( 'Por ámbito', 'Madre, En datos, textos, cada entorno y competidores.' ),
+		4 => array( 'Normas de Madre', 'Por apartado, de la instrucción de Madre.' ),
+		5 => array( 'Procedimientos', 'Cómo se hace cada revisión automática.' ),
+		6 => array( 'Piezas', 'Consultas, modelos, plantillas, glosario e introducciones.' ),
+	);
+	$por = array(); foreach ( $A['nodos'] as $n ) { if ( (int) $n['n'] >= 1 && false === mb_stripos( $n['r'], 'anexo' ) ) { $por[ (int) $n['n'] ][] = $n; } } /* el anexo técnico no se enseña en Madre */
+	$o = '<section class="cfs-arb"><h2 class="cfs-home-h">Cómo está ordenado</h2><p class="cfs-arb-x">De lo que más manda a lo que menos. Cada pieza es un documento de Dropbox llamado desde su instrucción; si cambia el índice de una instrucción, cambia aquí.</p><ol class="cfs-arb-n">';
+	foreach ( $niv as $k => $N ) {
+		$items = '';
+		if ( 4 === $k ) {
+			$t = get_term_by( 'slug', 'normas-de-madre', 'doc_category' );
+			foreach ( (array) $A['normas'] as $g ) {
+				$ls = array(); foreach ( $g['n'] as $nn ) { $p = get_page_by_path( 'norma-' . $nn, OBJECT, 'docs' ); $ls[] = $p ? '<a href="' . esc_url( get_permalink( $p ) ) . '" title="' . esc_attr( get_the_title( $p ) ) . '">' . (int) $nn . '</a>' : (int) $nn; }
+				$items .= '<li class="cfs-arb-g"><b>' . esc_html( $g['l'] . '. ' . $g['t'] ) . '</b><span>' . implode( ' ', $ls ) . '</span></li>';
+			}
+			if ( $t ) { $items .= '<li class="cfs-arb-mas"><a href="' . esc_url( get_term_link( $t ) ) . '">Todas las normas →</a></li>'; }
+		} else {
+			$grupos = array(); foreach ( (array) ( $por[ $k ] ?? array() ) as $n ) { $grupos[ $n['grupo'] ][] = $n; }
+			foreach ( $grupos as $gn => $ns ) {
+				$ch = ''; foreach ( $ns as $n ) { $u = cfs_arb_enlace_nodo( $n ); $ch .= '<a class="cfs-arb-c" href="' . esc_url( $u ) . '"' . ( false !== strpos( $u, 'dropbox.com' ) ? ' target="_blank" rel="noopener"' : '' ) . ' title="' . esc_attr( $n['para'] ) . '">' . esc_html( $n['t'] ) . '</a>'; }
+				$gn = ( 0 === mb_stripos( $gn, $N[0] ) ) ? '' : $gn; /* sin repetir el nombre del nivel */
+				$items .= '<li class="cfs-arb-g">' . ( $gn ? '<b>' . esc_html( preg_replace( '/\s*\(nivel.*$/u', '', $gn ) ) . '</b>' : '' ) . '<span>' . $ch . '</span></li>';
+			}
+		}
+		$o .= '<li><div class="cfs-arb-h"><i>' . (int) $k . '</i><div><strong>' . esc_html( $N[0] ) . '</strong><small>' . esc_html( $N[1] ) . '</small></div></div><ul>' . $items . '</ul></li>';
+	}
+	$o .= '</ol>';
+	if ( current_user_can( 'manage_options' ) ) {
+		$c = array(); foreach ( (array) $A['hallazgos'] as $h ) { $c[ $h[0] ] = ( $c[ $h[0] ] ?? 0 ) + 1; }
+		$fil = array( 'Documentos en el árbol' => count( $A['nodos'] ), 'Huérfanos' => $c['huerfano'] ?? 0, 'Llamadas rotas' => $c['rota'] ?? 0, 'Llamadas sin ruta completa' => $c['sinruta'] ?? 0, 'Fichas sin copia o sin llamada' => ( $c['sincopia'] ?? 0 ) + ( $c['sinllamada'] ?? 0 ) );
+		$tr = ''; foreach ( $fil as $l => $v ) { $tr .= '<tr><td><span class="lbl">' . esc_html( $l ) . '</span></td><td>' . (int) $v . '</td></tr>'; }
+		$ts = strtotime( $A['fecha'] );
+		$o .= '<div class="app-card app-admin cfs-arb-est"><p class="app-admin-t">Estado del árbol</p><table><tbody>' . $tr . '<tr><td><span class="lbl">Última revisión</span></td><td>' . esc_html( date_i18n( 'j \d\e F \d\e Y, H:i', $ts ) ) . '. Se revisa ' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( '', 'cfs_arb_cron' ) : '' ) . '. Lo que falta está en <a href="/pendientes/">Pendientes › Árbol de las instrucciones</a>.</td></tr></tbody></table></div>';
+	}
+	return $o . '</section>';
+}
+add_action( 'wp_head', function () {
+	if ( is_admin() || ! is_tax( 'doc_category' ) ) { return; }
+	echo '<style id="cfs-arb-css">:root{--m422-arb-n-columnas:230px 1fr;--m422-arb-h-ancho-min:26px;--m422-arb-h-alto:26px}.cfs-arb{margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-8)}.cfs-arb-x{color:var(--ttk-color-texto-suave);font-size:var(--cfs-letra-peque,14px);margin:calc(-1 * var(--ttk-espacio-4)) 0 var(--ttk-espacio-12)}.cfs-arb-n{list-style:none;margin:0;padding:0}.cfs-arb-n>li{background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));padding:var(--ttk-espacio-12) var(--ttk-espacio-16);margin:0 0 var(--ttk-espacio-8);display:grid;grid-template-columns:var(--m422-arb-n-columnas);gap:var(--ttk-espacio-12);align-items:start}'
+		. '.cfs-arb-h{display:flex;gap:var(--ttk-espacio-8);align-items:flex-start}.cfs-arb-h i{font-style:normal;font-weight:var(--cfs-peso-negrita,700);background:var(--ttk-color-acento);color:var(--ttk-color-texto);border-radius:var(--ttk-radio-pildora);min-width:var(--m422-arb-h-ancho-min);height:var(--m422-arb-h-alto);display:inline-flex;align-items:center;justify-content:center;font-size:var(--cfs-letra-peque,14px)}.cfs-arb-h strong{display:block;color:var(--ttk-color-texto);font-size:var(--cfs-letra-normal,16px)}.cfs-arb-h small{display:block;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px);line-height:1.35}'
+		. '.cfs-arb-n ul{list-style:none;margin:0;padding:0}.cfs-arb-g{margin:0 0 var(--ttk-espacio-4)}.cfs-arb-g b{display:block;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);font-weight:var(--cfs-peso-negrita,700);margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-4)}.cfs-arb-g span{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4)}.cfs-arb-c,.cfs-arb-g span a{display:inline-block;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave)!important;text-decoration:none!important;background:var(--ttk-color-fondo-suave)}.cfs-arb-c:hover,.cfs-arb-g span a:hover{border-color:var(--ttk-paleta-verde-400);background:var(--ttk-color-fondo-suave)}.cfs-arb-mas a{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave)!important}'
+		. '.cfs-arb-est{margin-top:var(--ttk-espacio-12)}@media (max-width:767px){.cfs-arb-n>li{grid-template-columns:1fr;gap:var(--ttk-espacio-8)}}</style>';
+}, 31 );

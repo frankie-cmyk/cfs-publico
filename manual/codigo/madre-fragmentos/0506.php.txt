@@ -1,0 +1,191 @@
+/* Reflejo en GitHub del fragmento 506 de Madre («[M3 Tarjeta] Claude - tarjetas de personas «Con quién tratamos»: nuestro equipo y contactos de la otra empresa»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M3 Tarjeta] Claude 10-11-2026 · Tarjetas de personas: «Con quién tratamos».
+ * Frankie: «hay que crear fichas modo avatar y tarjeta de cada uno»; «los nuestros son accesibles a todos y los de la empresa solo a los oportunos»;
+ * «si tienes acceso a su LinkedIn usa su avatar»; «filas de cuatro columnas»; «el orden debe ser de mayor a menor cargo».
+ * Uso: [cfs_contactos] dentro del apartado «Con quién tratamos» de una ficha. Los datos no van en el texto, van guardados en la ficha
+ * (dato _cfs_contactos): nuestros (ficha de la persona en Compañeros y qué lleva), suyos (nombre, cargo, área, qué lleva, correo de trabajo,
+ * LinkedIn, foto y de dónde sale, orden por cargo) y buzones. Así una persona se cambia o se quita en un solo sitio.
+ * Permisos (Tabla de accesos › Dentro de las fichas): «Tarjetas de nuestro equipo» (fe_equipo) y «Tarjetas de contactos de la otra empresa» (fe_contactos).
+ * Lo que no se puede ver no sale en la página, en el chat de Madre ni en Show. Foto: botón «Añadir foto» solo para Master.
+ * Revertir: desactivar este fragmento (el apartado queda vacío; los datos siguen guardados en la ficha).
+ */
+function cfs_pers_ve( $k ) { return function_exists( 'cfs_ve_componente' ) ? cfs_ve_componente( $k ) : current_user_can( 'manage_options' ); }
+function cfs_pers_iniciales( $n ) {
+	$p = preg_split( '/\s+/u', trim( (string) $n ) ); $i = '';
+	foreach ( $p as $w ) { if ( '' !== $w && preg_match( '/^\p{Lu}/u', $w ) ) { $i .= mb_substr( $w, 0, 1 ); } if ( mb_strlen( $i ) >= 2 ) { break; } }
+	return $i ? $i : mb_strtoupper( mb_substr( (string) $n, 0, 1 ) );
+}
+function cfs_pers_puesto( $ficha ) {
+	$q = get_post_meta( $ficha, '_cfs_cuadros', true );
+	if ( is_array( $q ) ) { foreach ( $q as $cu ) { foreach ( (array) ( $cu['filas'] ?? array() ) as $f ) { if ( isset( $f[0], $f[1] ) && preg_match( '/^(Puesto|Cargo)$/u', wp_strip_all_tags( $f[0] ) ) ) { return wp_strip_all_tags( $f[1] ); } } } }
+	$c = (string) get_post_field( 'post_content', $ficha );
+	return preg_match( '#<p class="app-tag">(.*?)</p>#s', $c, $m ) ? rtrim( wp_strip_all_tags( $m[1] ), '.' ) : '';
+}
+function cfs_pers_tarjeta( $x, $post, $i, $grupo ) {
+	$master = current_user_can( 'manage_options' );
+	$foto = ! empty( $x['foto_url'] ) ? $x['foto_url'] : ( ! empty( $x['foto'] ) ? wp_get_attachment_image_url( (int) $x['foto'], 'thumbnail' ) : '' );
+	$av = $foto ? '<img class="cfs-pers-av" src="' . esc_url( $foto ) . '" alt="' . esc_attr( $x['n'] ) . '" loading="lazy">' : ( ! empty( $x['buzon'] ) ? '<span class="cfs-pers-av cfs-pers-ini" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg></span>' : '<span class="cfs-pers-av cfs-pers-ini" aria-hidden="true">' . esc_html( cfs_pers_iniciales( $x['n'] ) ) . '</span>' );
+	$h = '<div class="cfs-pers-card' . ( ! empty( $x['buzon'] ) ? ' cfs-pers-buzon' : '' ) . '">';
+	$h .= ! empty( $x['url'] ) ? '<a class="cfs-pers-cab" href="' . esc_url( $x['url'] ) . '">' . $av . '</a>' : '<span class="cfs-pers-cab">' . $av . '</span>';
+	$h .= '<strong class="cfs-pers-n">' . ( ! empty( $x['url'] ) ? '<a href="' . esc_url( $x['url'] ) . '">' . esc_html( $x['n'] ) . '</a>' : esc_html( $x['n'] ) ) . '</strong>';
+	$cg = trim( implode( ' · ', array_filter( array( $x['cargo'] ?? '', $x['area'] ?? '' ) ) ) );
+	if ( $cg ) { $h .= '<span class="cfs-pers-cargo">' . esc_html( $cg ) . '</span>'; }
+	if ( ! empty( $x['lleva'] ) ) { $h .= '<span class="cfs-pers-lleva">' . esc_html( $x['lleva'] ) . '</span>'; }
+	$l = array();
+	if ( ! empty( $x['correo'] ) ) { $l[] = '<a href="mailto:' . esc_attr( $x['correo'] ) . '">' . esc_html( $x['correo'] ) . '</a>'; }
+	if ( ! empty( $x['li'] ) ) { $l[] = '<a href="' . esc_url( $x['li'] ) . '" target="_blank" rel="noopener">LinkedIn</a>'; }
+	if ( $l ) { $h .= '<span class="cfs-pers-enl">' . implode( '<br>', $l ) . '</span>'; }
+	/* Sin botón de cambiar foto ni leyenda de la fuente: la foto es la de LinkedIn (Frankie, 10-11-2026). */
+	return $h . '</div>';
+}
+function cfs_pers_area( $ficha ) {
+	$q = get_post_meta( $ficha, '_cfs_cuadros', true );
+	if ( is_array( $q ) ) { foreach ( $q as $cu ) { foreach ( (array) ( $cu['filas'] ?? array() ) as $f ) { if ( isset( $f[0], $f[1] ) && 'Área' === trim( wp_strip_all_tags( $f[0] ) ) ) { return trim( wp_strip_all_tags( $f[1] ) ); } } } }
+	return '';
+}
+/* Agrupa por organización interna (orden de la organización según el cargo más alto que tiene) y, dentro, por cargo (Frankie, 10-11-2026). */
+function cfs_pers_por_org( $items, $post, $grupo ) {
+	$g = array(); $og = array();
+	foreach ( $items as $i => $x ) {
+		$o = trim( (string) ( $x['org'] ?? '' ) ); $g[ $o ][ $i ] = $x;
+		$r = (int) ( $x['org_orden'] ?? 99 ); $og[ $o ] = isset( $og[ $o ] ) ? min( $og[ $o ], $r ) : $r;
+	}
+	uksort( $g, function ( $a, $b ) use ( $og ) { return ( $og[ $a ] <=> $og[ $b ] ) ?: strcmp( $a, $b ); } );
+	$h = '';
+	foreach ( $g as $o => $xs ) {
+		uasort( $xs, function ( $a, $b ) { return (int) ( $a['orden'] ?? 99 ) <=> (int) ( $b['orden'] ?? 99 ); } );
+		$c = ''; foreach ( $xs as $i => $x ) { $c .= cfs_pers_tarjeta( $x, $post, $i, $grupo ); }
+		$h .= ( '' !== $o ? '<p class="cfs-pers-org">' . esc_html( $o ) . '</p>' : '' ) . '<div class="cfs-pers-grid">' . $c . '</div>';
+	}
+	return $h;
+}
+add_shortcode( 'cfs_contactos', function ( $at ) {
+	$post = (int) get_the_ID(); if ( ! empty( $GLOBALS['cfs_comp_id'] ) ) { $post = (int) $GLOBALS['cfs_comp_id']; }
+	$ej = $GLOBALS['cfs_pers_ejemplo'] ?? null; /* modo de ejemplo de las hojas de plantilla (Claude 12-11-2026, Frankie: «CÁMBIALO») */
+	$d = is_array( $ej ) ? $ej : get_post_meta( $post, '_cfs_contactos', true ); if ( ! is_array( $d ) ) { return ''; }
+	$emp = function_exists( 'cfs_fe_nombre' ) ? cfs_fe_nombre( $post ) : get_the_title( $post );
+	$emp = trim( preg_replace( '/^(Privado|Protegido|Private|Protected):\s*/u', '', html_entity_decode( (string) $emp, ENT_QUOTES, 'UTF-8' ) ) );
+	if ( is_array( $ej ) ) { $emp = 'Empresa Ejemplo'; }
+	$o = '';
+	/* Primero la otra empresa; Confirmsign, al final. */
+	if ( ( ! empty( $d['suyos'] ) || ! empty( $d['buzones'] ) ) && cfs_pers_ve( 'fe_contactos' ) ) {
+		$s = array(); foreach ( (array) ( $d['suyos'] ?? array() ) as $i => $x ) { if ( empty( $x['hasta'] ) ) { $s[ $i ] = $x; } }
+		/* Primer nivel, la sociedad (soc); dentro, sus áreas (org); dentro, el cargo (Frankie, 10-11-2026). */
+		$ss = array(); $so = array();
+		foreach ( $s as $i => $x ) { $k = trim( (string) ( $x['soc'] ?? $emp ) ); $ss[ $k ][ $i ] = $x; $r = (int) ( $x['soc_orden'] ?? 99 ); $so[ $k ] = isset( $so[ $k ] ) ? min( $so[ $k ], $r ) : $r; }
+		uksort( $ss, function ( $p, $q ) use ( $so ) { return ( $so[ $p ] <=> $so[ $q ] ) ?: strcmp( $p, $q ); } );
+		foreach ( $ss as $k => $xs ) { $c = cfs_pers_por_org( $xs, $post, 'suyos' ); if ( $c ) { $o .= '<h3 class="wp-block-heading">' . esc_html( $k ) . '</h3>' . $c; } }
+	}
+	if ( ! empty( $d['nuestros'] ) && cfs_pers_ve( 'fe_equipo' ) ) {
+		$n = array(); $ord = 0; $areas = array();
+		foreach ( $d['nuestros'] as $i => $x ) {
+			if ( isset( $x['n'] ) ) { $n[ $i ] = $x + array( 'orden' => $ord++ ); continue; } /* ya hecha (ejemplo) */
+			$f = (int) ( $x['ficha'] ?? 0 ); if ( ! $f || 'publish' !== get_post_status( $f ) ) { continue; }
+			$ar = cfs_pers_area( $f ); if ( ! isset( $areas[ $ar ] ) ) { $areas[ $ar ] = count( $areas ); }
+			$n[ $i ] = array( 'n' => html_entity_decode( get_the_title( $f ), ENT_QUOTES, 'UTF-8' ), 'cargo' => cfs_pers_puesto( $f ), 'lleva' => $x['lleva'] ?? '', 'url' => get_permalink( $f ), 'foto_url' => get_the_post_thumbnail_url( $f, 'thumbnail' ), 'org' => $ar, 'org_orden' => $areas[ $ar ], 'orden' => $ord++ );
+		}
+		$c = cfs_pers_por_org( $n, $post, 'nuestros' );
+		if ( $c ) { $o .= '<h3 class="wp-block-heading">Confirmsign</h3>' . $c; }
+	}
+	/* Los buzones genéricos, al final y aparte (Frankie, 10-11-2026). */
+	if ( ! empty( $d['buzones'] ) && cfs_pers_ve( 'fe_contactos' ) ) {
+		$b = ''; foreach ( (array) $d['buzones'] as $x ) { $b .= cfs_pers_tarjeta( array( 'n' => $x['n'], 'correo' => $x['correo'] ?? '', 'lleva' => $x['lleva'] ?? '', 'buzon' => 1 ), $post, 0, 'suyos' ); }
+		if ( $b ) { $o .= '<h3 class="wp-block-heading">Buzones de ' . esc_html( $emp ) . '</h3><div class="cfs-pers-grid">' . $b . '</div>'; }
+	}
+	if ( '' === $o ) { return ''; }
+	$GLOBALS['cfs_pers_usado'] = true;
+	return '<div class="cfs-pers">' . $o . '</div>';
+} );
+/* Foto de un contacto: solo Master. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs/v1', '/contacto-foto', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		$p = (int) $q['post']; $i = (int) $q['i']; $m = (int) $q['media'];
+		$d = get_post_meta( $p, '_cfs_contactos', true );
+		if ( ! is_array( $d ) || ! isset( $d['suyos'][ $i ] ) || 'attachment' !== get_post_type( $m ) ) { return new WP_Error( 'cfs', 'No encuentro ese contacto o esa imagen.' ); }
+		$d['suyos'][ $i ]['foto'] = $m; $d['suyos'][ $i ]['foto_fuente'] = 'subida por ' . wp_get_current_user()->display_name . ' el ' . wp_date( 'd-m-Y' );
+		update_post_meta( $p, '_cfs_contactos', $d );
+		return array( 'ok' => true, 'hecho' => 'Foto guardada' );
+	} ) );
+} );
+add_action( 'wp_footer', function () {
+	if ( empty( $GLOBALS['cfs_pers_usado'] ) ) { return; }
+	echo '<style>:root{--m506-pers-card-columnas:52px minmax(0,1fr);--m506-pers-av-ancho:52px;--m506-pers-av-alto:52px}
+.cfs-pers-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ttk-espacio-12);margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-24)}
+@media (max-width:1023px){.cfs-pers-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cfs-pers-card{display:grid;grid-template-columns:var(--m506-pers-card-columnas);column-gap:var(--ttk-espacio-12);align-items:start;text-align:left;padding:var(--ttk-espacio-12) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);font-size:var(--cfs-letra-mini,12px);line-height:1.35;color:var(--ttk-color-texto-secundario)}
+.cfs-pers-card>*:not(.cfs-pers-cab){grid-column:2}
+.cfs-pers-cab{grid-column:1;grid-row:1 / span 8;display:block}
+.cfs-pers-av{width:var(--m506-pers-av-ancho);height:var(--m506-pers-av-alto);border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-suave);font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-normal,16px)}
+.cfs-pers-n{color:var(--ttk-color-texto-suave);font-size:var(--cfs-letra-peque,14px);margin-bottom:var(--ttk-espacio-4)}.cfs-pers-n a{color:inherit;text-decoration:none}
+.cfs-pers-cargo{color:var(--ttk-color-texto-suave);opacity:.8}
+.cfs-pers-lleva{margin-top:var(--ttk-espacio-4)}
+.cfs-pers-enl{margin-top:var(--ttk-espacio-4);font-size:var(--cfs-letra-mini,12px);overflow-wrap:anywhere}.cfs-pers-enl a{color:var(--ttk-paleta-verde-400)}
+.cfs-pers-buzon .cfs-pers-av{font-size:var(--cfs-letra-normal,16px)}
+.cfs-pers-subir{justify-self:start;margin-top:var(--ttk-espacio-4);font-size:var(--cfs-letra-mini,12px);color:var(--ttk-paleta-verde-400);cursor:pointer;border:var(--ttk-borde) dashed var(--ttk-color-linea);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8)}
+
+.cfs-pers-org{margin:var(--ttk-espacio-16) 0 0;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);letter-spacing:var(--ttk-espaciado-mayusculas);text-transform:uppercase;color:var(--ttk-color-texto-secundario)}
+.cfs-pers-org+.cfs-pers-grid{margin-top:var(--ttk-espacio-8)}
+.cfs-pers-fuente{font-size:var(--cfs-letra-mini,12px);opacity:.7}
+</style>';
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$n = wp_create_nonce( 'wp_rest' ); $um = esc_url_raw( rest_url( 'wp/v2/media' ) ); $uf = esc_url_raw( rest_url( 'cfs/v1/contacto-foto' ) );
+	echo '<script>(function(){document.addEventListener("change",function(e){var f=e.target;if(!f.matches||!f.matches(".cfs-pers-subir input"))return;var a=f.files&&f.files[0];if(!a)return;'
+		. 'fetch(' . wp_json_encode( $um ) . ',{method:"POST",headers:{"X-WP-Nonce":' . wp_json_encode( $n ) . ',"Content-Disposition":"attachment; filename=\""+encodeURIComponent(a.name)+"\""},body:a}).then(function(r){return r.json()}).then(function(m){if(!m||!m.id)throw new Error("No se pudo subir la imagen");'
+		. 'return fetch(' . wp_json_encode( $uf ) . ',{method:"POST",headers:{"X-WP-Nonce":' . wp_json_encode( $n ) . ',"Content-Type":"application/json"},body:JSON.stringify({post:+f.dataset.post,i:+f.dataset.i,media:m.id})});}).then(function(r){return r.json()}).then(function(j){if(j&&j.ok){location.reload();}else{console.log((j&&j.message)||"No se pudo guardar");}}).catch(function(x){console.log(x)});});})();</script>';
+}, 30 );
+
+/* Guardar los contactos de una ficha (solo Master; lo usa Claude al preparar la ficha). */
+add_action( 'rest_api_init', function () { register_rest_route( 'cfs/v1', '/contactos-ver', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) { return get_post_meta( (int) $q['post'], '_cfs_contactos', true ); } ) ); register_rest_route( 'cfs/v1', '/contactos', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) { $p = (int) $q['post']; $d = json_decode( (string) $q['datos'], true ); if ( ! $p || ! is_array( $d ) ) { return new WP_Error( 'cfs', 'Datos no válidos.' ); } update_post_meta( $p, '_cfs_contactos', $d ); return array( 'ok' => true, 'hecho' => 'Contactos guardados' ); } ) ); } );
+
+/* Foto y LinkedIn de un contacto desde una dirección (solo Master): la web descarga la imagen a la biblioteca y anota de dónde sale. */
+add_action( 'rest_api_init', function () { register_rest_route( 'cfs/v1', '/contacto-foto-url', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+	$p = (int) $q['post']; $n = (string) $q['n']; $u = esc_url_raw( (string) $q['url'] ); $li = esc_url_raw( (string) $q['li'] );
+	$d = get_post_meta( $p, '_cfs_contactos', true ); if ( ! is_array( $d ) ) { return new WP_Error( 'cfs', 'Sin contactos.' ); }
+	$i = null; foreach ( (array) $d['suyos'] as $k => $x ) { if ( ( $x['n'] ?? '' ) === $n ) { $i = $k; } } if ( null === $i ) { return new WP_Error( 'cfs', 'No encuentro a esa persona.' ); }
+	if ( $li ) { $d['suyos'][ $i ]['li'] = $li; }
+	if ( $u ) { require_once ABSPATH . 'wp-admin/includes/media.php'; require_once ABSPATH . 'wp-admin/includes/file.php'; require_once ABSPATH . 'wp-admin/includes/image.php';
+		$tmp = download_url( $u, 20 ); if ( is_wp_error( $tmp ) ) { return $tmp; }
+		$m = media_handle_sideload( array( 'name' => sanitize_title( $n ) . '.jpg', 'tmp_name' => $tmp ), $p, 'Foto de ' . $n );
+		if ( is_wp_error( $m ) ) { @unlink( $tmp ); return $m; }
+		$d['suyos'][ $i ]['foto'] = $m; unset( $d['suyos'][ $i ]['foto_url'] ); $d['suyos'][ $i ]['foto_fuente'] = (string) $q['fuente']; }
+	update_post_meta( $p, '_cfs_contactos', $d ); return array( 'ok' => true, 'hecho' => 'Foto de ' . $n . ' guardada' );
+} ) ); } );
+
+/* Modo de ejemplo para las hojas de plantilla (Hoja Empresa_00 y sus hijas): el mismo componente con personas de pega; no lee ni guarda nada. */
+add_shortcode( 'cfs_contactos_ejemplo', function () {
+	$GLOBALS['cfs_pers_ejemplo'] = array(
+		'suyos' => array(
+			array( 'n' => 'Lorem Ipsum Dolor', 'cargo' => 'Director de Lorem', 'lleva' => 'Firmó el contrato marco.', 'correo' => 'lipsum@empresa-ejemplo.example', 'li' => 'https://linkedin.example/', 'soc' => 'Empresa Ejemplo, S.A.', 'soc_orden' => 1, 'org' => 'Área de Lorem', 'org_orden' => 1, 'orden' => 1 ),
+			array( 'n' => 'Sit Amet Consectetur', 'cargo' => 'Gerente de Ipsum', 'lleva' => 'Día a día del servicio.', 'correo' => 'samet@empresa-ejemplo.example', 'soc' => 'Empresa Ejemplo, S.A.', 'soc_orden' => 1, 'org' => 'Área de Lorem', 'org_orden' => 1, 'orden' => 2 ),
+			array( 'n' => 'Adipiscing Elit Sed', 'cargo' => 'Responsable de Dolor', 'lleva' => 'Envío de facturas.', 'correo' => 'aelit@empresa-ejemplo.example', 'soc' => 'Empresa Ejemplo, S.A.', 'soc_orden' => 1, 'org' => 'Área de Dolor', 'org_orden' => 2, 'orden' => 3 ),
+			array( 'n' => 'Eiusmod Tempor Incididunt', 'cargo' => 'Directora de Sit Amet', 'li' => 'https://linkedin.example/', 'soc' => 'Filial Ejemplo, S.L.', 'soc_orden' => 2, 'org' => '', 'org_orden' => 1, 'orden' => 1 ),
+		),
+		'nuestros' => array(
+			array( 'n' => 'Compañera Ejemplo', 'cargo' => 'Cuentas', 'lleva' => 'Lleva la relación y la facturación.', 'org' => 'Administración', 'org_orden' => 1 ),
+			array( 'n' => 'Compañero Ejemplo', 'cargo' => 'Soporte técnico', 'lleva' => 'Integración y soporte.', 'org' => 'Técnico', 'org_orden' => 2 ),
+		),
+		'buzones' => array(
+			array( 'n' => 'Facturación', 'correo' => 'facturas@empresa-ejemplo.example', 'lleva' => 'Para enviar las facturas.' ),
+		),
+	);
+	$h = do_shortcode( '[cfs_contactos]' );
+	unset( $GLOBALS['cfs_pers_ejemplo'] );
+	return $h;
+} );
+
+/* La tarjeta de persona, aislada, en sus cuatro variantes (Claude 12-11-2026, Frankie: «CÁMBIALO»). Datos de pega; no lee ni guarda nada. */
+add_shortcode( 'cfs_tarjeta_persona_ejemplo', function () {
+	$foto = get_avatar_url( 'ejemplo@empresa-ejemplo.example', array( 'size' => 160, 'default' => 'mystery', 'force_default' => true ) ); /* silueta genérica */
+	$v = array(
+		'Con foto'          => array( array( 'n' => 'Lorem Ipsum Dolor', 'cargo' => 'Director de Lorem', 'lleva' => 'Firmó el contrato marco.', 'correo' => 'lipsum@empresa-ejemplo.example', 'li' => 'https://linkedin.example/', 'foto_url' => $foto ), 'suyos' ),
+		'Con iniciales'     => array( array( 'n' => 'Sit Amet Consectetur', 'cargo' => 'Gerente de Ipsum', 'lleva' => 'Día a día del servicio.', 'correo' => 'samet@empresa-ejemplo.example' ), 'suyos' ),
+		'Buzón'             => array( array( 'n' => 'Facturación', 'lleva' => 'Para enviar las facturas.', 'correo' => 'facturas@empresa-ejemplo.example', 'buzon' => 1 ), 'suyos' ),
+		'De nuestro equipo' => array( array( 'n' => 'Compañera Ejemplo', 'cargo' => 'Cuentas', 'lleva' => 'Lleva la relación y la facturación.', 'url' => '#' ), 'nuestros' ),
+	);
+	$h = '';
+	foreach ( $v as $t => $x ) { $h .= '<div><p class="cfs-pers-org">' . esc_html( $t ) . '</p>' . cfs_pers_tarjeta( $x[0], 0, 0, $x[1] ) . '</div>'; }
+	$GLOBALS['cfs_pers_usado'] = true;
+	return '<div class="cfs-pers"><div class="cfs-pers-grid">' . $h . '</div></div>';
+} );

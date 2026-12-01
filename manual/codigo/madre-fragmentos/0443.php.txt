@@ -1,0 +1,125 @@
+/* Reflejo en GitHub del fragmento 443 de Madre («[M40 Menú] Claude - Menú de seis secciones principales: portadas de Plataforma, Mercado y Finanzas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M40 Menú] Claude 10-11-2026 · Menú de seis secciones principales: Bienvenida, Plataforma, Mercado, Finanzas, Certificaciones y Recursos.
+ * Frankie (10-11-2026): «este menú así es intratable, hay que tener menos secciones principales; así es imposible usarlo en pantallas pequeñas»; «ok».
+ * - Plataforma: Entornos, Manuales y Pruebas. Mercado: Clientes, Competidores, y Partners y proveedores. Finanzas: Facturación y Análisis.
+ * - Las tres secciones nuevas tienen portada (fragmento 289) con sus cifras: cuántas fichas hay en cada apartado, contadas con los permisos de quien mira.
+ * - Cada persona ve lo mismo que antes: Plataforma y Mercado abiertas a todos, Finanzas solo a Administración; los apartados mantienen sus permisos.
+ * Revertir: desactivar este fragmento (las tres secciones se quedan sin portada propia); para volver al menú de antes, ver el log del 10-11-2026.
+ */
+function cfs_menu6() {
+	return array(
+		'plataforma' => array( 'Plataforma', array( 'entornos' => 'Entornos', 'manuales' => 'Manuales', 'pruebas' => 'Pruebas' ), 'Los entornos de la plataforma, sus manuales y las pruebas que se le pasan.' ),
+		'mercado'    => array( 'Mercado', array( 'clientes' => 'Clientes', 'competidores' => 'Competidores', 'proveedores' => 'Partners y proveedores' ), 'Las empresas con las que tratamos: clientes, competidores, partners y proveedores.' ),
+		'finanzas'   => array( 'Finanzas', array( 'facturacion' => 'Facturación', 'analisis' => 'Análisis' ), 'Lo que facturamos y lo que vale la empresa.' ),
+	);
+}
+function cfs_menu6_id( $slug ) { $t = get_term_by( 'slug', $slug, 'doc_category' ); return $t ? (int) $t->term_id : 0; }
+add_filter( 'cfs_ps_secciones', function ( $s ) { foreach ( array_keys( cfs_menu6() ) as $k ) { $i = cfs_menu6_id( $k ); if ( $i ) { $s[] = $i; } } return $s; } );
+add_filter( 'cfs_ps_datos', function ( $r, $tid ) {
+	if ( ! $tid || ! function_exists( 'cfs_ps_n' ) ) { return $r; }
+	foreach ( cfs_menu6() as $k => $M ) {
+		if ( cfs_menu6_id( $k ) !== (int) $tid ) { continue; }
+		$kp = array(); $tot = 0;
+		foreach ( $M[1] as $s => $n ) { $i = cfs_menu6_id( $s ); if ( ! $i ) { continue; } $c = function_exists( 'cfs_tarjeta_cuenta' ) ? (int) cfs_tarjeta_cuenta( $i ) : cfs_ps_n( $i ); /* mismo número que la tarjeta del apartado */ if ( ! $c ) { continue; } $tot += $c; $kp[] = array( $n, number_format_i18n( $c ), 1 === $c ? 'ficha' : 'fichas' ); }
+		if ( $kp ) { $r['kpis'] = $kp; $r['nota'] = 'Fichas de cada apartado que puedes ver'; $r['frase'] = $M[2]; }
+	}
+	return $r;
+}, 10, 2 );
+
+/* ---------- Navegación por filas en toda la web (Frankie, 10-11-2026) ----------
+ * «¿se ha vuelto a perder facturación año a año?»; «esta segunda fila la puedes montar transversalmente a toda la web y eliminar la columna
+ * izquierda de navegación de sección»; búsqueda «como un icono a la derecha del menú y que abra el cuadro de diálogo»; «el resto OK».
+ * - Banda crema: la fila de siempre (fragmento 6, sin tocar) y debajo una fila por cada nivel en el que estás. Cada fila enseña lo que hay
+ *   dentro de ese apartado: sus apartados si los tiene, o sus fichas, con la tuya marcada. Si son más de 12, salen 12 y «Ver todas».
+ * - La columna izquierda deja de verse en las fichas y apartados; el texto ocupa su sitio.
+ * - Lupa a la derecha del menú de arriba: abre la ventana de búsqueda de Madre («Pregunta a Madre…»).
+ * Revertir: quitar este bloque (vuelven la columna izquierda y la banda de una fila). */
+function cfs_menu6_fichas( $t ) {
+	$tag = function_exists( 'cfs_tarjeta_conf' ) ? (int) ( cfs_tarjeta_conf()['intro_tag'] ?? 38 ) : 38;
+	$fuera = function_exists( 'cfs_hijas_ids' ) ? array_map( 'intval', (array) cfs_hijas_ids() ) : array();
+	/* Fichas que no salen como pestaña, aunque sigan publicadas (Frankie, 10-11-2026). */
+	$fuera = array_merge( $fuera, array_map( 'intval', (array) apply_filters( 'cfs_subnav_fuera', array() ) ) );
+	$q = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'post_parent' => 0, 'suppress_filters' => false, 'orderby' => 'title', 'order' => 'ASC',
+		'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => (int) $t->term_id, 'include_children' => false ) ) ) );
+	return array_values( array_filter( $q, function ( $p ) use ( $tag, $fuera ) { return ! in_array( (int) $p->ID, $fuera, true ) && ! has_term( $tag, 'doc_tag', $p ); } ) );
+}
+function cfs_menu6_fila( $t, $ids ) {
+	if ( 'glosario' === $t->slug ) { return ''; }
+	$tope = 12;
+	$li = function ( $url, $txt, $cur, $tit = '' ) { return '<li class="' . ( $cur ? 'is-current' : '' ) . '"><a href="' . esc_url( $url ) . '"' . ( $tit ? ' title="' . esc_attr( $tit ) . '"' : '' ) . '>' . esc_html( $txt ) . '</a></li>'; };
+	$o = $li( get_term_link( $t ), 'Todo ' . $t->name, is_tax( 'doc_category' ) && (int) get_queried_object_id() === (int) $t->term_id );
+	$h = function_exists( 'cfs_banda_hijos' ) ? cfs_banda_hijos( $t->term_id ) : get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $t->term_id, 'hide_empty' => false ) );
+	if ( $h && ! is_wp_error( $h ) ) {
+		if ( function_exists( 'cfs_orden_subsecciones_cmp' ) ) { usort( $h, 'cfs_orden_subsecciones_cmp' ); }
+		foreach ( $h as $c ) { $o .= $li( get_term_link( $c ), function_exists( 'cfs_nombre_corto' ) ? cfs_nombre_corto( $c ) : $c->name, in_array( (int) $c->term_id, $ids, true ), $c->name ); }
+		return '<ul class="cfs-subnav cfs-subnav-2">' . $o . '</ul>';
+	}
+	$P = cfs_menu6_fichas( $t ); if ( ! $P ) { return ''; }
+	$yo = is_singular( 'docs' ) ? (int) get_the_ID() : 0; $n = count( $P ); $i = 0;
+	foreach ( $P as $p ) {
+		$es = ( (int) $p->ID === $yo );
+		if ( $i < $tope || $es ) { $o .= $li( get_permalink( $p ), get_the_title( $p ), $es ); }
+		$i++;
+	}
+	if ( $n > $tope ) { $o .= '<li class="cfs-subnav-mas"><a href="' . esc_url( get_term_link( $t ) ) . '">Ver las ' . (int) $n . ' →</a></li>'; }
+	return '<ul class="cfs-subnav cfs-subnav-2">' . $o . '</ul>';
+}
+add_filter( 'do_shortcode_tag', function ( $out, $tag ) {
+	if ( 'cfs_subnav' !== $tag || false === strpos( (string) $out, 'cfs-subnav' ) ) { return $out; }
+	$term = null;
+	if ( is_tax( 'doc_category' ) ) { $term = get_queried_object(); }
+	elseif ( is_singular( 'docs' ) ) { $ts = get_the_terms( get_the_ID(), 'doc_category' ); if ( $ts && ! is_wp_error( $ts ) ) { $term = $ts[0]; } }
+	if ( ! $term || empty( $term->parent ) ) { return $out; }
+	$cad = array( $term ); $x = $term; $n = 0;
+	while ( $x->parent && $n++ < 10 ) { $x = get_term( $x->parent, 'doc_category' ); if ( ! $x || is_wp_error( $x ) ) { return $out; } array_unshift( $cad, $x ); }
+	$ids = array_map( 'intval', wp_list_pluck( $cad, 'term_id' ) ); $f = '';
+	for ( $k = 1; $k < count( $cad ); $k++ ) { $f .= cfs_menu6_fila( $cad[ $k ], $ids ); }
+	/* En la primera fila, marcado el apartado en el que estás aunque estés más adentro (Facturación cuando miras 2025). */
+	$u = get_term_link( $cad[1] ); if ( ! is_wp_error( $u ) ) { $out = str_replace( '<li class=""><a href="' . esc_url( $u ) . '"', '<li class="is-current"><a href="' . esc_url( $u ) . '"', $out ); }
+	return $f ? '<div class="cfs-subnav-dos">' . $out . $f . '</div>' : $out;
+}, 10, 2 );
+/* La columna izquierda ya no se ve: de ella solo se manda la ventana de búsqueda, sin las listas de secciones y fichas (página más ligera). */
+add_filter( 'render_block', function ( $html, $b ) {
+	if ( is_admin() || 'betterdocs/sidebar' !== ( $b['blockName'] ?? '' ) || false === strpos( (string) $html, 'betterdocs-search-modal' ) ) { return $html; }
+	$r = preg_replace( '#<article\b[^>]*\bdata-id="\d+"[^>]*>.*?</article>#s', '', (string) $html );
+	return ( is_string( $r ) && false !== strpos( $r, 'betterdocs-search-modal' ) ) ? $r : $html;
+}, 20, 2 );
+/* La lupa, en el menú de arriba (sale montada del servidor, sin redibujar). */
+add_filter( 'render_block', function ( $html, $b ) {
+	if ( is_admin() || 'core/categories' !== ( $b['blockName'] ?? '' ) || false === strpos( (string) $html, 'cfs-header__cats' ) || false !== strpos( (string) $html, 'cfs-busca-li' ) ) { return $html; }
+	$ico = '<li class="cfs-busca-li"><button type="button" class="cfs-busca-btn" aria-label="Pregunta a Madre" title="Pregunta a Madre"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button></li>';
+	$p = strrpos( $html, '</ul>' ); return false === $p ? $html : substr( $html, 0, $p ) . $ico . substr( $html, $p );
+}, 10, 2 );
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	echo '<style id="cfs-menu6-css">:root{--m443-subnav-2-alto:40px;--m443-subnav-2-alto-min:40px;--m443-betterdocs-sidebar-ancho:1px;--m443-betterdocs-sidebar-alto:1px;--m443-busca-btn-ancho:36px;--m443-busca-btn-alto:36px}'
+		. '.cfs-subnav-dos{display:flex;flex-direction:column;flex:1 1 auto;min-width:0}.cfs-subnav-dos .cfs-subnav-2{border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-control-borde-activo) 8%,transparent)}.cfs-subnav-dos .cfs-subnav-2 a{font-size:var(--cfs-letra-peque,14px)}.cfs-subnav-mas a{font-weight:var(--cfs-peso-negrita,700)}'
+		. '.cfs-header__secondary-wrap:has(.cfs-subnav-dos),.cfs-header:has(.cfs-subnav-dos),.wp-block-template-part:has(.cfs-subnav-dos){height:auto!important;max-height:none!important}'
+		. '.cfs-subnav-dos .cfs-subnav-2,.cfs-subnav-dos .cfs-subnav-2 li{height:var(--m443-subnav-2-alto) !important;min-height:var(--m443-subnav-2-alto-min) !important}'
+		. '.wp-block-column:has(> aside.betterdocs-sidebar){position:absolute!important;left:0;top:0;width:var(--m443-betterdocs-sidebar-ancho) !important;height:var(--m443-betterdocs-sidebar-alto) !important;flex:0 0 0!important;padding:0!important;margin:0!important;overflow:visible!important;visibility:hidden!important}'
+		. '.wp-block-column:has(> aside.betterdocs-sidebar) .betterdocs-modal-overlay{visibility:visible}.wp-block-column > aside.betterdocs-sidebar{display:block!important;position:static!important;height:var(--m443-betterdocs-sidebar-alto) !important;overflow:visible!important}'
+		. '.wp-block-columns:has(> .wp-block-column > aside.betterdocs-sidebar){position:relative}'
+		. '@media (min-width:782px){.wp-block-columns:has(> .wp-block-column > aside.betterdocs-sidebar) > .wp-block-column:not(:has(> aside.betterdocs-sidebar)):not(:empty){flex:1 1 auto!important;max-width:min(var(--cfs-9col),100%)}}'
+		. '.cfs-busca-li{order:100;list-style:none;display:flex;align-items:center;margin-left:var(--ttk-espacio-12)}.cfs-busca-btn{display:flex;align-items:center;justify-content:center;width:var(--m443-busca-btn-ancho);height:var(--m443-busca-btn-alto);padding:0;border:0;border-radius:var(--ttk-radio-grande);background:transparent;color:var(--ttk-color-texto-sobre-oscuro);cursor:pointer}.cfs-busca-btn:hover{background:color-mix(in srgb,var(--ttk-color-fondo) 12%,transparent)}.cfs-busca-movil{display:none!important}@media (max-width:1023px){.cfs-busca-movil{display:flex!important;margin-left:auto;margin-right:var(--ttk-espacio-8)}}'
+		. '.betterdocs-breadcrumb-list{flex-wrap:wrap!important;row-gap:var(--ttk-espacio-4)}@media (max-width:781px){.wp-block-columns > .wp-block-column{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}.betterdocs-title-excerpt-lists{grid-template-columns:minmax(0,1fr)!important}.betterdocs-title-excerpt-list{min-width:0!important;box-sizing:border-box!important;width:auto!important}}.cfs-pend-it,.cfs-pend-it *{overflow-wrap:anywhere}' /* teléfono: nada ensancha la página (migas largas, tablas, tarjetas de listado y nombres de archivo larguísimos en los pendientes) */
+		. '</style>';
+}, 31 );
+add_action( 'wp_footer', function () {
+	if ( is_admin() ) { return; }
+	?>
+<script id="cfs-busca-js">(function(){
+ function abre(){
+  var m=document.querySelector('#betterdocs-search-modal .betterdocs-search-popup, #betterdocs-search-modal form');
+  if(m){ m.click(); return; }
+  var i=[].slice.call(document.querySelectorAll('input')).filter(function(x){ return /Pregunta|Busca/.test(x.placeholder||'') && x.offsetParent; })[0];
+  if(i){ i.scrollIntoView({block:'center'}); i.focus(); return; }
+  if(!/[?&]cfs_busca=1/.test(location.search)){ location.href='/?cfs_busca=1'; }
+ }
+ var tp=document.querySelector('.cfs-header__top'), us=tp&&tp.querySelector('.cfs-header__user'); if(tp&&us&&!tp.querySelector('.cfs-busca-movil')){ var o=document.querySelector('.cfs-busca-btn'); if(o){ var c=o.cloneNode(true); c.classList.add('cfs-busca-movil'); tp.insertBefore(c,us); } }
+ document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('.cfs-busca-btn'); if(b){ e.preventDefault(); abre(); } });
+ if(/[?&]cfs_busca=1/.test(location.search)){ window.addEventListener('load',function(){ setTimeout(abre,300); }); }
+})();</script>
+	<?php
+}, 30 );

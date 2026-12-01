@@ -1,0 +1,274 @@
+/* Reflejo en GitHub del fragmento 125 de Madre («[M13 Guía rápida de competidor] Claude - guía rápida en la ficha de cada competidor»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M13 Guía rápida de competidor] Claude 19-10-2026 · componente de todas las fichas de Competidores (antes, prueba en Aruba) (pedido por Frankie: «en las fichas de competidor hay que crear un componente que sea
+ * un cuadro resumen de cada uno; creas una prueba y la vamos configurando»). De momento solo en la ficha de Aruba (2298).
+ * Usa el cuadro de datos de siempre (familia M5: caja gris con título y filas etiqueta y valor), no un diseño nuevo.
+ * Los datos salen de lo que la web ya lee de Dropbox: la tabla Empresas de la base (fragmento 100), las cifras en euros (113) y el cuadrante.
+ * Va justo encima del índice. Qué filas lleva y en qué orden: cfs_cres_conf(). Revertir: desactivar este fragmento.
+ */
+function cfs_cres_conf() {
+	return array(
+		'fichas' => array( 2298 ), /* Aruba fue la ficha de prueba */
+		'todas'  => true, /* Frankie, 19-10-2026: «aplícalo a todos los competidores» */
+		'titulo' => 'Resumen',
+		'filas'  => array( 'quien', 'grupo', 'pais', 'hace', 'mercados', 'clientes', 'reconocimientos', 'ingresos', 'resultado', 'plantilla', 'coincidencia', 'cuadrante', 'web', 'comprobado' ),
+	);
+}
+function cfs_cres_corto( $t, $max = 200 ) {
+	$t = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $t ) ) );
+	if ( '' === $t || ( function_exists( 'cfs_comp_vale' ) && ! cfs_comp_vale( $t ) ) ) { return ''; }
+	if ( preg_match( '/^(no disponible|pendiente de confirmar|n\/d|-)\.?$/iu', $t ) ) { return ''; }
+	if ( mb_strlen( $t ) > $max ) { $c = mb_substr( $t, 0, $max ); $p = max( mb_strrpos( $c, '; ' ), mb_strrpos( $c, '. ' ), mb_strrpos( $c, ', ' ) ); $t = ( $p > 60 ? mb_substr( $c, 0, $p ) : rtrim( $c ) ) . '…'; }
+	return $t;
+}
+function cfs_cres_ultimo( $serie ) { $b = null; foreach ( (array) $serie as $p ) { if ( isset( $p['valor'] ) && is_numeric( $p['valor'] ) && ( ! $b || (int) $p['año'] > (int) $b['año'] ) ) { $b = $p; } } return $b; }
+function cfs_cres_dinero( $p ) {
+	if ( ! $p ) { return ''; }
+	$v = (float) $p['valor']; $a = abs( $v ); $dec = $a >= 100 ? 0 : ( $a >= 10 ? 1 : 2 );
+	$t = number_format( $v, $dec, ',', '.' ) . ' M€ en ' . (int) $p['año'];
+	$tipo = (string) ( $p['tipo'] ?? 'oficial' );
+	$t .= 'oficial' === $tipo ? ', cuentas oficiales' : ( 'empresa' === $tipo ? ', según la empresa' : ', estimado' );
+	if ( ! empty( $p['origen'] ) && function_exists( 'cfs_compfin_origen_txt' ) ) { $t .= ' (' . cfs_compfin_origen_txt( $p['origen'] ) . ')'; }
+	return $t;
+}
+function cfs_cres_cuadrante( $id ) {
+	if ( ! function_exists( 'cfs_comp_datos' ) ) { return ''; }
+	$d = cfs_comp_datos();
+	if ( ! empty( $d['valora']['emp'] ) && function_exists( 'cfs_comp_valora_emp' ) && function_exists( 'cfs_comp_relativo' ) ) {
+		static $rel = null; if ( null === $rel ) { $rel = cfs_comp_relativo( $d['valora']['crit'], cfs_comp_valora_emp( $d ) ); }
+		if ( isset( $rel[ $id ] ) ) { return trim( $rel[ $id ]['q'] . ' (visión ' . number_format( (float) $rel[ $id ]['v'], 0, ',', '.' ) . ' y ejecución ' . number_format( (float) $rel[ $id ]['e'], 0, ',', '.' ) . ' sobre 100)' ); }
+	}
+	foreach ( (array) ( $d['cuadrante'] ?? array() ) as $f ) { if ( ( $f['identificador'] ?? '' ) === $id && ! empty( $f['cuadrante'] ) ) { return (string) $f['cuadrante']; } }
+	return '';
+}
+function cfs_cres_html( $id ) {
+	/* Claude 19-10-2026, segunda versión (Frankie: «dale un estilo más de ficha; es la guía rápida de cada competidor»): la caja de cifras
+	 * de Madre (familia «Caja de cifras», fragmento 52) con sus recuadros arriba y debajo tres columnas de datos con la rejilla de las gráficas por año. */
+	if ( ! function_exists( 'cfs_comp_datos' ) || ! function_exists( 'cfs_graf_caja' ) ) { return ''; }
+	$e = null; foreach ( (array) ( cfs_comp_datos()['empresas'] ?? array() ) as $x ) { if ( ( $x['identificador'] ?? '' ) === $id ) { $e = $x; break; } }
+	if ( ! $e ) { return ''; }
+	$f = function_exists( 'cfs_compfin_datos' ) ? ( cfs_compfin_datos()[ $id ] ?? array() ) : array();
+	$s = (array) ( $f['series'] ?? array() );
+	$g = function ( $k ) use ( $e ) { return $e[ $k ] ?? ''; };
+	$num = function ( $p, $din ) { $v = (float) $p['valor']; $a = abs( $v ); $dec = $a >= 100 ? 0 : ( $a >= 10 ? 1 : 2 ); return number_format( $v, $din ? $dec : 0, ',', '.' ) . ( $din ? ' M€' : '' ); };
+	$debajo = function ( $p ) { $t = (string) ( $p['tipo'] ?? 'oficial' ); $x = (int) $p['año'] . ( 'oficial' === $t ? ', cuentas oficiales' : ( 'empresa' === $t ? ', según la empresa' : ', estimado' ) ); if ( ! empty( $p['origen'] ) && function_exists( 'cfs_compfin_origen_txt' ) ) { $x .= ' · ' . cfs_compfin_origen_txt( $p['origen'] ); } return $x; };
+	/* Recuadros de arriba */
+	$k = array();
+	if ( $p = cfs_cres_ultimo( $s['ingresos'] ?? array() ) ) { $k[] = array( 'Ingresos', $num( $p, true ), $debajo( $p ) ); }
+	if ( $p = cfs_cres_ultimo( $s['resultado_neto'] ?? array() ) ) { $k[] = array( 'Resultado neto', $num( $p, true ), $debajo( $p ) ); }
+	if ( $p = cfs_cres_ultimo( $s['empleados'] ?? array() ) ) { $k[] = array( 'Plantilla', $num( $p, false ), (int) $p['año'] . ', personas' ); }
+	$cu = cfs_cres_cuadrante_partes( $id ); if ( $cu ) { $k[] = array( 'En el cuadrante', $cu[0], $cu[1] ); }
+	/* Claude 19-10-2026, tercera versión (Frankie: «esta parte también tiene que ser más visual»): cada dato es un recuadro de la misma familia
+	 * «Caja de cifras» (etiqueta, dato corto en grande y detalle debajo), agrupados en tres filas: quién es, qué hace y frente a Confirmsign. */
+	$web = cfs_cres_web( $id, $g( 'web' ) );
+	$parte = function ( $t ) { $t = (string) $t; $p = preg_split( '/\s*[;,]\s*/u', $t, 2 ); return array( trim( $p[0] ), trim( $p[1] ?? '' ) ); };
+	$ven = $parte( cfs_cres_corto( $g( 'servicios' ), 220 ) );
+	$cli = $parte( cfs_cres_corto( $g( 'clientes y sectores' ) ?: $g( 'clientes objetivo' ), 160 ) );
+	$rec = array_values( array_filter( array_map( 'trim', preg_split( '/;\s*/u', (string) $g( 'reconocimientos oficiales' ) ) ), function ( $x ) { return function_exists( 'cfs_comp_vale' ) ? cfs_comp_vale( $x ) : '' !== $x; } ) );
+	$coin = mb_strtolower( cfs_cres_corto( $g( 'grado de coincidencia con Confirmsign' ) ?: $g( 'coincidencia' ), 40 ) );
+	$cm_ = array( 'alto' => 'Alta', 'medio' => 'Media', 'bajo' => 'Baja' );
+	$coin = isset( $cm_[ $coin ] ) ? $cm_[ $coin ] : ( '' !== $coin ? mb_strtoupper( mb_substr( $coin, 0, 1 ) ) . mb_substr( $coin, 1 ) : '' );
+	$soc = cfs_cres_corto( $g( 'denominación social completa' ) ?: $g( 'entidad jurídica' ), 120 );
+	$gru = cfs_cres_corto( $g( 'matriz' ) ?: $g( 'grupo propietario' ), 140 );
+	$mer = $parte( cfs_cres_corto( $g( 'mercados y países donde opera' ) ?: $g( 'mercados' ), 160 ) );
+	$grupos = array(
+		'Quién es' => array(
+			array( 'Sociedad', $soc, $gru && $gru !== $soc ? 'Grupo: ' . $gru : '' ),
+			array( 'País', cfs_cres_corto( $g( 'país de constitución' ) ?: $g( 'país de origen' ), 60 ), $web ),
+			array( 'A quién vende', $cli[0], $cli[1] ),
+		),
+		'Qué hace' => array(
+			array( 'Qué vende', $ven[0], $ven[1] ),
+			array( 'Dónde opera', $mer[0], $mer[1] ),
+			array( 'Reconocimientos', $rec ? count( $rec ) . ( 1 === count( $rec ) ? ' reconocimiento' : ' reconocimientos' ) : '', $rec ? cfs_cres_corto( implode( '; ', $rec ), 180 ) : '' ),
+		),
+		'Frente a Confirmsign' => array(
+			array( 'Coincidencia', $coin, cfs_cres_corto( $g( 'clasificación' ), 120 ) ),
+			array( 'Por qué la seguimos', '', cfs_cres_corto( $g( 'motivo de inclusión' ), 220 ) ),
+		),
+	);
+	/* Claude 19-10-2026, quinta versión (Frankie eligió «Etiquetas»): debajo de las cifras, una línea con sociedad, grupo y país; después
+	 * qué vende, dónde opera y sus reconocimientos como pastillas pequeñas (el mismo aspecto que los botones de las gráficas), y una frase final. */
+	$pas = function ( $lista ) {
+		$h = '';
+		foreach ( $lista as $x ) { $x = trim( (string) $x ); if ( '' === $x ) { continue; } $h .= '<span style="display:inline-block;font-size:var(--cfs-letra-mini,12px);line-height:1;padding:var(--ttk-espacio-4) var(--ttk-espacio-12);border-radius:var(--ttk-radio-pildora);border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);color:var(--ttk-color-texto-suave);margin:0 var(--ttk-espacio-4) var(--ttk-espacio-4) 0">' . esc_html( $x ) . '</span>'; }
+		return $h;
+	};
+	$trozos = function ( $t ) { $o = array(); foreach ( preg_split( '/\s*[;,]\s*|\s+y\s+/u', (string) $t ) as $x ) { $x = trim( preg_replace( '/\s*\(.*$/u', '', $x ) ); if ( '' !== $x && mb_strlen( $x ) <= 40 && ( ! function_exists( 'cfs_comp_vale' ) || cfs_comp_vale( $x ) ) ) { $o[ mb_strtolower( $x ) ] = mb_strtoupper( mb_substr( $x, 0, 1 ) ) . mb_substr( $x, 1 ); } } return array_values( $o ); };
+	$sellos = array(); foreach ( $rec as $x ) { $y = trim( preg_replace( '/\s*[,(].*$/u', '', $x ) ); if ( '' !== $y ) { $sellos[ mb_strtolower( $y ) ] = mb_strlen( $y ) > 40 ? mb_substr( $y, 0, 38 ) . '…' : $y; } }
+	if ( preg_match( '/eidas\s*2/i', implode( ' ', $rec ) ) ) { $sellos['eidas 2'] = 'eIDAS 2'; }
+	$filas = array(
+		'Vende'  => $trozos( $g( 'servicios' ) ),
+		'Opera'  => $trozos( $g( 'mercados y países donde opera' ) ?: $g( 'mercados' ) ),
+		'Clientes' => $trozos( $g( 'clientes y sectores' ) ?: $g( 'clientes objetivo' ) ),
+		'Sellos' => array_values( $sellos ),
+	);
+	$cols = '';
+	$pais_t = cfs_cres_corto( $g( 'país de constitución' ) ?: $g( 'país de origen' ), 60 );
+	$id_l = implode( ' · ', array_filter( array( $soc, $gru && $gru !== $soc ? 'grupo ' . $gru : '', $pais_t ) ) );
+	/* Bandera del país (Frankie, 19-10-2026: «añade la bandera del país»), delante de la línea de identidad. */
+	$band = cfs_cres_bandera( $pais_t );
+	if ( $id_l ) { $cols .= '<p style="margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-12);font-weight:var(--cfs-peso-negrita,700);display:flex;align-items:center;gap:var(--ttk-espacio-8)">' . $band . '<span>' . esc_html( $id_l ) . '</span>' . ( $web ? '<a href="https://' . esc_attr( $web ) . '" target="_blank" rel="noopener" style="margin-left:auto;font-weight:var(--cfs-peso-normal,400);font-size:var(--cfs-letra-peque,14px);white-space:nowrap">Web oficial: ' . esc_html( $web ) . ' ↗</a>' : '' ) . '</p>'; }
+	foreach ( $filas as $l => $lista ) {
+		$p = $pas( $lista ); if ( '' === $p ) { continue; }
+		$cols .= '<div style="display:flex;gap:var(--ttk-espacio-12);align-items:flex-start;margin:0 0 var(--ttk-espacio-4)"><span class="cfs-graf-sub" style="flex:0 0 var(--m125-base-1);margin:var(--ttk-espacio-4) 0 0">' . esc_html( $l ) . '</span><div>' . $p . '</div></div>';
+	}
+	$mot = cfs_cres_corto( $g( 'motivo de inclusión' ), 220 );
+	if ( $coin || $mot ) { $cols .= '<p style="margin:var(--ttk-espacio-12) 0 0">' . ( $coin ? '<strong>Coincidencia ' . esc_html( mb_strtolower( $coin ) ) . '</strong>' . ( $mot ? ': ' : '.' ) : '' ) . esc_html( $coin && $mot ? mb_strtolower( mb_substr( $mot, 0, 1 ) ) . mb_substr( $mot, 1 ) : $mot ) . ( $mot && ! preg_match( '/[.!?…]$/u', $mot ) ? '.' : '' ) . '</p>'; }
+	if ( ! $k && ! $cols ) { return ''; }
+	$cm = preg_replace( '/^(\d{4})-(\d{2})-(\d{2})$/', '$3-$2-$1', cfs_cres_corto( $g( 'última comprobación' ), 40 ) );
+	$nota = cfs_cres_corto( function_exists( 'cfs_comp_frase' ) ? cfs_comp_frase( $e ) : $g( 'clasificación' ), 200 ) . ( $cm ? ' Comprobado el ' . $cm . '.' : '' );
+	$nombre = preg_replace( '/\s*\(.*$/u', '', (string) ( $g( 'nombre comercial' ) ?: $g( 'marca comercial' ) ) );
+	return '<div class="cfs-cres">' . cfs_graf_caja( 'Guía rápida' . ( $nombre ? ' de ' . $nombre : '' ), trim( $nota ), $k, $cols ) . '</div>';
+}
+function cfs_cres_cuadrante_partes( $id ) {
+	if ( ! function_exists( 'cfs_comp_datos' ) ) { return null; }
+	$d = cfs_comp_datos();
+	if ( ! empty( $d['valora']['emp'] ) && function_exists( 'cfs_comp_valora_emp' ) && function_exists( 'cfs_comp_relativo' ) ) {
+		static $rel = null; if ( null === $rel ) { $rel = cfs_comp_relativo( $d['valora']['crit'], cfs_comp_valora_emp( $d ) ); }
+		if ( isset( $rel[ $id ] ) ) { return array( (string) $rel[ $id ]['q'], 'visión ' . number_format( (float) $rel[ $id ]['v'], 0, ',', '.' ) . ' y ejecución ' . number_format( (float) $rel[ $id ]['e'], 0, ',', '.' ) . ' sobre 100' ); }
+	}
+	return null;
+}
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || (int) get_the_ID() !== (int) get_queried_object_id() || false !== strpos( $c, 'cfs-cres' ) ) { return $c; }
+	$conf = cfs_cres_conf(); $pid = (int) get_the_ID();
+	if ( ! $conf['todas'] && ! in_array( $pid, $conf['fichas'], true ) ) { return $c; }
+	$id = (string) get_post_meta( $pid, '_cfs_comp_id', true ); if ( '' === $id || 'CFS' === $id ) { return $c; }
+	$h = cfs_cres_html( $id ); if ( '' === $h ) { return $c; }
+	$n = 0; $c2 = preg_replace( '#(<div[^>]*class="[^"]*cfs-indice)#', str_replace( array( '\\', '$' ), array( '\\\\', '\$' ), $h ) . "\n" . '$1', $c, 1, $n );
+	if ( $n ) { return $c2; }
+	$c2 = preg_replace( '#(<h2)#', str_replace( array( '\\', '$' ), array( '\\\\', '\$' ), $h ) . "\n" . '$1', $c, 1, $n );
+	return $n ? $c2 : $h . $c;
+}, 40 );
+/* Bandera de un país escrito en español: imagen pequeña de flagcdn.com (banderas oficiales), con el nombre del país como texto alternativo. */
+function cfs_cres_bandera( $pais ) {
+	$m = array( 'españa' => 'es', 'portugal' => 'pt', 'francia' => 'fr', 'italia' => 'it', 'alemania' => 'de', 'austria' => 'at', 'bélgica' => 'be', 'países bajos' => 'nl', 'holanda' => 'nl',
+		'luxemburgo' => 'lu', 'irlanda' => 'ie', 'dinamarca' => 'dk', 'suecia' => 'se', 'finlandia' => 'fi', 'noruega' => 'no', 'islandia' => 'is', 'estonia' => 'ee', 'letonia' => 'lv',
+		'lituania' => 'lt', 'polonia' => 'pl', 'chequia' => 'cz', 'república checa' => 'cz', 'eslovaquia' => 'sk', 'hungría' => 'hu', 'eslovenia' => 'si', 'croacia' => 'hr', 'rumanía' => 'ro',
+		'bulgaria' => 'bg', 'grecia' => 'gr', 'chipre' => 'cy', 'malta' => 'mt', 'suiza' => 'ch', 'reino unido' => 'gb', 'estados unidos' => 'us', 'ee. uu.' => 'us', 'eeuu' => 'us',
+		'méxico' => 'mx', 'brasil' => 'br', 'argentina' => 'ar', 'chile' => 'cl', 'colombia' => 'co', 'perú' => 'pe', 'israel' => 'il', 'canadá' => 'ca' );
+	$k = cfs_cres_codigo_mapa( $pais, $m ); if ( '' === $k ) { return ''; }
+	return '<img src="https://flagcdn.com/w40/' . $k . '.png" srcset="https://flagcdn.com/w80/' . $k . '.png 2x" width="28" height="20" alt="' . esc_attr( 'Bandera de ' . trim( $pais ) ) . '" style="width:var(--m125-ancho-1);height:auto;border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));flex:0 0 auto" loading="lazy">';
+}
+
+/* Registro central de componentes (fragmento 64): la guía rápida es una familia propia, con una sola fuente (este fragmento). */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['guia-rapida'] = array(
+		'nombre'      => 'Guía rápida de competidor (M13)',
+		'actual'      => 'Fuente única: fragmento 125. Caja de cifras (M10) con sus recuadros, línea de identidad con bandera, pastillas de qué vende, dónde opera, clientes y sellos, y frase de coincidencia.',
+		'destino'     => 'Se pinta sola encima del índice de cada ficha de Competidores, con los datos de la base de Dropbox; qué filas lleva y en qué orden: cfs_cres_conf().',
+		'apariciones' => function ( $html ) { return false !== strpos( (string) $html, 'cfs-cres' ) ? array( array( 'variante' => 'ficha de competidor', 'local' => 'datos de la base de Dropbox', 'texto' => '' ) ) : array(); },
+	);
+	return $f;
+}, 30 );
+
+function cfs_cres_codigo_mapa( $pais, $m ) { $p = mb_strtolower( trim( preg_replace( '/\s*[(,;].*$/u', '', (string) $pais ) ) ); return isset( $m[ $p ] ) ? $m[ $p ] : ''; }
+/* Código de país de dos letras de un competidor (por su identificador CMP-…); Confirmsign, España. */
+function cfs_cres_codigo( $id ) {
+	if ( 'CFS' === $id ) { return 'es'; }
+	static $c = null;
+	if ( null === $c ) {
+		$c = array();
+		foreach ( (array) ( function_exists( 'cfs_comp_datos' ) ? ( cfs_comp_datos()['empresas'] ?? array() ) : array() ) as $e ) {
+			$img = cfs_cres_bandera( $e['país de constitución'] ?? ( $e['país de origen'] ?? '' ) );
+			if ( preg_match( '#flagcdn\.com/w40/([a-z]{2})\.png#', $img, $mm ) ) { $c[ $e['identificador'] ?? '' ] = $mm[1]; }
+		}
+	}
+	return $c[ $id ] ?? '';
+}
+/* Bandera en el cuadrante (Frankie, 19-10-2026): cada punto la toma de su ficha. */
+add_filter( 'cfs_cuad_bandera', function ( $b, $p ) {
+	if ( $b ) { return $b; }
+	$u = (string) ( $p['u'] ?? '' );
+	if ( '' !== $u ) { $pid = url_to_postid( $u ); if ( $pid ) { $id = (string) get_post_meta( $pid, '_cfs_comp_id', true ); if ( '' !== $id ) { return cfs_cres_codigo( $id ); } } }
+	if ( ! empty( $p['d'] ) || 'Confirmsign' === ( $p['n'] ?? '' ) ) { return 'es'; }
+	return '';
+}, 10, 2 );
+
+/* ---------------------------------------------------------------------------------------------
+ * Claude 19-10-2026 · Filtros nuevos del cuadrante (Frankie: «¿todas ofrecen los mismos servicios que Confirmsign? debemos filtrar las estatales
+ * o dependientes de estados de los competidores libres; opción con y sin banderas»). Todo sale de la base de Dropbox, sin escribir nada a mano:
+ *   - Servicios: «Envío certificado» si su oferta (tabla Oferta), su motivo de inclusión o su clasificación hablan de envío, correo, SMS, carta,
+ *     burofax, notificación o entrega certificados; si no, «Otros servicios» (firma, identidad, certificados, buzón digital, juntas…).
+ *   - Titularidad: «Públicas» si su matriz o dueño es un Estado o una entidad pública; «Privadas» si consta un dueño privado o cotiza;
+ *     «Sin confirmar» si la base aún no lo sabe. Se corrige en la base (columna matriz) y la web lo recoge sola.
+ *   - Banderas: con o sin, solo cambia el dibujo.
+ * --------------------------------------------------------------------------------------------- */
+function cfs_cres_emp( $id ) {
+	static $m = null;
+	if ( null === $m ) { $m = array(); foreach ( (array) ( function_exists( 'cfs_comp_datos' ) ? ( cfs_comp_datos()['empresas'] ?? array() ) : array() ) as $e ) { $m[ $e['identificador'] ?? '' ] = $e; } }
+	return $m[ $id ] ?? null;
+}
+function cfs_cres_servicio( $id ) {
+	if ( 'CFS' === $id ) { return 'Envío certificado'; }
+	$e = cfs_cres_emp( $id ); if ( ! $e ) { return 'Otros servicios'; }
+	$t = implode( ' ', array( $e['servicios'] ?? '', $e['motivo de inclusión'] ?? '', $e['clasificación'] ?? '', $e['marca comercial'] ?? '' ) );
+	$si = '/burofax|\bPEC\b|De-?Mail|ePo[šs]ta|eDO Post|BriefButler|recommand|aangetekend|registered mail|(correo|e-?mail|sms|whatsapp|carta|comunicaci[oó]n(es)?|notificaci[oó]n(es)?|entrega|env[ií]o)s?\s+(electr[oó]nic[oa]s?\s+)?(certificad|cualificad)|(certificad|cualificad)[oa]s?\s+(de\s+)?(correo|entrega|env[ií]o|notificaci|comunicaci)/iu';
+	return preg_match( $si, $t ) ? 'Envío certificado' : 'Otros servicios';
+}
+function cfs_cres_titularidad( $id ) {
+	if ( 'CFS' === $id ) { return 'Privadas'; }
+	$e = cfs_cres_emp( $id ); if ( ! $e ) { return 'Sin confirmar'; }
+	$m = trim( (string) ( $e['matriz'] ?? '' ) );
+	if ( preg_match( '/\bEstado\b|SEPI|Bundesdruckerei|La Poste|Caisse des D[ée]p[oô]ts|Estado (finland|alem|franc|luxemb)|red universitaria|POST Luxembourg|administraci[oó]n p[uú]blica|ministerio/iu', $m ) ) { return 'Públicas'; }
+	if ( '' === $m || preg_match( '/^(pendiente de confirmar|no disponible|no consta)/iu', $m ) ) { return 'Sin confirmar'; }
+	return 'Privadas';
+}
+add_filter( 'cfs_cuad_args', function ( $a ) {
+	if ( 0 !== strpos( (string) ( $a['titulo'] ?? '' ), 'Cuadrante competitivo' ) || empty( $a['puntos'] ) ) { return $a; }
+	foreach ( $a['puntos'] as $i => $p ) {
+		$id = ! empty( $p['d'] ) ? 'CFS' : '';
+		if ( '' === $id && ! empty( $p['u'] ) ) { $pid = url_to_postid( (string) $p['u'] ); if ( $pid ) { $id = (string) get_post_meta( $pid, '_cfs_comp_id', true ); } }
+		$f = (array) ( $p['f'] ?? array() );
+		$f['serv'] = array( 'Todos los servicios', cfs_cres_servicio( $id ) );
+		$f['tit']  = array( 'Todas', cfs_cres_titularidad( $id ) );
+		$a['puntos'][ $i ]['f'] = $f;
+	}
+	$a['filtros'] = array_merge( (array) $a['filtros'], array(
+		array( 'k' => 'serv', 'n' => 'Servicios', 'o' => array( 'Todos los servicios', 'Envío certificado', 'Otros servicios' ), 'v' => 'Todos los servicios', 'ab' => true ),
+		array( 'k' => 'tit', 'n' => 'Titularidad', 'o' => array( 'Todas', 'Privadas', 'Públicas', 'Sin confirmar' ), 'v' => 'Todas', 'ab' => true ),
+		array( 'k' => 'ban', 'n' => 'Banderas', 'o' => array( 'Con banderas', 'Sin banderas' ), 'v' => 'Sin banderas', 'x' => true, 'ab' => true ),
+	) );
+	return $a;
+} );
+
+/* ---------------------------------------------------------------------------------------------
+ * Claude 19-10-2026 · Web oficial en la guía rápida (Frankie: «en la guía rápida no veo la web oficial de cada competidor»).
+ * Manda la tabla «Webs.csv» de la versión más reciente de la base que la tenga (identificador;web principal;web secundaria;estado;cómo se ha comprobado):
+ * solo se usan las confirmadas. Si no hay, la web que la base saca de «webs, dominios y marcas». La tabla se lee una vez al día y con
+ * POST cfs-cres/v1/webs (solo Master).
+ * --------------------------------------------------------------------------------------------- */
+function cfs_cres_webs_carga() {
+	if ( ! function_exists( 'cfs_comp_lista' ) || ! function_exists( 'cfs_comp_descarga' ) || ! function_exists( 'cfs_comp_csv' ) ) { return new WP_Error( 'cfs', 'Faltan las piezas de Dropbox (fragmento 100).' ); }
+	$bases = cfs_comp_lista( ( defined( 'CFS_COMP_RAIZ' ) ? CFS_COMP_RAIZ : '/ADM_Drop/91_Competidores' ) . '/00_Base' );
+	if ( false === $bases ) { return new WP_Error( 'cfs', 'No se pudo leer 00_Base.' ); }
+	$fs = array(); foreach ( $bases as $x ) { if ( 'folder' === ( $x['.tag'] ?? '' ) && preg_match( '/^\d{4}-\d{2}-\d{2} \d{4}$/', $x['name'] ) ) { $fs[] = $x; } }
+	usort( $fs, function ( $p, $q ) { return strcmp( $q['name'], $p['name'] ); } );
+	foreach ( $fs as $x ) {
+		$t = cfs_comp_descarga( $x['path_display'] . '/Webs.csv' ); if ( ! $t ) { continue; }
+		$o = array();
+		foreach ( cfs_comp_csv( $t ) as $r ) {
+			$id = trim( (string) ( $r['identificador'] ?? '' ) ); $w = strtolower( trim( (string) ( $r['web principal'] ?? '' ) ) );
+			if ( '' === $id || '' === $w || 0 !== strpos( mb_strtolower( trim( (string) ( $r['estado'] ?? '' ) ) ), 'confirmada' ) ) { continue; }
+			$o[ $id ] = preg_replace( '#^(https?://)?(www\.)?#', '', rtrim( $w, '/' ) );
+		}
+		update_option( 'cfs_cres_webs', array( 'base' => $x['name'], 'webs' => $o ), false );
+		return count( $o );
+	}
+	return 0;
+}
+function cfs_cres_web( $id, $base = '' ) {
+	$w = get_option( 'cfs_cres_webs', array() );
+	if ( ! empty( $w['webs'][ $id ] ) ) { return (string) $w['webs'][ $id ]; }
+	$b = cfs_cres_corto( $base, 80 );
+	return preg_match( '/^[a-z0-9.-]+\.[a-z]{2,}$/i', $b ) ? strtolower( $b ) : '';
+}
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_cres_webs_diario' ) ) { wp_schedule_event( time() + 1800, 'daily', 'cfs_cres_webs_diario' ); } } );
+add_action( 'cfs_cres_webs_diario', 'cfs_cres_webs_carga' );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-cres/v1', '/webs', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		$x = cfs_cres_webs_carga(); return is_wp_error( $x ) ? $x : array( 'ok' => true, 'webs' => $x, 'base' => get_option( 'cfs_cres_webs', array() )['base'] ?? '' );
+	} ) );
+} );

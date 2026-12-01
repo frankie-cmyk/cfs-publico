@@ -1,0 +1,579 @@
+/* Reflejo en GitHub del fragmento 278 de Madre («[M27 Cuadro financiero] Claude - cuadro de mando financiero en Facturación (Master y Administración)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M27 Cuadro financiero] Claude 21-10-2026 · Cuadro de mando financiero de Confirmsign, dentro de Facturación (solo Master y Administración).
+ * Pedido por Frankie: «necesito esto en estilos Madre e integrado como un deckboard solo de financiero» (encargo de cuadro de mando financiero para una
+ * empresa SaaS: resumen con seis indicadores, cuatro gráficas y avisos, y vistas de detalle de ingresos, rentabilidad, clientes, adquisición y tesorería),
+ * plan aprobado con «ok». Fase 1: con los datos que ya hay; lo que falta sale como «Pendiente de datos», nunca como cero.
+ * Fuentes (todas de Dropbox, leídas por la web una vez al día):
+ *   - Facturas emitidas: el libro de facturación global (lo lee el fragmento de Facturación; base imponible, sin IVA).
+ *   - Tesorería de Administración: el último «AAAA-MM TESORERIA …» de ADM_Drop › 40_Financiero y bancos › 40.7_Tesoreria › TESORERIA <año>
+ *     (hojas «Tesorería»: saldos por banco y cobros previstos; «DESGLOSE POR MES»: pagos por partida y mes; «DEUDA CONFIRMSIGN»: deuda y vencimientos).
+ *   - Previsión de Administración: «… prevision ingresos y gastos <año>» de la misma carpeta (ingresos por mes y gastos del año).
+ *   - Cuentas anuales depositadas (En datos, «Cuentas anuales.json»).
+ * Supuestos (configurables por Master al pie del cuadro): qué pagos son coste directo del servicio, el IVA que se descuenta de los pagos a proveedores
+ * y los umbrales de los avisos. Componentes de Madre: caja de cifras y gráficas (M10), tablas de las gráficas, índice y apartados (M7), cuadro gris (M5).
+ * Pieza nueva: la gráfica de cascada (crecimiento por tipo de cliente), con los colores del patrón de gráficas.
+ * Revertir: desactivar este fragmento (la ficha se queda sin cifras; Dropbox no se toca).
+ * v2 (21-10-2026): sigue el botón «Importes» (con o sin IVA) y no mezcla; copia de la v1 en el fragmento inactivo de respaldo.
+ * v3 (21-10-2026): el resumen es la portada de la sección Facturación (banda oscura con la frase de Madre y el cuadro); la ficha queda como «Detalle financiero».
+ * v4 (21-10-2026): la portada de Facturación sigue la estructura de Inicio: fotos en la cabecera, buscador solo de Facturación, caja como la de Actividad, avisos en tarjetas, años como secciones, lo último y pendientes al pie; sin barra lateral. */
+
+if ( ! defined( 'CFS_CF_TESO' ) ) { define( 'CFS_CF_TESO', '/ADM_Drop/40_Financiero y bancos/40.7_Tesoreria' ); }
+function cfs_cf_puede() {
+	if ( function_exists( 'cfs_ve_componente' ) ) { return cfs_ve_componente( 'cuadro_financiero' ); } /* Tabla de accesos › Componentes (22-10-2026); sin la tabla, sigue la comprobación de abajo. */ return function_exists( 'cfs_fact_puede' ) && cfs_fact_puede() && ( ! function_exists( 'cfs_ver_como' ) || in_array( (string) cfs_ver_como(), array( '', 'cfs_administracion' ), true ) ); }
+function cfs_cf_conf() {
+	$d = array( 'top1' => 25, 'top5' => 60, 'cliente_min' => 12000, 'caida' => 30, 'desv_ing' => 5, 'desv_gasto' => 10, 'meses_caja' => 3, 'iva' => 21,
+		'directos' => 'ALTIA, ESENDEX, AWS, AMAZON, SIGNICAT, VERIDAS, EIDAS, NEW RELIC, INTRUDER, MXTOOLBOX, BIP&DRIVE, RSSBUS, DINAHOSTING, ARSYS, CDMON, HISCOX' );
+	$o = get_option( 'cfs_cf_conf' ); return is_array( $o ) ? array_merge( $d, $o ) : $d;
+}
+function cfs_cf_norm( $s ) { return trim( preg_replace( '/\s+/', ' ', mb_strtoupper( remove_accents( html_entity_decode( (string) $s, ENT_QUOTES, 'UTF-8' ) ) ) ) ); }
+function cfs_cf_n( $v ) { return is_numeric( $v ) ? (float) $v : 0.0; }
+function cfs_cf_eur( $v ) { return function_exists( 'cfs_ed_eur' ) ? cfs_ed_eur( (float) $v ) : number_format_i18n( (float) $v, 0 ) . ' €'; }
+function cfs_cf_eurl( $v ) { return number_format_i18n( (float) $v, 0 ) . ' €'; }
+function cfs_cf_pct( $v, $d = 1 ) { return number_format_i18n( (float) $v, $d ) . ' %'; }
+function cfs_cf_var( $a, $b ) { if ( ! $b ) { return ''; } $p = ( $a - $b ) / abs( $b ) * 100; return ( $p >= 0 ? '▲ +' : '▼ −' ) . number_format_i18n( abs( $p ), 1 ) . ' %'; }
+function cfs_cf_mes( $m, $y = 0 ) { $M = cfs_fact_meses(); return ( $M[ (int) $m ] ?? '' ) . ( $y ? ' ' . $y : '' ); }
+function cfs_cf_mc( $m ) { return mb_substr( cfs_cf_mes( $m ), 0, 3 ); }
+
+/* ---------- Lectura de libros de Excel (todas las hojas, por nombre) ---------- */
+function cfs_cf_xlsx( $bin ) {
+	if ( ! class_exists( 'ZipArchive' ) ) { return array(); }
+	$tmp = wp_tempnam( 'cfs-cf' ); file_put_contents( $tmp, $bin ); $z = new ZipArchive(); if ( true !== $z->open( $tmp ) ) { @unlink( $tmp ); return array(); }
+	$ss = array(); $x = $z->getFromName( 'xl/sharedStrings.xml' );
+	if ( $x ) { $d = @simplexml_load_string( $x ); if ( $d ) { foreach ( $d->si as $si ) { $t = ''; if ( isset( $si->t ) ) { $t = (string) $si->t; } else { foreach ( $si->r as $r ) { $t .= (string) $r->t; } } $ss[] = $t; } } }
+	$wb = @simplexml_load_string( (string) $z->getFromName( 'xl/workbook.xml' ) ); $rels = @simplexml_load_string( (string) $z->getFromName( 'xl/_rels/workbook.xml.rels' ) );
+	$t = array(); if ( $rels ) { foreach ( $rels->Relationship as $r ) { $t[ (string) $r['Id'] ] = ltrim( preg_replace( '#^/?xl/#', '', (string) $r['Target'] ), '/' ); } }
+	$out = array();
+	if ( $wb ) {
+		foreach ( $wb->sheets->sheet as $s ) {
+			$a = $s->attributes( 'http://schemas.openxmlformats.org/officeDocument/2006/relationships' ); $rid = (string) $a['id']; if ( empty( $t[ $rid ] ) ) { continue; }
+			$sx = $z->getFromName( 'xl/' . $t[ $rid ] ); if ( ! $sx ) { continue; } $sh = @simplexml_load_string( $sx ); if ( ! $sh ) { continue; }
+			$filas = array();
+			foreach ( $sh->sheetData->row as $row ) {
+				$rn = (int) $row['r']; $f = array();
+				foreach ( $row->c as $c ) {
+					$col = preg_replace( '/\d+/', '', (string) $c['r'] ); $ty = (string) $c['t'];
+					if ( 's' === $ty ) { $v = $ss[ (int) $c->v ] ?? ''; } elseif ( 'inlineStr' === $ty ) { $v = (string) $c->is->t; } else { $v = (string) $c->v; }
+					if ( '' !== $v ) { $f[ $col ] = $v; }
+				}
+				if ( $f ) { $filas[ $rn ] = $f; }
+			}
+			$out[ cfs_cf_norm( (string) $s['name'] ) ] = $filas;
+		}
+	}
+	$z->close(); @unlink( $tmp );
+	return $out;
+}
+function cfs_cf_lista( $dir ) {
+	if ( ! function_exists( 'cfs_comp_api' ) ) { return array(); }
+	$r = cfs_comp_api( 'files/list_folder', array( 'path' => $dir, 'recursive' => false, 'limit' => 500 ) );
+	return ! empty( $r['ok'] ) ? (array) ( $r['data']['entries'] ?? array() ) : array();
+}
+
+/* ---------- Tesorería de Administración ---------- */
+function cfs_cf_grupos() {
+	return array( 'BANCOS' => array( 'Bancos y financiación', false ), 'RENTING' => array( 'Renting', true ), 'NOMINAS Y COSTES' => array( 'Personal', true ), 'PROVEEDORES TECNOLOGICOS' => array( 'Proveedores tecnológicos', true ),
+		'INSTALACIONES FISICAS' => array( 'Oficina e instalaciones', true ), 'ASESORES Y CONSULTORAS' => array( 'Asesores y servicios externos', true ), 'PRIMAS Y SEGUROS' => array( 'Seguros', true ),
+		'ACUERDOS DE PAGO' => array( 'Acuerdos de pago y préstamos', false ), 'SOCIOS' => array( 'Pagos a socios', false ) );
+}
+function cfs_cf_tesoreria_lee( $bin, $nombre ) {
+	$L = cfs_cf_xlsx( $bin ); $o = array( 'archivo' => $nombre, 'bancos' => array(), 'saldo' => null, 'cobros' => array(), 'cobros_meses' => array(), 'pagos' => array(), 'filas' => array(), 'deuda' => null, 'actualizado' => '' );
+	preg_match( '/^(\d{4})-(\d{2})/', $nombre, $mm ); $o['anio'] = (int) ( $mm[1] ?? 0 ); $o['mes'] = (int) ( $mm[2] ?? 0 );
+	$T = $L['TESORERIA'] ?? array();
+	if ( $T ) {
+		$meses = array(); $zona = 'bancos';
+		foreach ( $T as $rn => $f ) {
+			$a = cfs_cf_norm( $f['A'] ?? '' );
+			if ( 1 === $rn ) { foreach ( array( 'B', 'C', 'D' ) as $c ) { if ( ! empty( $f[ $c ] ) ) { $meses[ $c ] = mb_strtolower( trim( $f[ $c ] ) ); } } continue; }
+			if ( 0 === strpos( $a, 'TESORERIA' ) ) { continue; }
+			if ( 'bancos' === $zona ) { if ( 0 === strpos( $a, 'TOTAL SALDO' ) ) { $o['saldo'] = cfs_cf_n( $f['B'] ?? 0 ); $zona = 'pend'; continue; } if ( '' !== $a ) { $o['bancos'][ trim( html_entity_decode( $f['A'], ENT_QUOTES, 'UTF-8' ) ) ] = cfs_cf_n( $f['B'] ?? 0 ); } continue; }
+			if ( 'pend' === $zona && 0 === strpos( $a, 'DOMICILIACIONES' ) ) { $zona = 'cobros'; }
+			if ( 'cobros' === $zona ) {
+				if ( 0 === strpos( $a, 'TOTAL INGRESOS' ) ) { foreach ( $meses as $c => $n ) { $o['cobros_total'][ $n ] = cfs_cf_n( $f[ $c ] ?? 0 ); } break; }
+				if ( '' === $a || in_array( $a, array( 'DOMICILIACIONES', 'TRANSFERENCIAS EN EL MES' ), true ) ) { continue; }
+				$v = array(); foreach ( $meses as $c => $n ) { $v[ $n ] = cfs_cf_n( $f[ $c ] ?? 0 ); } if ( array_sum( $v ) > 0 ) { $o['cobros'][ trim( html_entity_decode( $f['A'], ENT_QUOTES, 'UTF-8' ) ) ] = $v; }
+			}
+		}
+		$o['cobros_meses'] = array_values( $meses );
+	}
+	$D = $L['DESGLOSE POR MES'] ?? array();
+	if ( $D ) {
+		if ( ! empty( $D[2]['A'] ) && is_numeric( $D[2]['A'] ) ) { $o['actualizado'] = gmdate( 'Y-m-d', ( (int) $D[2]['A'] - 25569 ) * 86400 ); }
+		$cols = array(); $cab = 0; foreach ( $D as $rn => $f ) { if ( 'ENERO' === cfs_cf_norm( $f['B'] ?? '' ) ) { $cab = $rn; foreach ( range( 'B', 'M' ) as $i => $c ) { $cols[ $i + 1 ] = $c; } break; } }
+		if ( $cab ) {
+			$G = cfs_cf_grupos(); $act = null; $tras_bancos = false;
+			foreach ( $D as $rn => $f ) {
+				if ( $rn <= $cab ) { continue; }
+				$nom = trim( html_entity_decode( (string) ( $f['A'] ?? '' ), ENT_QUOTES, 'UTF-8' ) ); $a = cfs_cf_norm( $nom );
+				$v = array(); foreach ( $cols as $m => $c ) { $v[ $m ] = cfs_cf_n( $f[ $c ] ?? 0 ); }
+				$g = null; foreach ( $G as $p => $x ) { if ( 0 === strpos( $a, $p ) ) { $g = $x[0]; break; } }
+				if ( ! $g && ( '' === $a || is_numeric( $a ) ) && array_sum( $v ) > 0 && $tras_bancos ) { $g = 'Impuestos'; }
+				if ( $g ) { $act = $g; $o['pagos'][ $g ] = array( 'cab' => $v, 'hijos' => array() ); if ( 'Bancos y financiación' === $g ) { $tras_bancos = true; } elseif ( 'Impuestos' === $g ) { $tras_bancos = false; } continue; }
+				if ( $act && '' !== $a && ! is_numeric( $a ) && array_sum( $v ) > 0 ) { $o['pagos'][ $act ]['hijos'][ $nom ] = $v; $o['filas'][] = array( $act, $nom, $v ); }
+			}
+			foreach ( $o['pagos'] as $g => $x ) { $o['pagos'][ $g ]['total'] = array_sum( $x['cab'] ) > 0 ? $x['cab'] : array_map( function ( $m ) use ( $x ) { $s = 0; foreach ( $x['hijos'] as $h ) { $s += $h[ $m ]; } return $s; }, array_combine( array_keys( $cols ), array_keys( $cols ) ) ); }
+		}
+	}
+	$Q = $L['DEUDA CONFIRMSIGN'] ?? array();
+	if ( $Q ) {
+		$cab = 0; $anios = array(); foreach ( $Q as $rn => $f ) { if ( 'DEUDA TOTAL' === cfs_cf_norm( $f['B'] ?? '' ) ) { $cab = $rn; foreach ( $f as $c => $v ) { if ( preg_match( '/^(20\d\d)$/', trim( $v ), $q ) && ! preg_match( '/PAGADO|PTE/', cfs_cf_norm( $v ) ) ) { $anios[ $c ] = (int) $q[1]; } } break; } }
+		if ( $cab ) {
+			/* Filas con deuda total: los préstamos de un mismo banco van seguidos de una fila sin nombre que los suma; esa suma sustituye a su detalle.
+			   Las filas sin deuda total son desglose de la anterior (socios, Hacienda) y no se cuentan aparte. Lo que no cuadre con el total sale como «Otros». */
+			$d = array( 'acreedores' => array(), 'anios' => $anios ); $buf = array(); $runb = 0;
+			$fila = function ( $f, $nombre ) use ( $anios ) { $x = array( 'nombre' => $nombre, 'pendiente_inicio' => cfs_cf_n( $f['C'] ?? 0 ), 'pagado' => cfs_cf_n( $f['D'] ?? 0 ) ); foreach ( $anios as $c => $y ) { $x['vto'][ $y ] = cfs_cf_n( $f[ $c ] ?? 0 ); } return $x; };
+			foreach ( $Q as $rn => $f ) {
+				if ( $rn <= $cab ) { continue; } $a = cfs_cf_norm( $f['A'] ?? '' );
+				if ( 'TOTAL' === $a ) { $d['total'] = array( 'deuda' => cfs_cf_n( $f['B'] ?? 0 ), 'pendiente_inicio' => cfs_cf_n( $f['C'] ?? 0 ), 'pagado' => cfs_cf_n( $f['D'] ?? 0 ) ); foreach ( $anios as $c => $y ) { $d['total']['vto'][ $y ] = cfs_cf_n( $f[ $c ] ?? 0 ); } break; }
+				if ( ! isset( $f['B'] ) || ! is_numeric( $f['B'] ) ) { continue; }
+				$con_nombre = '' !== $a && ! is_numeric( $a );
+				if ( ! $con_nombre && $buf && abs( (float) $f['B'] - $runb ) < 1 ) { $d['acreedores'][] = $fila( $f, 'Préstamos y pólizas con bancos (' . implode( ', ', array_unique( array_filter( array_column( $buf, 'nombre' ) ) ) ) . ')' ); $buf = array(); $runb = 0; continue; }
+				$buf[] = $fila( $f, $con_nombre ? trim( html_entity_decode( $f['A'], ENT_QUOTES, 'UTF-8' ) ) : '' ); $runb += (float) $f['B'];
+			}
+			foreach ( $buf as $x ) { $x['nombre'] = '' !== $x['nombre'] ? $x['nombre'] : 'Préstamo sin nombre en la hoja'; $d['acreedores'][] = $x; }
+			$d['acreedores'] = array_values( array_filter( $d['acreedores'], function ( $x ) { return $x['pendiente_inicio'] - $x['pagado'] > 0.5 || array_sum( (array) $x['vto'] ) > 0.5; } ) );
+			if ( ! empty( $d['total'] ) ) { $sp = 0; $sv = array(); foreach ( $d['acreedores'] as $x ) { $sp += $x['pendiente_inicio'] - $x['pagado']; foreach ( (array) $x['vto'] as $y => $v ) { $sv[ $y ] = ( $sv[ $y ] ?? 0 ) + $v; } }
+				$rp = ( $d['total']['pendiente_inicio'] - $d['total']['pagado'] ) - $sp; if ( abs( $rp ) > 1 ) { $o2 = array( 'nombre' => 'Otros (Hacienda y demás, según la hoja)', 'pendiente_inicio' => $rp, 'pagado' => 0 ); foreach ( $anios as $y ) { $o2['vto'][ $y ] = ( $d['total']['vto'][ $y ] ?? 0 ) - ( $sv[ $y ] ?? 0 ); } $d['acreedores'][] = $o2; } }
+			$o['deuda'] = $d;
+		}
+	}
+	return $o;
+}
+function cfs_cf_prevision_lee( $bin, $nombre ) {
+	$L = cfs_cf_xlsx( $bin ); $o = array( 'archivo' => $nombre, 'ingresos' => array(), 'gastos' => array() );
+	$I = $L['INGRESOS'] ?? array(); $mejor = 0;
+	foreach ( $I as $rn => $f ) { $v = array(); foreach ( range( 'C', 'N' ) as $i => $c ) { $v[ $i + 1 ] = cfs_cf_n( $f[ $c ] ?? 0 ); } if ( array_sum( $v ) > $mejor ) { $mejor = array_sum( $v ); $o['ingresos'] = $v; } }
+	foreach ( (array) ( $L['GASTOS'] ?? array() ) as $f ) { if ( ! empty( $f['B'] ) && ! is_numeric( $f['B'] ) && isset( $f['C'] ) && is_numeric( $f['C'] ) ) { $o['gastos'][ trim( $f['B'] ) ] = (float) $f['C']; } }
+	return $o;
+}
+function cfs_cf_lee() {
+	$d = array( 't' => time(), 'teso' => null, 'teso_ant' => null, 'prev' => null, 'errores' => array() );
+	foreach ( array( (int) wp_date( 'Y' ), (int) wp_date( 'Y' ) - 1 ) as $y ) {
+		$dir = CFS_CF_TESO . '/TESORERIA ' . $y; $ar = array(); $pv = null;
+		foreach ( cfs_cf_lista( $dir ) as $e ) {
+			if ( 'file' !== ( $e['.tag'] ?? '' ) || false !== stripos( (string) $e['name'], 'conflicto' ) ) { continue; }
+			if ( preg_match( '/^(\d{4})-(\d{2}) TESORERIA .*\.(xlsx|xltx|xlsm)$/i', (string) $e['name'], $m ) ) { $ar[ $m[1] . $m[2] ] = $e; }
+			if ( preg_match( '/prevision ingresos y gastos.*\.(xlsx|xltx)$/i', (string) $e['name'] ) && ( ! $pv || strcmp( $e['server_modified'], $pv['server_modified'] ) > 0 ) ) { $pv = $e; }
+		}
+		if ( ! $ar ) { continue; }
+		krsort( $ar ); $k = array_keys( $ar );
+		$bin = cfs_comp_descarga( $ar[ $k[0] ]['path_display'] ); if ( $bin ) { $d['teso'] = cfs_cf_tesoreria_lee( $bin, $ar[ $k[0] ]['name'] ); $d['teso']['ruta'] = $ar[ $k[0] ]['path_display']; } else { $d['errores'][] = 'No se ha podido leer ' . $ar[ $k[0] ]['name']; }
+		if ( isset( $k[1] ) ) { $b2 = cfs_comp_descarga( $ar[ $k[1] ]['path_display'] ); if ( $b2 ) { $d['teso_ant'] = cfs_cf_tesoreria_lee( $b2, $ar[ $k[1] ]['name'] ); } }
+		if ( $pv ) { $b3 = cfs_comp_descarga( $pv['path_display'] ); if ( $b3 ) { $d['prev'] = cfs_cf_prevision_lee( $b3, $pv['name'] ); $d['prev']['anio'] = $y; $d['prev']['ruta'] = $pv['path_display']; } }
+		break;
+	}
+	if ( ! $d['teso'] ) { $d['errores'][] = 'No se ha encontrado la hoja de tesorería del año.'; }
+	update_option( 'cfs_cf_datos', $d, false );
+	return $d;
+}
+function cfs_cf_datos() { $d = get_option( 'cfs_cf_datos' ); if ( ! is_array( $d ) || empty( $d['t'] ) ) { $d = cfs_cf_lee(); } return $d; }
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_cf_diaria' ) ) { wp_schedule_event( strtotime( 'tomorrow 06:40' ), 'daily', 'cfs_cf_diaria' ); } } );
+add_action( 'cfs_cf_diaria', 'cfs_cf_lee' );
+
+/* ---------- Cálculos ---------- */
+function cfs_cf_calc() {
+	static $C = null; if ( null !== $C ) { return $C; }
+	$F = (array) ( cfs_fact_datos()['filas'] ?? array() ); $K = cfs_cf_conf(); $D = cfs_cf_datos(); $T = $D['teso'] ?? null;
+	list( $Ly, $Lm ) = cfs_fact_ultimo_mes(); $L = $Ly * 12 + $Lm - 1;
+	$pm = array(); $pmi = array(); $cli = array(); $nom = array(); $prim = array(); $ncli = array();
+	/* Con o sin IVA, como el botón «Importes» de Facturación (Frankie, 21-10-2026: nunca números mezclados). Con IVA: total de cada factura y pagos tal cual; sin IVA: base imponible y pagos sin su IVA estimado. */
+	$ci = function_exists( 'cfs_fact_con_iva' ) ? (bool) cfs_fact_con_iva() : false;
+	foreach ( $F as $f ) {
+		$i = $f[0] * 12 + $f[1] - 1; $b = (float) $f[ $ci ? 7 : 5 ]; $k = cfs_fact_cliente_clave( $f[4] ?: 'Sin nombre' );
+		$pm[ $i ] = ( $pm[ $i ] ?? 0 ) + $b; $pmi[ $i ] = ( $pmi[ $i ] ?? 0 ) + (float) $f[7];
+		$cli[ $k ][ $i ] = ( $cli[ $k ][ $i ] ?? 0 ) + $b; $nom[ $k ][ $f[4] ?: 'Sin nombre' ] = ( $nom[ $k ][ $f[4] ?: 'Sin nombre' ] ?? 0 ) + 1;
+		$prim[ $k ] = isset( $prim[ $k ] ) ? min( $prim[ $k ], $i ) : $i; $ncli[ $i ][ $k ] = 1;
+	}
+	$nombre = function ( $k ) use ( $nom ) { $n = $nom[ $k ] ?? array( $k => 1 ); arsort( $n ); return (string) key( $n ); };
+	$suma = function ( $k, $a, $b ) use ( $cli ) { $s = 0; for ( $i = $a; $i <= $b; $i++ ) { $s += $cli[ $k ][ $i ] ?? 0; } return $s; };
+	$tot = function ( $a, $b ) use ( $pm ) { $s = 0; for ( $i = $a; $i <= $b; $i++ ) { $s += $pm[ $i ] ?? 0; } return $s; };
+	$C = array( 'L' => $L, 'Ly' => $Ly, 'Lm' => $Lm, 'pm' => $pm, 'pmi' => $pmi, 'tot' => $tot, 'nombre' => $nombre, 'ci' => $ci, 'ivf' => $ci ? 1 + $K['iva'] / 100 : 1, 'ratio_g' => 1 );
+	/* Retención y crecimiento a doce meses: ventana actual (12 meses hasta el último mes con facturas) frente a los 12 anteriores. */
+	$g = array( 'base' => 0, 'actual' => 0, 'nuevos' => 0, 'amplia' => 0, 'reduce' => 0, 'bajas' => 0, 'reactiva' => 0, 'n_nuevos' => 0, 'n_bajas' => 0, 'n_reactiva' => 0, 'retenido' => 0, 'mismos' => 0 );
+	$rA = array(); $rB = array();
+	foreach ( $cli as $k => $x ) {
+		$a = $suma( $k, $L - 11, $L ); $b = $suma( $k, $L - 23, $L - 12 ); $antes = $prim[ $k ] < $L - 23;
+		$rA[ $k ] = $a; $rB[ $k ] = $b; $g['base'] += $b; $g['actual'] += $a;
+		if ( $b > 0 ) { $g['mismos'] += $a; $g['retenido'] += min( $a, $b ); if ( 0.0 === (float) $a ) { $g['bajas'] += $b; $g['n_bajas']++; } elseif ( $a > $b ) { $g['amplia'] += $a - $b; } else { $g['reduce'] += $b - $a; } }
+		elseif ( $a > 0 ) { if ( $antes ) { $g['reactiva'] += $a; $g['n_reactiva']++; } else { $g['nuevos'] += $a; $g['n_nuevos']++; } }
+	}
+	$g['nrr'] = $g['base'] ? $g['mismos'] / $g['base'] * 100 : null; $g['grr'] = $g['base'] ? $g['retenido'] / $g['base'] * 100 : null;
+	arsort( $rA ); $C['g'] = $g; $C['rA'] = $rA; $C['rB'] = $rB;
+	$top = array_slice( $rA, 0, 10, true ); $C['top'] = $top; $tA = $g['actual'] ?: 1;
+	$C['top1'] = reset( $rA ) / $tA * 100; $C['top5'] = array_sum( array_slice( $rA, 0, 5 ) ) / $tA * 100; $C['top10'] = array_sum( $top ) / $tA * 100;
+	$C['n12'] = count( array_filter( $rA ) ); $C['medio'] = $C['n12'] ? $g['actual'] / $C['n12'] : 0;
+	/* Estado de cada cliente: activo (factura en los últimos 3 meses), inactivo (entre 3 y 12) o perdido (más de 12). */
+	$est = array( 'activo' => 0, 'inactivo' => 0, 'perdido' => 0 ); foreach ( $cli as $k => $x ) { $u = max( array_keys( $x ) ); if ( $u >= $L - 2 ) { $est['activo']++; } elseif ( $u >= $L - 11 ) { $est['inactivo']++; } else { $est['perdido']++; } } $C['estado'] = $est;
+	/* Base mensual de clientes habituales (en lugar del MRR): media mensual de los últimos 3 meses de los clientes que han facturado en cada uno de ellos. */
+	$hab = function ( $fin ) use ( $cli ) { $s = 0; $n = 0; foreach ( $cli as $x ) { if ( ! empty( $x[ $fin ] ) && ! empty( $x[ $fin - 1 ] ) && ! empty( $x[ $fin - 2 ] ) ) { $s += ( $x[ $fin ] + $x[ $fin - 1 ] + $x[ $fin - 2 ] ) / 3; $n++; } } return array( $s, $n ); };
+	$C['hab'] = $hab( $L ); $C['hab_ant'] = $hab( $L - 12 );
+	/* Cohortes por año de alta. */
+	$coh = array(); foreach ( $cli as $k => $x ) { $ya = (int) floor( $prim[ $k ] / 12 ); foreach ( $x as $i => $v ) { $coh[ $ya ][ (int) floor( $i / 12 ) ] = ( $coh[ $ya ][ (int) floor( $i / 12 ) ] ?? 0 ) + $v; } $coh[ $ya ]['n'] = ( $coh[ $ya ]['n'] ?? 0 ) + 1; }
+	ksort( $coh ); $C['coh'] = $coh;
+	$al = array(); foreach ( $prim as $k => $i ) { $y = (int) floor( $i / 12 ); $al[ $y ] = ( $al[ $y ] ?? 0 ) + 1; } ksort( $al ); $C['altas'] = $al;
+	/* Clientes relevantes que bajan. */
+	$baja = array(); foreach ( $rB as $k => $b ) { if ( $b >= $K['cliente_min'] && ( $rA[ $k ] - $b ) / $b * 100 <= -$K['caida'] ) { $baja[ $k ] = array( $nombre( $k ), $b, $rA[ $k ] ); } }
+	uasort( $baja, function ( $x, $y ) { return ( $y[1] - $y[2] ) <=> ( $x[1] - $x[2] ); } ); $C['bajan'] = $baja;
+	/* Tesorería: pagos por mes (real hasta el mes anterior al de la hoja), coste directo y gasto operativo, sin el IVA estimado de proveedores. */
+	$C['teso'] = $T; $C['prev'] = $D['prev'] ?? null; $C['errores'] = $D['errores'] ?? array();
+	if ( $T && ! empty( $T['pagos'] ) ) {
+		$G = cfs_cf_grupos(); $op = array(); foreach ( $G as $x ) { $op[ $x[0] ] = $x[1]; }
+		$iva = $ci ? 1 : 1 + $K['iva'] / 100; $iva_s = 1 + $K['iva'] / 100; $o_sin = 0; $o_con = 0; $con_iva = array( 'Proveedores tecnológicos', 'Oficina e instalaciones', 'Asesores y servicios externos', 'Renting' );
+		$dir = array_filter( array_map( 'trim', explode( ',', cfs_cf_norm( $K['directos'] ) ) ) );
+		$C['pag_tot'] = array(); $C['pag_op'] = array(); $C['directo'] = array(); $C['pag_g'] = array();
+		for ( $m = 1; $m <= 12; $m++ ) {
+			$t = 0; $o = 0; foreach ( $T['pagos'] as $gname => $x ) { $v = (float) ( $x['total'][ $m ] ?? 0 ); $t += $v; $vv = in_array( $gname, $con_iva, true ) ? $v / $iva : $v; if ( ! empty( $op[ $gname ] ) ) { $o += $vv; $o_con += $v; $o_sin += in_array( $gname, $con_iva, true ) ? $v / $iva_s : $v; } $C['pag_g'][ $gname ][ $m ] = $vv; }
+			$dr = 0; foreach ( (array) $T['filas'] as $r ) { $n = cfs_cf_norm( $r[1] ); foreach ( $dir as $p ) { if ( '' !== $p && false !== strpos( $n, $p ) ) { $dr += in_array( $r[0], $con_iva, true ) ? $r[2][ $m ] / $iva : $r[2][ $m ]; break; } } }
+			$C['pag_tot'][ $m ] = $t; $C['pag_op'][ $m ] = $o; $C['directo'][ $m ] = $dr;
+		}
+		if ( $ci && $o_sin ) { $C['ratio_g'] = $o_con / $o_sin; } /* para pasar la previsión de gastos (sin IVA) a «con IVA» */
+		$C['mes_real'] = ( $T['anio'] === $Ly ) ? min( $Lm, $T['mes'] - 1 ) : 0; /* meses de este año con facturas y pagos reales */
+	}
+	return $C;
+}
+
+/* ---------- Gráfica de cascada (pieza nueva, patrón de gráficas M10) ---------- */
+function cfs_cf_cascada( $titulo, $sub, $pasos ) {
+	$acum = 0; $min = 0; $max = 0; $r = array();
+	foreach ( $pasos as $p ) { if ( ! empty( $p[2] ) ) { $ini = 0; $fin = $p[1]; $acum = $p[1]; } else { $ini = $acum; $fin = $acum + $p[1]; $acum = $fin; } $min = min( $min, $ini, $fin ); $max = max( $max, $ini, $fin ); $r[] = array( $p[0], $p[1], $ini, $fin, ! empty( $p[2] ) ); }
+	$span = ( $max - $min ) ?: 1; $h = '';
+	foreach ( $r as $x ) {
+		$l = ( min( $x[2], $x[3] ) - $min ) / $span * 100; $w = max( 0.6, abs( $x[3] - $x[2] ) / $span * 100 ); $c = $x[4] ? '#334450' : ( $x[1] >= 0 ? '#5d9560' : '#ec686a' );
+		$h .= '<div class="cfs-cf-cas-f"><span class="n">' . esc_html( $x[0] ) . '</span><span class="b"><i style="left:' . round( $l, 2 ) . '%;width:' . round( $w, 2 ) . '%;background:' . $c . '"></i></span><span class="v">' . esc_html( ( $x[4] ? '' : ( $x[1] >= 0 ? '+' : '−' ) ) . cfs_cf_eur( abs( $x[1] ) ) ) . '</span></div>';
+	}
+	$GLOBALS['cfs_cf_css'] = true; $GLOBALS['cfs_graf_usado'] = true;
+	return '<div class="cfs-graf cfs-cf-cas"><h3>' . esc_html( $titulo ) . '</h3>' . ( $sub ? '<p class="cfs-graf-sub">' . esc_html( $sub ) . '</p>' : '' ) . $h . '</div>';
+}
+function cfs_cf_linea( $titulo, $sub, $meses, $series ) {
+	/* $meses: índices de mes (año*12+mes-1); $series: array( array( nombre, array( índice => valor ), color ) ). */
+	if ( count( $meses ) < 2 || ! function_exists( 'cfs_graf' ) ) { return ''; }
+	$ts = array(); $h = array(); $mk = array(); foreach ( $meses as $i ) { $y = (int) floor( $i / 12 ); $m = $i % 12 + 1; $t = gmmktime( 12, 0, 0, $m, 1, $y ); $ts[] = $t; $h[] = cfs_cf_mes( $m, $y ); $mk[] = array( $t, cfs_cf_mc( $m ) ); }
+	$s = array(); foreach ( $series as $x ) { $v = array(); foreach ( $meses as $i ) { $z = isset( $x[1][ $i ] ) ? $x[1][ $i ] : null; $v[] = is_numeric( $z ) ? round( (float) $z, 2 ) : null; } $s[] = array_filter( array( 'n' => $x[0], 'v' => $v, 'c' => $x[2] ?? null ) ); }
+	return cfs_graf( array( 'titulo' => $titulo, 'sub' => $sub, 'ts' => $ts, 'h' => $h, 'series' => $s, 'unidad' => '€', 'marcas' => $mk, 'prep' => 'en' ) );
+}
+
+/* ---------- La ficha ---------- */
+function cfs_cf_ver() { return cfs_cf_pinta( 'detalle' ); }
+/* v3 (Frankie, 21-10-2026: «quiero ese cuadro de mando como si fuese una home nueva solo de financiero»): el resumen va en la propia página de Facturación,
+ * como su portada; la ficha «Detalle financiero» lleva solo las vistas de detalle. $modo: 'home' (resumen) o 'detalle'. */
+function cfs_cf_pinta( $modo ) {
+	if ( ! cfs_cf_puede() ) { return ''; }
+	$det = get_page_by_path( 'cuadro-financiero', OBJECT, 'docs' ); $base = ( 'home' === $modo && $det ) ? get_permalink( $det ) : '';
+	$C = cfs_cf_calc(); $K = cfs_cf_conf(); $T = $C['teso']; $P = $C['prev']; $L = $C['L']; $Ly = $C['Ly']; $Lm = $C['Lm']; $pm = $C['pm']; $g = $C['g'];
+	/* La previsión de Administración viene sin IVA: con IVA se le suma el IVA (ingresos) o la proporción real de IVA de los pagos (gastos). */
+	$ci = ! empty( $C['ci'] ); $ivt = $ci ? 'con IVA' : 'sin IVA';
+	if ( $ci && $P ) { foreach ( (array) $P['ingresos'] as $m => $v ) { $P['ingresos'][ $m ] = (float) $v * $C['ivf']; } foreach ( (array) ( $P['gastos'] ?? array() ) as $n => $v ) { $P['gastos'][ $n ] = (float) $v * $C['ratio_g']; } }
+	$cu = (array) ( get_option( 'cfs_ed_cuentas_datos' )['anios'] ?? array() ); ksort( $cu ); $cy = $cu ? (int) max( array_keys( $cu ) ) : 0; $c25 = $cu[ $cy ] ?? null;
+	$pend = 'Pendiente de datos'; $mr = (int) ( $C['mes_real'] ?? 0 ); $hoy = wp_date( 'j \d\e F' );
+	$ing = $pm[ $L ] ?? 0; $ing_a = $pm[ $L - 12 ] ?? 0; $pr_m = ( $P && (int) $P['anio'] === $Ly ) ? (float) ( $P['ingresos'][ $Lm ] ?? 0 ) : 0;
+	$ytd = $C['tot']( $Ly * 12, $L ); $ytd_a = $C['tot']( ( $Ly - 1 ) * 12, $L - 12 ); $ytd_p = 0; if ( $pr_m ) { for ( $m = 1; $m <= $Lm; $m++ ) { $ytd_p += (float) ( $P['ingresos'][ $m ] ?? 0 ); } }
+	$t3 = $C['tot']( $L - 2, $L ); $t3a = $C['tot']( $L - 5, $L - 3 ); $tend = $t3 >= $t3a ? 'tendencia al alza' : 'tendencia a la baja';
+	/* Indicadores */
+	$k = array();
+	$k[] = array( 'Ingresos de ' . cfs_cf_mes( $Lm, $Ly ), cfs_cf_eur( $ing ), trim( cfs_cf_var( $ing, $ing_a ) . ' frente a ' . cfs_cf_mc( $Lm ) . ' ' . ( $Ly - 1 ) . ( $pr_m ? ' · ' . cfs_cf_var( $ing, $pr_m ) . ' frente a la previsión' : '' ) . ' · ' . $tend . ' · cerrado' ) );
+	$k[] = array( 'Base mensual de clientes habituales', cfs_cf_eur( $C['hab'][0] ), trim( cfs_cf_var( $C['hab'][0], $C['hab_ant'][0] ) . ' frente a hace un año · ' . $C['hab'][1] . ' clientes · estimado (en lugar del MRR)' ) );
+	if ( $mr ) {
+		$ii = 0; $dd = 0; $oo = 0; for ( $m = 1; $m <= $mr; $m++ ) { $ii += $pm[ $Ly * 12 + $m - 1 ] ?? 0; $dd += $C['directo'][ $m ]; $oo += $C['pag_op'][ $m ]; }
+		$mb = $ii - $dd; $ro = $ii - $oo;
+		$mb25 = $c25 ? ( $c25['cn'] + $c25['ap'] ) / $c25['cn'] * 100 : null;
+		$k[] = array( 'Margen bruto, enero a ' . cfs_cf_mes( $mr ), cfs_cf_eur( $mb ), cfs_cf_pct( $ii ? $mb / $ii * 100 : 0, 0 ) . ' de los ingresos · ' . ( null !== $mb25 ? 'en ' . $cy . ' fue el ' . cfs_cf_pct( $mb25, 0 ) . ' · ' : '' ) . 'estimado con los pagos' );
+		$k[] = array( 'Resultado operativo, enero a ' . cfs_cf_mes( $mr ), cfs_cf_eur( $ro ), ( $c25 && ! $ci ? 'en ' . $cy . ': ' . cfs_cf_eur( $c25['re'] ) . ' el año entero · ' : '' ) . 'estimado con los pagos' );
+	} else { $k[] = array( 'Margen bruto', $pend, 'falta la hoja de tesorería del año' ); $k[] = array( 'Resultado operativo', $pend, 'falta la hoja de tesorería del año' ); }
+	$saldo = $T['saldo'] ?? null; $saldo_a = $C['teso'] && ! empty( cfs_cf_datos()['teso_ant']['saldo'] ) ? cfs_cf_datos()['teso_ant']['saldo'] : null;
+	$restr = 0; if ( $T ) { foreach ( $T['bancos'] as $n => $v ) { if ( preg_match( '/PRESTAMO|POLIZA|CLICK/', cfs_cf_norm( $n ) ) ) { $restr += $v; } } }
+	$k[] = array( 'Caja disponible' . ( ! empty( $T['actualizado'] ) ? ' a ' . wp_date( 'j \d\e F', strtotime( $T['actualizado'] ) ) : '' ), null !== $saldo ? cfs_cf_eur( $saldo ) : $pend, null !== $saldo ? trim( ( $saldo_a ? cfs_cf_var( $saldo, $saldo_a ) . ' frente a la hoja anterior · ' : '' ) . ( $restr ? cfs_cf_eur( $restr ) . ' en cuentas de préstamo, póliza o Click&Pay · ' : '' ) . 'provisional' ) : '' );
+	$k[] = array( 'Retención neta de ingresos (12 meses)', null !== $g['nrr'] ? cfs_cf_pct( $g['nrr'], 0 ) : $pend, null !== $g['grr'] ? 'retención bruta ' . cfs_cf_pct( $g['grr'], 0 ) . ' · sobre facturación · calculado' : '' );
+	/* Frankie, 21-10-2026: «una fila de seis, de año a mes»: primero lo del año, después los 12 meses, el mes y la caja del día; bajo cada cifra, su comparación y su estado. */
+	if ( 6 === count( $k ) ) { $k = array( $k[2], $k[3], $k[5], $k[1], $k[0], $k[4] ); foreach ( $k as $i => $x ) { $p = array_values( array_filter( array_map( 'trim', explode( ' · ', (string) ( $x[2] ?? '' ) ) ) ) ); if ( count( $p ) > 2 ) { $k[ $i ][2] = $p[0] . ' · ' . end( $p ); } } }
+	/* Gráficas */
+	$m26 = range( $Ly * 12, $Ly * 12 + 11 ); $s1 = array( array( (string) $Ly, $pm, '#334450' ) );
+	if ( $pr_m ) { $pv = array(); foreach ( $m26 as $i ) { $pv[ $i ] = isset( $P['ingresos'][ $i % 12 + 1 ] ) ? (float) $P['ingresos'][ $i % 12 + 1 ] : null; } $s1[] = array( 'Previsión (estimado)', $pv, '#ccd0d3' ); }
+	/* Los cuatro años anteriores, un año por línea (norma 37). */
+	$cl4 = array( '#001524', '#334450', '#66737c', '#99a1a7' );
+	for ( $d = 1; $d <= 4; $d++ ) { $pa = array(); $hay = false; foreach ( $m26 as $i ) { $x4 = isset( $pm[ $i - 12 * $d ] ) ? $pm[ $i - 12 * $d ] : null; if ( null !== $x4 ) { $hay = true; } $pa[ $i ] = $x4; } if ( $hay ) { $s1[] = array( (string) ( $Ly - $d ), $pa, $cl4[ $d - 1 ] ); } }
+	$g1 = cfs_cf_linea( 'Ingresos de ' . $Ly . ' frente a la previsión', ( $ci ? 'Total con IVA' : 'Base imponible (sin IVA)' ) . ' de las facturas emitidas cada mes, frente a la previsión de Administración (gris) y a los cuatro años anteriores, un año por línea.', $m26, $s1 );
+	$g2 = cfs_cf_cascada( 'De dónde sale el crecimiento', 'Facturación de los últimos 12 meses frente a los 12 anteriores, por tipo de cliente.', array( array( '12 meses anteriores', $g['base'], true ), array( 'Clientes nuevos (' . $g['n_nuevos'] . ')', $g['nuevos'] ), array( 'Vuelven (' . $g['n_reactiva'] . ')', $g['reactiva'] ), array( 'Facturan más', $g['amplia'] ), array( 'Facturan menos', -$g['reduce'] ), array( 'Dejan de facturar (' . $g['n_bajas'] . ')', -$g['bajas'] ), array( 'Últimos 12 meses', $g['actual'], true ) ) );
+	$g3 = ''; if ( $mr >= 2 ) { $mm = range( $Ly * 12, $Ly * 12 + 11 ); $sb = array(); $sr = array(); foreach ( $mm as $i ) { $m = $i % 12 + 1; if ( $m > $mr || ! isset( $pm[ $i ] ) ) { $sb[ $i ] = null; $sr[ $i ] = null; continue; } $sb[ $i ] = $pm[ $i ] - $C['directo'][ $m ]; $sr[ $i ] = $pm[ $i ] - $C['pag_op'][ $m ]; } $g3 = cfs_cf_linea( 'Margen bruto y resultado operativo de ' . $Ly, 'Estimado, ' . $ivt . ': ingresos de cada mes menos lo pagado ese mes' . ( $ci ? '.' : ' (sin el IVA estimado de los proveedores).' ) . ' De los años anteriores no hay reparto mensual de gastos, así que todavía no se pueden comparar.', $mm, array( array( 'Margen bruto', $sb, '#86af88' ), array( 'Resultado operativo', $sr, '#334450' ) ) ); }
+	$g4 = ''; $prev_caja = array();
+	if ( $T && null !== $saldo && ! empty( $T['cobros_meses'] ) ) {
+		$s = $saldo; $rows = array(); $meses_n = array_map( 'cfs_cf_norm', array_values( cfs_fact_meses() ) );
+		foreach ( $T['cobros_meses'] as $j => $n ) { $m = array_search( cfs_cf_norm( $n ), $meses_n, true ); if ( false === $m ) { continue; } $m++; $co = (float) ( $T['cobros_total'][ $n ] ?? 0 ); $pa2 = (float) ( $C['pag_tot'][ $m ] ?? 0 ); $s = $s + $co - $pa2; $prev_caja[] = array( $m, $co, $pa2, $s ); $rows[] = array( esc_html( ucfirst( $n ) ), esc_html( cfs_cf_eurl( $co ) ), esc_html( cfs_cf_eurl( $pa2 ) ), esc_html( cfs_cf_eurl( $s ) ) ); }
+		$g4 = '<div class="cfs-graf"><h3>Previsión de caja</h3><p class="cfs-graf-sub">Previsión (no son datos reales): cobros previstos por Administración, pagos previstos de la hoja de tesorería y saldo que quedaría al final de cada mes, partiendo de la caja de hoy.</p>' . cfs_fact_tabla( array( 'Mes', 'Cobros previstos', 'Pagos previstos', 'Saldo previsto' ), $rows ) . '</div>';
+	}
+	/* Avisos */
+	$av = array(); $tA = $g['actual'];
+	if ( $C['top1'] >= $K['top1'] ) { $kk = array_keys( $C['top'] ); $av[] = array( 'Dependencia de un cliente: ' . $C['nombre']( $kk[0] ) . ' es el ' . cfs_cf_pct( $C['top1'], 0 ) . ' de lo facturado en 12 meses', reset( $C['top'] ), 'Un cliente pasa del ' . $K['top1'] . ' %', 'Clientes y retención' ); }
+	if ( $C['top5'] >= $K['top5'] ) { $av[] = array( 'Los cinco primeros clientes son el ' . cfs_cf_pct( $C['top5'], 0 ) . ' de la facturación', array_sum( array_slice( $C['rA'], 0, 5 ) ), 'Los cinco primeros pasan del ' . $K['top5'] . ' %', 'Clientes y retención' ); }
+	foreach ( array_slice( $C['bajan'], 0, 5, true ) as $x ) { $av[] = array( $x[0] . ' factura un ' . cfs_cf_pct( ( 1 - $x[2] / $x[1] ) * 100, 0 ) . ' menos que hace un año', $x[1] - $x[2], 'Clientes de más de ' . cfs_cf_eurl( $K['cliente_min'] ) . ' al año que caen más del ' . $K['caida'] . ' %', 'Clientes y retención' ); }
+	if ( $ytd_p && abs( $ytd - $ytd_p ) / $ytd_p * 100 >= $K['desv_ing'] ) { $av[] = array( 'Ingresos de ' . $Ly . ' ' . ( $ytd < $ytd_p ? 'por debajo' : 'por encima' ) . ' de la previsión: ' . cfs_cf_var( $ytd, $ytd_p ), abs( $ytd - $ytd_p ), 'Desviación de más del ' . $K['desv_ing'] . ' % en lo que va de año', 'Ingresos y crecimiento' ); }
+	if ( $mr && $P && ! empty( $P['gastos'] ) ) { $gp = 0; foreach ( $P['gastos'] as $n => $v ) { if ( ! preg_match( '/AMORTIZ|FINANCIER/', cfs_cf_norm( $n ) ) ) { $gp += $v; } } $gp_y = $gp * $mr / 12; $oo2 = 0; for ( $m = 1; $m <= $mr; $m++ ) { $oo2 += $C['pag_op'][ $m ]; } if ( $gp_y && abs( $oo2 - $gp_y ) / $gp_y * 100 >= $K['desv_gasto'] ) { $av[] = array( 'Gasto operativo ' . ( $oo2 > $gp_y ? 'por encima' : 'por debajo' ) . ' de la previsión: ' . cfs_cf_var( $oo2, $gp_y ), abs( $oo2 - $gp_y ), 'Desviación de más del ' . $K['desv_gasto'] . ' % (pagos frente a la previsión de gastos, en proporción a los meses)', 'Rentabilidad y gastos' ); } }
+	if ( $mr && null !== $saldo ) { $med = 0; for ( $m = max( 1, $mr - 2 ); $m <= $mr; $m++ ) { $med += $C['pag_tot'][ $m ]; } $med /= min( 3, $mr ); $minp = $prev_caja ? min( array_column( $prev_caja, 3 ) ) : $saldo; if ( $med && $minp < $med * $K['meses_caja'] ) { $av[] = array( 'La caja prevista baja de ' . $K['meses_caja'] . ' meses de pagos', $med * $K['meses_caja'] - $minp, 'Saldo previsto menor que ' . $K['meses_caja'] . ' veces el pago medio mensual', 'Tesorería y cobros' ); } }
+	usort( $av, function ( $a, $b ) { return $b[1] <=> $a[1]; } );
+	$fav = array(); foreach ( $av as $x ) { $fav[] = array( esc_html( $x[0] ), esc_html( cfs_cf_eurl( $x[1] ) ), esc_html( $x[2] ), '<a href="' . esc_url( $base . '#' . sanitize_title( $x[3] ) ) . '">' . esc_html( $x[3] ) . '</a>' ); }
+	$fav[] = array( esc_html( 'Cobros vencidos' ), esc_html( $pend ), esc_html( 'No hay registro de facturas cobradas y pendientes' ), '<a href="' . esc_url( $base . '#datos-pendientes' ) . '">Datos pendientes</a>' );
+	$act = 'Facturas hasta ' . cfs_cf_mes( $Lm, $Ly ) . ( $T ? ' · tesorería «' . $T['archivo'] . '»' : '' ) . ' · leído el ' . wp_date( 'j \d\e F, H:i', (int) ( cfs_cf_datos()['t'] ?? time() ) );
+	$GLOBALS['cfs_cf_css'] = true;
+	$h = cfs_graf_caja( 'Cuadro financiero', $act, $k, '<div class="cfs-cf-rej">' . $g1 . $g2 . $g3 . $g4 . '</div>' . cfs_fact_pie( 'Cada cifra dice su periodo y su estado: cerrado (facturas emitidas o cuentas depositadas), calculado, estimado o previsión. Todos los importes ' . $ivt . ' (se cambia con el botón «Importes»), salvo la caja (lo que hay en el banco) y las cuentas anuales (la contabilidad no lleva IVA). Lo que falta sale como «Pendiente de datos», nunca como cero.' ) );
+	$h .= cfs_graf_caja( 'Asuntos que requieren actuación', 'Ordenados por importe · umbrales configurables al pie del detalle', array(), '<div class="cfs-cf-av">' . cfs_fact_tabla( array( 'Aviso', 'Importe', 'Por qué salta', 'Dónde mirarlo' ), $fav, '', null, array( 0, 2, 3 ) ) . '</div>' );
+	if ( 'home' === $modo ) {
+		$cons0 = null; if ( $mr && ! empty( $C['pag_tot'] ) ) { $s0 = 0; $n0 = 0; for ( $m = max( 1, $mr - 2 ); $m <= $mr; $m++ ) { $s0 += $C['pag_tot'][ $m ] - ( $C['pmi'][ $Ly * 12 + $m - 1 ] ?? 0 ); $n0++; } $cons0 = $n0 ? $s0 / $n0 : null; }
+		$GLOBALS['cfs_cf_fr'] = array( 'mes' => cfs_cf_mes( $Lm ), 'ing' => $ing, 'ing_a' => $ing_a, 'pr' => $pr_m, 'ytd' => $ytd, 'ytd_a' => $ytd_a, 'ly' => $Ly, 'saldo' => $saldo, 'cons' => $cons0, 'avisos' => count( $av ), 'ivt' => $ivt );
+		$ir = array(); foreach ( array( 'ingresos-y-crecimiento', 'clientes-y-retencion', 'rentabilidad-y-gastos', 'rentabilidad-y-gastos', 'tesoreria-y-cobros', 'clientes-y-retencion' ) as $a ) { $ir[] = esc_url_raw( $base . '#' . $a ); }
+		$GLOBALS['cfs_cf_home'] = $ir;
+		/* v4 (Frankie, 21-10-2026: «las filas no responden a la estructura de la home; más visual los mismos datos»): misma estructura que Inicio.
+		 * Caja grande como «Actividad de la plataforma» (cifras, gráfica, tres anillos, datos plegados, dos pares de gráficas y cifras al pie),
+		 * avisos en tarjetas, «Empieza aquí», los años como las secciones de Inicio, lo último y los pendientes al pie. */
+		$kk = array_keys( $C['rA'] ); $rk = array_values( $C['rA'] );
+		$d1 = $rk ? cfs_graf_dona( 'Quién factura', array( array( $C['nombre']( $kk[0] ), $rk[0] ), array( 'Los cuatro siguientes', array_sum( array_slice( $rk, 1, 4 ) ) ), array( 'El resto de clientes', array_sum( array_slice( $rk, 5 ) ) ) ), '€', 'Últimos 12 meses, ' . $ivt ) : '';
+		$d2 = cfs_graf_dona( 'Estado de los clientes', array( array( 'Activos', $C['estado']['activo'] ), array( 'Inactivos', $C['estado']['inactivo'] ), array( 'Perdidos', $C['estado']['perdido'] ) ), 'clientes', 'Activo: ha facturado en los últimos tres meses' );
+		$pp = array(); if ( $mr && ! empty( $C['pag_g'] ) ) { foreach ( $C['pag_g'] as $n => $v ) { $s1 = 0; for ( $m = 1; $m <= $mr; $m++ ) { $s1 += (float) ( $v[ $m ] ?? 0 ); } if ( $s1 > 0 ) { $pp[ $n ] = $s1; } } arsort( $pp ); }
+		$pi = array(); $jj = 0; $resto = 0; foreach ( $pp as $n => $s1 ) { if ( $jj++ < 5 ) { $pi[] = array( $n, $s1 ); } else { $resto += $s1; } } if ( $resto ) { $pi[] = array( 'Otras partidas', $resto ); }
+		$d3 = $pi ? cfs_graf_dona( 'En qué se paga', $pi, '€', 'Enero a ' . cfs_cf_mes( $mr ) . ' de ' . $Ly . ', ' . $ivt ) : '';
+		$trio = '<div class="cfs-graf-trio">' . $d1 . $d2 . $d3 . '</div>';
+		$fm = ''; for ( $m = 1; $m <= $Lm; $m++ ) { $i = $Ly * 12 + $m - 1; $v = $pm[ $i ] ?? 0; $vp = $pr_m ? (float) ( $P['ingresos'][ $m ] ?? 0 ) : 0; $pg0 = ( $mr && $m <= $mr ) ? (float) ( $C['pag_op'][ $m ] ?? 0 ) : null; $fm .= '<tr><td>' . esc_html( ucfirst( cfs_cf_mes( $m ) ) ) . '</td><td>' . esc_html( cfs_cf_eurl( $v ) ) . '</td><td>' . ( $vp ? esc_html( cfs_cf_eurl( $vp ) ) : '—' ) . '</td><td>' . esc_html( cfs_cf_eurl( $pm[ $i - 12 ] ?? 0 ) ) . '</td><td>' . ( null === $pg0 ? '—' : esc_html( cfs_cf_eurl( $pg0 ) ) ) . '</td><td>' . ( null === $pg0 ? '—' : esc_html( cfs_cf_eurl( $v - $pg0 ) ) ) . '</td></tr>'; }
+		$tm = '<details class="cfs-act-tabla"><summary>Ver los datos por meses</summary><div class="cfs-cf-scroll"><table><thead><tr><th>Mes</th><th>Ingresos</th><th>Previsión</th><th>' . ( $Ly - 1 ) . '</th><th>Gasto operativo</th><th>Resultado</th></tr></thead><tbody>' . $fm . '</tbody></table></div></details>';
+		$par1 = '<div class="cfs-graf-par">' . $g2 . $g3 . '</div>';
+		$g5 = ''; if ( count( $prev_caja ) >= 2 ) { $mi = array(); $sc = array(); $sp = array(); $ss = array(); $m0 = (int) $prev_caja[0][0]; foreach ( $prev_caja as $x ) { $i = $Ly * 12 + $x[0] - 1; if ( (int) $x[0] < $m0 ) { $i += 12; } /* Cuando la previsión pasa de diciembre, el mes es del año siguiente. */ $mi[] = $i; $sc[ $i ] = $x[1]; $sp[ $i ] = $x[2]; $ss[ $i ] = $x[3]; } $g5 = cfs_cf_linea( 'Previsión de caja', 'Previsión, no son datos reales: lo que Administración espera cobrar y pagar cada mes y el saldo que quedaría.', $mi, array( array( 'Saldo previsto', $ss, '#334450' ), array( 'Cobros previstos', $sc, '#5d9560' ), array( 'Pagos previstos', $sp, '#ec686a' ) ) ); }
+		$g6 = ''; $Q = $T['deuda'] ?? null; if ( $Q && ! empty( $Q['total']['vto'] ) ) { $pend_d = (float) $Q['total']['pendiente_inicio'] - (float) $Q['total']['pagado']; $it = array(); $fut = 0; foreach ( (array) $Q['anios'] as $y ) { if ( (int) $y <= $Ly ) { continue; } $vv = (float) ( $Q['total']['vto'][ $y ] ?? 0 ); if ( $vv > 0 ) { $it[] = array( (string) $y, round( $vv ) ); $fut += $vv; } } $resto_d = $pend_d - $fut; if ( $resto_d > 0 ) { array_unshift( $it, array( 'Lo que queda de ' . $Ly, round( $resto_d ) ) ); } if ( $it ) { $g6 = cfs_graf_barra( 'Deuda pendiente: cuándo vence', $it, 'Euros que quedan por pagar de préstamos, pólizas y acuerdos (' . cfs_cf_eur( $pend_d ) . '), según la hoja de deuda de Administración.' ); } }
+		$par2 = ( $g5 || $g6 ) ? '<div class="cfs-graf-par">' . $g5 . $g6 . '</div>' : '';
+		$deu = ( $Q && ! empty( $Q['total'] ) ) ? $Q['total']['pendiente_inicio'] - $Q['total']['pagado'] : null;
+		$aut0 = ( null === $cons0 || null === $saldo ) ? $pend : ( $cons0 <= 0 ? 'No aplica' : number_format_i18n( $saldo / $cons0, 1 ) . ' meses' );
+		$cont = '<div class="cfs-act-cont"><div><span>Caja disponible</span><strong>' . esc_html( null !== $saldo ? cfs_cf_eur( $saldo ) : $pend ) . '</strong><em>' . esc_html( $restr ? cfs_cf_eur( $restr ) . ' en cuentas de préstamo, póliza o Click&Pay' : 'lo que hay en el banco' ) . '</em></div><div><span>Deuda pendiente</span><strong>' . esc_html( null !== $deu ? cfs_cf_eur( $deu ) : $pend ) . '</strong><em>préstamos, pólizas y acuerdos</em></div><div><span>Autonomía</span><strong>' . esc_html( $aut0 ) . '</strong><em>' . esc_html( null !== $cons0 && $cons0 <= 0 ? 'en los últimos tres meses entra más de lo que sale' : 'caja entre lo que se consume cada mes' ) . '</em></div></div>';
+		$pie = '<p class="cfs-act-pie">Cada cifra dice su periodo y su estado. Importes ' . esc_html( $ivt ) . ' (botón «Importes»), salvo la caja, que es lo que hay en el banco. Lo que falta sale como «Pendiente de datos», nunca como cero. Pulsa una cifra para ver su detalle.</p>';
+		$out = cfs_graf_caja( 'Cuadro financiero', $act, $k, $g1 . $trio . $tm . $par1 . $par2 . $cont . $pie, 'portada' );
+		$ac = ''; foreach ( $av as $x ) { $ac .= '<a class="cfs-cf-aviso" href="' . esc_url( $base . '#' . sanitize_title( $x[3] ) ) . '"><span class="cfs-cf-aviso-i">' . esc_html( cfs_cf_eurl( $x[1] ) ) . '</span><strong>' . esc_html( $x[0] ) . '</strong><em>' . esc_html( $x[2] ) . '</em><span class="cfs-cf-aviso-m">' . esc_html( $x[3] ) . ' <span aria-hidden="true">→</span></span></a>'; }
+		$ac .= '<a class="cfs-cf-aviso cfs-cf-aviso-p" href="' . esc_url( $base . '#datos-pendientes' ) . '"><span class="cfs-cf-aviso-i">' . esc_html( $pend ) . '</span><strong>Cobros vencidos</strong><em>No hay registro de facturas cobradas y pendientes</em><span class="cfs-cf-aviso-m">Datos pendientes <span aria-hidden="true">→</span></span></a>';
+		$out .= '<h2 class="cfs-home-h">Asuntos que requieren actuación</h2><div class="cfs-cf-avisos">' . $ac . '</div>';
+		if ( $det && function_exists( 'cfs_tarjeta_html' ) ) { $out .= cfs_tarjeta_html( 'empieza', array( 'ficha' => $det->ID, 'icono' => (int) get_post_thumbnail_id( $det ), 'antetitulo' => 'Todo el detalle', 'titulo' => 'Detalle financiero', 'texto' => 'Ingresos, rentabilidad, clientes, adquisición comercial y tesorería, con el diccionario de indicadores y los datos que faltan.' ) ); }
+		if ( function_exists( 'cfs_tarjeta_html' ) ) {
+			$ys = get_terms( array( 'taxonomy' => 'doc_category', 'parent' => (int) cfs_fact_cat(), 'hide_empty' => false ) ); $ys = is_wp_error( $ys ) ? array() : array_values( array_filter( $ys, function ( $t ) { return (bool) preg_match( '/^\d{4}$/', $t->name ); } ) );
+			usort( $ys, function ( $a, $b ) { return strcmp( $b->name, $a->name ); } );
+			if ( $ys ) { $out .= '<h2 class="cfs-home-h">Años</h2><div class="cfs-secs">'; foreach ( $ys as $t ) { $out .= cfs_tarjeta_html( 'seccion-portada', array( 'tid' => $t->term_id, 'icono' => (int) get_term_meta( $t->term_id, 'doc_category_image-id', true ) ) ); } $out .= '</div>'; }
+			$ult = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 6, 'orderby' => 'modified', 'order' => 'DESC', 'post_parent' => 0, 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => (int) cfs_fact_cat(), 'include_children' => true ) ) ) );
+			if ( $ult ) { $out .= '<h2 class="cfs-home-h">Lo último actualizado</h2><ul class="cfs-recent">'; foreach ( $ult as $p0 ) { $out .= cfs_tarjeta_html( 'lo-ultimo', array( 'post' => $p0 ) ); } $out .= '</ul>'; }
+		}
+		if ( function_exists( 'cfs_pend_html' ) ) { $out .= '<div class="cfs-cf-pend">' . cfs_pend_html( 'facturacion' ) . '</div>'; }
+		return $out;
+	}
+	$vu = function_exists( 'cfs_fact_cat' ) ? get_term_link( (int) cfs_fact_cat(), 'doc_category' ) : '';
+	$h = is_wp_error( $vu ) || ! $vu ? '' : '<p class="cfs-cf-volver"><a href="' . esc_url( $vu ) . '">Volver al cuadro de Facturación</a></p>';
+	/* Índice y vistas de detalle */
+	$ap = array( 'Ingresos y crecimiento', 'Rentabilidad y gastos', 'Clientes y retención', 'Adquisición comercial', 'Tesorería y cobros', 'Indicadores', 'Datos pendientes' );
+	$h .= '<div class="cfs-indice"><p><strong>Índice</strong></p><ol>'; foreach ( $ap as $a ) { $h .= '<li><a href="#' . esc_attr( sanitize_title( $a ) ) . '">' . esc_html( $a ) . '</a></li>'; } $h .= '</ol></div>';
+	$H2 = function ( $t ) { return '<h2 id="' . esc_attr( sanitize_title( $t ) ) . '">' . esc_html( $t ) . '</h2>'; };
+	/* 1. Ingresos */
+	$rows = array(); $ac = 0; $acp = 0; $aca = 0;
+	for ( $m = 1; $m <= $Lm; $m++ ) { $i = $Ly * 12 + $m - 1; $v = $pm[ $i ] ?? 0; $va = $pm[ $i - 12 ] ?? 0; $vp = $pr_m ? (float) ( $P['ingresos'][ $m ] ?? 0 ) : 0; $ac += $v; $aca += $va; $acp += $vp; $rows[] = array( esc_html( ucfirst( cfs_cf_mes( $m ) ) ), esc_html( cfs_cf_eurl( $v ) ), $vp ? esc_html( cfs_cf_eurl( $vp ) . ' · ' . cfs_cf_var( $v, $vp ) ) : 'Sin previsión', esc_html( cfs_cf_eurl( $va ) ), esc_html( cfs_cf_var( $v, $va ) ), esc_html( cfs_cf_eurl( $ac ) ) ); }
+	$tt = array( 'Total', esc_html( cfs_cf_eurl( $ac ) ), $acp ? esc_html( cfs_cf_eurl( $acp ) . ' · ' . cfs_cf_var( $ac, $acp ) ) : '', esc_html( cfs_cf_eurl( $aca ) ), esc_html( cfs_cf_var( $ac, $aca ) ), '' );
+	$pa2 = cfs_fact_por_ano(); $ya = array(); foreach ( $pa2 as $y => $v ) { $b = 0; foreach ( $pm as $i => $x ) { if ( (int) floor( $i / 12 ) === (int) $y ) { $b += $x; } } $ya[] = array( (int) $y, $b, 'oficial' ); }
+	$h .= $H2( 'Ingresos y crecimiento' ) . '<p>Lo que factura Confirmsign cada mes, ' . $ivt . ', frente a la previsión de Administración y al año anterior. Todo se factura hoy como una sola cosa: para separar suscripciones, consumo y servicios puntuales hace falta saber qué es cada factura (ver «Datos pendientes»).</p>'
+		. cfs_graf_caja( 'Ingresos de ' . $Ly . ' mes a mes', ( $ci ? 'Total con IVA' : 'Base imponible, sin IVA' ) . ' · facturas emitidas', array( array( 'Acumulado ' . $Ly, cfs_cf_eur( $ytd ), cfs_cf_var( $ytd, $ytd_a ) . ' frente a ' . ( $Ly - 1 ) ), array( 'Previsión hasta ' . cfs_cf_mes( $Lm ), $ytd_p ? cfs_cf_eur( $ytd_p ) : $pend, $ytd_p ? cfs_cf_var( $ytd, $ytd_p ) . ' real frente a previsión' : '' ), array( 'Previsión del año', $P ? cfs_cf_eur( array_sum( (array) $P['ingresos'] ) ) : $pend, 'Administración' ) ),
+			cfs_fact_tabla( array( 'Mes', 'Ingresos', 'Previsión', (string) ( $Ly - 1 ), 'Variación', 'Acumulado' ), $rows, '', $tt ) . ( function_exists( 'cfs_graf_anual' ) ? cfs_graf_anual( array( 'titulo' => 'Ingresos por año', 'sub' => ( $ci ? 'Total con IVA' : 'Base imponible (sin IVA)' ) . ' de las facturas emitidas; ' . $Ly . ' hasta ' . cfs_cf_mes( $Lm ) . '.', 'unidad' => 'EUR', 'dinero' => true, 'puntos' => $ya ) ) : '' ) . cfs_fact_pie( 'Fuente: libro de facturación global (Dropbox › ADM_Drop › 21_Facturacion) y previsión de Administración «' . ( $P['archivo'] ?? '—' ) . '».' ) );
+	/* 2. Rentabilidad */
+	$rr = array(); foreach ( array_slice( $cu, -5, null, true ) as $y => $x ) { $mb = $x['cn'] + $x['ap']; $eb = $x['re'] - $x['am']; $rr[] = array( (string) $y, cfs_cf_eurl( $x['cn'] ), cfs_cf_eurl( $x['ap'] ), cfs_cf_eurl( $mb ) . ' · ' . cfs_cf_pct( $x['cn'] ? $mb / $x['cn'] * 100 : 0, 0 ), cfs_cf_eurl( $x['gp'] ), cfs_cf_eurl( $x['og'] ), cfs_cf_eurl( $eb ), cfs_cf_eurl( $x['re'] ), cfs_cf_eurl( $x['rn'] ) ); }
+	$rr = array_map( function ( $r ) { return array_map( 'esc_html', $r ); }, array_reverse( $rr ) );
+	$pg = ''; if ( $mr ) { $fp = array(); foreach ( $C['pag_g'] as $n => $v ) { $re = 0; for ( $m = 1; $m <= $mr; $m++ ) { $re += $v[ $m ]; } $pr = 0; for ( $m = $mr + 1; $m <= 12; $m++ ) { $pr += $v[ $m ]; } if ( $re + $pr > 0 ) { $fp[] = array( esc_html( $n ), esc_html( cfs_cf_eurl( $re ) ), esc_html( cfs_cf_eurl( $pr ) ), esc_html( cfs_cf_eurl( $re + $pr ) ) ); } } usort( $fp, function ( $a, $b ) { return (float) preg_replace( '/[^\d]/', '', wp_strip_all_tags( $b[3] ) ) <=> (float) preg_replace( '/[^\d]/', '', wp_strip_all_tags( $a[3] ) ); } );
+		$pg = cfs_graf_caja( 'Pagos de ' . $Ly . ' por partida', 'Hoja de tesorería «' . $T['archivo'] . '» · ' . ( $ci ? 'con IVA, tal como se pagó' : 'sin el IVA estimado de proveedores' ), array(), cfs_fact_tabla( array( 'Partida', 'Pagado (enero a ' . cfs_cf_mes( $mr ) . ')', 'Previsto (resto del año)', 'Año' ), $fp ) . cfs_fact_pie( 'Gasto operativo: personal, proveedores tecnológicos, oficina, asesores, seguros y renting. Fuera del resultado operativo: bancos y financiación, impuestos, acuerdos de pago y pagos a socios. Coste directo del servicio: ' . $K['directos'] . '.' ) ); }
+	$h .= $H2( 'Rentabilidad y gastos' ) . '<p>La cuenta de resultados de los últimos ejercicios cerrados, con sus márgenes, y lo que se paga este año por partida. Las cuentas no separan gasto comercial, de producto y de administración: ese reparto queda pendiente.</p>'
+		. cfs_graf_caja( 'Cuenta de resultados de gestión', 'Cuentas anuales depositadas · cerrado · ' . ( $ci ? 'sin IVA, como toda contabilidad' : 'sin IVA' ), array(), cfs_fact_tabla( array( 'Año', 'Ingresos', 'Aprovisionamientos', 'Margen bruto', 'Personal', 'Otros gastos', 'EBITDA', 'Resultado operativo', 'Resultado' ), $rr ) . cfs_fact_pie( 'Margen bruto: cifra de negocios menos aprovisionamientos. EBITDA: resultado de explotación más amortizaciones.' ) ) . $pg;
+	/* 3. Clientes */
+	$ft = array(); foreach ( $C['top'] as $kk => $v ) { $b = $C['rB'][ $kk ] ?? 0; $ft[] = array( esc_html( $C['nombre']( $kk ) ), esc_html( cfs_cf_eurl( $v ) ), esc_html( cfs_cf_pct( $tA ? $v / $tA * 100 : 0 ) ), esc_html( $b ? cfs_cf_var( $v, $b ) : 'Nuevo' ) ); }
+	$fb = array(); foreach ( $C['bajan'] as $x ) { $fb[] = array( esc_html( $x[0] ), esc_html( cfs_cf_eurl( $x[1] ) ), esc_html( cfs_cf_eurl( $x[2] ) ), esc_html( cfs_cf_var( $x[2], $x[1] ) ) ); }
+	$ys = array_keys( $C['coh'] ); $yy = range( min( $ys ), $Ly ); $fc = array(); foreach ( $C['coh'] as $y => $x ) { $r = array( esc_html( $y . ( $y === min( $ys ) ? ' o antes' : '' ) . ' · ' . $x['n'] ) ); foreach ( $yy as $z ) { $r[] = $z < $y ? '' : esc_html( isset( $x[ $z ] ) ? cfs_cf_eur( $x[ $z ] ) : '—' ); } $fc[] = $r; }
+	$h .= $H2( 'Clientes y retención' ) . '<p>Calculado factura a factura con el libro de facturación. Un cliente está activo si ha facturado en los últimos tres meses, inactivo si lleva entre tres y doce sin facturar y perdido si pasa de doce: una caída de consumo no se cuenta como baja hasta entonces. La retención sigue a los mismos clientes de hace un año, sin contar los nuevos; los que vuelven se cuentan aparte.</p>'
+		. cfs_graf_caja( 'Clientes', 'Últimos 12 meses frente a los 12 anteriores · calculado', array( array( 'Activos', number_format_i18n( $C['estado']['activo'] ), $C['estado']['inactivo'] . ' inactivos · ' . $C['estado']['perdido'] . ' perdidos' ), array( 'Altas · bajas · vuelven', $g['n_nuevos'] . ' · ' . $g['n_bajas'] . ' · ' . $g['n_reactiva'], 'en 12 meses' ), array( 'Ingreso medio por cliente', cfs_cf_eur( $C['medio'] ), $C['n12'] . ' clientes en 12 meses' ), array( 'Retención bruta · neta', ( null !== $g['grr'] ? cfs_cf_pct( $g['grr'], 0 ) : '—' ) . ' · ' . ( null !== $g['nrr'] ? cfs_cf_pct( $g['nrr'], 0 ) : '—' ), 'a 12 meses' ), array( 'Concentración', 'Top 1: ' . cfs_cf_pct( $C['top1'], 0 ), 'Top 5: ' . cfs_cf_pct( $C['top5'], 0 ) . ' · Top 10: ' . cfs_cf_pct( $C['top10'], 0 ) ) ),
+			cfs_fact_tabla( array( 'Cliente', 'Últimos 12 meses', 'Peso', 'Frente a los 12 anteriores' ), $ft, 'Los diez clientes que más facturan', null, array( 0 ) )
+			. ( $fb ? cfs_fact_tabla( array( 'Cliente', '12 meses anteriores', 'Últimos 12 meses', 'Variación' ), $fb, 'Clientes relevantes que facturan menos', null, array( 0 ) ) : '' )
+			. cfs_fact_tabla( array_merge( array( 'Año de alta · clientes' ), array_map( 'strval', $yy ) ), $fc, 'Cohortes: lo que factura cada año el grupo de clientes que entró ese año', null, array( 0 ) )
+			. cfs_fact_pie( 'GRR = (ingreso inicial − reducciones − bajas) / ingreso inicial. NRR = (ingreso inicial + ampliaciones − reducciones − bajas) / ingreso inicial. Se calculan sobre la facturación, porque no hay un ingreso recurrente definido. Los clientes se agrupan por su nombre en la factura.' ) );
+	/* 4. Adquisición */
+	$fa = array(); foreach ( $C['altas'] as $y => $n ) { $fa[] = array( esc_html( $y . ( $y === min( array_keys( $C['altas'] ) ) ? ' o antes' : '' ) ), esc_html( (string) $n ) ); }
+	$h .= $H2( 'Adquisición comercial' ) . '<p>Cuántos clientes nuevos facturan por primera vez cada año. El coste de captar un cliente (CAC), los meses para recuperarlo y el valor del cliente (LTV) necesitan el gasto comercial y de marketing separado por periodos y canales, que hoy no está en los datos.</p>'
+		. cfs_graf_caja( 'Clientes nuevos', 'Primera factura de cada cliente · calculado', array( array( 'Nuevos en 12 meses', (string) $g['n_nuevos'], cfs_cf_eur( $g['nuevos'] ) . ' facturados' ), array( 'Coste de adquisición (CAC)', $pend, 'falta el gasto comercial' ), array( 'Meses para recuperarlo', $pend, '' ) ), cfs_fact_tabla( array( 'Año', 'Clientes nuevos' ), array_reverse( $fa ) ) );
+	/* 5. Tesorería */
+	$tb = ''; if ( $T ) { $fbn = array(); foreach ( $T['bancos'] as $n => $v ) { $fbn[] = array( esc_html( $n ), esc_html( cfs_cf_eurl( $v ) ), preg_match( '/PRESTAMO|POLIZA|CLICK/', cfs_cf_norm( $n ) ) ? 'Cuenta de préstamo, póliza o Click&Pay' : '' ); }
+		$fco = array(); foreach ( $T['cobros'] as $n => $v ) { $r = array( esc_html( $n ) ); foreach ( $T['cobros_meses'] as $mn ) { $r[] = esc_html( cfs_cf_eurl( $v[ $mn ] ?? 0 ) ); } $fco[] = $r; } usort( $fco, function ( $a, $b ) { return (float) preg_replace( '/[^\d]/', '', $b[1] ) <=> (float) preg_replace( '/[^\d]/', '', $a[1] ); } );
+		$Q = $T['deuda']; $dq = ''; if ( $Q && ! empty( $Q['total'] ) ) { $pdh = $Q['total']['pendiente_inicio'] - $Q['total']['pagado']; $fq = array(); foreach ( $Q['acreedores'] as $x ) { $r = array( esc_html( $x['nombre'] ), esc_html( cfs_cf_eurl( $x['pendiente_inicio'] - $x['pagado'] ) ) ); foreach ( $Q['anios'] as $y ) { $r[] = esc_html( cfs_cf_eurl( $x['vto'][ $y ] ?? 0 ) ); } $fq[] = $r; }
+			$dq = cfs_graf_caja( 'Deuda y vencimientos', 'Hoja «DEUDA CONFIRMSIGN» de la tesorería', array( array( 'Deuda pendiente', cfs_cf_eur( $pdh ), 'pendiente a 1 de enero menos lo pagado este año' ), array( 'Pagado en ' . $Ly, cfs_cf_eur( $Q['total']['pagado'] ), '' ), array( 'Vence el próximo año', cfs_cf_eur( $Q['total']['vto'][ $Ly + 1 ] ?? 0 ), '' ) ), cfs_fact_tabla( array_merge( array( 'Acreedor', 'Pendiente' ), array_map( 'strval', array_values( $Q['anios'] ) ) ), $fq, '', null, array( 0 ) ) ); }
+		$cons = null; if ( $mr ) { $s = 0; $n = 0; for ( $m = max( 1, $mr - 2 ); $m <= $mr; $m++ ) { $s += $C['pag_tot'][ $m ] - ( $C['pmi'][ $Ly * 12 + $m - 1 ] ?? 0 ); $n++; } $cons = $n ? $s / $n : null; }
+		$aut = null === $cons ? $pend : ( $cons <= 0 ? 'No aplica' : number_format_i18n( $saldo / $cons, 1 ) . ' meses' );
+		$tb = cfs_graf_caja( 'Caja y cobros', 'Hoja de tesorería «' . $T['archivo'] . '» · provisional', array( array( 'Caja disponible', null !== $saldo ? cfs_cf_eur( $saldo ) : $pend, $restr ? cfs_cf_eur( $restr ) . ' en cuentas de préstamo, póliza o Click&Pay' : '' ), array( 'Consumo neto de caja', null === $cons ? $pend : ( $cons <= 0 ? 'Genera caja' : cfs_cf_eur( $cons ) . ' al mes' ), 'media de los últimos 3 meses' ), array( 'Autonomía', $aut, null !== $cons && $cons <= 0 ? 'en los últimos tres meses entra más de lo que sale' : 'caja entre consumo neto mensual' ) ),
+			cfs_fact_tabla( array( 'Cuenta', 'Saldo', '' ), $fbn, 'Saldos por cuenta', null, array( 0, 2 ) ) . ( $fco ? cfs_fact_tabla( array_merge( array( 'Cliente' ), array_map( 'ucfirst', $T['cobros_meses'] ) ), $fco, 'Cobros previstos por cliente', null, array( 0 ) ) : '' ) . cfs_fact_pie( 'Consumo neto: pagos del mes menos lo facturado con IVA ese mes (a falta del registro de cobros). La previsión semanal de trece semanas y el escenario adverso necesitan el detalle de cobros y pagos por fecha.' ) ) . $dq; }
+	$h .= $H2( 'Tesorería y cobros' ) . '<p>La caja de hoy, lo que se espera cobrar y pagar en los próximos meses y la deuda con sus vencimientos, de la hoja de tesorería que lleva Administración.</p>' . ( $tb ?: '<div class="cfs-nota"><p>' . esc_html( $pend ) . ': no se ha encontrado la hoja de tesorería del año.</p></div>' );
+	/* 6. Indicadores */
+	$di = array(
+		array( 'Ingresos del periodo', 'Lo facturado en el mes, ' . $ivt, 'Suma de ' . ( $ci ? 'los totales con IVA' : 'la base imponible' ) . ' de las facturas emitidas en el mes', 'Libro de facturación', 'Cada día', 'Cerrado' ),
+		array( 'Base mensual de clientes habituales', 'Sustituye al MRR: Confirmsign cobra sobre todo por consumo y no hay cuotas fijas identificadas', 'Media mensual de los últimos 3 meses de los clientes que han facturado en cada uno de ellos', 'Libro de facturación', 'Cada día', 'Estimado' ),
+		array( 'Margen bruto', 'Lo que queda de los ingresos tras pagar a los proveedores que prestan el servicio', 'Ingresos − pagos a proveedores directos (lista configurable), ' . ( $ci ? 'con su IVA' : 'sin su IVA estimado' ), 'Facturación y tesorería', 'Cada día', 'Estimado' ),
+		array( 'Resultado operativo', 'Lo que queda tras el gasto de funcionamiento', 'Ingresos − pagos de personal, proveedores, oficina, asesores, seguros y renting', 'Facturación y tesorería', 'Cada día', 'Estimado' ),
+		array( 'Caja disponible', 'Dinero en las cuentas en la fecha de la hoja', 'Total de saldos de la hoja «Tesorería»', 'Tesorería de Administración', 'Cada hoja mensual', 'Provisional' ),
+		array( 'Retención neta (NRR) y bruta (GRR)', 'Si los clientes de hace un año facturan más o menos', 'Ver la fórmula al pie de «Clientes y retención»', 'Libro de facturación', 'Cada día', 'Calculado' ),
+		array( 'Concentración', 'Peso de los clientes principales', 'Facturación del cliente o del grupo / total, últimos 12 meses', 'Libro de facturación', 'Cada día', 'Calculado' ),
+		array( 'Autonomía', 'Meses que aguanta la caja sin ingresos nuevos', 'Caja / consumo neto mensual (media de 3 meses); si se genera caja, no aplica', 'Tesorería y facturación', 'Cada día', 'Estimado' ),
+	);
+	$h .= $H2( 'Indicadores' ) . '<p>Qué mide cada indicador, cómo se calcula, de dónde sale y cada cuánto se actualiza. El responsable de los datos de origen es Administración; el cálculo lo hace Madre.</p>' . cfs_fact_tabla( array( 'Indicador', 'Qué mide', 'Cómo se calcula', 'Fuente', 'Se actualiza', 'Estado' ), array_map( function ( $r ) { return array_map( 'esc_html', $r ); }, $di ), '', null, array( 0, 1, 2, 3, 4, 5 ) );
+	/* 7. Datos pendientes */
+	$dp = array( 'Registro de cobros: qué facturas están cobradas, pendientes y vencidas (para los cobros vencidos y el flujo de caja operativo).', 'Qué factura es suscripción o mínimo contratado, qué es consumo y qué es servicio puntual (para separar ingresos y calcular un MRR de verdad).', 'Volumen de envíos facturables por cliente y mes de forma uniforme (para precio, coste y margen por envío).', 'Contabilidad mensual por tipo de gasto, con gasto comercial y de marketing separado (para la cuenta de resultados mensual y el CAC).', 'Cobros y pagos previstos con fecha (para la previsión de trece semanas y el escenario adverso).', 'Presupuesto aprobado del año: hoy se usa como objetivo la previsión de Administración.' );
+	if ( ! empty( $C['errores'] ) ) { foreach ( $C['errores'] as $e ) { $dp[] = $e; } }
+	$h .= $H2( 'Datos pendientes' ) . '<ul>' . implode( '', array_map( function ( $x ) { return '<li>' . esc_html( $x ) . '</li>'; }, $dp ) ) . '</ul>';
+	/* Supuestos y umbrales (solo Master) */
+	if ( current_user_can( 'manage_options' ) && ( ! function_exists( 'cfs_ver_como' ) || '' === (string) cfs_ver_como() ) ) {
+		$lab = array( 'top1' => 'Un cliente pasa del (%)', 'top5' => 'Los cinco primeros pasan del (%)', 'cliente_min' => 'Cliente relevante: factura más de (€ al año)', 'caida' => 'Caída de un cliente relevante de más del (%)', 'desv_ing' => 'Desviación de ingresos de más del (%)', 'desv_gasto' => 'Desviación de gasto de más del (%)', 'meses_caja' => 'Caja prevista menor que (meses de pagos)', 'iva' => 'IVA que se descuenta de los pagos a proveedores (%)', 'directos' => 'Pagos que son coste directo del servicio (separados por comas)' );
+		$fi = ''; foreach ( $lab as $kk => $t ) { $fi .= '<tr><td><span class="lbl">' . esc_html( $t ) . '</span></td><td><input type="text" name="' . esc_attr( $kk ) . '" value="' . esc_attr( (string) $K[ $kk ] ) . '" style="width:100%"></td></tr>'; }
+		$h .= '<div class="app-card app-admin cfs-cf-conf"><p class="app-admin-t">Supuestos y umbrales (solo Master)</p><table><tbody>' . $fi . '</tbody></table><p><button type="button" class="cfs-cf-guarda">Guardar</button> <button type="button" class="cfs-cf-relee">Volver a leer Dropbox</button> <span class="cfs-cf-ok"></span></p></div>';
+		$GLOBALS['cfs_cf_js'] = true;
+	}
+	$h .= '<div class="app-card app-admin"><p class="app-admin-t">Origen</p><table><tbody><tr><td><span class="lbl">Fuentes</span></td><td>' . esc_html( 'Libro de facturación global (ADM_Drop › 21_Facturacion); ' . ( $T ? 'tesorería «' . $T['archivo'] . '»' : 'tesorería sin encontrar' ) . ' y ' . ( $P ? 'previsión «' . $P['archivo'] . '»' : 'previsión sin encontrar' ) . ' (ADM_Drop › 40_Financiero y bancos › 40.7_Tesoreria); cuentas anuales depositadas (En datos).' ) . '</td></tr><tr><td><span class="lbl">Redactado</span></td><td>Madre, 21-10-2026, a petición de Master. Se vuelve a leer cada día.</td></tr></tbody></table></div>';
+	return $h;
+}
+add_action( 'init', function () { add_shortcode( 'cfs_cuadro_fin', 'cfs_cf_ver' ); } );
+/* ---------- Portada de la sección Facturación (home financiera) ---------- */
+function cfs_cf_es_home() {
+	return ! is_admin() && is_tax( 'doc_category' ) && function_exists( 'cfs_fact_cat' ) && (int) get_queried_object_id() === (int) cfs_fact_cat() && cfs_cf_puede();
+}
+function cfs_cf_frase( $f ) {
+	$p = function ( $a, $b ) { $v = ( $a - $b ) / abs( $b ) * 100; return 'un ' . number_format_i18n( abs( $v ), 0 ) . "\u{a0}% " . ( $v >= 0 ? 'más' : 'menos' ); };
+	$t = ucfirst( $f['mes'] ) . ' cerró con ' . cfs_cf_eur( $f['ing'] ) . ' facturados';
+	if ( $f['ing_a'] ) { $t .= ', ' . $p( $f['ing'], $f['ing_a'] ) . ' que hace un año'; }
+	if ( $f['pr'] ) { $v = ( $f['ing'] - $f['pr'] ) / $f['pr'] * 100; $t .= ' y ' . ( abs( $v ) < 1 ? 'en línea con la previsión' : 'un ' . number_format_i18n( abs( $v ), 0 ) . "\u{a0}% " . ( $v >= 0 ? 'por encima' : 'por debajo' ) . ' de la previsión' ); }
+	$t .= '. En lo que va de ' . $f['ly'] . ' llevamos ' . cfs_cf_eur( $f['ytd'] ) . ( $f['ytd_a'] ? ', ' . $p( $f['ytd'], $f['ytd_a'] ) . ' que el año pasado a estas alturas' : '' ) . '.';
+	if ( null !== $f['saldo'] ) { $t .= ' La caja está en ' . cfs_cf_eur( $f['saldo'] ); if ( null !== $f['cons'] ) { $t .= $f['cons'] <= 0 ? ' y en los últimos tres meses ha entrado más de lo que ha salido' : ' y da para unos ' . number_format_i18n( $f['saldo'] / $f['cons'], 0 ) . ' meses al ritmo de los últimos tres'; } $t .= '.'; }
+	if ( $f['avisos'] ) { $t .= ' Hay ' . $f['avisos'] . ( 1 === $f['avisos'] ? ' asunto' : ' asuntos' ) . ' que mirar.'; }
+	return $t;
+}
+/* Las mismas fotos de la cabecera de Inicio (fragmento 37, norma 16): si se cambia allí la lista, hay que cambiarla aquí. */
+function cfs_cf_fotos() { $f = array( 'portada-1027-m', 'portada-1033-m', 'portada-1067-m', 'portada-2933-m', 'portada-2935-m', 'portada-2937-m', 'portada-2940-m', 'portada-2994-m', 'portada-3035-m', 'portada-3047-m', 'portada-3078-m', 'portada-6233-m', 'portada-1016-n', 'portada-1020-n', 'portada-1072-n', 'portada-2927-n', 'portada-2987-n', 'portada-2997-n', 'portada-3018-n', 'portada-3089-n', 'portada-6415-n', 'portada-6790-n', 'portada-2936-n', 'portada-2988-n', 'portada-2992-n', 'portada-2996-n', 'portada-2998-n', 'portada-2999-n', 'portada-3003-n', 'portada-3073-n', 'portada-3080-n' ); /* Claude 22-10-2026: las mismas 31 fotos de la cabecera de Inicio. */ shuffle( $f ); $b = content_url( 'uploads/2026/10/' ); return array_map( function ( $x ) use ( $b ) { return $b . $x . '.jpg'; }, $f ); }
+function cfs_cf_hero() {
+	$f = $GLOBALS['cfs_cf_fr'] ?? null; $u = wp_get_current_user(); $n = trim( (string) ( $u->first_name ? $u->first_name : strtok( (string) $u->display_name, ' ' ) ) );
+	$t = get_term( (int) cfs_fact_cat(), 'doc_category' ); $tit = ( $t && ! is_wp_error( $t ) ) ? $t->name : 'Facturación';
+	$GLOBALS['cfs_cf_fotos'] = cfs_cf_fotos();
+	$bus = '<form class="cfs-cf-busca" role="search" autocomplete="off"><label class="screen-reader-text" for="cfs-cf-q">Buscar en Facturación</label><svg viewBox="0 0 50 50" width="26" height="26" aria-hidden="true"><path d="M21 3C11.6 3 4 10.6 4 20s7.6 17 17 17c3.36 0 6.46-.98 9.09-2.66l12.29 12.29 4.25-4.25L34.5 30.28C36.68 27.42 38 23.88 38 20 38 10.6 30.4 3 21 3zm0 4c7.2 0 13 5.8 13 13s-5.8 13-13 13S8 27.2 8 20 13.8 7 21 7z"/></svg><input id="cfs-cf-q" type="search" placeholder="Busca en Facturación: un cliente, una factura, un mes…"><div class="cfs-cf-res" hidden></div></form>';
+	return '<div class="cfs-sec-hero"><div class="cfs-sec-bg" aria-hidden="true"><span></span><span></span></div><div class="cfs-sec-in"><h1>' . esc_html( $tit ) . '</h1><div class="cfs-saludo"><p class="cfs-saludo-h"><b>Hola' . ( $n ? ', ' . esc_html( $n ) : '' ) . '.</b> Así va el dinero de Confirmsign' . ( $f ? ', con los importes ' . esc_html( $f['ivt'] ) : '' ) . '.</p>' . ( $f ? '<p class="cfs-saludo-x">' . esc_html( cfs_cf_frase( $f ) ) . '</p>' : '' ) . '</div>' . $bus . '</div></div>';
+}
+add_filter( 'render_block', function ( $html, $b ) {
+	static $hecho = false;
+	if ( $hecho || 'core/template-part' !== ( $b['blockName'] ?? '' ) || false === strpos( (string) ( $b['attrs']['slug'] ?? '' ), 'header' ) || ! cfs_cf_es_home() ) { return $html; }
+	$hecho = true; $res = cfs_cf_pinta( 'home' ); if ( '' === $res ) { return $html; }
+	$GLOBALS['cfs_cf_home_css'] = true;
+	return $html . cfs_cf_hero() . '<div class="cfs-sec-home"><div class="cfs-home cfs-cf-casa">' . $res . '</div></div>';
+}, 20, 2 );
+add_filter( 'body_class', function ( $c ) { if ( cfs_cf_es_home() ) { $c[] = 'cfs-sec-es-home'; } return $c; } );
+/* La antigua subsección «Cuadro financiero» (vacía desde la v3) lleva a la portada de Facturación, que es donde está ahora el cuadro. */
+add_action( 'template_redirect', function () { if ( is_tax( 'doc_category', 'facturacion-cuadro-financiero' ) && function_exists( 'cfs_fact_cat' ) ) { $u = get_term_link( (int) cfs_fact_cat(), 'doc_category' ); if ( ! is_wp_error( $u ) ) { wp_safe_redirect( $u, 302 ); exit; } } }, 6 );
+/* Quien llega a Facturación sin haber entrado va a la pantalla de acceso y, al entrar, vuelve a la página que pidió; antes acababa en Inicio (Frankie, 21-10-2026: «en Brave no entro»). */
+add_action( 'template_redirect', function () {
+	if ( is_user_logged_in() || ! function_exists( 'cfs_fact_ids' ) ) { return; }
+	$ids = array_map( 'intval', (array) cfs_fact_ids() ); if ( ! $ids ) { return; }
+	$q = (int) get_queried_object_id();
+	if ( ( is_tax( 'doc_category' ) && in_array( $q, $ids, true ) ) || ( is_singular( 'docs' ) && has_term( $ids, 'doc_category', $q ) ) ) { auth_redirect(); }
+}, 4 );
+add_action( 'wp_footer', function () {
+	if ( ! empty( $GLOBALS['cfs_cf_css'] ) ) { echo '<style id="cfs-cf-css">:root{--m278-cf-cas-f-columnas:minmax(120px,38%) 1fr auto;--m278-b-alto:16px}.cfs-cf-av td:last-child{min-width:9.5em}.cfs-cf-av td:last-child a{word-break:normal;overflow-wrap:normal;hyphens:none}.cfs-cf-rej{display:grid;grid-template-columns:1fr;gap:var(--ttk-espacio-16);margin-top:var(--ttk-espacio-8)}.cfs-cf-rej>*{min-width:0}@media (max-width:1023px){.cfs-cf-rej{grid-template-columns:1fr}}.cfs-cf-cas-f{display:grid;grid-template-columns:var(--m278-cf-cas-f-columnas);align-items:center;gap:var(--ttk-espacio-8);margin:var(--ttk-espacio-4) 0;font-size:var(--cfs-letra-peque,14px)}.cfs-cf-cas-f .b{position:relative;height:var(--m278-b-alto);background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande)}.cfs-cf-cas-f .b i{position:absolute;top:0;bottom:0;border-radius:var(--ttk-radio-grande)}.cfs-cf-cas-f .v{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:var(--cfs-peso-negrita,700)}</style>'; }
+	if ( ! empty( $GLOBALS['cfs_cf_home_css'] ) ) {
+		echo '<style id="cfs-cf-home-css">' . cfs_cf_home_css() . ( function_exists( 'cfs_caja_css' ) ? cfs_caja_css( 'portada' ) . cfs_caja_css( 'portada-movil' ) : '' ) . '</style>';
+		echo '<script>' . strtr( cfs_cf_home_js(), array( '__U__' => wp_json_encode( (array) ( $GLOBALS['cfs_cf_home'] ?? array() ) ), '__L__' => wp_json_encode( (array) ( $GLOBALS['cfs_cf_fotos'] ?? array() ) ), '__B__' => wp_json_encode( esc_url_raw( rest_url( 'cfs-cf/v1/busca' ) ) ), '__N__' => wp_json_encode( wp_create_nonce( 'wp_rest' ) ) ) ) . '</script>';
+	}
+	if ( ! empty( $GLOBALS['cfs_cf_js'] ) ) {
+		echo '<script>(function(){var c=document.querySelector(".cfs-cf-conf");if(!c)return;var ok=c.querySelector(".cfs-cf-ok"),H={"X-WP-Nonce":' . wp_json_encode( wp_create_nonce( 'wp_rest' ) ) . ',"Content-Type":"application/json"};function v(u,b){ok.textContent="Un momento…";fetch(u,{method:"POST",credentials:"same-origin",headers:H,body:JSON.stringify(b||{})}).then(function(r){return r.json();}).then(function(){ok.textContent="Hecho. Recarga la página para ver los cambios.";}).catch(function(){ok.textContent="No se ha podido.";});}c.querySelector(".cfs-cf-guarda").addEventListener("click",function(){var d={};c.querySelectorAll("input[name]").forEach(function(i){d[i.name]=i.value;});v(' . wp_json_encode( esc_url_raw( rest_url( 'cfs-cf/v1/conf' ) ) ) . ',d);});c.querySelector(".cfs-cf-relee").addEventListener("click",function(){v(' . wp_json_encode( esc_url_raw( rest_url( 'cfs-cf/v1/relee' ) ) ) . ');});})();</script>';
+	}
+}, 60 );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-cf/v1', '/conf', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $r ) {
+		$d = cfs_cf_conf(); $o = array(); foreach ( $d as $k => $v ) { if ( isset( $r[ $k ] ) ) { $o[ $k ] = 'directos' === $k ? sanitize_text_field( (string) $r[ $k ] ) : (float) str_replace( ',', '.', (string) $r[ $k ] ); } }
+		update_option( 'cfs_cf_conf', $o, false ); return array( 'ok' => true );
+	} ) );
+	register_rest_route( 'cfs-cf/v1', '/relee', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $d = cfs_cf_lee(); return array( 'ok' => ! empty( $d['teso'] ), 'errores' => $d['errores'] ); } ) );
+	/* Montaje de la subsección y su ficha (una vez, a mano por Master). */
+	register_rest_route( 'cfs-cf/v1', '/monta', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $r ) {
+		$padre = function_exists( 'cfs_fact_cat' ) ? cfs_fact_cat() : 0; if ( ! $padre ) { return new WP_Error( 'cfs_cf', 'No está la sección Facturación.' ); }
+		$ic = (int) $r['icono'];
+		$tid = cfs_fact_termino( 'facturacion-cuadro-financiero', 'Cuadro financiero', $padre, 'El estado del negocio de un vistazo: ingresos, rentabilidad, clientes y caja, con avisos de lo que requiere actuación. Solo Master y Administración.', $ic );
+		if ( ! $tid ) { return new WP_Error( 'cfs_cf', 'No se ha podido crear la subsección.' ); }
+		$min = PHP_INT_MAX; foreach ( (array) get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $padre, 'hide_empty' => false, 'cfs_fact_interno' => 1 ) ) as $t ) { if ( (int) $t->term_id !== $tid ) { $o = get_term_meta( $t->term_id, 'doc_category_order', true ); if ( '' !== $o ) { $min = min( $min, (int) $o ); } } }
+		if ( PHP_INT_MAX !== $min ) { update_term_meta( $tid, 'doc_category_order', max( 0, $min - 1 ) ); }
+		$p = get_page_by_path( 'cuadro-financiero', OBJECT, 'docs' );
+		$datos = array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => 'Cuadro financiero', 'post_name' => 'cuadro-financiero', 'post_excerpt' => 'Ingresos, rentabilidad, clientes y caja de Confirmsign de un vistazo, con lo que requiere actuación.',
+			'post_content' => '<p>Ingresos, rentabilidad, clientes y caja de Confirmsign de un vistazo, con lo que requiere actuación.</p>' . "\n" . '[cfs_cuadro_fin]' );
+		if ( $p ) { $datos['ID'] = $p->ID; $id = wp_update_post( $datos, true ); } else { $id = wp_insert_post( $datos, true ); }
+		if ( is_wp_error( $id ) ) { return $id; }
+		wp_set_object_terms( $id, array( $tid ), 'doc_category' ); if ( $ic ) { set_post_thumbnail( $id, $ic ); }
+		return array( 'termino' => $tid, 'ficha' => $id, 'url' => get_permalink( $id ) );
+	} ) );
+} );
+/* ---------- Portada de Facturación: aspecto, buscador y pendientes ---------- */
+function cfs_cf_home_css() {
+	return <<<'CSS'
+.cfs-sec-hero{position:relative;isolation:isolate;overflow:visible;z-index:2!important;background:var(--cfs-noir,#001524)!important;padding:104px 24px 96px;margin:0;color:#fdfbf8}
+.cfs-sec-bg{position:absolute;inset:0;z-index:-2;overflow:hidden}.cfs-sec-bg span{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transform:scale(1.02);transition:opacity 1.6s ease,transform 9s linear;will-change:opacity,transform}.cfs-sec-bg span.on{opacity:1;transform:scale(1.08)}
+.cfs-sec-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(0,21,36,.9) 0%,rgba(0,21,36,.72) 55%,rgba(0,21,36,.4) 100%),linear-gradient(0deg,rgba(0,21,36,.5) 0%,rgba(0,21,36,0) 50%)}
+.cfs-sec-in{max-width:var(--cfs-caja);margin:0 auto}
+.cfs-sec-hero h1{color:#fdfbf8!important;font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-enorme,40px);border-left:6px solid var(--cfs-lime,#dbe64c);padding-left:16px;line-height:1.15;margin:0 0 6px}
+.cfs-sec-hero .cfs-saludo-h{color:#fdfbf8}.cfs-sec-hero .cfs-saludo-x{max-width:min(var(--cfs-8col),100%);color:rgba(255,255,255,.88);font-size:var(--cfs-letra-grande,20px);line-height:1.55}
+.cfs-cf-busca{position:relative;margin:32px 0 0;background:#fdfbf8;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));display:flex;align-items:center;gap:14px;padding:0 22px;height:76px}
+.cfs-cf-busca svg{width:26px;height:26px;fill:#99a1a7;flex:none}.cfs-cf-busca input{flex:1;border:0!important;outline:0;background:transparent!important;font-size:var(--cfs-letra-grande,20px);color:#001524;height:100%;padding:0!important;box-shadow:none!important;min-width:0}
+.cfs-cf-res{position:absolute;left:0;right:0;top:100%;background:#fdfbf8;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));z-index:20;max-height:420px;overflow:auto;border-top:1px solid #f9efe3}
+.cfs-cf-res a,.cfs-cf-res div,.cfs-cf-res p{display:block;padding:12px 22px;border-bottom:1px solid #f9efe3;color:#001524;text-decoration:none;margin:0}.cfs-cf-res a:hover{background:#f9efe3}.cfs-cf-res strong{display:block;font-size:var(--cfs-letra-normal,16px)}.cfs-cf-res span{display:block;font-size:var(--cfs-letra-peque,14px);color:#66737c}.cfs-cf-res p{color:#66737c}
+.cfs-sec-home{padding:56px 24px 0}
+.cfs-sec-es-home .wp-site-blocks>.has-base-2-background-color{display:none!important}
+.cfs-home{max-width:min(var(--cfs-11col),100%);margin:0 auto;padding:8px 0 72px}.cfs-home a{text-decoration:none}
+.cfs-start{display:flex;align-items:center;gap:22px;padding:22px 26px;margin:0 0 56px;background:var(--cfs-noir,#001524);border-radius:12px;color:#fdfbf8;transition:transform .15s ease,box-shadow .15s ease}.cfs-start:hover{transform:translateY(-2px);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}.cfs-start-ico{flex:none;width:56px;height:56px;border-radius:50%;background:#fdfbf8;display:flex;align-items:center;justify-content:center}.cfs-start-ico img{width:32px;height:32px;object-fit:contain}.cfs-start-tx{display:flex;flex-direction:column;gap:4px;flex:1}.cfs-start-tx strong{font-size:var(--cfs-letra-grande,20px);font-weight:var(--cfs-peso-negrita,700);color:#fdfbf8}.cfs-start-tx span:last-child{color:rgba(255,255,255,.78);font-size:var(--cfs-letra-normal,16px);line-height:1.45}.cfs-eyebrow{font-size:var(--cfs-letra-mini,12px);color:var(--cfs-lime,#dbe64c);font-weight:var(--cfs-peso-negrita,700)}.cfs-start-arrow{font-size:var(--cfs-letra-titulo,28px);color:var(--cfs-lime,#dbe64c)}
+.cfs-home-h{font-size:var(--cfs-letra-peque,14px)!important;color:var(--cfs-text,#66737c)!important;font-weight:var(--cfs-peso-negrita,700)!important;margin:0 0 18px!important;padding:0!important;border:0!important}.cfs-home-h::before,.cfs-home-h::after{display:none!important}
+.cfs-recent{list-style:none!important;margin:0 0 56px!important;padding:0!important;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-4col),100%),1fr));gap:0 32px;border-top:1px solid var(--cfs-line,#ccd0d3)}.cfs-recent li{display:flex;flex-direction:column;gap:2px;padding:12px 0!important;margin:0!important;border-bottom:1px solid var(--cfs-line,#ccd0d3)}.cfs-recent li::before{display:none!important}.cfs-recent a{color:var(--cfs-noir,#001524);font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-normal,16px)}.cfs-recent a:hover{color:#e63539}.cfs-recent span{font-size:var(--cfs-letra-peque,14px);color:var(--cfs-text,#66737c)}
+.cfs-cf-casa .cfs-act-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}@media (max-width:1023px){.cfs-cf-casa .cfs-act-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cfs-cf-casa .cfs-graf-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:24px 0 0}.cfs-cf-casa .cfs-graf-par{display:grid;grid-template-columns:1fr;gap:24px;margin:8px 0 0}.cfs-cf-casa .cfs-graf-trio>*,.cfs-cf-casa .cfs-graf-par>*{min-width:0}
+.cfs-act-tabla{margin:18px 0 0;font-size:var(--cfs-letra-peque,14px)}.cfs-act-tabla summary{cursor:pointer;color:#001524;font-weight:var(--cfs-peso-negrita,700)}.cfs-cf-scroll{overflow-x:auto}.cfs-act-tabla table{width:100%;border-collapse:collapse;margin:8px 0 0}.cfs-act-tabla th,.cfs-act-tabla td{padding:6px 8px;border-bottom:1px solid #f9efe3;text-align:right;white-space:nowrap}.cfs-act-tabla th:first-child,.cfs-act-tabla td:first-child{text-align:left}.cfs-act-tabla thead th{color:#66737c;font-weight:var(--cfs-peso-normal,400)}
+.cfs-act-cont{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0 0}.cfs-act-cont>div{background:#f9efe3;border-radius:12px;padding:14px 16px}.cfs-act-cont span{display:block;font-size:var(--cfs-letra-peque,14px);color:#66737c}.cfs-act-cont strong{display:block;font-size:var(--cfs-letra-grande,20px);color:#001524;line-height:1.25}.cfs-act-cont em{display:block;font-style:normal;font-size:var(--cfs-letra-mini,12px);color:#66737c}
+.cfs-act-pie{color:#99a1a7;font-size:var(--cfs-letra-mini,12px);margin:16px 0 0}
+.cfs-cf-avisos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-4col),100%),1fr));gap:20px;margin:0 0 56px}
+.cfs-cf-aviso{display:flex;flex-direction:column;gap:6px;background:#fdfbf8;border:1px solid var(--cfs-line,#ccd0d3);border-left:4px solid #ec686a;border-radius:12px;padding:20px 22px;color:var(--cfs-noir,#001524);transition:box-shadow .15s ease}.cfs-cf-aviso:hover{box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-cf-aviso-i{font-size:var(--cfs-letra-titulo,28px);font-weight:var(--cfs-peso-negrita,700);line-height:1.2}.cfs-cf-aviso strong{font-size:var(--cfs-letra-normal,16px);line-height:1.4}.cfs-cf-aviso em{font-style:normal;font-size:var(--cfs-letra-peque,14px);color:var(--cfs-text,#66737c);line-height:1.45}.cfs-cf-aviso-m{margin-top:auto;padding-top:6px;font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);color:#e63539}.cfs-cf-aviso-p{border-left-color:#ccd0d3}.cfs-cf-aviso-p .cfs-cf-aviso-i{font-size:var(--cfs-letra-grande,20px);color:#66737c}
+.cfs-caja-kpi.cfs-cf-ir,.cfs-act-kpi.cfs-cf-ir{cursor:pointer}.cfs-cf-ir:hover,.cfs-cf-ir:focus{outline:2px solid var(--cfs-lime,#dbe64c);outline-offset:-2px}
+.cfs-cf-pend .cfs-pend{margin-top:0}
+@media (max-width:1023px){.cfs-cf-casa .cfs-graf-trio{grid-template-columns:1fr}.cfs-cf-casa .cfs-graf-par{grid-template-columns:1fr}}
+@media (max-width:767px){.cfs-cf-casa .cfs-act-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cfs-act-cont{grid-template-columns:1fr}}
+@media (max-width:767px){.cfs-sec-hero{padding:64px 16px 56px}.cfs-sec-hero .cfs-saludo-x{font-size:var(--cfs-letra-normal,16px)}.cfs-sec-hero::after{background:rgba(0,21,36,.8)}.cfs-sec-home{padding:32px 16px 0}.cfs-cf-busca{height:60px;padding:0 16px}.cfs-cf-busca input{font-size:var(--cfs-letra-normal,16px)}.cfs-start{padding:18px;gap:14px;align-items:flex-start}.cfs-start-arrow{display:none}.cfs-recent,.cfs-cf-avisos{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.cfs-sec-bg span{transition:none;transform:none}.cfs-start{transition:none}}
+CSS;
+}
+function cfs_cf_home_js() {
+	return <<<'JS'
+(function(){var u=__U__;var c=document.querySelector(".cfs-cf-casa .cfs-act");if(!c)return;c.querySelectorAll(".cfs-act-kpi").forEach(function(e,i){if(!u[i])return;e.classList.add("cfs-cf-ir");e.setAttribute("role","link");e.tabIndex=0;e.title="Ver el detalle";var go=function(){location.href=u[i];};e.addEventListener("click",go);e.addEventListener("keydown",function(v){if(v.key==="Enter")go();});});})();
+(function(){var h=document.querySelector(".cfs-sec-bg");if(!h)return;var L=__L__;if(!L.length)return;var s=h.querySelectorAll("span"),cur=s[0],nxt=s[1],i=0;cur.style.backgroundImage='url("'+L[0]+'")';requestAnimationFrame(function(){cur.classList.add("on");});if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;setInterval(function(){i=(i+1)%L.length;var w=L[i],im=new Image();im.onload=function(){nxt.style.backgroundImage='url("'+w+'")';nxt.classList.remove("on");void nxt.offsetWidth;nxt.classList.add("on");cur.classList.remove("on");var t=cur;cur=nxt;nxt=t;};im.src=w;},7000);})();
+(function(){var f=document.querySelector(".cfs-cf-busca");if(!f)return;var q=f.querySelector("input"),r=f.querySelector(".cfs-cf-res"),t,U=__B__,N=__N__;function e(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}function pinta(a){if(!a.length){r.innerHTML="<p>No hay nada con esas letras en Facturación.</p>";r.hidden=false;return;}r.innerHTML=a.map(function(x){var d="<strong>"+e(x.t)+"</strong><span>"+e(x.d)+"</span>";return x.u?'<a href="'+e(x.u)+'">'+d+"</a>":"<div>"+d+"</div>";}).join("");r.hidden=false;}q.addEventListener("input",function(){clearTimeout(t);var v=q.value.trim();if(v.length<2){r.hidden=true;return;}t=setTimeout(function(){fetch(U+(U.indexOf("?")>-1?"&":"?")+"q="+encodeURIComponent(v),{credentials:"same-origin",headers:{"X-WP-Nonce":N}}).then(function(x){return x.json();}).then(function(a){pinta(Array.isArray(a)?a:[]);}).catch(function(){});},250);});f.addEventListener("submit",function(ev){ev.preventDefault();var a=r.querySelector("a");if(a)location.href=a.href;});document.addEventListener("click",function(ev){if(!f.contains(ev.target))r.hidden=true;});})();
+JS;
+}
+add_action( 'rest_api_init', function () {
+	/* Buscador de la portada de Facturación: fichas de la sección y clientes o números de factura del libro de facturación. */
+	register_rest_route( 'cfs-cf/v1', '/busca', array( 'methods' => 'GET', 'permission_callback' => function () { return function_exists( 'cfs_fact_puede' ) && cfs_fact_puede(); }, 'callback' => function ( $r ) {
+		$q = trim( sanitize_text_field( (string) $r['q'] ) ); if ( mb_strlen( $q ) < 2 ) { return array(); }
+		$n = cfs_cf_norm( $q ); $out = array(); $ids = array_map( 'intval', (array) cfs_fact_ids() );
+		foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 5, 's' => $q, 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $ids ) ) ) ) as $p ) { $out[] = array( 't' => get_the_title( $p ), 'd' => 'Ficha de Facturación', 'u' => get_permalink( $p ) ); }
+		$ci = function_exists( 'cfs_fact_con_iva' ) ? (bool) cfs_fact_con_iva() : false; $cl = array();
+		foreach ( (array) ( cfs_fact_datos()['filas'] ?? array() ) as $f ) {
+			$enc = false !== strpos( cfs_cf_norm( $f[3] ), $n ); if ( ! $enc && false === strpos( cfs_cf_norm( $f[4] ), $n ) ) { continue; }
+			$k = cfs_fact_cliente_clave( $f[4] ?: 'Sin nombre' ); $i = $f[0] * 12 + $f[1] - 1;
+			if ( ! isset( $cl[ $k ] ) ) { $cl[ $k ] = array( 'n' => (string) $f[4], 'c' => 0, 's' => 0, 'u' => -1, 'y' => 0, 'm' => 0, 'num' => '' ); }
+			$cl[ $k ]['c']++; $cl[ $k ]['s'] += (float) $f[ $ci ? 7 : 5 ];
+			if ( $i > $cl[ $k ]['u'] ) { $cl[ $k ]['u'] = $i; $cl[ $k ]['y'] = (int) $f[0]; $cl[ $k ]['m'] = (int) $f[1]; }
+			if ( $enc ) { $cl[ $k ]['num'] = (string) $f[3]; $cl[ $k ]['y'] = (int) $f[0]; $cl[ $k ]['m'] = (int) $f[1]; $cl[ $k ]['u'] = PHP_INT_MAX; }
+		}
+		uasort( $cl, function ( $a, $b ) { return $b['s'] <=> $a['s']; } );
+		foreach ( array_slice( $cl, 0, 8 ) as $x ) {
+			$p = get_page_by_path( sprintf( 'facturacion-%04d-%02d', $x['y'], $x['m'] ), OBJECT, 'docs' );
+			$out[] = array( 't' => $x['n'], 'd' => ( $x['num'] ? 'Factura ' . $x['num'] . ', de ' . cfs_cf_mes( $x['m'], $x['y'] ) . ' · ' : '' ) . $x['c'] . ( 1 === $x['c'] ? ' factura' : ' facturas' ) . ' · ' . cfs_cf_eur( $x['s'] ) . ( $ci ? ' con IVA' : ' sin IVA' ) . ( $x['num'] ? '' : ' · la última, en ' . cfs_cf_mes( $x['m'], $x['y'] ) ), 'u' => $p ? get_permalink( $p ) : '' );
+		}
+		return $out;
+	} ) );
+} );
+/* La lista de pendientes y sus piezas llevan su aspecto también en la portada de Facturación. */
+add_filter( 'cfs_esp_pagina', function ( $si ) { return $si || ( function_exists( 'cfs_cf_es_home' ) && cfs_cf_es_home() ); } );
+/* Pendientes de Facturación y del cuadro financiero: lo que falta para completar el cuadro (componente «Lista de pendientes», fragmento 215). */
+add_filter( 'cfs_pend_listas', function ( $l ) {
+	$d = '/ADM_Drop/40_Financiero y bancos/40.8_Cuadro financiero (carpeta de Claude)';
+	$l['facturacion'] = array( 'nombre' => 'Facturación y cuadro financiero', 'dir' => $d, 'docs' => $d, 'url' => '/docs-category/facturacion/#pendientes', 'puede' => 'cfs_fact_puede' );
+	return $l;
+} );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['cuadro_financiero'] = array( 'nombre' => 'Cuadro financiero: indicadores, gráficas, avisos y vistas de detalle de ingresos, rentabilidad, clientes, adquisición y tesorería (Master y Administración)', 'actual' => 'Fragmento «[M27 Cuadro financiero]»; usa la caja de cifras y gráficas, las tablas y el índice de Madre; pieza nueva: gráfica de cascada', 'destino' => 'Igual (fuente única desde su creación, 21-10-2026)' );
+	return $f;
+}, 20 );

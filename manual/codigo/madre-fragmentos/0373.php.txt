@@ -1,0 +1,214 @@
+/* Reflejo en GitHub del fragmento 373 de Madre («[M0 Accesos] Claude - panel de accesos en el Escritorio (gráficas, solo Master)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* Claude 22-10-2026 (Frankie: «quiero que en escritorio con estos datos me crees un dashboard… pero más visual»).
+ * Panel de accesos arriba del todo en el Escritorio de WordPress, solo para Master: cifras con la comparación con el periodo anterior,
+ * tiempo por día, quién está ahora en Madre, reparto del tiempo por persona, cuándo se entra (día de la semana y hora), páginas con más
+ * tiempo y últimas visitas. Usa los datos de la página «Accesos» (fragmento 371), que lee lo que guarda Matomo en la propia web.
+ * Revertir: desactivar este fragmento (la página «Accesos» sigue igual). */
+/* v2 (Frankie: «no te has currado bien los márgenes»): el panel va dentro de la página, debajo del título «Escritorio» y con sus márgenes,
+ * en el hueco de la bienvenida de WordPress (que no se usaba); antes salía pegado a los bordes y montado sobre «Opciones de pantalla». */
+add_action( 'load-index.php', function () {
+	if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'cfs_acc_visitas' ) ) { return; }
+	remove_action( 'welcome_panel', 'wp_welcome_panel' );
+	add_action( 'welcome_panel', function () { echo cfs_acc_dash_html(); } );
+	add_filter( 'get_user_metadata', function ( $v, $id, $key ) { return 'show_welcome_panel' === $key ? array( 1 ) : $v; }, 10, 3 );
+	add_action( 'admin_head', 'cfs_acc_dash_css' );
+} );
+function cfs_acc_av( $login, $s = 32 ) {
+	$u = get_user_by( 'login', $login );
+	return $u ? get_avatar( $u, $s, '', '', array( 'class' => 'cfs-d-av' ) ) : '<span class="cfs-d-av cfs-d-av0"></span>';
+}
+function cfs_acc_dash_html() {
+	/* Periodos (Frankie, 23-10-2026: «hoy, 7 días, 30, 90 y año»): «Año» es el año natural, desde el 1 de enero, comparado con el mismo tramo del año anterior;
+	 * «Hoy» se ve siempre por horas y «Año», siempre por días. */
+	$op = array( '1' => 'Hoy', '7' => '7 días', '30' => '30 días', '90' => '90 días', 'ano' => 'Año' );
+	$sel = sanitize_key( (string) ( $_GET['cfs_p'] ?? '30' ) ); if ( ! isset( $op[ $sel ] ) ) { $sel = '30'; }
+	$ahora = time();
+	$hoy = wp_date( 'Y-m-d' );
+	if ( 'ano' === $sel ) {
+		$p = (int) wp_date( 'z' ) + 1; $desde = wp_date( 'Y' ) . '-01-01';
+		$ya = (int) wp_date( 'Y' ) - 1; $fa = checkdate( (int) wp_date( 'm' ), (int) wp_date( 'd' ), $ya ) ? $ya . wp_date( '-m-d' ) : $ya . '-02-28';
+		$A = cfs_acc_visitas( $ya . '-01-01', $fa );
+		$frente = 'frente al mismo tramo de ' . $ya;
+	} else {
+		$p = (int) $sel; $desde = wp_date( 'Y-m-d', $ahora - ( $p - 1 ) * DAY_IN_SECONDS );
+		$A = cfs_acc_visitas( wp_date( 'Y-m-d', $ahora - ( 2 * $p - 1 ) * DAY_IN_SECONDS ), wp_date( 'Y-m-d', $ahora - $p * DAY_IN_SECONDS ) );
+		$frente = 1 === $p ? 'frente a ayer' : 'frente a los ' . $p . ' días anteriores';
+	}
+	$V = cfs_acc_visitas( $desde, $hoy );
+	$o = '<div class="cfs-dash"><div class="cfs-d-top"><h2>Accesos a Madre</h2><div class="cfs-d-pills">';
+	foreach ( $op as $k => $n ) { $o .= '<a class="' . ( (string) $k === $sel ? 'on' : '' ) . '" href="' . esc_url( add_query_arg( array( 'cfs_p' => $k, 'cfs_g' => ( 'h' === ( $_GET['cfs_g'] ?? '' ) ? 'h' : false ) ), admin_url( 'index.php' ) ) ) . '">' . esc_html( $n ) . '</a>'; }
+	$o .= '<a class="cfs-d-all" href="' . esc_url( admin_url( 'admin.php?page=cfs-accesos&per=' . $p ) ) . '">Ver el registro completo →</a></div></div>';
+	if ( is_wp_error( $V ) ) { return $o . '<p>' . esc_html( $V->get_error_message() ) . '</p></div>'; }
+	if ( is_wp_error( $A ) ) { $A = array(); }
+	$res = function ( $L ) { $per = array(); $v = 0; $pg = 0; $t = 0; foreach ( $L as $x ) { $per[ $x['userId'] ] = 1; $v++; $pg += count( $x['actionDetails'] ); $t += (int) $x['visitDuration']; } return array( count( $per ), $v, $pg, $t ); };
+	$R = $res( $V ); $Ra = $res( $A );
+	$var = function ( $a, $b ) {
+		if ( ! $b ) { return $a ? '<em class="up">nuevo</em>' : '<em>sin datos antes</em>'; }
+		$x = (int) round( 100 * ( $a - $b ) / $b );
+		return '<em class="' . ( $x >= 0 ? 'up' : 'down' ) . '">' . ( $x >= 0 ? '▲ ' : '▼ ' ) . abs( $x ) . ' % <small>frente a los ' . '' . '</small></em>';
+	};
+	/* Cifras */
+	$ks = array( array( 'Personas', number_format_i18n( $R[0] ), $var( $R[0], $Ra[0] ) ), array( 'Visitas', number_format_i18n( $R[1] ), $var( $R[1], $Ra[1] ) ), array( 'Páginas vistas', number_format_i18n( $R[2] ), $var( $R[2], $Ra[2] ) ), array( 'Tiempo en Madre', cfs_acc_t( $R[3] ), $var( $R[3], $Ra[3] ) ) );
+	$o .= '<div class="cfs-d-k">';
+	foreach ( $ks as $k ) { $o .= '<div><span>' . esc_html( $k[0] ) . '</span><strong>' . esc_html( $k[1] ) . '</strong>' . str_replace( 'frente a los ', $frente, $k[2] ) . '</div>'; }
+	$o .= '</div>';
+	/* Cuentas */
+	$P = array(); $dia = array(); $du = array(); $dih = array(); $duh = array(); $dim = array(); $dum = array(); $H = array(); $pag = array(); $on = array();
+	for ( $i = $p - 1; $i >= 0; $i-- ) { $dia[ wp_date( 'Y-m-d', $ahora - $i * DAY_IN_SECONDS ) ] = 0; }
+	for ( $d = 1; $d <= 7; $d++ ) { $H[ $d ] = array_fill( 0, 24, 0 ); }
+	foreach ( $V as $x ) {
+		$u = $x['userId']; $t = (int) $x['visitDuration'];
+		$P[ $u ] = ( $P[ $u ] ?? 0 ) + $t;
+		$d = wp_date( 'Y-m-d', $x['firstActionTimestamp'] ); if ( isset( $dia[ $d ] ) ) { $dia[ $d ] += $t; $du[ $u ][ $d ] = ( $du[ $u ][ $d ] ?? 0 ) + $t; }
+		if ( $x['lastActionTimestamp'] >= $ahora - 900 ) { $on[ $u ] = max( $on[ $u ] ?? 0, $x['lastActionTimestamp'] ); }
+		foreach ( $x['actionDetails'] as $a ) {
+			$H[ (int) wp_date( 'N', $a['timestamp'] ) ][ (int) wp_date( 'G', $a['timestamp'] ) ]++;
+			$hk = wp_date( 'Y-m-d H', $a['timestamp'] ); $dih[ $hk ] = ( $dih[ $hk ] ?? 0 ) + (int) $a['timeSpent']; $duh[ $u ][ $hk ] = ( $duh[ $u ][ $hk ] ?? 0 ) + (int) $a['timeSpent'];
+			$mk = wp_date( 'Y-m-d H:i', $a['timestamp'] - ( $a['timestamp'] % 600 ) ); $dim[ $mk ] = ( $dim[ $mk ] ?? 0 ) + (int) $a['timeSpent']; $dum[ $u ][ $mk ] = ( $dum[ $u ][ $mk ] ?? 0 ) + (int) $a['timeSpent'];
+			$k = (string) wp_parse_url( $a['url'], PHP_URL_PATH );
+			if ( ! isset( $pag[ $k ] ) ) { $pag[ $k ] = array( 'n' => cfs_acc_titulo( $a ), 'url' => $a['url'], 't' => 0, 'v' => 0 ); }
+			$pag[ $k ]['t'] += (int) $a['timeSpent']; $pag[ $k ]['v']++;
+		}
+	}
+	arsort( $P ); arsort( $on );
+	uasort( $pag, function ( $a, $b ) { return $b['t'] <=> $a['t']; } );
+	/* Tiempo en Madre por día o por hora, apilado por persona (Frankie, 23-10-2026: «una línea por user», «aditivo, que sumen unos sobre otros»,
+	 * «líneas finas, sin masas» y «¿puedes ponerlo en horas, y días?»): una línea fina por persona, sin relleno, con el mismo color que en el anillo
+	 * (las siete con más tiempo y el resto junto); la de arriba es el total. Botones «Por días» y «Por horas»; el eje va en horas o minutos redondos. */
+	/* Qué vistas tiene cada periodo (Frankie, 23-10-2026): hoy, horas o minutos (tramos de 10 minutos); 7 y 30 días, días u horas; 90 días y año, solo días. */
+	$grs = '1' === $sel ? array( 'h', 'm' ) : ( in_array( $sel, array( '7', '30' ), true ) ? array( 'd', 'h' ) : array( 'd' ) );
+	$gq = sanitize_key( (string) ( $_GET['cfs_g'] ?? '' ) ); $gr = in_array( $gq, $grs, true ) ? $gq : $grs[0];
+	if ( 'h' === $gr ) {
+		$S = array(); $t0 = ( new DateTime( $desde . ' 00:00:00', wp_timezone() ) )->getTimestamp(); for ( $tq = $t0; $tq <= $ahora; $tq += HOUR_IN_SECONDS ) { $S[ wp_date( 'Y-m-d H', $tq ) ] = 0; }
+		foreach ( $dih as $kk => $vv ) { if ( isset( $S[ $kk ] ) ) { $S[ $kk ] = $vv; } }
+		$SU = $duh;
+	} elseif ( 'm' === $gr ) {
+		$S = array(); $t0 = ( new DateTime( $desde . ' 00:00:00', wp_timezone() ) )->getTimestamp(); for ( $tq = $t0; $tq <= $ahora; $tq += 600 ) { $S[ wp_date( 'Y-m-d H:i', $tq ) ] = 0; }
+		foreach ( $dim as $kk => $vv ) { if ( isset( $S[ $kk ] ) ) { $S[ $kk ] = $vv; } }
+		$SU = $dum;
+	} else { $S = $dia; $SU = $du; }
+	$fecha = function ( $k ) use ( $gr ) { return ( new DateTime( 'm' === $gr ? $k . ':00' : ( 'h' === $gr ? $k . ':00:00' : $k . ' 12:00:00' ), wp_timezone() ) )->getTimestamp(); }; /* en la hora de la web, no en la del servidor */
+	$W = 640; $Hh = 230; $L = 64; $B = 28; $T = 12; $n = count( $S );
+	/* Eje redondo: el máximo sube al siguiente escalón de horas (o de 15 minutos si no llega a una hora). */
+	$top = max( 60, max( $S ) );
+	if ( $top >= HOUR_IN_SECONDS ) { $h1 = (int) ceil( $top / HOUR_IN_SECONDS ); $h1 = $h1 + ( $h1 % 2 ); $mx = $h1 * HOUR_IN_SECONDS; }
+	else { $m1 = (int) ceil( $top / 900 ) * 15; $m1 = $m1 + ( ( $m1 / 15 ) % 2 ) * 15; $mx = $m1 * 60; }
+	$et = function ( $s ) { $s = (int) round( $s ); if ( 0 === $s ) { return '0'; } return ( 0 === $s % HOUR_IN_SECONDS ) ? ( $s / HOUR_IN_SECONDS ) . ' h' : (int) round( $s / 60 ) . ' min'; };
+	$xs = function ( $i ) use ( $W, $L, $n ) { return $L + ( $n > 1 ? $i * ( $W - $L - 26 ) / ( $n - 1 ) : 0 ); };
+	$ys = function ( $v ) use ( $Hh, $B, $T, $mx ) { return $Hh - $B - ( $Hh - $B - $T ) * $v / $mx; };
+	$colp = array( '#001524', '#334450', '#66737c', '#99a1a7', '#001524', '#334450', '#66737c' );
+	$cap = array(); $j = 0; $rst = array();
+	foreach ( $P as $u => $tt ) {
+		if ( $j < 7 ) { $cap[] = array( 'n' => cfs_acc_nombre( $u ), 'c' => $colp[ $j ], 'v' => (array) ( $SU[ $u ] ?? array() ) ); }
+		else { foreach ( (array) ( $SU[ $u ] ?? array() ) as $dd => $vv ) { $rst[ $dd ] = ( $rst[ $dd ] ?? 0 ) + $vv; } }
+		$j++;
+	}
+	if ( $rst ) { $cap[] = array( 'n' => 'Resto', 'c' => '#ccd0d3', 'v' => $rst ); }
+	$keys = array_keys( $S ); $acu = array_fill( 0, max( 1, $n ), 0 ); $capas = ''; $leyd = '';
+	foreach ( $cap as $k ) {
+		$arr = array();
+		foreach ( $keys as $i => $d ) { $v = (int) ( $k['v'][ $d ] ?? 0 ); $acu[ $i ] += $v; $arr[] = round( $xs( $i ), 1 ) . ',' . round( $ys( $acu[ $i ] ), 1 ); }
+		$capas .= '<polyline points="' . implode( ' ', $arr ) . '" fill="none" stroke="' . $k['c'] . '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><title>' . esc_html( $k['n'] . ': ' . cfs_acc_t( array_sum( $k['v'] ) ) ) . '</title></polyline>';
+		$leyd .= '<li><i style="background:' . $k['c'] . '"></i>' . esc_html( $k['n'] ) . '</li>';
+	}
+	$dots = ''; $lab = ''; $pd = max( 1, (int) ceil( $p / 7 ) ); $paso = max( 1, (int) ceil( $n / 7 ) ); $nd = 0;
+	foreach ( $keys as $i => $d ) {
+		$x = round( $xs( $i ), 1 ); $ts = $fecha( $d );
+		$f = 'm' === $gr ? wp_date( 'H:i', $ts ) : ( 'h' === $gr ? wp_date( '1' === $sel ? 'H:00' : 'j M, H:00', $ts ) : wp_date( 'j M', $ts ) );
+		$det = array(); foreach ( $cap as $k ) { $v = (int) ( $k['v'][ $d ] ?? 0 ); if ( $v ) { $det[] = $k['n'] . ' ' . cfs_acc_t( $v ); } }
+		if ( $S[ $d ] > 0 ) { $dots .= '<circle cx="' . $x . '" cy="' . round( $ys( $S[ $d ] ), 1 ) . '" r="' . ( $n > 40 ? 1.5 : 2 ) . '"><title>' . esc_html( $f . ': ' . cfs_acc_t( $S[ $d ] ) . ( $det ? ' · ' . implode( ', ', $det ) : '' ) ) . '</title></circle>'; }
+		if ( 'm' === $gr ) { $pon = ( ':00' === substr( $d, -3 ) ) && ( 0 === ( (int) substr( $d, 11, 2 ) ) % 3 ); $txt = wp_date( 'H:00', $ts ); }
+		elseif ( '1' === $sel ) { $pon = ( 0 === ( (int) substr( $d, -2 ) ) % 3 ); $txt = wp_date( 'H:00', $ts ); }
+		elseif ( 'h' === $gr ) { $pon = ( '00' === substr( $d, -2 ) ) && ( 0 === ( $nd++ ) % $pd ); $txt = wp_date( 'j M', $ts ); }
+		else { $pon = ( 0 === $i % $paso || $i === $n - 1 ); $txt = $f; }
+		if ( $pon ) { $lab .= '<text x="' . $x . '" y="' . ( $Hh - 8 ) . '" text-anchor="' . ( $i >= $n - 2 ? 'end' : ( 0 === $i ? 'start' : 'middle' ) ) . '">' . esc_html( $txt ) . '</text>'; }
+	}
+	$grid = '';
+	foreach ( array( 0, 0.5, 1 ) as $g ) { $y = round( $ys( $mx * $g ), 1 ); $grid .= '<line x1="' . $L . '" x2="' . ( $W - 26 ) . '" y1="' . $y . '" y2="' . $y . '"/><text x="' . ( $L - 8 ) . '" y="' . ( $y + 4 ) . '" text-anchor="end">' . esc_html( $et( $mx * $g ) ) . '</text>'; }
+	$svg = '<svg viewBox="0 0 ' . $W . ' ' . $Hh . '" class="cfs-d-line" role="img" aria-label="Tiempo en Madre ' . ( 'm' === $gr ? 'cada 10 minutos' : ( 'h' === $gr ? 'por hora' : 'por día' ) ) . ', por persona"><g class="g">' . $grid . '</g>' . $capas . '<g class="p">' . $dots . '</g><g class="x">' . $lab . '</g></svg>' . ( $leyd ? '<ul class="cfs-d-ley">' . $leyd . '</ul>' : '' );
+	$grb = '<div class="cfs-d-pills cfs-d-gr">';
+	foreach ( array_intersect_key( array( 'd' => 'Por días', 'h' => 'Por horas', 'm' => 'Por minutos' ), array_flip( $grs ) ) as $gk => $gn ) { $grb .= '<a class="' . ( $gk === $gr ? 'on' : '' ) . '" href="' . esc_url( add_query_arg( array( 'cfs_p' => $sel, 'cfs_g' => $gk ), admin_url( 'index.php' ) ) ) . '">' . esc_html( $gn ) . '</a>'; }
+	$grb .= '</div>';
+	if ( count( $grs ) < 2 ) { $grb = ''; }
+	/* Ahora en Madre */
+	$onl = '';
+	foreach ( $on as $u => $ts ) { $onl .= '<li>' . cfs_acc_av( $u, 36 ) . '<span><b>' . esc_html( cfs_acc_nombre( $u ) ) . '</b><small>activo hace ' . esc_html( human_time_diff( $ts, $ahora ) ) . '</small></span><i class="dot"></i></li>'; }
+	if ( '' === $onl ) { $onl = '<li class="vacio">Nadie en este momento.</li>'; }
+	$o .= '<div class="cfs-d-r1"><section class="cfs-d-c"><div class="cfs-d-top"><h3>Tiempo en Madre ' . ( 'm' === $gr ? 'cada 10 minutos' : ( 'h' === $gr ? 'por hora' : 'por día' ) ) . '</h3>' . $grb . '</div>' . $svg . '</section><section class="cfs-d-c cfs-d-on"><h3><i class="dot"></i> Ahora en Madre</h3><ul>' . $onl . '</ul><p class="nota">Quien ha estado activo en los últimos 15 minutos.</p></section></div>';
+	/* Reparto por persona (anillo) */
+	$col = array( '#001524', '#334450', '#66737c', '#99a1a7', '#001524', '#334450', '#66737c' );
+	$tot = max( 1, array_sum( $P ) ); $seg = ''; $ley = ''; $acu = 0; $j = 0; $resto = 0;
+	foreach ( $P as $u => $t ) {
+		if ( $j >= 7 ) { $resto += $t; continue; }
+		$pc = 100 * $t / $tot; $c = $col[ $j ];
+		$seg .= '<circle r="15.915" cx="21" cy="21" fill="none" stroke="' . $c . '" stroke-width="6" stroke-dasharray="' . round( $pc, 3 ) . ' ' . round( 100 - $pc, 3 ) . '" stroke-dashoffset="' . round( 25 - $acu, 3 ) . '"><title>' . esc_html( cfs_acc_nombre( $u ) . ': ' . cfs_acc_t( $t ) ) . '</title></circle>';
+		$ley .= '<li><i style="background:' . $c . '"></i>' . cfs_acc_av( $u, 22 ) . '<span>' . esc_html( cfs_acc_nombre( $u ) ) . '</span><b>' . esc_html( cfs_acc_t( $t ) ) . '</b><em>' . round( $pc ) . ' %</em></li>';
+		$acu += $pc; $j++;
+	}
+	if ( $resto ) { $pc = 100 * $resto / $tot; $seg .= '<circle r="15.915" cx="21" cy="21" fill="none" stroke="#ccd0d3" stroke-width="6" stroke-dasharray="' . round( $pc, 3 ) . ' ' . round( 100 - $pc, 3 ) . '" stroke-dashoffset="' . round( 25 - $acu, 3 ) . '"/>'; $ley .= '<li><i style="background:var(--ttk-color-fondo-imagen)"></i><span>Resto</span><b>' . esc_html( cfs_acc_t( $resto ) ) . '</b><em>' . round( $pc ) . ' %</em></li>'; }
+	$dona = '<div class="cfs-d-dona"><svg viewBox="0 0 42 42"><circle r="15.915" cx="21" cy="21" fill="none" stroke="#f9efe3" stroke-width="6"/>' . $seg . '<text x="21" y="20" text-anchor="middle" class="t1">' . esc_html( cfs_acc_t( $R[3] ) ) . '</text><text x="21" y="26" text-anchor="middle" class="t2">en total</text></svg><ul>' . $ley . '</ul></div>';
+	/* Cuándo se entra (mapa de calor) */
+	$hm = max( 1, max( array_map( 'max', $H ) ) ); $dn = array( 1 => 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom' );
+	$heat = '<div class="cfs-d-heat"><span></span>';
+	for ( $h = 0; $h < 24; $h++ ) { $heat .= '<span class="hh">' . ( 0 === $h % 3 ? $h : '' ) . '</span>'; }
+	foreach ( $H as $d => $hs ) {
+		$heat .= '<span class="dd">' . $dn[ $d ] . '</span>';
+		foreach ( $hs as $h => $v ) { $heat .= '<i style="--a:' . ( $v ? round( 0.15 + 0.85 * $v / $hm, 2 ) : 0 ) . '" title="' . esc_attr( $dn[ $d ] . ', ' . $h . ':00 a ' . ( $h + 1 ) . ':00: ' . $v . ' ' . ( 1 === $v ? 'página' : 'páginas' ) ) . '"></i>'; }
+	}
+	$heat .= '</div>';
+	$o .= '<div class="cfs-d-r2"><section class="cfs-d-c"><h3>Tiempo por persona</h3>' . $dona . '</section><section class="cfs-d-c"><h3>Cuándo se entra</h3><p class="nota">Páginas abiertas por día de la semana y hora.</p>' . $heat . '</section></div>';
+	/* Páginas con más tiempo y últimas visitas */
+	$top = array_slice( $pag, 0, 8, true ); $m = max( 1, max( array_column( $top, 't' ) ?: array( 1 ) ) ); $bars = '';
+	foreach ( $top as $x ) { $bars .= '<a class="cfs-d-bar" href="' . esc_url( $x['url'] ) . '" target="_blank" rel="noopener"><span class="n">' . esc_html( $x['n'] ) . '</span><span class="r"><i style="width:' . round( 100 * $x['t'] / $m, 1 ) . '%"></i></span><span class="v">' . esc_html( cfs_acc_t( $x['t'] ) ) . '</span></a>'; }
+	if ( '' === $bars ) { $bars = '<p class="nota">Todavía no hay páginas vistas en este periodo.</p>'; }
+	$ult = '';
+	foreach ( array_slice( $V, 0, 6 ) as $x ) { $ult .= '<li>' . cfs_acc_av( $x['userId'], 32 ) . '<span><b>' . esc_html( cfs_acc_nombre( $x['userId'] ) ) . '</b><small>' . esc_html( wp_date( 'j M, H:i', $x['firstActionTimestamp'] ) ) . ' · ' . count( $x['actionDetails'] ) . ' ' . ( 1 === count( $x['actionDetails'] ) ? 'página' : 'páginas' ) . '</small></span><em>' . esc_html( cfs_acc_t( $x['visitDuration'] ) ) . '</em></li>'; }
+	if ( '' === $ult ) { $ult = '<li class="vacio">Todavía no hay visitas en este periodo.</li>'; }
+	$o .= '<div class="cfs-d-r2"><section class="cfs-d-c"><h3>Páginas con más tiempo</h3>' . $bars . '</section><section class="cfs-d-c cfs-d-ult"><h3>Últimas visitas</h3><ul>' . $ult . '</ul><a class="cfs-d-all" href="' . esc_url( admin_url( 'admin.php?page=cfs-accesos&per=' . $p ) ) . '">Ver todas con sus páginas →</a></section></div>';
+	return $o . '</div>';
+}
+function cfs_acc_dash_css() { ?>
+<style id="cfs-dash-css">:root{--m373-d-ley-ancho:10px;--m373-d-ley-alto:10px;--m373-d-av0-ancho:32px;--m373-d-av0-alto:32px;--m373-dot-ancho:9px;--m373-dot-alto:9px;--m373-dot-sombra:0 0 0 4px rgba(70,180,80,.18);--m373-d-dona-ancho:190px;--m373-d-dona-alto:190px;--m373-d-dona-ancho-min:200px;--m373-d-dona-columnas:10px 22px minmax(0,1fr) auto 46px;--m373-d-dona-ancho-2:10px;--m373-d-dona-alto-2:10px;--m373-d-heat-columnas:34px repeat(24,minmax(0,1fr));--m373-d-bar-columnas:minmax(90px,40%) 1fr auto;--m373-r-alto:14px;--m373-v-ancho-min:64px}
+#welcome-panel.welcome-panel{background:none;border:0;box-shadow:none;padding:0;margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-16);min-height:0;overflow:visible}#welcome-panel.welcome-panel::before,#welcome-panel .welcome-panel-close{display:none}
+.cfs-dash{margin:0;color:var(--ttk-color-texto)}
+.cfs-d-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-8);margin-bottom:var(--ttk-espacio-12)}
+.cfs-d-top h2{font-size:var(--cfs-letra-grande,20px);font-weight:var(--cfs-peso-negrita,700);margin:0;color:var(--ttk-color-texto)}
+.cfs-d-pills{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);align-items:center}
+.cfs-d-pills a{padding:var(--ttk-espacio-4) var(--ttk-espacio-12);border-radius:var(--ttk-radio-pildora);border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);color:var(--ttk-color-texto);text-decoration:none}
+.cfs-d-pills a.on{background:var(--ttk-color-fondo-oscuro);border-color:var(--ttk-color-control-borde-activo);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-d-pills a.cfs-d-all,.cfs-d-ult .cfs-d-all{border:0;background:none;color:var(--ttk-color-texto-suave);font-weight:var(--cfs-peso-negrita,700)}
+.cfs-d-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--ttk-espacio-12)}
+.cfs-d-k div{background:linear-gradient(135deg,var(--ttk-color-texto),var(--ttk-color-texto-suave));color:var(--ttk-color-texto-sobre-oscuro);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-16) var(--ttk-espacio-16);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}
+.cfs-d-k span{display:block;font-size:var(--cfs-letra-mini,12px);opacity:.8;letter-spacing:var(--ttk-espaciado-mayusculas)}
+.cfs-d-k strong{display:block;font-size:var(--cfs-letra-titulo,28px);line-height:1.15;margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-4)}
+.cfs-d-k em{font-style:normal;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-linea)}.cfs-d-k em.up{color:var(--ttk-color-acento)}.cfs-d-k em.down{color:var(--ttk-paleta-naranja-400)}.cfs-d-k em small{opacity:.75;color:var(--ttk-color-linea)}
+.cfs-d-r1{display:grid;grid-template-columns:2fr 1fr;gap:var(--ttk-espacio-12);margin-top:var(--ttk-espacio-12)}
+.cfs-d-r2{display:grid;grid-template-columns:1fr 1fr;gap:var(--ttk-espacio-12);margin-top:var(--ttk-espacio-12)}
+.cfs-d-c{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16) var(--ttk-espacio-16);min-width:0}
+.cfs-d-c h3{margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto);display:flex;align-items:center;gap:var(--ttk-espacio-8)}
+.cfs-d-c .nota{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-mini,12px);margin:calc(-1 * var(--ttk-espacio-4)) 0 var(--ttk-espacio-8)}
+.cfs-d-line{width:100%;height:auto;display:block}
+.cfs-d-line .g line{stroke:var(--ttk-color-texto-sobre-oscuro-suave)}.cfs-d-line text{font-size:var(--cfs-letra-mini,12px);fill:var(--ttk-color-texto-debil)}.cfs-d-line .p circle{fill:var(--ttk-color-texto-sobre-oscuro);stroke:var(--ttk-color-texto-suave);stroke-width:1.2}.cfs-d-ley{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4) var(--ttk-espacio-16);margin:var(--ttk-espacio-8) 0 0;padding:0;list-style:none;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-suave)}.cfs-d-ley li{display:flex;align-items:center;gap:var(--ttk-espacio-4);margin:0}.cfs-d-ley i{width:var(--m373-d-ley-ancho);height:var(--m373-d-ley-alto);border-radius:var(--ttk-radio-grande)}
+.cfs-d-on ul,.cfs-d-ult ul{margin:0;padding:0;list-style:none}
+.cfs-d-on li,.cfs-d-ult li{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) 0;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.cfs-d-on li span,.cfs-d-ult li span{flex:1;min-width:0;display:flex;flex-direction:column}.cfs-d-on small,.cfs-d-ult small{color:var(--ttk-color-texto-secundario)}
+.cfs-d-ult li em{font-style:normal;font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave)}
+.cfs-d-on li.vacio,.cfs-d-ult li.vacio{color:var(--ttk-color-texto-secundario);border:0}
+.cfs-d-av{border-radius:50%;object-fit:cover;flex:none}.cfs-d-av0{display:inline-block;width:var(--m373-d-av0-ancho);height:var(--m373-d-av0-alto);background:var(--ttk-color-fondo-imagen)}
+.dot{width:var(--m373-dot-ancho);height:var(--m373-dot-alto);border-radius:50%;background:var(--ttk-color-correcto);box-shadow:var(--m373-dot-sombra);display:inline-block;flex:none}
+.cfs-d-dona{display:flex;align-items:center;gap:var(--ttk-espacio-16);flex-wrap:wrap}
+.cfs-d-dona svg{width:var(--m373-d-dona-ancho);height:var(--m373-d-dona-alto);flex:none;transform:none}
+.cfs-d-dona .t1{font-size:var(--ttk-letra-nota);font-weight:var(--cfs-peso-negrita,700);fill:var(--ttk-color-texto)}.cfs-d-dona .t2{font-size:var(--ttk-letra-nota);fill:var(--ttk-color-texto-debil)}
+.cfs-d-dona ul{flex:1;min-width:var(--m373-d-dona-ancho-min);margin:0;padding:0;list-style:none}
+.cfs-d-dona li{display:grid;grid-template-columns:var(--m373-d-dona-columnas);gap:var(--ttk-espacio-8);align-items:center;padding:var(--ttk-espacio-4) 0}
+.cfs-d-dona li i{width:var(--m373-d-dona-ancho-2);height:var(--m373-d-dona-alto-2);border-radius:var(--ttk-radio-grande)}.cfs-d-dona li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfs-d-dona li em{font-style:normal;color:var(--ttk-color-texto-secundario);text-align:right;white-space:nowrap}.cfs-d-dona li b{white-space:nowrap}
+.cfs-d-heat{display:grid;grid-template-columns:var(--m373-d-heat-columnas);gap:var(--ttk-espacio-4);align-items:center}
+.cfs-d-heat i{display:block;aspect-ratio:1;border-radius:var(--ttk-radio-grande);background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) calc(var(--a) * 100%),transparent);outline:var(--ttk-borde) solid var(--ttk-color-fondo-suave)}
+.cfs-d-heat .hh{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-debil);text-align:left}.cfs-d-heat .dd{font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-suave)}
+.cfs-d-bar{display:grid;grid-template-columns:var(--m373-d-bar-columnas);gap:var(--ttk-espacio-8);align-items:center;padding:var(--ttk-espacio-4) 0;text-decoration:none;color:var(--ttk-color-texto)}
+.cfs-d-bar .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfs-d-bar .r{background:var(--ttk-color-fondo-suave);border-radius:var(--ttk-radio-grande);height:var(--m373-r-alto);overflow:hidden}
+.cfs-d-bar .r i{display:block;height:100%;border-radius:var(--ttk-radio-grande);background:linear-gradient(90deg,var(--ttk-color-texto-suave),var(--ttk-color-texto-secundario))}.cfs-d-bar .v{color:var(--ttk-color-texto-suave);min-width:var(--m373-v-ancho-min);text-align:right}
+@media (max-width:1100px){.cfs-d-k{grid-template-columns:repeat(2,minmax(0,1fr))}.cfs-d-r1,.cfs-d-r2{grid-template-columns:1fr}}
+</style>
+<?php }

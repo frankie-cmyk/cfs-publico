@@ -1,0 +1,141 @@
+/* Reflejo en GitHub del fragmento 44 de Madre («[M9 Glosario] Claude - glosario global: palabras con ventanita en todas las fichas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+// [M9 Glosario] Claude - glosario global con ventanita (Frankie, 16-10-2026: «un glosario transversal y global; links con popups para cada palabra»).
+// Los términos son las fichas de la sección «Glosario» (menú superior). Definición corta = extracto. Palabras que se marcan = título y alias (campo cfs_glo_alias, separados por comas).
+// En cada página se marca solo la primera aparición de cada término; nunca en títulos, enlaces, cuadros, índice, tablas ni código.
+add_action('init',function(){ register_post_meta('docs','cfs_glo_alias',array('single'=>true,'type'=>'string','show_in_rest'=>true,'auth_callback'=>function(){return current_user_can('manage_options');})); });
+function cfs_glo_terminos(){ static $t=null; if($t!==null) return $t; $t=array(); $c=get_transient('cfs_glo_terminos_c'); if(is_array($c)){ $t=$c; return $t; } $t=cfs_glo_terminos_calc(); set_transient('cfs_glo_terminos_c',$t,12*HOUR_IN_SECONDS); return $t; }
+/* Claude 11-11-2026 (rapidez): la lista se guarda y se rehace en cuanto cambia una ficha. Revertir: copia previa. */
+add_action( 'save_post_docs', function () { delete_transient( 'cfs_glo_terminos_c' ); } ); add_action( 'deleted_post', function () { delete_transient( 'cfs_glo_terminos_c' ); } ); add_action( 'set_object_terms', function () { delete_transient( 'cfs_glo_terminos_c' ); } );
+function cfs_glo_terminos_calc(){ $t=array(); $cat=get_term_by('slug','glosario','doc_category'); if(!$cat) return $t;
+  $ids=get_objects_in_term((int)$cat->term_id,'doc_category'); if(!$ids||is_wp_error($ids)) return $t;
+  foreach($ids as $id){ if(get_post_status($id)!=='publish'||get_post_type($id)!=='docs') continue; if(function_exists('cfs_intro_tag_id')&&cfs_intro_tag_id()&&has_term(cfs_intro_tag_id(),'doc_tag',$id)) continue; $al=trim((string)get_post_meta($id,'cfs_glo_alias',true)); $pal=$al!==''?array_map('trim',explode(',',$al)):array(get_the_title($id));
+    $pal=array_filter($pal,function($p){return mb_strlen($p)>=3;}); if(!$pal) continue; usort($pal,function($a,$b){return mb_strlen($b)-mb_strlen($a);});
+    $t[]=array('id'=>(int)$id,'t'=>get_the_title($id),'def'=>wp_strip_all_tags((string)get_post_field('post_excerpt',$id)),'url'=>cfs_glo_pagina().'#'.cfs_glo_slug(get_the_title($id)),'re'=>'/(?<![\p{L}\p{N}])('.implode('|',array_map(function($p){return preg_quote($p,'/');},$pal)).')(?![\p{L}\p{N}])/iu'); }
+  return $t; }
+add_filter('the_content',function($c){
+  if(is_admin()||!is_singular('docs')) return $c; $q=(int)get_queried_object_id(); if((int)get_the_ID()!==$q) return $c;
+  $T=cfs_glo_terminos(); if(!$T) return $c; $usados=array();
+  $partes=preg_split('/(<[^>]+>)/u',$c,-1,PREG_SPLIT_DELIM_CAPTURE); $salta=0; $divs=array(); $tags=array('a','h1','h2','h3','h4','h5','h6','code','pre','script','style','button','select','option','table','textarea','label');
+  foreach($partes as $i=>$p){ if($p==='') continue;
+    if($p[0]==='<'){ if(preg_match('#^<(/?)([a-z0-9]+)([^>]*)>#i',$p,$m)){ $cl=$m[1]==='/'; $tg=strtolower($m[2]);
+        if($tg==='div'){ if(!$cl){ $s=(bool)preg_match('/class="[^"]*(app-card|cfs-indice|cfs-vinc|cfs-ver)/',$m[3]); $divs[]=$s; if($s)$salta++; } else { $s=array_pop($divs); if($s)$salta=max(0,$salta-1); } }
+        elseif(in_array($tg,$tags,true)&&substr($m[3],-1)!=='/'){ $salta+=$cl?-1:1; if($salta<0)$salta=0; } }
+      continue; }
+    if($salta>0||trim($p)==='') continue;
+    $reps=array(); // Claude 17-10-2026: cada enlace se guarda aparte con una marca, para que un término no se sustituya dentro de la definición de otro.
+    $tq=mb_strtolower(get_the_title($q)); foreach($T as $k=>$t){ if(isset($usados[$k])||$t['id']===$q||mb_strtolower($t['t'])===$tq) continue;
+      $p2=preg_replace_callback($t['re'],function($mm)use($t,&$reps){ $reps[]='<a class="cfs-glo" href="'.esc_url($t['url']).'" data-def="'.esc_attr($t['def']).'" data-t="'.esc_attr($t['t']).'">'.$mm[1].'</a>'; return "\x01".(count($reps)-1)."\x02"; },$p,1,$n);
+      if($n){ $p=$p2; $usados[$k]=1; } }
+    if($reps){ $p=preg_replace_callback('/\x01(\d+)\x02/',function($mm)use($reps){ return $reps[(int)$mm[1]]; },$p); }
+    $partes[$i]=$p; }
+  return implode('',$partes);
+},40);
+add_action('wp_head',function(){ if(!is_singular('docs')) return; ?>
+<style id="cfs-m9-glosario">:root{--m44-glo-subrayado:3px;--m44-glo-pop-ancho-max:300px}
+a.cfs-glo{color:inherit;text-decoration:underline dotted var(--ttk-color-texto-suave);text-decoration-thickness:var(--ttk-borde);text-underline-offset:var(--m44-glo-subrayado);position:relative;cursor:help}
+a.cfs-glo:hover,a.cfs-glo:focus{color:var(--ttk-color-texto-suave)}
+.cfs-glo-pop{position:absolute;z-index:9999;max-width:var(--m44-glo-pop-ancho-max);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-fino) solid var(--ttk-color-acento);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));padding:var(--ttk-espacio-12) var(--ttk-espacio-12);font-size:var(--cfs-letra-peque,14px);line-height:1.45;color:var(--ttk-color-texto)}
+.cfs-glo-pop b{display:block;color:var(--ttk-color-texto);margin-bottom:var(--ttk-espacio-4)}
+.cfs-glo-pop a{display:inline-block;margin-top:var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-suave)}
+</style>
+<script>
+(function(){
+  var pop=null, quita=null;
+  function cierra(){ if(pop){ pop.remove(); pop=null; } }
+  function abre(a){ if(pop&&pop._a===a){clearTimeout(quita);return;} cierra(); clearTimeout(quita); pop=document.createElement('div'); pop._a=a; pop.className='cfs-glo-pop'; pop.setAttribute('role','tooltip');
+    var b=document.createElement('b'); b.textContent=a.getAttribute('data-t'); var d=document.createElement('div'); d.textContent=a.getAttribute('data-def')||''; var l=document.createElement('a'); l.href=a.href; l.textContent='Ver en el glosario →';
+    pop.appendChild(b); pop.appendChild(d); pop.appendChild(l); document.body.appendChild(pop);
+    var r=a.getBoundingClientRect(), w=pop.offsetWidth, x=Math.min(Math.max(8,r.left+window.scrollX), window.scrollX+document.documentElement.clientWidth-w-8);
+    pop.style.left=x+'px'; pop.style.top=(r.bottom+window.scrollY+8)+'px';
+    pop.addEventListener('mouseenter',function(){clearTimeout(quita);}); pop.addEventListener('mouseleave',function(){quita=setTimeout(cierra,200);}); }
+  document.addEventListener('mouseover',function(e){ var a=e.target.closest&&e.target.closest('a.cfs-glo'); if(a) abre(a); });
+  document.addEventListener('mouseout',function(e){ var a=e.target.closest&&e.target.closest('a.cfs-glo'); if(a) quita=setTimeout(cierra,250); });
+  document.addEventListener('focusin',function(e){ if(e.target.matches&&e.target.matches('a.cfs-glo')) abre(e.target); });
+  document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a.cfs-glo');
+    if(a&&window.matchMedia('(hover: none)').matches&&!(pop&&pop.dataset.de===a.href)){ e.preventDefault(); abre(a); pop.dataset.de=a.href; return; }
+    if(pop&&!e.target.closest('.cfs-glo-pop')&&!a) cierra(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') cierra(); });
+})();
+</script>
+<?php });
+
+// [M1 Página] Recursos en el menú superior, aparte a la derecha, donde antes estaba el Glosario (Frankie, 16-10-2026; Recursos desde el 20-10-2026, con el Glosario dentro como subsección).
+add_action('wp_head',function(){ $c=get_term_by('slug','recursos','doc_category'); if(!$c) return; $k='.cfs-header__cats .cat-item-'.(int)$c->term_id; ?>
+<style id="cfs-glosario-menu">.cfs-header__cats{flex:1 1 auto}<?php echo $k; ?>{margin-left:auto!important;order:99}</style>
+<?php });
+
+// [M9 Glosario] Diccionario (Frankie, 16-10-2026: «el glosario debe funcionar como un diccionario y no cada término como una ficha; un buscador que solo busque en ese contenido»).
+// La portada de la sección Glosario (su introducción) lleva [cfs_glosario]: todos los términos por orden alfabético, letras A-Z y un buscador que solo busca en el glosario.
+// Las fichas de término son solo los datos: no salen sueltas (cuelgan de la introducción) y su dirección lleva a su entrada del diccionario.
+function cfs_glo_slug($t){ return 'g-'.sanitize_title($t); }
+function cfs_glo_pagina(){ $c=get_term_by('slug','glosario','doc_category'); return $c?get_term_link($c):home_url('/'); }
+add_shortcode('cfs_glosario',function(){
+  $T=cfs_glo_terminos(); usort($T,function($a,$b){ return strcoll(remove_accents(mb_strtolower($a['t'])),remove_accents(mb_strtolower($b['t']))); });
+  $g=array(); foreach($T as $t){ $l=mb_strtoupper(mb_substr(remove_accents($t['t']),0,1)); if(!preg_match('/[A-Z]/',$l)) $l='#'; $g[$l][]=$t; }
+  $h='<div class="cfs-dic"><div class="cfs-dic-top"><div class="cfs-dic-b"><input type="search" placeholder="Buscar en el glosario…" aria-label="Buscar en el glosario" autocomplete="off"><span class="cfs-dic-n" aria-live="polite">'.count($T).' términos</span></div>';
+  $h.='<nav class="cfs-dic-az" aria-label="Letras">'; foreach(range('A','Z') as $L){ $h.=isset($g[$L])?'<a href="#letra-'.$L.'">'.$L.'</a>':'<span>'.$L.'</span>'; } $h.='</nav></div>';
+  foreach($g as $L=>$ts){ $h.='<section class="cfs-dic-g" id="letra-'.esc_attr($L).'"><h3 class="cfs-dic-l">'.esc_html($L).'</h3><dl>';
+    foreach($ts as $t){ $al=(string)get_post_meta($t['id'],'cfs_glo_alias',true); $el=current_user_can('edit_post',$t['id'])?' <a class="cfs-dic-ed" href="'.esc_url(get_edit_post_link($t['id'],'raw')).'" aria-label="Editar '.esc_attr($t['t']).'" title="Editar"></a>':''; $el.=current_user_can('delete_post',$t['id'])?'<button type="button" class="cfs-dic-del" data-id="'.(int)$t['id'].'" aria-label="Borrar '.esc_attr($t['t']).'" title="Borrar"></button>':'';
+      $h.='<div class="cfs-dic-e" id="'.esc_attr(cfs_glo_slug($t['t'])).'" data-s="'.esc_attr(remove_accents(mb_strtolower($t['t'].' '.$al.' '.$t['def']))).'"><dt>'.esc_html($t['t']).$el.'</dt><dd>'.esc_html($t['def']).'</dd></div>'; }
+    $h.='</dl></section>'; }
+  $h.='<p class="cfs-dic-vacio" hidden>No hay ningún término con esa palabra.</p></div>';
+  return $h;
+});
+add_action('template_redirect',function(){ if(!is_singular('docs')) return; $q=(int)get_queried_object_id(); if(current_user_can('edit_post',$q)&&isset($_GET['ver'])) return;
+  foreach(cfs_glo_terminos() as $t){ if($t['id']===$q){ wp_safe_redirect(cfs_glo_pagina().'#'.cfs_glo_slug($t['t']),302); exit; } } },6);
+add_action('wp_head',function(){ if(!is_tax('doc_category','glosario')) return; ?>
+<style id="cfs-m9-diccionario">:root{--m44-dic-b-sombra:0 0 0 3px rgba(2,52,83,.12);--m44-dic-az-ancho-min:26px;--m44-dic-ed-ancho:16px;--m44-dic-ed-alto:16px}
+.cfs-dic{margin-top:var(--ttk-espacio-8)}
+.term-glosario .betterdocs-sub-category-items-counts{display:none}
+.cfs-dic [hidden]{display:none!important}
+.cfs-dic-top{position:sticky;top:0;z-index:20;background:var(--ttk-color-fondo);padding:var(--ttk-espacio-16) 0 var(--ttk-espacio-4);margin-bottom:var(--ttk-espacio-8);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.admin-bar .cfs-dic-top{top:var(--ttk-espacio-32)}
+@media (max-width:782px){.admin-bar .cfs-dic-top{top:var(--ttk-espacio-48)}}
+.cfs-dic-b{display:flex;align-items:center;gap:var(--ttk-espacio-12)}
+.cfs-dic-b input{flex:1;font:inherit;font-size:var(--cfs-letra-normal,16px);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);outline:none}
+.cfs-dic-b input:focus{border-color:var(--ttk-color-texto-suave);box-shadow:var(--m44-dic-b-sombra)}
+.cfs-dic-n{font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario);white-space:nowrap}
+.cfs-dic-az{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4);margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-8)}
+.cfs-dic-az a,.cfs-dic-az span{display:inline-block;min-width:var(--m44-dic-az-ancho-min);text-align:center;padding:var(--ttk-espacio-4) 0;border-radius:var(--ttk-radio-grande);font-family:"Courier New",Courier,monospace;font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-peque,14px)}
+.cfs-dic-az a{background:var(--ttk-color-acento);color:var(--ttk-color-texto);text-decoration:none}
+.cfs-dic-az span{color:var(--ttk-color-linea)}
+.cfs-dic-g{scroll-margin-top:var(--m44-ancla-1)}
+.cfs-dic-l{font-family:"Courier New",Courier,monospace;font-size:var(--cfs-letra-grande,20px);color:var(--ttk-color-texto);border-bottom:var(--ttk-foco) solid var(--ttk-color-acento);padding-bottom:var(--ttk-espacio-4);margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-4)}
+.cfs-dic dl{margin:0}
+.cfs-dic-e{padding:var(--ttk-espacio-12) 0;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);scroll-margin-top:var(--m44-ancla-2)}
+.cfs-dic-e dt{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto);font-size:var(--cfs-letra-normal,16px);display:flex;align-items:center;gap:var(--ttk-espacio-8)}
+.cfs-dic-e dd{margin:var(--ttk-espacio-4) 0 0;color:var(--ttk-color-texto);line-height:1.55}
+.cfs-dic-e:target{background:var(--ttk-color-fondo-acento-suave);border-radius:var(--ttk-radio-grande);padding-left:var(--ttk-espacio-8);padding-right:var(--ttk-espacio-8)}
+.cfs-dic-ed{width:var(--m44-dic-ed-ancho);height:var(--m44-dic-ed-alto);background:var(--ttk-color-texto-secundario);opacity:0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M16.4 4.6l1-1a2.1 2.1 0 013 3l-1 1M16.4 4.6L9.8 11.3a5 5 0 00-1 1.8L8 16l2.9-.7a5 5 0 001.8-1l6.7-6.7M16.4 4.6l3 3' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center/contain;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M16.4 4.6l1-1a2.1 2.1 0 013 3l-1 1M16.4 4.6L9.8 11.3a5 5 0 00-1 1.8L8 16l2.9-.7a5 5 0 001.8-1l6.7-6.7M16.4 4.6l3 3' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center/contain}
+.cfs-dic-e:hover .cfs-dic-ed,.cfs-dic-ed:focus{opacity:1}
+.cfs-dic-vacio{color:var(--ttk-color-texto-secundario);padding:var(--ttk-espacio-16) 0}
+</style>
+<script>
+document.addEventListener('input',function(ev){ var inp=ev.target; if(!inp.matches||!inp.matches('.cfs-dic input')) return; var box=inp.closest('.cfs-dic'), n=box.querySelector('.cfs-dic-n'), vacio=box.querySelector('.cfs-dic-vacio'), total=box.querySelectorAll('.cfs-dic-e').length;
+  function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+  var q=norm(inp.value.trim()), vis=0;
+  box.querySelectorAll('.cfs-dic-g').forEach(function(g){ var v=0; g.querySelectorAll('.cfs-dic-e').forEach(function(e){ var ok=!q||e.getAttribute('data-s').indexOf(q)>-1; e.hidden=!ok; if(ok){v++;vis++;} }); g.hidden=!v; });
+  n.textContent=q?(vis+' de '+total):(total+' términos'); vacio.hidden=vis>0; });
+</script>
+<?php });
+
+// Anidar los términos en la portada del glosario (solo administradores).
+add_action('rest_api_init',function(){ register_rest_route('cfs-glo/v1','/anidar',array('methods'=>'POST','permission_callback'=>function(){return current_user_can('manage_options');},'callback'=>function($r){ $p=(int)$r['padre']; $h=array(); foreach((array)$r['ids'] as $i){ $i=(int)$i; if($i&&get_post_type($i)==='docs'){ wp_update_post(array('ID'=>$i,'post_parent'=>$p)); $h[]=$i; } } return array('ok'=>true,'hechos'=>$h); })); });
+
+
+// [M9] Borrar un término desde el diccionario (Frankie, 17-10-2026: «en cada uno un acceso rápido para editar y borrar»).
+// Solo quien puede borrarlo. Pide pulsar dos veces y lo manda a la papelera de WordPress, de donde se puede recuperar.
+add_filter('do_shortcode_tag',function($out,$tag){ if($tag!=='cfs_glosario'||!current_user_can('delete_posts')) return $out;
+  $out.='<style>:root{--m44-dic-del-ancho:16px;--m44-dic-del-alto:16px}.cfs-dic-del{width:var(--m44-dic-del-ancho);height:var(--m44-dic-del-alto);padding:0;border:0;cursor:pointer;background:var(--ttk-color-texto-secundario);opacity:0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'1.8\' stroke-linecap=\'round\'%3E%3Cpath d=\'M4 7h16M10 11v6M14 11v6M5.5 7l1 12a2 2 0 002 2h7a2 2 0 002-2l1-12M9 7V4.5A1.5 1.5 0 0110.5 3h3A1.5 1.5 0 0115 4.5V7\'/%3E%3C/svg%3E") center/16px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'black\' stroke-width=\'1.8\' stroke-linecap=\'round\'%3E%3Cpath d=\'M4 7h16M10 11v6M14 11v6M5.5 7l1 12a2 2 0 002 2h7a2 2 0 002-2l1-12M9 7V4.5A1.5 1.5 0 0110.5 3h3A1.5 1.5 0 0115 4.5V7\'/%3E%3C/svg%3E") center/16px no-repeat}.cfs-dic-e:hover .cfs-dic-del,.cfs-dic-del:focus{opacity:1}.cfs-dic-del.seguro{opacity:1;background:var(--ttk-color-error)}.cfs-dic-aviso{font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-normal,400);color:var(--ttk-color-enlace-destacado)}@media (hover:none){.cfs-dic-del{opacity:.6}}</style>';
+  $out.='<script>document.addEventListener("click",function(e){var b=e.target.closest(".cfs-dic-del");if(!b)return;e.preventDefault();var dt=b.closest("dt");if(!b.classList.contains("seguro")){b.classList.add("seguro");var s=document.createElement("span");s.className="cfs-dic-aviso";s.textContent="Pulsa otra vez para borrar";dt.appendChild(s);setTimeout(function(){b.classList.remove("seguro");if(s.parentNode)s.remove();},4000);return;}b.disabled=true;fetch('.wp_json_encode(esc_url_raw(rest_url('wp/v2/docs/'))).'+b.dataset.id,{method:"DELETE",credentials:"same-origin",headers:{"X-WP-Nonce":'.wp_json_encode(wp_create_nonce('wp_rest')).'}}).then(function(r){if(!r.ok)throw 0;var en=b.closest(".cfs-dic-e");en.style.opacity=".4";en.querySelector("dt").insertAdjacentHTML("beforeend","<span class=\"cfs-dic-aviso\">Borrado: está en la papelera de WordPress</span>");b.remove();}).catch(function(){b.disabled=false;b.classList.remove("seguro");alert("No se ha podido borrar.");});});</script>';
+  return $out; },10,2);
+
+
+// [M9] Menú lateral del glosario (Frankie, 17-10-2026: «por qué no despliega la barra lateral»). Los términos no salen como fichas sueltas (fragmento 43),
+// así que la lista de la sección quedaba vacía: se rellena con los términos, en orden alfabético, cada uno enlazado a su entrada del diccionario.
+add_action('wp_footer',function(){ if(!is_tax('doc_category','glosario')) return; $T=cfs_glo_terminos(); if(!$T) return;
+  usort($T,function($a,$b){ return strcoll(remove_accents(mb_strtolower($a['t'])),remove_accents(mb_strtolower($b['t']))); });
+  $L=array_map(function($t){ return array('t'=>$t['t'],'u'=>'#'.cfs_glo_slug($t['t'])); },$T); ?>
+<script>(function(){var L=<?php echo wp_json_encode($L); ?>;document.querySelectorAll('article.betterdocs-single-category-wrapper[data-id="49"] ul.betterdocs-articles-list').forEach(function(ul){if(ul.children.length)return;ul.innerHTML=L.map(function(x){var a=document.createElement('a');a.href=x.u;var s=document.createElement('span');s.textContent=x.t;a.appendChild(s);return '<li>'+a.outerHTML+'</li>';}).join('');});})();</script>
+<?php });

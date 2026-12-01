@@ -1,0 +1,284 @@
+/* Reflejo en GitHub del fragmento 250 de Madre («[M8 Portada] Claude - saludo de la portada: hola, última visita y frase o efeméride del día»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M8 Portada] Claude 21-10-2026 · Saludo de la portada: «Hola, nombre», cuándo vino por última vez y una frase o efeméride del día.
+ * Pedido por Frankie: «quiero que cada día se aplique una frase diferente… debe decir hola:nombre, dar la bienvenida si es tu primera visita,
+ * si no decir desde cuándo no habías venido y poner una cita que tenga que ver con este día»; «buscar en fuentes y que cada día elija una efeméride
+ * o una frase de alguien, una regla inteligente»; «vamos a probarlo con random de frases como test en cada acceso».
+ * Sustituye en la portada el párrafo «Interfaz lista para tu consulta…» (la página no se toca: si se desactiva este fragmento, vuelve el párrafo).
+ * Fuentes (abiertas, en español): la página del día en Wikipedia («21 de octubre»: nacimientos, fallecimientos, días internacionales) y frases de Wikiquote, solo las que tienen fuente citada
+ *   (nunca las «atribuidas» ni las «sobre» esa persona). Se descartan guerras, catástrofes, sucesos, política, religión y deportistas;
+ *   se da prioridad a cifrado, seguridad, firma, comunicaciones, ciencia, inventos, tecnología, empresa y cultura.
+ * Una vez al día (a las 00:10, o al pedirlo) se prepara la lista de candidatas del día y se guarda en Dropbox (zz_Saludo de Madre).
+ * Personas: Wikidata (nacidas o muertas hoy, con página de frases en Wikiquote, por su oficio y su notoriedad). «Un día como hoy»: los hechos que destaca
+ *   la portada de Wikipedia en español ese día, sin guerras, batallas, catástrofes ni violencia (Frankie, 21-10-2026).
+ * Una sola cosa al día (una frase o un hecho), contada con lenguaje natural, como una máquina que aprende algo cada día (Frankie, 21-10-2026).
+ * Modo diario (el que está puesto): lo mismo para todos durante el día, un día una frase y al siguiente un hecho,
+ *   sin repetir nunca lo que ya salió (lista «Usadas.csv» en Dropbox); si en una fecha ya salió todo, vuelve lo que hace más tiempo que salió.
+ *   Modo de prueba (opción cfs_saludo_modo = prueba): una al azar en cada entrada, sin apuntar nada.
+ * Última visita: por sesiones (más de media hora sin actividad = sesión nueva); se guarda solo la hora de la última actividad de cada persona (dato de su usuario).
+ * Revertir: desactivar este fragmento.
+ */
+if ( ! defined( 'CFS_SALUDO_DIR' ) ) { define( 'CFS_SALUDO_DIR', '/MKT_Drop/99_cfs.us/zz_Saludo de Madre' ); }
+function cfs_saludo_modo() { return get_option( 'cfs_saludo_modo', 'dia' ); } /* «dia» desde el 21-10-2026 (Frankie: «aplícalo y consolida»); «prueba» = una al azar en cada entrada */
+function cfs_saludo_get( $url ) {
+	$r = wp_remote_get( $url, array( 'timeout' => 8, 'user-agent' => 'Madre-Confirmsign/1.0 (https://www.m-cfs.us; madre@confirmsign.com)' ) );
+	if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return null; }
+	$j = json_decode( wp_remote_retrieve_body( $r ), true ); return is_array( $j ) ? $j : null;
+}
+function cfs_saludo_bien() { return '/cifr|cript|seguridad|firma|sell|comunicaci|telecom|tel[eé]grafo|tel[eé]fono|internet|web|inform[aá]tic|comput|programa|matem[aá]t|l[oó]gic|cient[ií]fic|f[ií]sic|qu[ií]mic|invent|ingenier|tecnolog|empresari|econom|emprende|escritor|novelista|poeta|ensayista|fil[oó]sof|astr[oó]nom|m[eé]dic|bi[oó]log|naturalista|arquitect|dise[nñ]|periodist|pintor|escultor|m[uú]sic|compositor|cineast|director de cine|explorador|navegante|educador|pedagog|ahorro|energ[ií]a|ciencia|conocimiento|libro|biblioteca/iu'; }
+function cfs_saludo_mal() { return '/futbol|baloncest|balonman|tenista|ciclista|piloto|boxead|luchador|atleta|jugador|deportista|nadador|golfista|patinador|esquiador|beisbol|rugby|voleibol|ajedrecista|actor porno|actriz porno|pornogr|militar|general |dictador|asesin|terroris|criminal|narcotrafic|guerrill|pol[ií]tic|president|primer ministro|ministr|diputad|senador|alcald|rey |reina |pr[ií]ncipe|princesa|emperador|papa |obispo|cardenal|santo|santa |religios|sacerdote|monja|guerra|batalla|atentado|masacre|matanza|cat[aá]strofe|terremoto|hurac[aá]n|incendio|accidente|naufragio|bombarde|invasi[oó]n|golpe de estado|ejecutad|ahorcad|muere asesinad|youtuber|influencer|modelo|reality/iu'; }
+function cfs_saludo_puntos( $txt, $anio ) {
+	if ( preg_match( cfs_saludo_mal(), ' ' . $txt . ' ' ) ) { return -1; }
+	$p = preg_match_all( cfs_saludo_bien(), $txt ) * 3; $a = (int) $anio;
+	if ( $a && $a < 1950 ) { $p += 2; } if ( $a && $a < 1990 ) { $p += 1; }
+	return $p;
+}
+/* Frases con fuente de una persona en Wikiquote (solo sus propias citas, no las atribuidas ni las que hablan de ella). */
+function cfs_saludo_frases( $titulo ) {
+	$j = cfs_saludo_get( 'https://es.wikiquote.org/w/api.php?action=parse&format=json&redirects=1&prop=text&page=' . rawurlencode( $titulo ) );
+	if ( empty( $j['parse']['text']['*'] ) ) { return array(); }
+	$d = new DOMDocument(); libxml_use_internal_errors( true ); $d->loadHTML( '<?xml encoding="utf-8"?><div id="x">' . $j['parse']['text']['*'] . '</div>' ); libxml_clear_errors();
+	$xp = new DOMXPath( $d ); $raiz = $xp->query( '//div[contains(@class,"mw-parser-output")]' )->item( 0 ); if ( ! $raiz ) { return array(); }
+	$o = array(); $vale = true;
+	foreach ( $raiz->childNodes as $n ) {
+		if ( ! ( $n instanceof DOMElement ) ) { continue; }
+		$tag = strtolower( $n->tagName ); $cls = (string) $n->getAttribute( 'class' );
+		if ( 'h2' === $tag || ( 'div' === $tag && false !== strpos( $cls, 'mw-heading2' ) ) ) { $vale = ! preg_match( '/atribuid|sobre|v[eé]ase|referencia|enlace|fuente|err[oó]ne|dudos|disputad|bibliograf|cita.*de otros/iu', $n->textContent ); continue; }
+		if ( ! $vale || 'ul' !== $tag ) { continue; }
+		foreach ( $n->childNodes as $li ) {
+			if ( ! ( $li instanceof DOMElement ) || 'li' !== strtolower( $li->tagName ) ) { continue; }
+			$con_fuente = $xp->query( './/sup[contains(@class,"reference")]|./ul', $li )->length > 0; if ( ! $con_fuente ) { continue; }
+			$c = $li->cloneNode( true ); foreach ( array( './/ul', './/sup' ) as $q ) { foreach ( iterator_to_array( $xp->query( $q, $c ) ) as $x ) { $x->parentNode->removeChild( $x ); } }
+			$t = trim( preg_replace( '/\s+/u', ' ', $c->textContent ) );
+			if ( preg_match( '/«([^»]{20,260})»/u', $t, $m ) ) { $t = trim( $m[1] ); } else { $t = trim( preg_replace( '/\s*\[[^\]]*\]\s*$/u', '', $t ), " \"“”" ); }
+			$l = mb_strlen( $t ); if ( $l < 25 || $l > 230 || preg_match( '/[\[\]]|https?:/u', $t ) ) { continue; }
+			if ( preg_match( cfs_saludo_mal(), ' ' . $t . ' ' ) || preg_match( '/\b(dios|dioses|fe|religi\w*|iglesia|alma|pecado|muerte|morir|muere|matar|mata|suicid\w*|sexo|sexual|droga\w*|odio|raza|mujer|mujeres|amor|celos)\b/iu', $t ) ) { continue; } /* sin tópicos de hombres y mujeres ni de amor en una portada de trabajo */
+			if ( preg_match( '/^(\.\.\.|…)|[,;][^\s\d]/u', $t ) ) { continue; } /* fragmentos y versos pegados */
+			$o[] = $t; if ( count( $o ) >= 6 ) { break 2; }
+		}
+	}
+	return $o;
+}
+/* Personas que nacieron o murieron hoy y tienen página de frases en Wikiquote en español, con su oficio y su notoriedad
+ * (en cuántos idiomas tiene artículo). Fuente: Wikidata (Frankie, 21-10-2026: «ok, venga»). Si falla, se usa la página del día de Wikipedia. */
+function cfs_saludo_wikidata() {
+	$m = (int) current_time( 'n' ); $d = (int) current_time( 'j' );
+	$q = 'SELECT ?p ?pLabel ?wq ?y ?tipo ?n (SAMPLE(?de) AS ?desc) (GROUP_CONCAT(DISTINCT ?oL; separator=", ") AS ?ocup) WHERE {'
+		. ' { ?p wdt:P569 ?t BIND("nació" AS ?tipo) } UNION { ?p wdt:P570 ?t BIND("murió" AS ?tipo) }'
+		. ' FILTER(MONTH(?t)=' . $m . ' && DAY(?t)=' . $d . ') ?p wdt:P31 wd:Q5 .'
+		. ' ?wq schema:about ?p; schema:isPartOf <https://es.wikiquote.org/> . ?p wikibase:sitelinks ?n .'
+		. ' OPTIONAL { ?p wdt:P106 ?o . ?o rdfs:label ?oL . FILTER(LANG(?oL)="es") } OPTIONAL { ?p schema:description ?de . FILTER(LANG(?de)="es") } BIND(YEAR(?t) AS ?y)'
+		. ' SERVICE wikibase:label { bd:serviceParam wikibase:language "es". } } GROUP BY ?p ?pLabel ?wq ?y ?tipo ?n';
+	$r = wp_remote_get( 'https://query.wikidata.org/sparql?format=json&query=' . rawurlencode( $q ), array( 'timeout' => 25, 'user-agent' => 'Madre-Confirmsign/1.0 (https://www.m-cfs.us; madre@confirmsign.com)', 'headers' => array( 'Accept' => 'application/sparql-results+json' ) ) );
+	if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return null; }
+	$j = json_decode( wp_remote_retrieve_body( $r ), true ); if ( empty( $j['results']['bindings'] ) ) { return null; }
+	$o = array();
+	foreach ( $j['results']['bindings'] as $b ) {
+		$tit = str_replace( '_', ' ', rawurldecode( preg_replace( '#^https?://es\.wikiquote\.org/wiki/#', '', $b['wq']['value'] ?? '' ) ) ); if ( '' === $tit ) { continue; }
+		$o[] = array( 'titulo' => $tit, 'nombre' => (string) ( $b['pLabel']['value'] ?? $tit ), 'anio' => (int) ( $b['y']['value'] ?? 0 ), 'verbo' => (string) $b['tipo']['value'], 'quien' => (string) ( $b['ocup']['value'] ?? '' ), 'desc' => (string) ( $b['desc']['value'] ?? '' ), 'fama' => (int) ( $b['n']['value'] ?? 0 ) );
+	}
+	return $o;
+}
+/* «Un día como hoy»: los hechos que Wikipedia en español destaca ese día en su portada (selección de sus editores). */
+function cfs_saludo_hechos() {
+	$pag = 'Plantilla:Efemérides - ' . (int) current_time( 'j' ) . ' de ' . date_i18n( 'F', current_time( 'timestamp' ) );
+	$j = cfs_saludo_get( 'https://es.wikipedia.org/w/api.php?action=parse&format=json&prop=text&page=' . rawurlencode( $pag ) );
+	if ( empty( $j['parse']['text']['*'] ) ) { return array(); }
+	$d = new DOMDocument(); libxml_use_internal_errors( true ); $d->loadHTML( '<?xml encoding="utf-8"?><div>' . $j['parse']['text']['*'] . '</div>' ); libxml_clear_errors();
+	$o = array();
+	foreach ( $d->getElementsByTagName( 'li' ) as $li ) {
+		$t = trim( preg_replace( array( '/\s*\((en la imagen|en las imágenes|en la foto)\)/u', '/\s+/u', '/\[\d+\]/' ), array( '', ' ', '' ), $li->textContent ) );
+		if ( preg_match( cfs_saludo_mal(), ' ' . $t . ' ' ) || preg_match( '/bomba|nuclear|at[oó]mic|asesina|mueren|muertos|v[ií]ctimas|ataque|ej[eé]rcito|tropas|armada|escuadra|derrota|conquista|genocidio|holocausto|explosi[oó]n|tragedia|desastre/iu', $t ) ) { continue; } /* nada de guerras, batallas, catástrofes ni violencia (Frankie, 21-10-2026: «¿no quedamos que nada de guerras?») */
+		if ( preg_match( '/^(\d{1,4})( a\. ?C\.)?\s*\.?\s*[—–-]+\s*(.+)$/u', $t, $m ) ) { $o[] = array( 'anio' => (int) $m[1], 'texto' => rtrim( trim( $m[3] ), '.' ) . '.', 'enlace' => 'https://es.wikipedia.org/wiki/' . rawurlencode( str_replace( ' ', '_', (int) current_time( 'j' ) . ' de ' . date_i18n( 'F', current_time( 'timestamp' ) ) ) ) ); }
+	}
+	return $o;
+}
+/* Lista de lo que ya ha salido como «lo del día», para no repetir (Dropbox, zz_Saludo de Madre/Usadas.csv). */
+function cfs_saludo_usadas() {
+	$u = get_option( 'cfs_saludo_usadas' ); if ( is_array( $u ) ) { return $u; }
+	$t = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( CFS_SALUDO_DIR . '/Usadas.csv' ) : false;
+	$u = ( $t && function_exists( 'cfs_comp_csv' ) ) ? (array) cfs_comp_csv( $t ) : array(); update_option( 'cfs_saludo_usadas', $u, false ); return $u;
+}
+function cfs_saludo_apunta( $fila ) {
+	$u = cfs_saludo_usadas(); $u[] = $fila; update_option( 'cfs_saludo_usadas', $u, false );
+	if ( function_exists( 'cfs_ed_dbx_sube' ) && function_exists( 'cfs_pend_csv' ) ) { cfs_ed_dbx_sube( CFS_SALUDO_DIR . '/Usadas.csv', cfs_pend_csv( array( 'fecha', 'tipo', 'texto', 'autor' ), $u ) ); }
+}
+/* Elige sin repetir: la mejor que no haya salido nunca; si ya salieron todas, la que hace más tiempo que salió. */
+function cfs_saludo_sin_repetir( $lista, $tipo ) {
+	if ( ! $lista ) { return null; }
+	$ult = array(); foreach ( cfs_saludo_usadas() as $x ) { $ult[ md5( (string) ( $x['texto'] ?? '' ) ) ] = (string) ( $x['fecha'] ?? '' ); }
+	foreach ( $lista as $c ) { if ( ! isset( $ult[ md5( $c['texto'] ) ] ) ) { return $c; } }
+	usort( $lista, function ( $a, $b ) use ( $ult ) { return strcmp( $ult[ md5( $a['texto'] ) ], $ult[ md5( $b['texto'] ) ] ); } );
+	return $lista[0];
+}
+function cfs_saludo_del_dia( $g ) {
+	$hoy = current_time( 'Y-m-d' ); $h = get_option( 'cfs_saludo_hoy' ); if ( is_array( $h ) && ( $h['fecha'] ?? '' ) === $hoy && array_key_exists( 'item', $h ) ) { return $h; }
+	/* Una sola cosa al día (Frankie: «un evento solo»): un día una frase, al siguiente un hecho; si de uno no hay, el otro. */
+	$frases = (array) ( $g['pool'] ?? array() ); $hechos = array_map( function ( $x ) { $x['tipo'] = 'hecho'; return $x; }, (array) ( $g['hechos'] ?? array() ) );
+	$orden = 0 === ( (int) current_time( 'z' ) % 2 ) ? array( $frases, $hechos ) : array( $hechos, $frases );
+	$it = cfs_saludo_sin_repetir( $orden[0], '' ); if ( ! $it ) { $it = cfs_saludo_sin_repetir( $orden[1], '' ); }
+	$h = array( 'fecha' => $hoy, 'item' => $it ); update_option( 'cfs_saludo_hoy', $h, false );
+	if ( $it ) { cfs_saludo_apunta( array( 'fecha' => $hoy, 'tipo' => $it['tipo'], 'texto' => $it['texto'], 'autor' => 'hecho' === $it['tipo'] ? (string) $it['anio'] : (string) $it['autor'] ) ); }
+	return $h;
+}
+/* Efemérides del día desde la página de la fecha en Wikipedia («21 de octubre»): nacimientos, fallecimientos y días internacionales.
+ * (El servicio de efemérides de Wikimedia fallaba al probarlo; la página de la fecha se lee con la API normal de Wikipedia, que es estable.) */
+function cfs_saludo_efemerides() {
+	$pag = (int) current_time( 'j' ) . ' de ' . date_i18n( 'F', current_time( 'timestamp' ) );
+	$j = cfs_saludo_get( 'https://es.wikipedia.org/w/api.php?action=parse&format=json&redirects=1&prop=text&page=' . rawurlencode( $pag ) );
+	if ( empty( $j['parse']['text']['*'] ) ) { return null; }
+	$d = new DOMDocument(); libxml_use_internal_errors( true ); $d->loadHTML( '<?xml encoding="utf-8"?><div>' . $j['parse']['text']['*'] . '</div>' ); libxml_clear_errors();
+	$xp = new DOMXPath( $d ); $raiz = $xp->query( '//div[contains(@class,"mw-parser-output")]' )->item( 0 ); if ( ! $raiz ) { return null; }
+	$o = array( 'gente' => array(), 'dias' => array() ); $sec = '';
+	$persona = function ( $li, $anio, $verbo ) use ( $xp, &$o ) {
+		$c = $li->cloneNode( true ); foreach ( iterator_to_array( $xp->query( './/ul|.//sup', $c ) ) as $x ) { $x->parentNode->removeChild( $x ); }
+		$t = trim( preg_replace( '/\s+/u', ' ', $c->textContent ) );
+		if ( preg_match( '/^(\d{1,4})( a\. ?C\.)?\s*:\s*(.*)$/u', $t, $m ) ) { $anio = (int) $m[1]; $t = $m[3]; }
+		$tit = ''; foreach ( $xp->query( './/a[starts-with(@href,"/wiki/")]', $c ) as $a ) { if ( preg_match( '/^\d{1,4}$/', trim( $a->textContent ) ) ) { continue; } $tit = str_replace( '_', ' ', rawurldecode( substr( strtok( $a->getAttribute( 'href' ), '#' ), 6 ) ) ); break; }
+		if ( '' === $tit || '' === $t ) { return; }
+		$o['gente'][] = array( 'titulo' => $tit, 'nombre' => trim( strtok( $t, ',' ) ), 'anio' => $anio, 'verbo' => $verbo, 'quien' => $t );
+	};
+	foreach ( $raiz->childNodes as $n ) {
+		if ( ! ( $n instanceof DOMElement ) ) { continue; }
+		$tag = strtolower( $n->tagName );
+		if ( 'h2' === $tag || ( 'div' === $tag && false !== strpos( (string) $n->getAttribute( 'class' ), 'mw-heading2' ) ) ) { $sec = trim( str_replace( '[editar]', '', $n->textContent ) ); continue; }
+		if ( 'ul' !== $tag ) { continue; }
+		foreach ( $n->childNodes as $li ) {
+			if ( ! ( $li instanceof DOMElement ) || 'li' !== strtolower( $li->tagName ) ) { continue; }
+			if ( 'Nacimientos' === $sec || 'Fallecimientos' === $sec ) {
+				$verbo = 'Nacimientos' === $sec ? 'nació' : 'murió';
+				$sub = $xp->query( './ul/li', $li );
+				if ( $sub->length ) { $a = preg_match( '/^(\d{1,4})/', trim( $li->textContent ), $m ) ? (int) $m[1] : 0; foreach ( $sub as $s ) { $persona( $s, $a, $verbo ); } }
+				else { $persona( $li, 0, $verbo ); }
+			} elseif ( 'Celebraciones' === $sec ) {
+				$t = trim( preg_replace( '/\s+/u', ' ', $li->textContent ) );
+				if ( preg_match( '/^(D[ií]a (Mundial|Internacional|Europeo)[^.]*)\.(.*)$/u', $t, $m ) ) { $a = $xp->query( './/a[starts-with(@href,"/wiki/")]', $li )->item( 0 ); $o['dias'][] = array( 'nombre' => trim( $m[1] ), 'texto' => $t, 'enlace' => $a ? 'https://es.wikipedia.org' . $a->getAttribute( 'href' ) : '' ); }
+			}
+		}
+	}
+	return $o;
+}
+/* Candidatas del día: frases de personas que nacieron o murieron hoy y días internacionales que tienen que ver con lo nuestro. */
+function cfs_saludo_preparar( $forzar = false ) {
+	$hoy = current_time( 'Y-m-d' ); $g = get_option( 'cfs_saludo_pool' );
+	if ( ! $forzar && is_array( $g ) && ( $g['fecha'] ?? '' ) === $hoy ) { return $g; }
+	if ( ! $forzar && get_transient( 'cfs_saludo_preparando' ) ) { return is_array( $g ) ? $g : null; }
+	set_transient( 'cfs_saludo_preparando', 1, 5 * MINUTE_IN_SECONDS );
+	$e = cfs_saludo_efemerides(); $wd = cfs_saludo_wikidata();
+	if ( ! $e && ! $wd ) { delete_transient( 'cfs_saludo_preparando' ); return is_array( $g ) ? $g : null; }
+	if ( ! $e ) { $e = array( 'gente' => array(), 'dias' => array() ); }
+	$gente = array();
+	if ( $wd ) { foreach ( $wd as $p ) { $p['puntos'] = cfs_saludo_puntos( $p['quien'], $p['anio'] ); if ( $p['puntos'] >= 3 ) { $p['puntos'] += min( 6, intdiv( $p['fama'], 25 ) ); $gente[] = $p; } } }
+	else { foreach ( $e['gente'] as $p ) { $p['puntos'] = cfs_saludo_puntos( $p['quien'], $p['anio'] ); if ( $p['puntos'] >= 3 ) { $gente[] = $p; } } }
+	usort( $gente, function ( $a, $b ) { return $b['puntos'] <=> $a['puntos'] ?: $a['anio'] <=> $b['anio']; } );
+	$pool = array(); $mirados = 0; $mes = date_i18n( 'F', current_time( 'timestamp' ) );
+	foreach ( $gente as $p ) {
+		if ( $mirados >= 30 || count( $pool ) >= 16 ) { break; } $mirados++;
+		$fr = cfs_saludo_frases( $p['titulo'] ); if ( ! $fr ) { continue; }
+		foreach ( array_slice( $fr, 0, 2 ) as $f ) { $qd = trim( preg_replace( '/\s*\([^)]*\)/u', '', (string) ( $p['desc'] ?? '' ) ) ); if ( preg_match( '/^(.*? y [^,]+),/u', $qd, $mq ) ) { $qd = $mq[1]; } if ( '' !== $qd && ! preg_match( '/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+ [A-ZÁÉÍÓÚÑ]/u', $qd ) ) { $qd = mb_strtolower( mb_substr( $qd, 0, 1 ) ) . mb_substr( $qd, 1 ); }
+			if ( '' === $qd || mb_strlen( $qd ) > 90 ) { $qd = implode( ', ', array_slice( array_filter( array_map( 'trim', explode( ',', (string) $p['quien'] ) ) ), 0, 2 ) ); }
+			$pool[] = array( 'tipo' => 'cita', 'texto' => $f, 'autor' => $p['nombre'], 'es' => mb_strlen( $qd ) <= 90 ? $qd : '', 'por' => 'que ' . $p['verbo'] . ' un ' . (int) current_time( 'j' ) . ' de ' . $mes . ( $p['anio'] ? ' de ' . $p['anio'] : '' ), 'enlace' => 'https://es.wikiquote.org/wiki/' . rawurlencode( str_replace( ' ', '_', $p['titulo'] ) ), 'puntos' => $p['puntos'] + 2 ); }
+	}
+	foreach ( $e['dias'] as $x ) {
+		$p = cfs_saludo_puntos( $x['texto'], 0 ); if ( $p < 3 ) { continue; }
+		$pool[] = array( 'tipo' => 'dia', 'texto' => 'Hoy es el ' . $x['nombre'] . '.', 'autor' => '', 'por' => '', 'enlace' => $x['enlace'], 'puntos' => $p );
+	}
+	usort( $pool, function ( $a, $b ) { return $b['puntos'] <=> $a['puntos']; } );
+	$g = array( 'fecha' => $hoy, 'pool' => $pool, 'hechos' => cfs_saludo_hechos(), 'preparado' => current_time( 'Y-m-d H:i' ), 'personas_miradas' => $mirados, 'personas_de' => $wd ? 'Wikidata' : 'página del día' );
+	update_option( 'cfs_saludo_pool', $g, false ); delete_transient( 'cfs_saludo_preparando' );
+	if ( function_exists( 'cfs_ed_dbx_sube' ) ) { cfs_ed_dbx_sube( CFS_SALUDO_DIR . '/' . $hoy . ' candidatas del día.json', wp_json_encode( $g, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ); }
+	return $g;
+}
+add_action( 'cfs_saludo_diario', function () { cfs_saludo_preparar( true ); } );
+add_action( 'init', function () {
+	if ( wp_next_scheduled( 'cfs_saludo_diario' ) ) { return; }
+	$d = new DateTime( 'tomorrow 00:10', wp_timezone() ); wp_schedule_event( $d->getTimestamp(), 'daily', 'cfs_saludo_diario' );
+} );
+/* Cuándo te vio Madre por última vez, por sesiones (Frankie: «no te veo desde hace 15 min o desde hace x días, solo sesión»):
+ * se apunta la última actividad en cualquier página; si pasa más de media hora sin actividad, empieza otra sesión y se guarda
+ * cuándo fue la última vez de la anterior. Durante la sesión el saludo dice siempre lo mismo. */
+add_action( 'template_redirect', function () {
+	if ( ! is_user_logged_in() || is_admin() || wp_doing_ajax() || ! empty( $_GET['cfs_actividad'] ) ) { return; }
+	$id = get_current_user_id(); $ahora = time(); $ult = (int) get_user_meta( $id, 'cfs_ult_act', true );
+	if ( ! $ult ) { $ult = (int) get_user_meta( $id, 'cfs_ultima_portada', true ); if ( $ult ) { $ult -= (int) ( get_option( 'gmt_offset' ) * HOUR_IN_SECONDS ); update_user_meta( $id, 'cfs_visto_antes', $ult ); } } /* lo que apuntaba la versión anterior (hora local) */
+	if ( $ult && $ahora - $ult > 30 * MINUTE_IN_SECONDS ) { update_user_meta( $id, 'cfs_visto_antes', $ult ); }
+	if ( $ahora - $ult >= 60 ) { update_user_meta( $id, 'cfs_ult_act', $ahora ); }
+}, 5 );
+function cfs_saludo_visita( $uid ) {
+	$antes = (int) get_user_meta( $uid, 'cfs_visto_antes', true );
+	if ( ! $antes ) { return 'Te damos la bienvenida a Madre.'; }
+	$s = time() - $antes; $m = (int) round( $s / MINUTE_IN_SECONDS ); $hrs = (int) floor( $s / HOUR_IN_SECONDS );
+	$dias = (int) round( ( strtotime( wp_date( 'Y-m-d' ) ) - strtotime( wp_date( 'Y-m-d', $antes ) ) ) / DAY_IN_SECONDS );
+	if ( $s < HOUR_IN_SECONDS ) { return $m <= 1 ? 'No te veo desde hace un minuto.' : 'No te veo desde hace ' . $m . ' minutos.'; }
+	if ( $dias < 1 ) { return 1 === $hrs ? 'No te veo desde hace una hora.' : 'No te veo desde hace ' . $hrs . ' horas.'; }
+	if ( 1 === $dias ) { return 'No te veo desde ayer.'; }
+	if ( $dias < 14 ) { return 'No te veo desde hace ' . $dias . ' días.'; }
+	if ( $dias < 60 ) { return 'No te veo desde hace ' . (int) round( $dias / 7 ) . ' semanas.'; }
+	return 'No te veo desde hace ' . (int) round( $dias / 30 ) . ' meses.';
+}
+/* Lo del día contado con lenguaje natural, como alguien (una máquina) que aprende algo cada día y te lo cuenta
+ * (Frankie: «darle un tono más de máquina aprendiendo… dijo, me decía, leí, descubrí que»). La forma de contarlo varía según lo que se cuente. */
+function cfs_saludo_minuscula( $t ) {
+	return preg_match( '/^(En|El|La|Los|Las|Un|Una|Se|Es|Son|Nace|Muere|Fallece|Comienza|Termina|Tras|Con|Durante|Desde|Por|Al|Del)\b/u', $t ) ? mb_strtolower( mb_substr( $t, 0, 1 ) ) . mb_substr( $t, 1 ) : $t;
+}
+function cfs_saludo_natural( $c ) {
+	$d = (int) current_time( 'j' ); $mes = date_i18n( 'F', current_time( 'timestamp' ) ); $n = abs( crc32( (string) $c['texto'] ) );
+	if ( 'cita' === $c['tipo'] ) {
+		$a = $c['enlace'] ? '<a href="' . esc_url( $c['enlace'] ) . '" target="_blank" rel="noopener">' . esc_html( $c['autor'] ) . '</a>' : esc_html( $c['autor'] );
+		$v = preg_match( '/(nació|murió)/u', (string) $c['por'], $mm ) ? $mm[1] : 'nació'; $anio = preg_match( '/(\d{1,4})$/', (string) $c['por'], $ma ) ? $ma[1] : '';
+		$f = '<em>«' . esc_html( $c['texto'] ) . '»</em>.'; $q = trim( (string) ( $c['es'] ?? '' ) ); $q = '' !== $q ? ', ' . esc_html( $q ) : ''; /* quién era (Frankie: «le falta un dato del que dice la cita: su actividad, oficio, por qué es relevante») */
+		$t = array(
+			'Hoy he estado leyendo a %a%%q%, que ' . $v . ' un día como hoy, en %y%. Decía: %f%',
+			'Repasando qué pasó un %d% de %m%, me he encontrado con %a%%q%, que ' . $v . ' en %y%. Dijo: %f%',
+			'Me quedo con algo que dijo %a%%q%, que ' . $v . ' tal día como hoy, en %y%: %f%',
+			'He descubierto a %a%%q%, que ' . $v . ' un %d% de %m% de %y%. Escribió: %f%',
+			'Una cosa que he aprendido hoy de %a%%q% (' . $v . ' un día como hoy, en %y%): %f%',
+		);
+		return str_replace( array( '%a%', '%q%', '%y%', '%d%', '%m%', '%f%' ), array( $a, $q, esc_html( $anio ), $d, esc_html( $mes ), $f ), $t[ $n % count( $t ) ] );
+	}
+	if ( 'dia' === $c['tipo'] ) {
+		$nom = esc_html( preg_replace( '/^Hoy es el\s*|\.$/u', '', (string) $c['texto'] ) ); $nom = $c['enlace'] ? '<a href="' . esc_url( $c['enlace'] ) . '" target="_blank" rel="noopener">' . $nom . '</a>' : $nom;
+		$cerca = preg_match( '/cifr|firma|seguridad|privacidad|internet|datos/iu', (string) $c['texto'] );
+		return 'Hoy he aprendido que es el ' . $nom . '.' . ( $cerca ? ' Lo apunto, porque nos toca de cerca.' : '' );
+	}
+	$x = esc_html( cfs_saludo_minuscula( (string) $c['texto'] ) ); $y = '<a href="' . esc_url( $c['enlace'] ) . '" target="_blank" rel="noopener">' . (int) $c['anio'] . '</a>';
+	$t = array(
+		'He descubierto que un día como hoy, en %y%, %x%',
+		'Leyendo sobre este día he aprendido que en %y% %x%',
+		'Algo que no sabía: un %d% de %m% de %y%, %x%',
+		'Hoy he leído que tal día como hoy, en %y%, %x%',
+	);
+	return str_replace( array( '%y%', '%x%', '%d%', '%m%' ), array( $y, $x, $d, esc_html( $mes ) ), $t[ $n % count( $t ) ] );
+}
+function cfs_saludo_html() {
+	$u = wp_get_current_user(); $nom = $u->first_name ? $u->first_name : $u->display_name;
+	$h = '<div class="cfs-saludo"><p class="cfs-saludo-h"><b>Hola, ' . esc_html( $nom ) . '.</b> ' . esc_html( cfs_saludo_visita( $u->ID ) ) . '</p>';
+	$g = get_option( 'cfs_saludo_pool' ); $pool = ( is_array( $g ) && ( $g['fecha'] ?? '' ) === current_time( 'Y-m-d' ) ) ? (array) $g['pool'] : array();
+	if ( ! $pool && ! wp_next_scheduled( 'cfs_saludo_ahora' ) ) { wp_schedule_single_event( time(), 'cfs_saludo_ahora' ); }
+	if ( $pool ) {
+		if ( 'prueba' === cfs_saludo_modo() ) {
+			$todo = array_merge( $pool, array_map( function ( $x ) { $x['tipo'] = 'hecho'; return $x; }, (array) ( $g['hechos'] ?? array() ) ) );
+			$c = $todo[ array_rand( $todo ) ];
+		} else { $dd = cfs_saludo_del_dia( $g ); $c = $dd['item'] ? $dd['item'] : $pool[0]; }
+		$h .= '<p class="cfs-saludo-x">' . cfs_saludo_natural( $c ) . '</p>';
+	}
+	return $h . '</div>';
+}
+add_action( 'cfs_saludo_ahora', function () { cfs_saludo_preparar(); } );
+add_filter( 'render_block', function ( $html, $b ) {
+	if ( 'core/paragraph' !== ( $b['blockName'] ?? '' ) || false === strpos( $html, 'Interfaz lista para tu consulta' ) || ! is_user_logged_in() || ! is_front_page() || ! empty( $GLOBALS['cfs_saludo_hecho'] ) ) { return $html; }
+	$GLOBALS['cfs_saludo_hecho'] = true;
+	return cfs_saludo_html();
+}, 10, 2 );
+add_action( 'wp_head', function () {
+	if ( ! is_front_page() || ! is_user_logged_in() ) { return; }
+	echo '<style id="cfs-saludo-css">:root{--m250-saludo-subrayado:3px}.cfs-saludo{margin:0 0 var(--ttk-espacio-4);color:var(--ttk-color-texto-sobre-oscuro)}.cfs-saludo-h{margin:0 0 var(--ttk-espacio-12);font-size:var(--cfs-letra-grande,20px);line-height:1.4}.cfs-saludo-h b{font-weight:var(--cfs-peso-negrita,700)}.cfs-saludo-c{margin:0;padding:var(--ttk-espacio-4) 0 var(--ttk-espacio-4) var(--ttk-espacio-16);border-left:var(--ttk-acento-fino) solid var(--cfs-lime,var(--ttk-color-acento))}.cfs-saludo-c p{margin:0 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-normal,16px);line-height:1.5;font-style:italic}.cfs-saludo-c cite{font-style:normal;font-size:var(--cfs-letra-peque,14px);opacity:.82}.cfs-saludo a{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ttk-color-acento) 70%,transparent);text-underline-offset:var(--m250-saludo-subrayado)}.cfs-saludo-d{margin:0;font-size:var(--cfs-letra-normal,16px)}.cfs-saludo-x{margin:0;padding:var(--ttk-espacio-4) 0 var(--ttk-espacio-4) var(--ttk-espacio-16);border-left:var(--ttk-acento-fino) solid var(--cfs-lime,var(--ttk-color-acento));font-size:var(--cfs-letra-normal,16px);line-height:1.55}.cfs-saludo-x em{font-style:italic}@media (max-width:767px){.cfs-saludo-h{font-size:var(--cfs-letra-grande,20px)}.cfs-saludo-c p,.cfs-saludo-d,.cfs-saludo-x{font-size:var(--cfs-letra-normal,16px)}}</style>';
+} );
+/* Preparar ya las candidatas de hoy y ver cuáles salen (solo Master). */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-saludo/v1', '/preparar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $req ) { if ( $req->get_param( 'reiniciar_hoy' ) ) { delete_option( 'cfs_saludo_hoy' ); } return cfs_saludo_preparar( true ); } ) );
+} );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['saludo_portada'] = array( 'nombre' => 'Saludo de la portada: hola, última visita y frase o efeméride del día (Wikipedia y Wikiquote)', 'actual' => 'Fragmento «[M8 Portada] saludo»', 'destino' => 'Igual (fuente única desde el 21-10-2026)' );
+	return $f;
+}, 20 );

@@ -1,0 +1,175 @@
+/* Reflejo en GitHub del fragmento 165 de Madre («[M7 Documento] Claude - familia «Documento incrustado»: visor y descarga de archivos en las fichas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M7 Documento] Claude 20-10-2026 · Familia «Documento incrustado» (registro central, fragmento 64).
+ * Pedido por Frankie: «crea el componente para embeber los archivos»; versión 2 (14:30): «¿y este es el mejor diseño?».
+ * Uso en una ficha: [cfs_documento id="ID del archivo en Medios" titulo="Nombre del documento" fuente="BOE, texto consolidado"]
+ * Se ve cerrado, como una tarjeta: miniatura de la primera página, título, fuente, tipo, páginas y tamaño, y los botones «Leer aquí» y «Descargar».
+ * «Leer aquí» despliega dentro de la ficha un lector con el aspecto de Madre (páginas dibujadas por la web con PDF.js, barra para pasar páginas, zoom y cerrar),
+ * igual en todos los navegadores. Si el lector no puede cargar, «Leer aquí» abre el documento en otra pestaña.
+ * 22-10-2026 (Frankie: «aplícalo y mantén siempre ese estilo y componente»): la misma caja y el mismo lector se usan también en la ventana de Eat; además de PDF enseña fotos y páginas dentro (tablas de Excel y texto). PDF.js se carga solo cuando hace falta. Copia anterior: fragmento 345.
+ * Revertir: copiar en este fragmento el código de su copia anterior (registro de cambios del 20-10-2026) o desactivarlo.
+ */
+/* La caja del documento, una sola para toda Madre (Frankie, 22-10-2026: «mantén siempre ese estilo y componente»): la usan las fichas y la ventana de Eat.
+ * tipo: «pdf» lector de páginas; «imagen» la foto; «marco» una página dentro (tabla de Excel o texto); vacío solo «Descargar». */
+function cfs_documento_caja( $o ) {
+	$o = array_merge( array( 'url' => '', 'titulo' => '', 'meta' => array(), 'tipo' => '', 'descarga' => '', 'tam' => '' ), (array) $o );
+	$url = (string) $o['url']; $tipo = (string) $o['tipo']; $GLOBALS['cfs_documento_usado'] = true;
+	$ico = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2.5H7a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z"/><path d="M14 2.5v5h5"/><path d="M8.5 13h7M8.5 16.5h5"/></svg>';
+	$h  = '<div class="cfs-doc"' . ( 'pdf' === $tipo ? ' data-pdf="' . esc_url( $url ) . '"' : '' ) . ( '' !== $tipo ? ' data-tipo="' . esc_attr( $tipo ) . '"' : '' ) . '>';
+	$h .= '<div class="cfs-doc-tarjeta"><div class="cfs-doc-mini" aria-hidden="true">' . ( 'imagen' === $tipo ? '<img src="' . esc_url( $url ) . '" alt="">' : $ico ) . '</div><div class="cfs-doc-info"><strong class="cfs-doc-tit">' . esc_html( $o['titulo'] ) . '</strong>';
+	$h .= '<span class="cfs-doc-meta">' . esc_html( implode( ' · ', array_filter( array_map( 'strval', (array) $o['meta'] ) ) ) ) . '<span class="cfs-doc-pags"></span></span>';
+	$h .= '<p class="app-links cfs-doc-acc">' . ( '' !== $tipo ? '<a class="boton boton-secundario cfs-doc-leer" href="' . esc_url( $url ) . '" target="_blank" rel="noopener" aria-expanded="false">Leer aquí</a>' : '' ) . '<a class="boton boton-secundario" href="' . esc_url( '' !== $o['descarga'] ? $o['descarga'] : $url ) . '" download>Descargar' . ( $o['tam'] ? ' (' . esc_html( $o['tam'] ) . ')' : '' ) . '</a></p></div></div>';
+	if ( '' !== $tipo ) {
+		$h .= '<div class="cfs-doc-lector" hidden><div class="cfs-doc-barra">';
+		if ( 'pdf' === $tipo ) {
+			$h .= '<button type="button" class="cfs-doc-b" data-a="ant" aria-label="Página anterior">‹</button><span class="cfs-doc-pos"><span class="cfs-doc-act">1</span> de <span class="cfs-doc-tot">…</span></span><button type="button" class="cfs-doc-b" data-a="sig" aria-label="Página siguiente">›</button>'
+				. '<span class="cfs-doc-sep"></span><button type="button" class="cfs-doc-b" data-a="menos" aria-label="Alejar">−</button><span class="cfs-doc-zoom">Ancho</span><button type="button" class="cfs-doc-b" data-a="mas" aria-label="Acercar">+</button>';
+		}
+		$h .= '<button type="button" class="cfs-doc-b cfs-doc-cerrar" data-a="cerrar">Cerrar</button></div><div class="cfs-doc-paginas" tabindex="0">';
+		if ( 'imagen' === $tipo ) { $h .= '<img class="cfs-doc-img" src="' . esc_url( $url ) . '" alt="' . esc_attr( $o['titulo'] ) . '">'; }
+		if ( 'marco' === $tipo ) { $h .= '<iframe class="cfs-doc-marco" data-src="' . esc_url( $url ) . '" title="' . esc_attr( $o['titulo'] ) . '"></iframe>'; }
+		$h .= '</div></div>';
+	}
+	return $h . '</div>';
+}
+function cfs_documento_html( $a ) {
+	$a = shortcode_atts( array( 'id' => 0, 'titulo' => '', 'fuente' => '' ), $a, 'cfs_documento' );
+	$id = (int) $a['id']; $url = $id ? wp_get_attachment_url( $id ) : '';
+	if ( ! $url ) { return current_user_can( 'manage_options' ) ? '<p class="cfs-nota">Falta el documento ' . (int) $id . ' en Medios.</p>' : ''; }
+	$t = '' !== $a['titulo'] ? $a['titulo'] : get_the_title( $id );
+	$f = get_attached_file( $id ); $tam = ( $f && file_exists( $f ) ) ? size_format( filesize( $f ), 0 ) : '';
+	$ext = strtoupper( pathinfo( (string) $f, PATHINFO_EXTENSION ) );
+	return cfs_documento_caja( array( 'url' => $url, 'titulo' => $t, 'meta' => array( $a['fuente'], $ext, $tam ), 'tipo' => 'PDF' === $ext ? 'pdf' : '', 'tam' => $tam ) );
+}
+add_action( 'init', function () { add_shortcode( 'cfs_documento', 'cfs_documento_html' ); } );
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	$b = 'body :is(.betterdocs-content,.wp-block-post-content,.cfs-eat) '; /* Claude 20-10-2026: también en las páginas (Vacaciones), no solo en las fichas. */
+	echo '<style id="cfs-documento">:root{--m165-doc-mini-ancho:84px;--m165-doc-mini-alto:112px;--m165-doc-b-ancho-min:30px;--m165-doc-b-alto:30px;--m165-doc-zoom-ancho-min:64px;--m165-doc-sep-base:0 0 8px;--m165-doc-mini-ancho-2:64px;--m165-doc-mini-alto-2:86px}'
+		. $b . '.cfs-doc{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-left:var(--ttk-acento-fino) solid var(--ttk-acento-color);border-radius:var(--ttk-radio-grande);margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-24);overflow:hidden;max-width:none}'
+		. $b . '.cfs-doc-tarjeta{display:flex;gap:var(--ttk-espacio-16);align-items:center;padding:var(--ttk-espacio-16) var(--ttk-espacio-16)}'
+		. $b . '.cfs-doc-mini{flex:0 0 auto;width:var(--m165-doc-mini-ancho);height:var(--m165-doc-mini-alto);display:flex;align-items:center;justify-content:center;background:var(--ttk-color-fondo-suave);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);color:var(--ttk-color-texto);overflow:hidden}'
+		. $b . '.cfs-doc-mini canvas{display:block;width:100%;height:100%;object-fit:cover;object-position:top}'
+		. $b . '.cfs-doc-info{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);min-width:0}'
+		. $b . '.cfs-doc-tit{font-size:var(--cfs-letra-normal,16px);line-height:1.3;color:var(--cfs-noir,var(--ttk-color-texto))}'
+		. $b . '.cfs-doc-meta{font-size:var(--cfs-letra-peque,14px);line-height:1.4;color:var(--ttk-color-texto-secundario)}'
+		. $b . '.cfs-doc-acc{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8);margin:var(--ttk-espacio-8) 0 0!important}'
+		. $b . '.cfs-doc-lector{border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}'
+		. $b . '.cfs-doc-barra{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-4);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);background:var(--ttk-color-fondo);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea-suave);font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto)}'
+		. $b . '.cfs-doc-b{appearance:none;border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);color:var(--ttk-color-texto-suave);border-radius:var(--ttk-radio-pildora);min-width:var(--m165-doc-b-ancho-min);height:var(--m165-doc-b-alto);padding:0 var(--ttk-espacio-8);font-size:var(--cfs-letra-normal,16px);line-height:1;cursor:pointer;transition:background-color var(--ttk-tiempo-rapido),color var(--ttk-tiempo-rapido),border-color var(--ttk-tiempo-rapido)}'
+		. $b . '.cfs-doc-b:hover,' . $b . '.cfs-doc-b:focus-visible{background:var(--ttk-color-fondo-al-pasar);border-color:var(--ttk-color-texto-suave);color:var(--ttk-color-texto-sobre-oscuro);outline:none}'
+		. $b . '.cfs-doc-pos,' . $b . '.cfs-doc-zoom{min-width:var(--m165-doc-zoom-ancho-min);text-align:center;font-variant-numeric:tabular-nums}'
+		. $b . '.cfs-doc-sep{flex:var(--m165-doc-sep-base)}'
+		. $b . '.cfs-doc-cerrar{font-size:var(--cfs-letra-peque,14px);margin-left:auto;white-space:nowrap}'
+		. $b . '.cfs-doc-paginas{max-height:78vh;overflow:auto;background:var(--ttk-color-fondo-suave);padding:var(--ttk-espacio-16);display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-12);outline:none}'
+		. $b . '.cfs-doc-pag{background:var(--ttk-color-fondo);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));max-width:none}'
+		. $b . '.cfs-doc-pag canvas{display:block}'
+		. $b . '.cfs-doc-mini img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}'
+		. $b . '.cfs-doc-img{display:block;max-width:100%;height:auto;background:var(--ttk-color-fondo);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}'
+		. $b . '.cfs-doc-marco{display:block;align-self:stretch;width:100%;height:70vh;border:0;background:var(--ttk-color-fondo);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25))}'
+		. '@media (max-width:767px){' . $b . '.cfs-doc-tarjeta{align-items:flex-start}' . $b . '.cfs-doc-mini{width:var(--m165-doc-mini-ancho-2);height:var(--m165-doc-mini-alto-2)}' . $b . '.cfs-doc-paginas{max-height:70vh;padding:var(--ttk-espacio-8)}' . $b . '.cfs-doc-zoom,' . $b . '.cfs-doc-sep{display:none}}'
+		. $b . '.cfs-doc-fallo{display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-40) var(--ttk-espacio-16);text-align:center}'
+		. $b . '.cfs-doc-fallo .t{margin:0;max-width:46ch}'
+		. $b . '.cfs-doc-fallo .b{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--ttk-espacio-8);margin:0}'
+		. '</style>';
+} );
+add_action( 'wp_footer', function () {
+	$eat = is_user_logged_in() && function_exists( 'cfs_eat_puede' ) && cfs_eat_puede(); /* la ventana de Eat usa este mismo lector */
+	if ( empty( $GLOBALS['cfs_documento_usado'] ) && ! $eat ) { return; }
+	if ( ! empty( $GLOBALS['cfs_documento_usado'] ) ) { echo '<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>'; }
+	?>
+<script id="cfs-documento-js">
+(function(){
+  var CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', pide = null;
+  function lib(){ if (!pide) { pide = new Promise(function(ok, ko){ function listo(){ window.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN + 'pdf.worker.min.js'; ok(window.pdfjsLib); } if (window.pdfjsLib) { listo(); return; } var s = document.createElement('script'); s.src = CDN + 'pdf.min.js'; s.onload = listo; s.onerror = ko; document.head.appendChild(s); }); } return pide; }
+  var docs = {};
+  function cargar(url){ if(!docs[url]){ docs[url] = lib().then(function(L){ return L.getDocument({url:url}).promise; }); } return docs[url]; }
+  function miniatura(caja){
+    var url = caja.getAttribute('data-pdf'); if(!url) return;
+    cargar(url).then(function(pdf){
+      var t = caja.querySelector('.cfs-doc-pags'); if(t) t.textContent = ' · ' + pdf.numPages + (pdf.numPages === 1 ? ' página' : ' páginas');
+      var tot = caja.querySelector('.cfs-doc-tot'); if(tot) tot.textContent = pdf.numPages;
+      return pdf.getPage(1).then(function(p){
+        var mini = caja.querySelector('.cfs-doc-mini'); var w = mini.clientWidth || 84; var v1 = p.getViewport({scale:1});
+        var esc = (w * 2) / v1.width; var vp = p.getViewport({scale:esc}); var c = document.createElement('canvas');
+        c.width = vp.width; c.height = vp.height;
+        return p.render({canvasContext:c.getContext('2d'), viewport:vp}).promise.then(function(){ mini.innerHTML = ''; mini.appendChild(c); });
+      });
+    }).catch(function(){});
+  }
+  function abrir(caja){
+    var url = caja.getAttribute('data-pdf'); var lector = caja.querySelector('.cfs-doc-lector'); var zona = caja.querySelector('.cfs-doc-paginas');
+    var boton = caja.querySelector('.cfs-doc-leer'); lector.hidden = false; boton.setAttribute('aria-expanded','true'); boton.textContent = 'Cerrar el lector';
+    if (caja._listo) { return; } caja._listo = true; caja._zoom = 1;
+    if (!url) { var m = zona.querySelector('[data-src]'); if (m) { m.src = m.getAttribute('data-src'); m.removeAttribute('data-src'); } return; }
+    cargar(url).then(function(pdf){
+      caja._pdf = pdf; var obs; var tt = caja.querySelector('.cfs-doc-tot'); if (tt) tt.textContent = pdf.numPages;
+      function ancho(){ return Math.min(zona.clientWidth - 36, 1000); }
+      function dibuja(i){
+        var hueco = zona.children[i-1]; if (!hueco || hueco._hecho === caja._zoom) return; hueco._hecho = caja._zoom;
+        pdf.getPage(i).then(function(p){
+          var v1 = p.getViewport({scale:1}); var css = (ancho() * caja._zoom) / v1.width; var r = window.devicePixelRatio || 1;
+          var vp = p.getViewport({scale:css * r}); var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+          c.style.width = Math.round(v1.width * css) + 'px'; c.style.height = Math.round(v1.height * css) + 'px';
+          p.render({canvasContext:c.getContext('2d'), viewport:vp}).promise.then(function(){ hueco.innerHTML = ''; hueco.style.width=''; hueco.style.height=''; hueco.appendChild(c); });
+        });
+      }
+      function montar(){
+        zona.innerHTML = ''; if (obs) obs.disconnect();
+        return pdf.getPage(1).then(function(p){
+          var v1 = p.getViewport({scale:1}); var css = (ancho() * caja._zoom) / v1.width;
+          for (var i = 1; i <= pdf.numPages; i++) { var d = document.createElement('div'); d.className = 'cfs-doc-pag'; d.setAttribute('data-n', i); d.style.width = Math.round(v1.width*css)+'px'; d.style.height = Math.round(v1.height*css)+'px'; zona.appendChild(d); }
+          obs = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting) { var n = +e.target.getAttribute('data-n'); dibuja(n); if (n > 1) dibuja(n-1); if (n < pdf.numPages) dibuja(n+1); } }); }, {root:zona, rootMargin:'400px 0px'});
+          Array.prototype.forEach.call(zona.children, function(d){ obs.observe(d); });
+        });
+      }
+      caja._montar = montar; montar();
+      zona.addEventListener('scroll', function(){ var top = zona.scrollTop + 40, act = 1; Array.prototype.forEach.call(zona.children, function(d){ if (d.offsetTop - zona.offsetTop <= top) act = +d.getAttribute('data-n'); }); caja.querySelector('.cfs-doc-act').textContent = act; caja._act = act; });
+    }).catch(function(){ noAbre(caja, url); });
+  }
+  /* Claude 05-11-2026 (Frankie: «no ve abiertos los archivos que sube»): si el lector no puede cargar el documento,
+   * antes se intentaba abrir otra pestaña, que el navegador suele bloquear, y la ventana se quedaba muda.
+   * Ahora se queda a la vista un aviso que dice por qué y deja abrirlo en otra pestaña o descargarlo. */
+  function noAbre(caja, url){
+    var z = caja.querySelector('.cfs-doc-paginas'); if (!z) { return; }
+    function pon(t){ z.innerHTML = '<div class="cfs-doc-fallo"><p class="t"></p><p class="b"><a class="app-chip" target="_blank" rel="noopener">Abrir en otra pestaña</a><a class="app-chip sec" download>Descargar</a></p></div>';
+      z.querySelector('.t').textContent = t;
+      Array.prototype.forEach.call(z.querySelectorAll('a'), function(a){ a.setAttribute('href', url); }); }
+    pon('No se ha podido abrir el documento aquí.');
+    try {
+      fetch(url, {credentials:'same-origin'}).then(function(r){
+        if (r.status === 401 || r.status === 403) { pon('Tu sesión ha caducado. Sal de Madre, vuelve a entrar y ábrelo otra vez.'); }
+        else if (r.status === 404) { pon('El documento ya no está donde se guardó.'); }
+        else if (r.ok) { pon('El visor no ha podido cargarse en este navegador: puede que algo lo esté bloqueando. El documento está bien.'); }
+        else { pon('No se ha podido abrir el documento aquí (aviso ' + r.status + ').'); }
+      }).catch(function(){ pon('No se ha podido llegar al documento. Comprueba la conexión.'); });
+    } catch (e) {}
+  }
+  function cerrar(caja){ var b = caja.querySelector('.cfs-doc-leer'); caja.querySelector('.cfs-doc-lector').hidden = true; b.setAttribute('aria-expanded','false'); b.textContent = 'Leer aquí'; caja.scrollIntoView({block:'nearest'}); }
+  function ir(caja, n){ var z = caja.querySelector('.cfs-doc-paginas'); var d = z.children[n-1]; if (d) z.scrollTo({top: d.offsetTop - z.offsetTop - 10, behavior:'smooth'}); }
+  document.addEventListener('click', function(e){
+    var leer = e.target.closest('.cfs-doc-leer');
+    if (leer) { var caja = leer.closest('.cfs-doc'); if (!caja.getAttribute('data-pdf') && !caja.getAttribute('data-tipo')) return; e.preventDefault(); if (leer.getAttribute('aria-expanded') === 'true') cerrar(caja); else abrir(caja); return; }
+    var b = e.target.closest('.cfs-doc-b'); if (!b) return; var c = b.closest('.cfs-doc'); var a = b.getAttribute('data-a'); var act = c._act || 1;
+    if (a === 'cerrar') cerrar(c);
+    if (a === 'ant') ir(c, Math.max(1, act-1));
+    if (a === 'sig') ir(c, Math.min(c._pdf ? c._pdf.numPages : act, act+1));
+    if ((a === 'mas' || a === 'menos') && c._montar) { c._zoom = Math.max(0.5, Math.min(3, (c._zoom || 1) + (a === 'mas' ? 0.25 : -0.25))); c.querySelector('.cfs-doc-zoom').textContent = c._zoom === 1 ? 'Ancho' : Math.round(c._zoom*100) + ' %'; var keep = act; c._montar().then(function(){ ir(c, keep); }); }
+  });
+  window.cfsDocumento = { mini: miniatura, abrir: abrir, cerrar: cerrar };
+  function ini(){ Array.prototype.forEach.call(document.querySelectorAll('.cfs-doc[data-pdf]'), miniatura); }
+  if (document.readyState === 'complete') { ini(); } else { window.addEventListener('load', ini); }
+})();
+</script>
+	<?php
+}, 30 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['documento-incrustado'] = array( 'nombre' => 'Documento incrustado (M7)', 'actual' => 'Bloque de archivo de WordPress escrito en el texto', 'destino' => 'Documento incrustado con visor y botones (fragmento «[M7 Documento]»)',
+		'apariciones' => function ( $html ) {
+			$o = array();
+			if ( preg_match_all( '#\[cfs_documento\b([^\]]*)\]#', (string) $html, $m, PREG_SET_ORDER ) ) { foreach ( $m as $x ) { $t = preg_match( '#titulo="([^"]*)"#', $x[1], $y ) ? $y[1] : 'documento'; $o[] = array( 'variante' => 'tarjeta con lector', 'local' => trim( $x[1] ), 'texto' => $t, 'estado' => 'migrado' ); } }
+			if ( preg_match_all( '#<!-- wp:file#', (string) $html, $m2 ) ) { foreach ( $m2[0] as $x ) { $o[] = array( 'variante' => 'bloque de archivo de WordPress', 'local' => 'pendiente de pasar al componente', 'texto' => 'archivo', 'estado' => 'pendiente' ); } }
+			return $o;
+		} );
+	return $f;
+} );

@@ -1,0 +1,156 @@
+/* Reflejo en GitHub del fragmento 152 de Madre («[M14 Consulta] Claude - Ficha de origen, consulta y actualización: fechas de registros reales y enlace desde cada caja de gráficas»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M14 Consulta] Claude 20-10-2026 · Componente «Ficha de origen, consulta y actualización» (pedido por Frankie el 20-10-2026:
+ * «crear un espacio donde, a modo de componente o panel informativo, esté descrito cómo y de qué modo se hacen o se han hecho las consultas;
+ * no una página por cada una, sino por cada modelo»).
+ * - Las fichas viven en Recursos › Consultas, una por modelo de consulta. Su texto se escribe en el editor con los cuadros de siempre (M5):
+ *   cuadro blanco «Explicación para cualquier persona», cuadro gris «Cuadro técnico» y, si intervienen búsquedas web o IA, el cuadro gris
+ *   «Búsquedas web e IA». La plantilla está en MKT_Drop/99_cfs.us/zz_Plantillas/Plantilla Consultas.md.
+ * - [cfs_consulta_estado modelo="…"] pinta las filas de «Cómo saber si está al día» SOLO con registros reales que guarda la web.
+ *   Si no hay registro: «No registrado». Nunca se deduce una fecha.
+ * - Cada caja de gráficas o cifras de la web enlaza a la ficha de su modelo («Cómo se obtienen estos datos»), según cfs_consulta_enlaces().
+ * - Modelos y registros de cada uno: cfs_consulta_modelos(). Un modelo nuevo: añadirlo aquí y crear su ficha con la plantilla.
+ * Revertir: desactivar este fragmento (las fichas quedan con el texto escrito y sin las fechas automáticas).
+ */
+function cfs_consulta_fecha( $t ) {
+	if ( ! $t ) { return ''; }
+	if ( ! is_numeric( $t ) ) { $s = (string) $t; $x = preg_match( '/T|Z|[+-]\d{2}:?\d{2}$/', $s ) ? strtotime( $s ) : strtotime( get_gmt_from_date( $s ) . ' UTC' ); if ( ! $x ) { return esc_html( $s ); } $t = $x; }
+	return esc_html( wp_date( 'j \d\e F \d\e Y, H:i', (int) $t ) );
+}
+/* Cada modelo: nombre, dirección de su ficha y de dónde sale cada fecha (solo registros reales). */
+function cfs_consulta_modelos() {
+	return apply_filters( 'cfs_consulta_modelos', array( /* Claude 21-10-2026: filtro para que cada sección dé de alta su modelo desde su fragmento (Facturación, CON-07) */
+		'actividad-rhino'     => array( 'n' => 'Actividad en vivo de Rhino', 'slug' => 'consulta-actividad-en-vivo-de-rhino' ),
+		'uso-tickets'         => array( 'n' => 'Uso y tickets de la plataforma', 'slug' => 'consulta-uso-y-tickets-de-la-plataforma' ),
+		'cuentas'             => array( 'n' => 'Cuentas anuales de Confirmsign', 'slug' => 'consulta-cuentas-anuales-de-confirmsign' ),
+		'base-competidores'   => array( 'n' => 'Base de competidores', 'slug' => 'consulta-base-de-competidores' ),
+		'cifras-competidores' => array( 'n' => 'Cifras financieras de competidores', 'slug' => 'consulta-cifras-financieras-de-competidores' ),
+		'valoracion'          => array( 'n' => 'Valoración y cuadrante de competidores', 'slug' => 'consulta-valoracion-y-cuadrante-de-competidores' ),
+		/* No es una consulta: la ficha del modelo con el que se puntúa (Recursos › Modelos de valoración), para enlazarla desde el cuadrante. */
+		'modelo-competidores' => array( 'n' => 'Cómo valoramos a los competidores', 'slug' => 'como-valoramos-competidores' ),
+	) );
+}
+function cfs_consulta_url( $m ) {
+	$M = cfs_consulta_modelos(); if ( empty( $M[ $m ] ) ) { return ''; }
+	static $c = array(); if ( isset( $c[ $m ] ) ) { return $c[ $m ]; }
+	$p = get_posts( array( 'post_type' => 'docs', 'name' => $M[ $m ]['slug'], 'post_status' => 'publish', 'numberposts' => 1 ) );
+	return $c[ $m ] = $p ? get_permalink( $p[0] ) : '';
+}
+/* Registros reales de cada modelo: hasta (dato), bien (última correcta), intento (último intento), sig (siguiente programado). null = no hay registro. */
+function cfs_consulta_registros( $m ) {
+	$r = array( 'hasta' => null, 'bien' => null, 'intento' => null, 'sig' => array(), 'nota' => '' );
+	$ed = get_option( 'cfs_ed_estado', array() );
+	switch ( $m ) {
+		case 'actividad-rhino':
+			$s = get_option( 'cfs_rhino_stats', array() ); $e = get_option( 'cfs_rhino_estado', array() );
+			if ( ! empty( $s['actualizado'] ) ) { $r['hasta'] = 'datos de Rhino leídos el ' . cfs_consulta_fecha( $s['actualizado'] ); }
+			if ( ! empty( $e['t'] ) ) { $r['intento'] = cfs_consulta_fecha( $e['t'] ) . ' · ' . esc_html( ! empty( $e['ok'] ) ? 'correcto' : 'falló: ' . ( $e['msg'] ?? '' ) ); if ( ! empty( $e['ok'] ) ) { $r['bien'] = cfs_consulta_fecha( $e['t'] ); } }
+			if ( $n = wp_next_scheduled( 'cfs_rhino_cron' ) ) { $r['sig'][] = cfs_consulta_fecha( $n ); }
+			break;
+		case 'uso-tickets':
+			$h = get_option( 'cfs_rhino_historico', array() );
+			if ( ! empty( $h['d'] ) && is_array( $h['d'] ) ) { $mes = ''; foreach ( array_keys( $h['d'] ) as $k ) { $x = substr( (string) $k, -7 ); if ( $x > $mes ) { $mes = $x; } } if ( $mes ) { $r['hasta'] = 'último mes guardado: ' . esc_html( date_i18n( 'F \d\e Y', strtotime( $mes . '-01' ) ) ); } }
+			if ( ! empty( $ed['uso']['bien'] ) ) { $r['bien'] = cfs_consulta_fecha( $ed['uso']['bien'] ); }
+			if ( ! empty( $ed['uso']['int'] ) ) { $r['intento'] = cfs_consulta_fecha( $ed['uso']['int'] ) . ' · ' . esc_html( ! empty( $ed['uso']['ok'] ) ? 'correcto' : 'falló: ' . ( $ed['uso']['msg'] ?? '' ) ); }
+			if ( $n = wp_next_scheduled( 'cfs_ed_diario' ) ) { $r['sig'][] = 'relectura diaria: ' . cfs_consulta_fecha( $n ); }
+			break;
+		case 'cuentas':
+			$c = get_option( 'cfs_ed_cuentas_datos', array() );
+			if ( ! empty( $c['anios'] ) && is_array( $c['anios'] ) ) { $r['hasta'] = 'último ejercicio: ' . esc_html( max( array_keys( $c['anios'] ) ) ) . ( ! empty( $c['generado'] ) ? ' · archivo de cuentas del ' . cfs_consulta_fecha( $c['generado'] ) : '' ); }
+			if ( ! empty( $ed['cuentas']['bien'] ) ) { $r['bien'] = cfs_consulta_fecha( $ed['cuentas']['bien'] ); }
+			if ( ! empty( $ed['cuentas']['int'] ) ) { $r['intento'] = cfs_consulta_fecha( $ed['cuentas']['int'] ) . ' · ' . esc_html( ! empty( $ed['cuentas']['ok'] ) ? 'correcto' : 'falló: ' . ( $ed['cuentas']['msg'] ?? '' ) ); }
+			if ( $n = wp_next_scheduled( 'cfs_ed_diario' ) ) { $r['sig'][] = 'lectura diaria de la web: ' . cfs_consulta_fecha( $n ); }
+			break;
+		case 'base-competidores':
+			$d = get_option( 'cfs_comp_datos', array() );
+			if ( ! empty( $d['base'] ) ) { $r['hasta'] = 'versión de la base del ' . esc_html( preg_replace( '/^(\d{4})-(\d{2})-(\d{2}) (\d{2})(\d{2})$/', '$3-$2-$1, $4:$5', (string) $d['base'] ) ); }
+			if ( ! empty( $d['ts'] ) ) { $r['intento'] = cfs_consulta_fecha( $d['ts'] ) . ( ! empty( $d['errores'] ) ? ' · con avisos: ' . esc_html( implode( '; ', (array) $d['errores'] ) ) : ' · correcto' ); if ( empty( $d['errores'] ) ) { $r['bien'] = cfs_consulta_fecha( $d['ts'] ); } }
+			if ( $n = wp_next_scheduled( 'cfs_comp_diario' ) ) { $r['sig'][] = 'lectura diaria de la web: ' . cfs_consulta_fecha( $n ); }
+			break;
+		case 'cifras-competidores':
+			$e = get_option( 'cfs_compfin_estado', array() );
+			if ( ! empty( $e['origen'] ) && preg_match( '/(\d{4}-\d{2}-\d{2})(?: (\d{2})(\d{2}))?/', (string) $e['origen'], $x ) ) { $r['hasta'] = 'archivo de cifras del ' . esc_html( date_i18n( 'j \d\e F \d\e Y', strtotime( $x[1] ) ) ) . ( ! empty( $e['empresas'] ) ? ' · ' . (int) $e['empresas'] . ' empresas' : '' ); }
+			if ( ! empty( $e['t'] ) ) { $r['bien'] = cfs_consulta_fecha( $e['t'] ); }
+			if ( $n = wp_next_scheduled( 'cfs_compfin_diario' ) ) { $r['sig'][] = 'lectura diaria de la web: ' . cfs_consulta_fecha( $n ); }
+			break;
+		case 'valoracion':
+			$v = get_option( 'cfs_val_eval', array() ); $d = get_option( 'cfs_comp_datos', array() );
+			if ( ! empty( $v['ts'] ) ) { $r['bien'] = 'evaluación calculada el ' . cfs_consulta_fecha( $v['ts'] ) . ( ! empty( $v['version'] ) ? ' · metodología ' . esc_html( $v['version'] ) : '' ); }
+			if ( ! empty( $v['error'] ) ) { $r['intento'] = esc_html( 'falló: ' . $v['error'] ); }
+			if ( ! empty( $d['ts'] ) ) { $r['nota'] = 'Notas del cuadrante leídas por última vez el ' . cfs_consulta_fecha( $d['ts'] ) . '.'; }
+			if ( $n = wp_next_scheduled( 'cfs_comp_diario' ) ) { $r['sig'][] = 'lectura diaria de la web: ' . cfs_consulta_fecha( $n ); }
+			break;
+	}
+	return apply_filters( 'cfs_consulta_registros', $r, $m );
+}
+add_shortcode( 'cfs_consulta_estado', function ( $a ) {
+	$a = shortcode_atts( array( 'modelo' => '' ), $a );
+	$r = cfs_consulta_registros( sanitize_key( $a['modelo'] ) );
+	$no = '<span class="cfs-consulta-no">No registrado</span>';
+	$f = array(
+		'Hasta qué fecha llegan los datos' => $r['hasta'],
+		'Última actualización correcta'    => $r['bien'],
+		'Último intento'                   => $r['intento'],
+		'Siguiente intento'                => $r['sig'] ? implode( '<br>', $r['sig'] ) : null,
+	);
+	$o = '<div class="app-card cfs-consulta-estado"><table><tbody>';
+	foreach ( $f as $k => $v ) { $o .= '<tr><td><span class="lbl">' . esc_html( $k ) . '</span></td><td>' . ( null === $v || '' === $v ? $no : $v ) . '</td></tr>'; }
+	$o .= '</tbody></table>';
+	$o .= '<p class="cfs-consulta-pie">Estas fechas salen de los registros que guarda la web en cada actualización. Donde no hay registro pone «No registrado»: no se deduce nada.' . ( $r['nota'] ? ' ' . $r['nota'] : '' ) . '</p></div>';
+	return $o;
+} );
+/* Qué cajas de la web enlazan a qué modelo. p: dirección (expresión), h: título del apartado, t: título de la caja, s: selector. */
+function cfs_consulta_enlaces() {
+	return apply_filters( 'cfs_consulta_enlaces', array(
+		array( 'p' => '^/$', 's' => '#actividad-portada', 'm' => array( 'actividad-rhino' ) ),
+		array( 'p' => '/docs-category/en-datos/', 'h' => '^Resumen$', 'm' => array( 'uso-tickets', 'cuentas' ) ),
+		array( 'p' => '/docs-category/en-datos/', 'h' => '^(Uso de productos|Consumo de tickets|Objetivos)$', 'm' => array( 'uso-tickets' ) ),
+		array( 'p' => '/docs-category/en-datos/', 'h' => '^(Evolución económica|Caja y escenarios)$', 'm' => array( 'cuentas' ) ),
+		array( 'p' => '/docs-category/competidores/', 't' => '^(Cuadrante competitivo|Dónde está cada uno)', 'm' => array( 'valoracion', 'modelo-competidores' ) ),
+		array( 'p' => '/docs/competidor-', 't' => '^Guía rápida de ', 'm' => array( 'base-competidores', 'cifras-competidores' ) ) /* Claude 11-11-2026: solo competidores; las demás empresas también tienen Guía rápida y no salen de esa base */,
+		array( 'p' => '/docs/', 't' => '^Sus cifras por año', 'm' => array( 'cifras-competidores' ) ),
+	) );
+}
+add_action( 'wp_footer', function () {
+	if ( is_admin() ) { return; }
+	$M = array(); foreach ( cfs_consulta_modelos() as $k => $x ) { $u = cfs_consulta_url( $k ); if ( $u ) { $M[ $k ] = array( 'n' => $x['n'], 'u' => $u ); } }
+	if ( ! $M ) { return; }
+	?>
+<style id="cfs-m14-consulta">:root{--m152-consulta-enlace-ancho:15px;--m152-consulta-enlace-alto:15px;--m152-consulta-enlace-subrayado:3px}
+.cfs-consulta-enlace{margin:var(--ttk-espacio-12) 0 0;font-size:var(--cfs-letra-peque,14px);color:var(--cfs-text,var(--ttk-color-texto-secundario));display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-4)}
+.cfs-consulta-enlace::before{content:"";width:var(--m152-consulta-enlace-ancho);height:var(--m152-consulta-enlace-alto);flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cellipse cx='12' cy='5' rx='8' ry='3'/%3E%3Cpath d='M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6'/%3E%3C/svg%3E") no-repeat center/contain;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cellipse cx='12' cy='5' rx='8' ry='3'/%3E%3Cpath d='M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6'/%3E%3C/svg%3E") no-repeat center/contain}
+.cfs-consulta-enlace a{color:var(--ttk-color-texto-suave);text-decoration:underline;text-decoration-color:var(--ttk-color-linea);text-underline-offset:var(--m152-consulta-enlace-subrayado)}
+.cfs-consulta-enlace a:hover{color:var(--ttk-color-enlace-destacado);text-decoration-color:currentColor}
+.cfs-consulta-no{color:var(--cfs-text,var(--ttk-color-texto-secundario));font-style:italic}
+.cfs-consulta-pie{margin:0 !important;padding:var(--ttk-espacio-8) var(--ttk-espacio-16) var(--ttk-espacio-12);font-size:var(--cfs-letra-mini,12px);color:var(--cfs-text,var(--ttk-color-texto-secundario))}
+</style>
+<script>
+(function(){
+  var M = <?php echo wp_json_encode( $M ); ?>, R = <?php echo wp_json_encode( cfs_consulta_enlaces() ); ?>, path = location.pathname;
+  function apartado(e){ var x = e; for (var i = 0; i < 8 && x; i++) { var s = x.previousElementSibling; while (s) { if (/^H[23]$/.test(s.tagName)) { return s.textContent.trim(); } s = s.previousElementSibling; } x = x.parentElement; } return ''; }
+  function pon(){
+    R.forEach(function(r){
+      if (!new RegExp(r.p).test(path)) { return; }
+      var cajas = r.s ? document.querySelectorAll(r.s) : document.querySelectorAll('.cfs-caja');
+      Array.prototype.forEach.call(cajas, function(c){
+        if (c.querySelector('.cfs-consulta-enlace') || c.closest('.cfs-consulta-estado')) { return; }
+        if (r.h && !new RegExp(r.h).test(apartado(c))) { return; }
+        if (r.t) { var h = c.querySelector('.cfs-caja-tit,h2,h3'); if (!h || !new RegExp(r.t).test(h.textContent.trim())) { return; } }
+        var ms = r.m.filter(function(k){ return M[k]; }); if (!ms.length) { return; }
+        var p = document.createElement('p'); p.className = 'cfs-consulta-enlace'; p.appendChild(document.createTextNode('Cómo se obtienen estos datos:'));
+        ms.forEach(function(k, i){ if (i) { p.appendChild(document.createTextNode('·')); } var a = document.createElement('a'); a.href = M[k].u; a.textContent = M[k].n; p.appendChild(a); });
+        c.appendChild(p);
+      });
+    });
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pon); } else { pon(); }
+  setTimeout(pon, 1500); setTimeout(pon, 4000);
+})();
+</script>
+	<?php
+}, 40 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['consulta'] = array( 'nombre' => 'Ficha de origen, consulta y actualización (M14)', 'actual' => 'Sin ficha: cómo se obtiene cada dato no estaba explicado en ningún sitio', 'destino' => 'Una ficha por modelo en Recursos › Consultas, con fechas solo de registros reales y enlace desde cada caja de gráficas (fragmento de M14)' );
+	return $f;
+}, 20 );

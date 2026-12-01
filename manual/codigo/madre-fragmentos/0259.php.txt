@@ -1,0 +1,981 @@
+/* Reflejo en GitHub del fragmento 259 de Madre («[M25 Eat] Claude - pestaña «Eat»: dar documentos a Madre y que Claude los digiera en el momento (Master y Administración)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M25 Eat] Claude 21-10-2026 · Pestaña «Eat»: dar a Madre documentos nuevos y que Claude los digiera en ese momento.
+ * Pedido por Frankie: «una nueva pestaña como las de Panic y Help que sea Eat, donde se pueden adjuntar documentaciones nuevas y deben ser digeridas»;
+ * «debe activar Claude y que haga el trabajo en ese momento; dará un informe de que se ha integrado dónde y cómo, y añadirlo al log de documentos
+ * para que estén localizados».
+ * Quién: Master y Administración (como Panic): por aquí entran contratos, facturas y certificados.
+ * Desde la segunda versión (Frankie: «debe crear un informe de qué interpreta y ser aceptado por quien lo sube, o desechar el documento y su interpretación
+ *   si lo rechaza»): mientras Claude lee, la ventana muestra un indicador y no se puede cerrar; luego enseña lo que ha entendido y lo que haría.
+ *   Solo al pulsar «Aceptar y guardar» se hace lo de abajo (pasos 3 a 5). «Descartar» lo saca de la bandeja a «Descartados» (nunca se borra) y olvida la interpretación.
+ *   «Aclarar algo a Claude» vuelve a leerlo con la aclaración.
+ * Novedad (Frankie: «una vez digerido debe decir si se aportan datos nuevos o no»): el informe empieza diciendo si es todo nuevo, si aporta algo
+ *   nuevo o si no aporta nada (con la huella del archivo en Dropbox para detectar copias exactas). Si no aporta nada, al aceptar no se guarda otra vez:
+ *   se aparta en «Ya estaban» y el registro dice dónde estaba. Si aporta algo, se guarda donde corresponde; si sustituye a una versión anterior, esa pasa
+ *   a «zz_Versiones anteriores» de su carpeta (sin borrarla); y los datos nuevos se apuntan como pendientes en la lista de su sección.
+ * Qué hace (Claude con la clave de Ajustes › Panic):
+ *   1. Sube cada archivo a Dropbox (ADM_Drop › zz_Eat de Madre › Entrando) y avisa a Claude.
+ *   2. Claude lo lee, busca en el Dropbox (mismas herramientas que Panic) y decide qué es y en qué carpeta va. Solo elige carpetas que existen.
+ *   3. Lo mueve a esa carpeta (mover, nunca borrar). Si no está seguro, lo deja en Entrando y lo marca «Necesita ayuda» con su pregunta.
+ *   4. Si resuelve un pendiente abierto de Madre (por ejemplo, un documento que faltaba), lo marca como resuelto con el documento.
+ *      Si trae otros datos para una sección (un equipo nuevo, una fecha…), deja un pendiente con el dato listo para apuntarlo.
+ *      Si afectaría al texto de una página o un manual, no lo toca: deja la propuesta como pendiente para que la apruebe Master.
+ *   5. Lo apunta en el registro de documentos (Dropbox: zz_Eat de Madre › Registro de documentos.csv) y manda el informe a quien lo subió
+ *      (Slack y correo de Madre). En la pestaña se ve cada documento: «digiriendo», «digerido» o «necesita ayuda», con su informe.
+ * Normas: datos de salud solo fechas, nunca diagnósticos; nunca números de documentos de identidad, PIN ni claves en Madre (ISO 27001).
+ * 21-10-2026 tarde (Frankie: «qué pasa si hay 100 archivos»): «Para revisar» en filas cortas con contador y «ver más»; botón para resolver de golpe los que ya teníamos;
+ *   el mismo archivo subido varias veces sale una vez; los pendientes no se recortan nunca; la lectura sigue sola aunque se cierre la ventana. Copia anterior: fragmento 264.
+ * 22-10-2026 (Frankie: «una vista previa del archivo es procedente»; «¿qué pasa si se borra en Dropbox o cambia de sitio?»; «necesita un spinner por archivo»): al abrir un archivo se ve a la izquierda el documento y a la derecha lo que ha entendido Madre;
+ *   se le sigue la pista por su número fijo de Dropbox (aunque lo muevan) y se avisa «Ya no está en el Dropbox» si lo borran; cada archivo que se está leyendo gira y dice en qué paso va; «Ver 10 más · quedan N» igual en las dos listas. Copia anterior: fragmento 344.
+ *   Después (Frankie: «aplícalo y mantén siempre ese estilo y componente»): la vista previa es el componente «Documento incrustado» (fragmento 165), el mismo lector de las fichas. Copia anterior: fragmento 346.
+ *   Después (Frankie: «pesa más el botón de elegir archivos que Dar a Madre y no hay barra de carga»): con archivos elegidos «Dar a Madre» es el botón principal y «Elegir archivos» pasa a «Añadir más», pequeño; cada archivo lleva su barra de subida con el porcentaje real; quitado el subrayado azul que heredaban la nota y el botón. Copia anterior: fragmento 347.
+ *   Después (Frankie: «o salen en el medio o así es un truño»): los avisos de espera salen en una tarjeta en el centro y, al volver a leer, dicen en qué paso va; la lista ya no salta al refrescarse; arreglado el error 400 cuando la respuesta de Madre se cortaba a medias. Copia anterior: fragmento 348.
+ *   Después (Frankie: «y si subo una docena de archivos»; «hazlo»): contador «Leídos 3 de 12» con barra encima de «Para revisar». Copia anterior: fragmento 349.
+ *   Después (Frankie: «no queda claro qué queda pendiente»): «Esperan una decisión», cada fila dice en naranja qué falta y, si lo subió otra persona, «Lo decide…»; el punto rojo dice cuántos hay por decidir. Copia anterior: fragmento 350.
+ * Revertir: desactivar este fragmento (lo ya digerido se queda donde está; lo que esté en Entrando sigue ahí).
+ */
+if ( ! defined( 'CFS_EAT_DIR' ) ) { define( 'CFS_EAT_DIR', '/ADM_Drop/zz_Eat de Madre (carpeta de Claude)' ); }
+function cfs_eat_puede() {
+	if ( function_exists( 'cfs_ve_componente' ) ) { return cfs_ve_componente( 'eat' ); } /* Tabla de accesos › Componentes (22-10-2026); sin la tabla, sigue la comprobación de abajo. */
+	if ( function_exists( 'cfs_panic_puede' ) ) { return cfs_panic_puede(); }
+	$u = wp_get_current_user(); return $u && $u->ID && ( current_user_can( 'manage_options' ) || in_array( 'cfs_administracion', (array) $u->roles, true ) );
+}
+function cfs_eat_lista() { $l = get_option( 'cfs_eat_docs' ); return is_array( $l ) ? $l : array(); }
+function cfs_eat_guarda_doc( $id, $cambios ) { if ( isset( $cambios['destino'] ) ) { $cambios['ahora'] = $cambios['destino']; } wp_cache_delete( 'cfs_eat_docs', 'options' ); $l = cfs_eat_lista(); /* leer siempre lo último: si dos lecturas terminan a la vez, una no pisa a la otra */ $l[ $id ] = array_merge( $l[ $id ] ?? array(), $cambios ); if ( count( $l ) > 60 ) { foreach ( array_keys( $l ) as $k ) { if ( count( $l ) <= 60 ) { break; } if ( ! in_array( $l[ $k ]['estado'] ?? '', array( 'digiriendo', 'propuesta', 'ayuda' ), true ) ) { unset( $l[ $k ] ); } } } /* Frankie, 21-10-2026 («qué pasa si hay 100 archivos»): los pendientes no se recortan nunca; solo los ya decididos más antiguos (siguen en el registro de documentos) */ update_option( 'cfs_eat_docs', $l, false ); return $l[ $id ]; }
+function cfs_eat_clave() { $k = get_option( 'cfs_eat_clave' ); if ( ! $k ) { $k = wp_generate_password( 40, false, false ); update_option( 'cfs_eat_clave', $k, false ); } return $k; }
+/* Lista de pendientes propia para lo que Eat deja a revisar. */
+add_filter( 'cfs_pend_listas', function ( $x ) {
+	$x['eat'] = array( 'nombre' => 'Documentos de Eat', 'dir' => CFS_EAT_DIR, 'docs' => CFS_EAT_DIR . '/Adjuntos', 'url' => '/?cfs_eat=abrir', 'puede' => 'cfs_eat_puede' );
+	return $x;
+} );
+
+/* ---------- Subir ---------- */
+function cfs_eat_subir( WP_REST_Request $r ) {
+	$u = wp_get_current_user(); $nota = trim( sanitize_textarea_field( wp_unslash( (string) $r['nota'] ) ) );
+	$a = $r->get_file_params()['archivos'] ?? null; $n = $a ? ( is_array( $a['name'] ) ? count( $a['name'] ) : 1 ) : 0;
+	if ( ! $n ) { return new WP_Error( 'cfs_eat', 'Elige al menos un archivo.', array( 'status' => 400 ) ); }
+	/* Frankie 09-11-2026 («ok»; repuesto el 10-11 tras perderse en una edición paralela): tope de 50 archivos por tanda, y un zip vale para dar un grupo de archivos de una vez. */
+	if ( $n > 50 ) { return new WP_Error( 'cfs_eat', 'Son ' . $n . ' archivos. Dame hasta 50 por tanda (o en un zip); cuando termine con estos, dame el resto.', array( 'status' => 400 ) ); }
+	$total = 0;
+	$hechos = array();
+	for ( $j = 0; $j < $n; $j++ ) {
+		$nom = is_array( $a['name'] ) ? $a['name'][ $j ] : $a['name']; $tmp = is_array( $a['tmp_name'] ) ? $a['tmp_name'][ $j ] : $a['tmp_name']; $err = is_array( $a['error'] ) ? $a['error'][ $j ] : $a['error'];
+		if ( UPLOAD_ERR_OK !== (int) $err || ! is_uploaded_file( $tmp ) ) { continue; }
+		if ( filesize( $tmp ) > wp_max_upload_size() ) { return new WP_Error( 'cfs_eat', '«' . $nom . '» pasa de ' . size_format( wp_max_upload_size() ) . '.', array( 'status' => 400 ) ); }
+		$trozos = array();
+		if ( 'zip' === strtolower( pathinfo( (string) $nom, PATHINFO_EXTENSION ) ) && class_exists( 'ZipArchive' ) ) {
+			$z = new ZipArchive();
+			if ( true !== $z->open( $tmp ) ) { return new WP_Error( 'cfs_eat', 'No he podido abrir el zip «' . $nom . '».', array( 'status' => 400 ) ); }
+			for ( $k = 0; $k < $z->numFiles; $k++ ) {
+				$st = $z->statIndex( $k ); $nz = (string) $st['name']; $base = basename( $nz );
+				if ( '/' === substr( $nz, -1 ) || 0 === strpos( $nz, '__MACOSX' ) || '' === $base || '.' === $base[0] ) { continue; }
+				if ( (int) $st['size'] > wp_max_upload_size() ) { $z->close(); return new WP_Error( 'cfs_eat', '«' . $base . '» (dentro del zip) pasa de ' . size_format( wp_max_upload_size() ) . '.', array( 'status' => 400 ) ); }
+				if ( count( $trozos ) >= 50 ) { $z->close(); return new WP_Error( 'cfs_eat', 'El zip trae más de 50 archivos. Dame hasta 50 por tanda; cuando termine con estos, dame el resto.', array( 'status' => 400 ) ); }
+				$trozos[] = array( $base, (string) $z->getFromIndex( $k ) );
+			}
+			$z->close();
+			if ( ! $trozos ) { return new WP_Error( 'cfs_eat', 'El zip «' . $nom . '» no trae archivos que pueda leer.', array( 'status' => 400 ) ); }
+		} else {
+			$trozos[] = array( $nom, (string) file_get_contents( $tmp ) );
+		}
+		$total += count( $trozos );
+		if ( $total > 50 ) { return new WP_Error( 'cfs_eat', 'Entre todo son más de 50 archivos. Dame hasta 50 por tanda; cuando termine con estos, dame el resto.', array( 'status' => 400 ) ); }
+		foreach ( $trozos as $tz ) { $nom = $tz[0]; $contenido = $tz[1];
+		$nom = trim( preg_replace( '/[\\\\\/:*?"<>|]+/', ' ', (string) $nom ) ); $id = 'EAT-' . current_time( 'ymd-His' ) . '-' . wp_rand( 100, 999 );
+		$ruta = CFS_EAT_DIR . '/Entrando/' . $id . ' - ' . $nom;
+		$s = function_exists( 'cfs_ed_dbx_sube' ) ? cfs_ed_dbx_sube( $ruta, $contenido ) : false;
+		if ( true !== $s ) { return new WP_Error( 'cfs_eat', 'Dropbox no ha aceptado «' . $nom . '». Inténtalo en un momento.', array( 'status' => 502 ) ); }
+		cfs_eat_guarda_doc( $id, array( 'id' => $id, 'nombre' => $nom, 'ruta' => $ruta, 'nota' => $nota, 'quien' => $u->ID, 'correo' => $u->user_email, 'estado' => 'digiriendo', 'creado' => current_time( 'Y-m-d H:i' ), 'informe' => '', 'huella' => md5( $contenido ) ) ); /* huella: el mismo archivo subido varias veces sale una sola vez en la ventana */
+		$md0 = function_exists( 'cfs_comp_api' ) ? cfs_comp_api( 'files/get_metadata', array( 'path' => $ruta ) ) : array(); if ( ! empty( $md0['data']['id'] ) ) { cfs_eat_guarda_doc( $id, array( 'dbx' => (string) $md0['data']['id'], 'ahora' => (string) ( $md0['data']['path_display'] ?? $ruta ), 'visto' => time() ) ); } /* Claude 22-10-2026: su número fijo de Dropbox, para encontrarlo aunque lo muevan */
+		$hechos[] = $id; cfs_eat_lanza( $id );
+		}
+	}
+	if ( ! $hechos ) { return new WP_Error( 'cfs_eat', 'No se ha podido subir ningún archivo.', array( 'status' => 400 ) ); }
+	return array( 'ok' => true, 'ids' => $hechos );
+}
+/* Avisar a Claude ya (petición en segundo plano a la propia web) y, por si acaso, en la próxima visita. */
+function cfs_eat_lanza( $id ) {
+	/* Lo arranca la propia ventana de Eat al terminar de subir (digerir-ya); si se cierra antes, lo termina la web en la siguiente visita. */
+	if ( ! wp_next_scheduled( 'cfs_eat_digerir', array( $id ) ) ) { wp_schedule_single_event( time() + 90, 'cfs_eat_digerir', array( $id ) ); if ( function_exists( 'spawn_cron' ) ) { spawn_cron(); } }
+}
+add_action( 'cfs_eat_digerir', function ( $id ) { $d = cfs_eat_lista()[ $id ] ?? null; if ( $d && 'digiriendo' === $d['estado'] ) { cfs_eat_digerir( $id ); } } );
+
+/* ---------- Leer el documento para Claude ---------- */
+function cfs_eat_bloque( $nombre, $bin ) {
+	$ext = strtolower( pathinfo( $nombre, PATHINFO_EXTENSION ) );
+	/* Claude 09-11-2026 (Frankie: «¿por que no has podido leer los que no has leido?»): algunos PDF llegan con basura delante del «%PDF» (los de dompdf traen dos saltos de linea).
+	 * Eso descuadra el archivo: sus posiciones internas se cuentan desde el «%PDF», asi que el lector no encuentra nada donde toca y lo rechaza con error 400.
+	 * Se recorta lo que sobra solo en la copia que se manda a leer; el archivo guardado queda igual. */
+	if ( 'pdf' === $ext ) { $ci = strpos( $bin, '%PDF' ); if ( false !== $ci && $ci > 0 ) { $bin = substr( $bin, $ci ); } }
+	if ( 'pdf' === $ext && strlen( $bin ) < 20 * MB_IN_BYTES ) { return array( 'type' => 'document', 'source' => array( 'type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode( $bin ) ) ); }
+	$img = array( 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp' );
+	/* Fotos grandes o del iPhone: se reducen a 2000 px en JPG para que Claude pueda verlas (solo la copia que se le envía; el archivo guardado queda igual). */
+	if ( ( isset( $img[ $ext ] ) && strlen( $bin ) >= 3.5 * MB_IN_BYTES ) || in_array( $ext, array( 'heic', 'heif' ), true ) ) {
+		$tmp = wp_tempnam( 'eat' ); $orig = $tmp . '.' . $ext; file_put_contents( $orig, $bin ); $ed = wp_get_image_editor( $orig );
+		if ( ! is_wp_error( $ed ) ) { $ed->resize( 2000, 2000, false ); $ed->set_quality( 80 ); $s = $ed->save( $tmp . '-r.jpg', 'image/jpeg' ); if ( ! is_wp_error( $s ) && ! empty( $s['path'] ) ) { $bin = (string) file_get_contents( $s['path'] ); $ext = 'jpg'; @unlink( $s['path'] ); } }
+		@unlink( $orig ); @unlink( $tmp );
+	}
+	if ( isset( $img[ $ext ] ) && strlen( $bin ) < 5 * MB_IN_BYTES ) { return array( 'type' => 'image', 'source' => array( 'type' => 'base64', 'media_type' => $img[ $ext ], 'data' => base64_encode( $bin ) ) ); }
+	$txt = '';
+	if ( in_array( $ext, array( 'txt', 'csv', 'md', 'json', 'xml', 'html' ), true ) ) { $txt = (string) $bin; }
+	elseif ( in_array( $ext, array( 'docx', 'xlsx', 'pptx' ), true ) && class_exists( 'ZipArchive' ) ) {
+		$f = wp_tempnam( 'eat' ); file_put_contents( $f, $bin ); $z = new ZipArchive();
+		if ( true === $z->open( $f ) ) {
+			for ( $i = 0; $i < $z->numFiles && mb_strlen( $txt ) < 60000; $i++ ) {
+				$n = $z->getNameIndex( $i );
+				if ( preg_match( '#^(word/document\.xml|xl/sharedStrings\.xml|xl/worksheets/sheet\d+\.xml|ppt/slides/slide\d+\.xml)$#', $n ) ) {
+					$x = (string) $z->getFromIndex( $i ); $x = preg_replace( '#</(w:p|a:p|row)>#', "\n", $x ); $x = preg_replace( '#</(c|si)>#', ' | ', $x );
+					$txt .= "\n" . html_entity_decode( wp_strip_all_tags( $x ), ENT_QUOTES | ENT_XML1, 'UTF-8' );
+				}
+			}
+			$z->close();
+		}
+		@unlink( $f );
+	}
+	$txt = trim( preg_replace( "/[ \t]+/", ' ', (string) $txt ) );
+	if ( '' === $txt ) { return array( 'type' => 'text', 'text' => '(No he podido leer el contenido de este tipo de archivo; decide por el nombre, la nota y lo que encuentres en Dropbox.)' ); }
+	return array( 'type' => 'text', 'text' => "Contenido del documento:\n" . mb_substr( $txt, 0, 60000 ) );
+}
+/* Pendientes abiertos de Madre, para que Claude vea si el documento resuelve alguno. */
+function cfs_eat_pendientes() {
+	$o = array(); if ( ! function_exists( 'cfs_pend_listas' ) ) { return $o; }
+	foreach ( cfs_pend_listas() as $l => $L ) { if ( 'eat' === $l ) { continue; } foreach ( cfs_pend_abiertos( (array) cfs_pend_lee( $l ) ) as $f ) { $o[] = array( 'lista' => $l, 'id' => $f['id'], 'tipo' => $f['tipo'], 'pendiente' => $f['pendiente'], 'por_que' => mb_substr( (string) $f['por qué'], 0, 160 ) ); } }
+	return $o;
+}
+function cfs_eat_sistema() {
+	return "Eres Claude trabajando dentro de Madre, la web interna de Confirmsign. Te dan un documento nuevo que alguien de Master o Administración acaba de subir para que lo «digieras». En todo lo que escribas para las personas hablas como Madre: nunca digas «Claude».\n"
+		. "Tu trabajo, en este orden:\n"
+		. "1. Entiende qué es (tipo, de quién, de qué fecha, para qué). Mira todas las páginas enteras, no solo el texto: fíjate expresamente en si está firmado o sellado (firma a mano, sello, firma electrónica), por quién y con qué fecha, y dilo en «qué es». Una firma, un sello, una anotación a mano o una página más no son texto y no salen buscando palabras.\n"
+		. "2. Busca en el Dropbox de la empresa la carpeta donde debe guardarse, con las herramientas buscar, listar_carpeta y consultar_mapa (el plano de carpetas dice qué va en cada una). Mira dónde están los documentos parecidos. Solo puedes elegir una carpeta que hayas visto que existe. No inventes rutas.\n"
+		. "3. Mira la lista de pendientes abiertos de Madre que te doy: si este documento resuelve alguno con claridad (por ejemplo, era un documento que faltaba), dilo. Igual con los puntos abiertos de las normas de Certificaciones que te doy: si el documento es prueba real de alguno (un diploma firmado, un contrato con sus cláusulas, un registro, una póliza), decláralo en afecta_cumplimiento con la clave de la norma, el id del punto y una nota corta de qué prueba. Solo puntos de esa lista; si no es prueba de nada, déjalo vacío.\n"
+		. "4. Si trae datos que deberían apuntarse en una sección de Madre (inventario, vacaciones, claves, normas de aplicaciones…) y no resuelven un pendiente, propón el dato concreto.\n"
+		. "5. Si cambiaría el texto de una página o un manual de Madre, propón el cambio; nunca lo des por hecho.\n"
+		. "6. Decide si aporta algo nuevo (Master: «si el documento no aporta nada nuevo debe mostrar que ya está y dar un log de dónde; si hay algo nuevo debe añadirlo»):\n"
+		. "   - «nada_nuevo»: SOLO si has encontrado en el Dropbox un archivo con exactamente la misma huella que te doy, o si todo lo que dice ya está apuntado en Madre. Sin huella idéntica no puedes decir que es el mismo documento: tú no puedes abrir el archivo guardado, así que el mismo nombre, la misma fecha o el mismo asunto no bastan (Master, 11-11-2026: tres diplomas firmados se dieron por repetidos y el guardado era el mismo diploma sin firmar). Di en «ya_esta_en» las rutas exactas donde está. En este caso no hagas preguntas ni propongas reordenar otros archivos: deja «duda» vacía.\n"
+		. "   - «todo_nuevo»: no hay nada igual. Guárdalo donde corresponda y trata sus datos donde corresponda.\n"
+		. "   - «en_parte»: hay algo parecido (por ejemplo, una versión anterior) pero este trae datos nuevos. Di cuáles en «nuevo» y, si sustituye a una versión anterior, su ruta en «sustituye_a». Si hay un archivo con el mismo nombre o el mismo asunto pero distinta huella, es «en_parte», nunca «nada_nuevo»: pon su ruta en «sustituye_a» y en «nuevo» di qué ves en este que puede faltar en el otro (firma, sello, fecha de firma, páginas, cifras). Madre guarda este y pasa el anterior a «zz_Versiones anteriores», así no se pierde nada. Un documento firmado nunca es «el mismo» que uno sin firmar.\n"
+		. "   Comprueba siempre si ya existe antes de decidir: busca por el nombre, por palabras clave del contenido y mira la carpeta de destino.\n"
+		. "Normas: escribe en castellano llano, frases cortas, sin jerga. Datos de salud: solo fechas, nunca diagnósticos ni motivos médicos. Nunca copies números de DNI/NIE/pasaporte, cuentas bancarias, tarjetas, PIN, PUK ni contraseñas en tu respuesta. "
+		. "Normas de la instrucción de la web que aplicas siempre (Claude 21-10-2026, Master: «¿lees las instrucciones o vas a lo loco?»): norma 28, cada documento vive en un solo sitio, el de su materia; las copias de «_Para revisar», de carpetas que empiezan por «zz_» o de escritorios antiguos no son su sitio: no las des como «ya está en» si no existe también en su sitio correcto, y en ese caso propón la carpeta correcta. Normas 22 y 29, si el documento sirve de prueba para una certificación (políticas, procedimientos, contratos de encargo o de proveedor, certificados, auditorías, formación, cuestionarios respondidos a clientes), añádelo en «datos» con la sección «Certificaciones», qué norma y qué punto acredita; si dice que no cumplimos algo, apunta su explicación y si vale: excepción válida, válida solo con el papel del proveedor o no justifica (no estar certificado nunca justifica nada). "
+		. "Si no estás seguro de la carpeta o de qué es el documento, no adivines: pon carpeta vacía y escribe la pregunta concreta en «duda».\n"
+		. "El documento ya está subido en la bandeja de entrada de Eat (ADM_Drop › zz_Eat de Madre › Entrando): esa copia es él mismo, no la tengas en cuenta. Si en la carpeta de destino ya hay un archivo con el mismo nombre no pasa nada: Madre le pone otro nombre al guardarlo.\n"
+		. "Cuando termines, llama a la herramienta «informe» una sola vez con el resultado.";
+}
+function cfs_eat_herramientas() {
+	return array(
+		array( 'name' => 'buscar', 'description' => 'Busca en el Dropbox de la empresa por nombre de archivo y por contenido. Devuelve archivos y carpetas con su ruta y fecha.', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'consulta' => array( 'type' => 'string' ), 'carpeta' => array( 'type' => 'string', 'description' => 'opcional: ruta de la carpeta donde buscar' ) ), 'required' => array( 'consulta' ) ) ),
+		array( 'name' => 'consultar_mapa', 'description' => 'Busca en el plano de carpetas (qué se guarda en cada carpeta) y en el mapa de mudanzas las líneas con esas palabras.', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'texto' => array( 'type' => 'string' ) ), 'required' => array( 'texto' ) ) ),
+		array( 'name' => 'listar_carpeta', 'description' => 'Enseña lo que hay dentro de una carpeta del Dropbox (un nivel).', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'ruta' => array( 'type' => 'string' ) ), 'required' => array( 'ruta' ) ) ),
+		array( 'name' => 'informe', 'description' => 'Resultado final de la digestión del documento.', 'input_schema' => array( 'type' => 'object', 'properties' => array(
+			'que_es' => array( 'type' => 'string', 'description' => 'qué es el documento, en una frase corta que entienda cualquiera; sin rutas, códigos ni huellas' ),
+			'resumen' => array( 'type' => 'string', 'description' => 'lo importante del documento en 1-3 frases cortas y llanas; sin rutas, nombres de carpetas, códigos ni huellas (eso va en otros campos)' ),
+			'carpeta' => array( 'type' => 'string', 'description' => 'ruta completa de una carpeta existente del Dropbox donde guardarlo; vacía si no estás seguro' ),
+			'nombre_archivo' => array( 'type' => 'string', 'description' => 'nombre con el que guardarlo (con su extensión); vacío para dejar el original' ),
+			'resuelve' => array( 'type' => 'array', 'items' => array( 'type' => 'object', 'properties' => array( 'lista' => array( 'type' => 'string' ), 'id' => array( 'type' => 'string' ), 'respuesta' => array( 'type' => 'string', 'description' => 'qué aporta el documento a ese pendiente' ) ), 'required' => array( 'lista', 'id', 'respuesta' ) ) ),
+			'datos' => array( 'type' => 'array', 'items' => array( 'type' => 'object', 'properties' => array( 'seccion' => array( 'type' => 'string' ), 'lista' => array( 'type' => 'string', 'description' => 'clave de la sección de Madre donde va (de la lista que te doy); vacía si ninguna' ), 'dato' => array( 'type' => 'string', 'description' => 'qué hay que apuntar y dónde, concreto' ) ), 'required' => array( 'seccion', 'dato' ) ) ),
+			'propuestas' => array( 'type' => 'array', 'items' => array( 'type' => 'object', 'properties' => array( 'pagina' => array( 'type' => 'string' ), 'cambio' => array( 'type' => 'string' ) ), 'required' => array( 'pagina', 'cambio' ) ) ),
+			'duda' => array( 'type' => 'string', 'description' => 'pregunta concreta y corta, en lenguaje llano, si algo no está claro; vacía si no' ),
+			'opciones' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ), 'description' => 'si la duda se contesta eligiendo, de 2 a 3 respuestas cortas posibles, en lenguaje llano (por ejemplo «Sustituye a la anterior», «Guardar las dos»); vacío si no' ),
+			'afecta_cumplimiento' => array( 'type' => 'array', 'items' => array( 'type' => 'object', 'properties' => array( 'clave' => array( 'type' => 'string', 'description' => 'clave de la norma, por ejemplo proteccion-de-datos' ), 'punto' => array( 'type' => 'string', 'description' => 'id del punto, por ejemplo PD-08' ), 'nota' => array( 'type' => 'string', 'description' => 'qué prueba exactamente este documento de ese punto, en una frase llana' ) ), 'required' => array( 'clave', 'punto', 'nota' ) ), 'description' => 'solo si el documento es prueba real de puntos abiertos de la lista de Certificaciones; vacío si no' ),
+			'novedad' => array( 'type' => 'string', 'enum' => array( 'nada_nuevo', 'todo_nuevo', 'en_parte' ), 'description' => 'si el documento aporta algo nuevo' ),
+			'ya_esta_en' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ), 'description' => 'rutas exactas donde ya está el mismo documento o su información' ),
+			'nuevo' => array( 'type' => 'string', 'description' => 'qué aporta de nuevo, en una frase corta y llana; vacío si nada' ),
+			'sustituye_a' => array( 'type' => 'string', 'description' => 'ruta exacta de la versión anterior a la que sustituye; vacía si no' ),
+		), 'required' => array( 'que_es', 'resumen', 'carpeta', 'novedad' ) ) ),
+	);
+}
+/* Búsqueda y listado propios de Eat: lo usan solo Master y Administración, que ven todo el Dropbox (sin las carpetas apartadas de Panic). */
+function cfs_eat_item( $m ) { $o = array( 'nombre' => (string) ( $m['name'] ?? '' ), 'ruta' => (string) ( $m['path_display'] ?? '' ), 'tipo' => 'folder' === ( $m['.tag'] ?? '' ) ? 'carpeta' : 'archivo', 'fecha' => substr( (string) ( $m['server_modified'] ?? '' ), 0, 10 ) ); if ( ! empty( $m['content_hash'] ) ) { $o['huella'] = substr( (string) $m['content_hash'], 0, 16 ); } return $o; }
+function cfs_eat_buscar( $q, $carpeta = '' ) {
+	if ( ! function_exists( 'cfs_comp_api' ) ) { return array( 'error' => 'sin conexión con Dropbox' ); }
+	$opt = array( 'max_results' => 60, 'file_status' => 'active', 'filename_only' => false ); if ( '' !== trim( (string) $carpeta ) ) { $opt['path'] = rtrim( (string) $carpeta, '/' ); }
+	$r = cfs_comp_api( 'files/search_v2', array( 'query' => mb_substr( (string) $q, 0, 200 ), 'options' => $opt ) ); if ( empty( $r['ok'] ) ) { return array( 'error' => 'Dropbox no ha contestado' ); }
+	$o = array(); foreach ( (array) ( $r['data']['matches'] ?? array() ) as $x ) { $m = $x['metadata']['metadata'] ?? null; if ( $m ) { $o[] = cfs_eat_item( $m ); } } return $o;
+}
+function cfs_eat_listar( $ruta ) {
+	if ( ! function_exists( 'cfs_comp_api' ) ) { return array( 'error' => 'sin conexión con Dropbox' ); }
+	$r = cfs_comp_api( 'files/list_folder', array( 'path' => rtrim( (string) $ruta, '/' ), 'limit' => 300 ) ); if ( empty( $r['ok'] ) ) { return array( 'error' => 'esa carpeta no existe o no se puede abrir' ); }
+	return array_map( 'cfs_eat_item', (array) ( $r['data']['entries'] ?? array() ) );
+}
+/* ---------- Digerir: Claude interpreta; no se toca nada hasta que quien lo subió lo acepta ----------
+ * (Frankie, 21-10-2026: «debe crear un informe de qué interpreta y ser aceptado por quien lo sube, o desechar el documento y su interpretación
+ * si lo rechaza… si no vamos a llenar de basura todo»). */
+function cfs_eat_digerir( $id ) {
+	if ( get_transient( 'cfs_eat_lock_' . $id ) ) { return; } set_transient( 'cfs_eat_lock_' . $id, 1, 10 * MINUTE_IN_SECONDS );
+	@set_time_limit( 600 ); ignore_user_abort( true );
+	$d = cfs_eat_lista()[ $id ] ?? null; if ( ! $d || 'digiriendo' !== $d['estado'] ) { delete_transient( 'cfs_eat_lock_' . $id ); return; }
+	if ( (int) $d['quien'] && get_current_user_id() !== (int) $d['quien'] ) { wp_set_current_user( (int) $d['quien'] ); } /* Claude busca con los permisos de quien lo subió (Master y Administración lo ven todo) */
+	$fallo = function ( $por ) use ( $id ) { cfs_eat_guarda_doc( $id, array( 'estado' => 'ayuda', 'informe' => $por . ' El archivo está a salvo en la bandeja de entrada de Eat. Puedes volver a intentarlo o descartarlo.' ) ); delete_transient( 'cfs_eat_lock_' . $id ); cfs_eat_avisa_revisar( $id ); };
+	cfs_eat_guarda_doc( $id, array( 'paso' => 'Leyendo el documento' ) ); /* Claude 22-10-2026: la ventana enseña en qué paso va cada archivo */
+	$o = function_exists( 'cfs_panic_opt' ) ? cfs_panic_opt() : array(); $key = (string) ( $o['key'] ?? '' );
+	if ( '' === $key ) { $fallo( 'Madre no está conectada (falta la clave en Ajustes › Panic).' ); return; }
+	$bin = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( $d['ruta'] ) : false;
+	if ( false === $bin || '' === $bin ) { $fallo( 'No he podido leer el archivo de Dropbox.' ); return; }
+	$modelo = ! empty( $o['modelo'] ) ? (string) $o['modelo'] : 'claude-sonnet-5-5';
+	$u = get_userdata( (int) $d['quien'] ); $pend = cfs_eat_pendientes();
+	$md = function_exists( 'cfs_comp_api' ) ? cfs_comp_api( 'files/get_metadata', array( 'path' => $d['ruta'] ) ) : array(); $huella = substr( (string) ( $md['data']['content_hash'] ?? '' ), 0, 16 );
+	$listas = array(); if ( function_exists( 'cfs_pend_listas' ) ) { foreach ( cfs_pend_listas() as $k => $L ) { $listas[] = $k . ' (' . $L['nombre'] . ')'; } }
+	$intro = 'Documento: «' . $d['nombre'] . '». Lo ha subido ' . ( $u ? $u->display_name : 'alguien' ) . ' el ' . $d['creado'] . '.' . ( '' !== $d['nota'] ? ' Su nota: «' . $d['nota'] . '».' : '' )
+		. ( '' !== $huella ? "\nHuella del documento: " . $huella . '. Si en el Dropbox encuentras un archivo con la misma huella, es exactamente el mismo documento.' : '' )
+		. "\nSecciones de Madre con lista de pendientes (para «datos»): " . implode( ', ', $listas ) . '.'
+		. "\n\nPendientes abiertos de Madre (lista · id · tipo · qué falta):\n" . implode( "\n", array_map( function ( $p ) { return $p['lista'] . ' · ' . $p['id'] . ' · ' . $p['tipo'] . ' · ' . $p['pendiente']; }, $pend ) )
+		. cfs_eat_cum_texto();
+	$msgs = array( array( 'role' => 'user', 'content' => array( cfs_eat_bloque( $d['nombre'], $bin ), array( 'type' => 'text', 'text' => $intro ) ) ) );
+	$inf = null;
+	for ( $i = 0; $i < 14 && ! $inf; $i++ ) { /* Claude 21-10-2026: 14 vueltas y, desde la 11, se le pide que entregue ya el informe (antes podía quedarse en «no ha terminado el informe») */
+		$r = wp_remote_post( 'https://api.anthropic.com/v1/messages', array( 'timeout' => 120, 'headers' => array( 'x-api-key' => $key, 'anthropic-version' => '2023-06-01', 'content-type' => 'application/json' ),
+			'body' => wp_json_encode( array( 'model' => $modelo, 'max_tokens' => 4000, 'system' => cfs_eat_sistema(), 'tools' => cfs_eat_herramientas(), 'messages' => $msgs ) ) ) ); 
+		$j = is_wp_error( $r ) ? null : json_decode( wp_remote_retrieve_body( $r ), true );
+		if ( ! is_array( $j ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { /* Claude 09-11-2026 (repuesto el 10-11): si Anthropic no acepta el PDF tal cual, se le manda la imagen de la primera página que saca Dropbox y se sigue. */ if ( empty( $cfs_pdf_alt ) && ! is_wp_error( $r ) && 400 === (int) wp_remote_retrieve_response_code( $r ) && false !== stripos( (string) wp_remote_retrieve_body( $r ), 'pdf' ) ) { $cfs_pdf_alt = true; $t = cfs_eat_contenido( 'files/get_thumbnail_v2', array( 'resource' => array( '.tag' => 'path', 'path' => $d['ruta'] ), 'format' => 'jpeg', 'size' => 'w2048h1536', 'mode' => 'fitone_bestfit' ) ); if ( 200 === (int) ( $t['code'] ?? 0 ) && '' !== (string) ( $t['body'] ?? '' ) ) { $msgs = array( array( 'role' => 'user', 'content' => array( array( 'type' => 'image', 'source' => array( 'type' => 'base64', 'media_type' => 'image/jpeg', 'data' => base64_encode( (string) $t['body'] ) ) ), array( 'type' => 'text', 'text' => $intro . "\n\n(El PDF no se ha podido abrir tal cual; esto es la imagen de su primera página.)" ) ) ) ); $i = -1; continue; } } update_option( 'cfs_eat_ultimo_error', array( 'id' => $id, 'cuando' => current_time( 'mysql' ), 'vuelta' => $i, 'codigo' => is_wp_error( $r ) ? $r->get_error_message() : (int) wp_remote_retrieve_response_code( $r ), 'cuerpo' => substr( (string) ( is_wp_error( $r ) ? '' : wp_remote_retrieve_body( $r ) ), 0, 1500 ) ), false ); $fallo( 'Madre no ha podido leerlo ahora (' . ( is_wp_error( $r ) ? $r->get_error_message() : (int) wp_remote_retrieve_response_code( $r ) ) . ').' ); return; }
+		$msgs[] = array( 'role' => 'assistant', 'content' => $j['content'] );
+		if ( 'tool_use' !== ( $j['stop_reason'] ?? '' ) ) { $cont = array(); foreach ( (array) $j['content'] as $b ) { if ( 'tool_use' === ( $b['type'] ?? '' ) ) { $cont[] = array( 'type' => 'tool_result', 'tool_use_id' => $b['id'], 'content' => 'Tu respuesta se cortó antes de terminar. Repite esta llamada más breve.', 'is_error' => true ); } } $cont[] = array( 'type' => 'text', 'text' => 'Termina llamando a la herramienta «informe».' ); $msgs[] = array( 'role' => 'user', 'content' => $cont ); continue; } /* Claude 22-10-2026: si la respuesta se cortaba a medias, la API daba error 400 («Madre no ha podido leerlo ahora (400)») */
+		$res = array();
+		foreach ( (array) $j['content'] as $b ) {
+			if ( 'tool_use' !== ( $b['type'] ?? '' ) ) { continue; }
+			$in = (array) ( $b['input'] ?? array() );
+			if ( 'informe' === $b['name'] ) { $inf = $in; break; }
+			if ( 'consultar_mapa' === $b['name'] ) { $out = function_exists( 'cfs_panic_mapa' ) ? cfs_panic_mapa( $in['texto'] ?? '' ) : array(); $res[] = array( 'type' => 'tool_result', 'tool_use_id' => $b['id'], 'content' => wp_json_encode( $out, JSON_UNESCAPED_UNICODE ) ); continue; }
+			$out = 'listar_carpeta' === $b['name'] ? cfs_eat_listar( $in['ruta'] ?? '' ) : cfs_eat_buscar( $in['consulta'] ?? '', $in['carpeta'] ?? '' );
+			if ( ! isset( $out['error'] ) ) { $out = array_values( array_filter( (array) $out, function ( $it ) { return false === stripos( (string) ( $it['ruta'] ?? '' ), '/zz_Eat de Madre' ); } ) ); }
+			$res[] = array( 'type' => 'tool_result', 'tool_use_id' => $b['id'], 'content' => wp_json_encode( $out, JSON_UNESCAPED_UNICODE ) );
+		}
+		$nm = array(); foreach ( (array) $j['content'] as $b ) { if ( 'tool_use' === ( $b['type'] ?? '' ) ) { $nm[] = (string) $b['name']; } }
+		if ( ! $inf && $nm ) { cfs_eat_guarda_doc( $id, array( 'paso' => in_array( 'buscar', $nm, true ) ? 'Comprobando si ya lo tenemos' : 'Buscando dónde va' ) ); }
+		if ( ! $inf ) { if ( ! $res ) { $res[] = array( 'type' => 'text', 'text' => 'Para terminar tienes que llamar a la herramienta «informe».' ); } /* si contestó sin herramientas, el mensaje iba vacío y la API daba error 400 */ if ( $i >= 10 ) { $res[] = array( 'type' => 'text', 'text' => 'Ya has buscado bastante: en tu próxima respuesta llama a «informe» con lo que tienes. Lo que no sepas, dilo en el informe.' ); } $msgs[] = array( 'role' => 'user', 'content' => $res ); }
+	}
+	if ( ! $inf ) { $fallo( 'Madre no ha terminado el informe.' ); return; }
+	cfs_eat_guarda_doc( $id, array( 'paso' => 'Preparando el informe' ) );
+	cfs_eat_propone( $id, $d, $inf );
+	delete_transient( 'cfs_eat_lock_' . $id );
+}
+function cfs_eat_frase( $s ) { $s = trim( (string) $s ); return '' === $s ? '' : rtrim( $s, '. ' ) . '.'; }
+function cfs_eat_carpeta_ok( $carpeta ) {
+	if ( '' === $carpeta || ! function_exists( 'cfs_comp_api' ) ) { return false; }
+	$md = cfs_comp_api( 'files/get_metadata', array( 'path' => $carpeta ) ); return ! empty( $md['ok'] ) && 'folder' === ( $md['data']['.tag'] ?? '' );
+}
+function cfs_eat_nombre_final( $d, $inf ) {
+	$nom = trim( preg_replace( '/[\\\\\/:*?"<>|]+/', ' ', (string) ( $inf['nombre_archivo'] ?? '' ) ) ); if ( '' === $nom ) { $nom = $d['nombre']; }
+	if ( strtolower( pathinfo( $nom, PATHINFO_EXTENSION ) ) !== strtolower( pathinfo( $d['nombre'], PATHINFO_EXTENSION ) ) ) { $nom .= '.' . pathinfo( $d['nombre'], PATHINFO_EXTENSION ); }
+	return $nom;
+}
+/* El informe se guarda ordenado (veredicto, qué es, dónde, qué hará) para enseñarlo claro en la ventana; el texto de Slack y correo sale de lo mismo. */
+function cfs_eat_novedad( $inf ) { $n = (string) ( $inf['novedad'] ?? '' ); return in_array( $n, array( 'nada_nuevo', 'todo_nuevo', 'en_parte' ), true ) ? $n : 'todo_nuevo'; }
+function cfs_eat_ya_esta( $inf ) { $o = array(); foreach ( (array) ( $inf['ya_esta_en'] ?? array() ) as $r ) { $r = trim( (string) $r ); if ( '' !== $r && false === stripos( $r, 'zz_Eat de Madre' ) ) { $o[] = ltrim( $r, '/' ); } } return array_values( array_unique( $o ) ); }
+function cfs_eat_ruta_bonita( $r ) { return str_replace( '/', ' › ', trim( (string) $r, '/' ) ); }
+/* Claude 11-11-2026 (Frankie: «hay que mejorar el modelo de análisis de lo que se sube; si te subo deudas y no las aplicas no vale de nada»):
+   al digerir, Eat mira si el documento es prueba de algún punto abierto de las normas de Certificaciones y, si lo es, deja la
+   aportación ligada en el momento (en la carpeta Aportaciones, la misma que usa la página de Certificaciones, con su mismo formato),
+   lo dice en su informe y el barrido diario la pesa. */
+function cfs_eat_cum_abiertos() {
+	if ( ! function_exists( 'cfs_cum_claves' ) ) { return array(); }
+	$o = array();
+	foreach ( (array) cfs_cum_claves() as $k ) {
+		$g = get_option( 'cfs_cum_' . $k );
+		if ( ! is_array( $g ) || empty( $g['d']['obligaciones'] ) ) { continue; }
+		$norma = (string) ( $g['d']['norma'] ?? $k );
+		foreach ( (array) $g['d']['obligaciones'] as $ob ) {
+			if ( 'si' === ( $ob['estado'] ?? '' ) || 'na' === ( $ob['estado'] ?? '' ) ) { continue; }
+			$o[] = array( 'clave' => $k, 'punto' => (string) ( $ob['id'] ?? '' ), 'estado' => (string) ( $ob['estado'] ?? '' ), 'titulo' => (string) ( $ob['titulo'] ?? '' ), 'norma' => $norma );
+		}
+	}
+	return $o;
+}
+function cfs_eat_cum_texto() {
+	$o = array();
+	foreach ( cfs_eat_cum_abiertos() as $a ) { $o[] = $a['clave'] . ' · ' . $a['punto'] . ' · ' . $a['estado'] . ' · ' . $a['titulo']; }
+	if ( ! $o ) { return ''; }
+	return "\n\nPuntos abiertos de las normas de Certificaciones (clave · punto · estado · qué es), por si este documento es prueba de alguno:\n" . implode( "\n", $o );
+}
+function cfs_eat_afecta( $inf ) {
+	$ok = array(); $ab = array();
+	foreach ( cfs_eat_cum_abiertos() as $a ) { $ab[ $a['clave'] . '·' . $a['punto'] ] = $a; }
+	foreach ( (array) ( $inf['afecta_cumplimiento'] ?? array() ) as $x ) {
+		$k = sanitize_key( (string) ( $x['clave'] ?? '' ) );
+		$p = strtoupper( sanitize_text_field( (string) ( $x['punto'] ?? '' ) ) );
+		if ( isset( $ab[ $k . '·' . $p ] ) ) {
+			$ok[] = array( 'clave' => $k, 'punto' => $p, 'nota' => sanitize_text_field( (string) ( $x['nota'] ?? '' ) ), 'norma' => $ab[ $k . '·' . $p ]['norma'], 'titulo' => $ab[ $k . '·' . $p ]['titulo'] );
+		}
+	}
+	return $ok;
+}
+function cfs_eat_aporta( $d, $inf ) {
+	$af = cfs_eat_afecta( $inf );
+	if ( ! $af || ! function_exists( 'cfs_ed_dbx_sube' ) ) { return $af; }
+	$u = get_userdata( (int) ( $d['quien'] ?? 0 ) );
+	foreach ( $af as $a ) {
+		$j = array(
+			'fecha' => current_time( 'c' ),
+			'quien' => ( $u ? $u->display_name : 'Madre' ) . ' (vía Eat)',
+			'correo' => $u ? $u->user_email : '',
+			'clave' => $a['clave'],
+			'obligacion' => $a['punto'],
+			'tipo' => 'Prueba subida por Eat',
+			'texto' => $a['nota'] . ' Documento: «' . $d['nombre'] . '»' . ( '' !== trim( (string) ( $inf['carpeta'] ?? '' ) ) ? ', guardado en ' . trim( (string) $inf['carpeta'], '/' ) : '' ) . '.',
+			'enlace' => '',
+			'estado' => 'pendiente',
+		);
+		cfs_ed_dbx_sube( '/MKT_Drop/99_cfs.us/Certificaciones/Auditorías (datos para la web)/Aportaciones/' . current_time( 'Y-m-d His' ) . ' ' . $a['clave'] . ' ' . $a['punto'] . ' eat-' . substr( md5( uniqid( '', true ) ), 0, 8 ) . '.json', wp_json_encode( $j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+	}
+	return $af;
+}
+function cfs_eat_vista_texto( $v ) {
+	$t = array( $v['titulo'] . ( '' !== ( $v['texto'] ?? '' ) ? '. ' . $v['texto'] : '.' ) );
+	if ( '' !== ( $v['que_es'] ?? '' ) ) { $t[] = 'Qué es: ' . $v['que_es']; }
+	foreach ( (array) ( $v['donde'] ?? array() ) as $w ) { $t[] = $w['tit'] . ': ' . cfs_eat_ruta_bonita( $w['ruta'] ); }
+	if ( ! empty( $v['acciones'] ) ) { $t[] = $v['acciones_tit'] . ':'; foreach ( $v['acciones'] as $a ) { $t[] = '• ' . $a; } }
+	if ( '' !== ( $v['duda'] ?? '' ) ) { $t[] = 'Necesito que me aclares: ' . $v['duda']; }
+	return implode( "\n", $t );
+}
+function cfs_eat_vista_propuesta( $d, $inf ) {
+	$nov = cfs_eat_novedad( $inf ); $ya = cfs_eat_ya_esta( $inf ); $duda = trim( (string) ( $inf['duda'] ?? '' ) );
+	$carpeta = rtrim( trim( (string) ( $inf['carpeta'] ?? '' ) ), '/' ); $ok = cfs_eat_carpeta_ok( $carpeta );
+	$v = array( 'nov' => $nov, 'que_es' => cfs_eat_frase( $inf['que_es'] ?? '' ), 'resumen' => cfs_eat_frase( $inf['resumen'] ?? '' ), 'donde' => array(), 'acciones_tit' => 'Si aceptas', 'acciones' => array(), 'duda' => $duda, 'opciones' => array_slice( array_values( array_filter( array_map( 'strval', (array) ( $inf['opciones'] ?? array() ) ) ) ), 0, 3 ) );
+	if ( 'nada_nuevo' === $nov ) {
+		$v['titulo'] = 'Ya lo tenemos'; $v['texto'] = 'Este documento ya está en Madre, no hace falta guardarlo otra vez.';
+		foreach ( $ya as $r ) { $v['donde'][] = array( 'tit' => 'Ya está aquí', 'ruta' => $r ); }
+		$v['duda'] = '';
+	} else {
+		$v['titulo'] = 'en_parte' === $nov ? 'Trae algo nuevo' : 'Es nuevo';
+		$v['texto'] = 'en_parte' === $nov ? cfs_eat_frase( $inf['nuevo'] ?? 'Tiene datos que no estaban en Madre' ) : 'No había nada igual en Madre.';
+		if ( $ok ) { $v['donde'][] = array( 'tit' => 'Lo guardaría aquí', 'ruta' => trim( $carpeta, '/' ) . '/' . cfs_eat_nombre_final( $d, $inf ) ); }
+		elseif ( '' === $duda ) { $v['duda'] = 'No sé en qué carpeta guardarlo. Dime dónde va.'; }
+		$sus = trim( (string) ( $inf['sustituye_a'] ?? '' ), '/' );
+		if ( '' !== $sus ) { $v['donde'][] = array( 'tit' => 'Sustituye a', 'ruta' => $sus ); $v['acciones'][] = 'Paso la versión anterior a «zz_Versiones anteriores» de su carpeta (no se borra).'; }
+		$nombres = array(); foreach ( cfs_eat_pendientes() as $p ) { $nombres[ $p['lista'] . '|' . $p['id'] ] = $p['pendiente']; }
+		foreach ( (array) ( $inf['resuelve'] ?? array() ) as $x ) { $k = sanitize_key( (string) ( $x['lista'] ?? '' ) ) . '|' . ( $x['id'] ?? '' ); if ( isset( $nombres[ $k ] ) ) { $v['acciones'][] = 'Doy por resuelto el pendiente «' . rtrim( $nombres[ $k ], '.' ) . '».'; } }
+		foreach ( (array) ( $inf['datos'] ?? array() ) as $x ) { $L = function_exists( 'cfs_pend_lista' ) ? cfs_pend_lista( sanitize_key( (string) ( $x['lista'] ?? '' ) ) ) : null; $v['acciones'][] = 'Apunto para revisar en ' . ( $L ? $L['nombre'] : 'Eat' ) . ': ' . cfs_eat_frase( $x['dato'] ); }
+		foreach ( (array) ( $inf['propuestas'] ?? array() ) as $x ) { $v['acciones'][] = 'Propongo a Master cambiar «' . $x['pagina'] . '»: ' . cfs_eat_frase( $x['cambio'] ); }
+	}
+	$afc = cfs_eat_afecta( $inf );
+	if ( $afc ) {
+		$fr = array();
+		foreach ( $afc as $a ) { $fr[] = $a['punto'] . ' de «' . $a['norma'] . '»'; }
+		$v['texto'] .= ' Además, es prueba de ' . implode( ' y ', $fr ) . ' en Certificaciones: dejo la aportación ligada para que el barrido la pese.';
+	}
+	return $v;
+}
+/* El informe de lo que ha entendido y lo que haría, para que quien lo subió lo acepte o lo descarte. */
+function cfs_eat_propone( $id, $d, $inf ) {
+	$nov = cfs_eat_novedad( $inf ); $v = cfs_eat_vista_propuesta( $d, $inf );
+	$valida = 'nada_nuevo' === $nov ? (bool) cfs_eat_ya_esta( $inf ) : ( '' === $v['duda'] && cfs_eat_carpeta_ok( rtrim( trim( (string) ( $inf['carpeta'] ?? '' ) ), '/' ) ) );
+	cfs_eat_guarda_doc( $id, array( 'estado' => $valida ? 'propuesta' : 'ayuda', 'propuesta' => $inf, 'novedad' => $nov, 'vista' => $v, 'informe' => cfs_eat_vista_texto( $v ) ) );
+	cfs_eat_aporta( $d, $inf ); /* Claude 11-11-2026: aportaciones de cumplimiento ligadas en el momento */
+	/* Frankie 21-10-2026: «lo nuevo debe subir siempre si se comprende y tiene lugar; aporta algo, más o menos lo mismo». Se guarda solo, sin esperar a que lo acepte. */
+	/* Frankie 09-11-2026 («YA LO TENGO, no me hagas trabajar doble»; repuesto el 10-11): lo que ya teníamos se resuelve solo, sin pedir confirmación (va a «Ya estaban», 90 días). */
+	if ( $valida && ( 'nada_nuevo' === $nov || ( in_array( $nov, array( 'todo_nuevo', 'en_parte' ), true ) && '' === trim( (string) ( $inf['sustituye_a'] ?? '' ) ) ) ) ) { /* norma 28.8: si hay que apartar un documento que ya estaba, se pregunta antes */ $x = cfs_eat_aplica( $id, cfs_eat_lista()[ $id ] ?? $d, $inf ); if ( ! is_wp_error( $x ) ) { return; } }
+	cfs_eat_avisa_revisar( $id );
+}
+/* Si la ventana se cerró y lo terminó la web por su cuenta, avisar a quien lo subió de que tiene algo por revisar. */
+function cfs_eat_avisa_revisar( $id ) {
+	if ( ! empty( $GLOBALS['cfs_eat_en_ventana'] ) ) { return; }
+	$d = cfs_eat_lista()[ $id ] ?? null; if ( ! $d || empty( $d['correo'] ) || ! function_exists( 'cfs_slack_dm' ) ) { return; }
+	cfs_slack_dm( $d['correo'], 'Tengo lista mi interpretación de «' . $d['nombre'] . '». Revísala y acéptala o descártala: <' . home_url( '/?cfs_eat=abrir' ) . '|Abrir Eat en Madre>' );
+}
+/* Mover dentro de Dropbox (nunca borrar). */
+function cfs_eat_mueve( $de, $a ) { if ( ! function_exists( 'cfs_comp_api' ) ) { return ''; } /* Claude 09-11-2026 (repuesto el 10-11): si Dropbox rechaza el movimiento por exceso de escrituras, se reintenta hasta cuatro veces. */ for ( $cfs_i = 0; $cfs_i < 4; $cfs_i++ ) { $m = cfs_comp_api( 'files/move_v2', array( 'from_path' => $de, 'to_path' => $a, 'autorename' => true ) ); if ( ! empty( $m['ok'] ) ) { break; } sleep( 2 + 2 * $cfs_i ); } $r = ! empty( $m['ok'] ) ? (string) ( $m['data']['metadata']['path_display'] ?? $a ) : ''; if ( '' !== $r ) { cfs_eat_mov_apunta( $de, $r ); do_action( 'cfs_fe_doc_guardado', $r ); /* M45 (11-11-2026): aviso para la ficha de la empresa */ } return $r; }
+/* Norma 28.7 y 28.8 (Frankie, 22-10-2026): todo lo que mueve Eat se apunta en el registro de movimientos de 00_Instrucciones › zzz_logs, con la ruta de antes y la de ahora. */
+define( 'CFS_EAT_REG_MOV', '/00_Instrucciones/zzz_logs/Registro de movimientos - Eat de Madre (automático).md' );
+function cfs_eat_mov_apunta( $de, $a ) {
+	if ( ! function_exists( 'cfs_ed_dbx_baja' ) || ! function_exists( 'cfs_ed_dbx_sube' ) ) { return false; }
+	for ( $i = 0; $i < 10 && get_transient( 'cfs_eat_reg_mov_lock' ); $i++ ) { sleep( 1 ); } set_transient( 'cfs_eat_reg_mov_lock', 1, 30 );
+	$b = cfs_ed_dbx_baja( CFS_EAT_REG_MOV ); $txt = is_wp_error( $b ) ? "# Registro de movimientos de Eat (Madre)\n\nLo apunta la web sola cada vez que Eat mueve un archivo (norma 28 de la instrucción de la web). Hora de Madrid.\n\n" : (string) $b['cuerpo'];
+	$u = wp_get_current_user(); $txt = rtrim( $txt ) . "\n- " . current_time( 'Y-m-d H:i' ) . ' · Eat' . ( $u && $u->ID ? ' (' . $u->display_name . ')' : ' (sola)' ) . ' · ' . ltrim( $de, '/' ) . ' → ' . ltrim( $a, '/' ) . "\n";
+	$GLOBALS['cfs_cola_directo'] = true; $ok = cfs_ed_dbx_sube( CFS_EAT_REG_MOV, $txt ); unset( $GLOBALS['cfs_cola_directo'] );
+	delete_transient( 'cfs_eat_reg_mov_lock' ); return true === $ok;
+}
+/* Aceptado. Si no aporta nada nuevo: se aparta como «ya estaba» y se registra dónde está. Si aporta algo: se guarda donde corresponde y sus datos se tratan donde corresponde. */
+function cfs_eat_aplica( $id, $d, $inf ) {
+	$quien = 'Madre (Eat)'; $nov = cfs_eat_novedad( $inf ); $ya = cfs_eat_ya_esta( $inf );
+	if ( 'nada_nuevo' === $nov ) {
+		$dest = cfs_eat_mueve( $d['ruta'], CFS_EAT_DIR . '/Ya estaban/' . basename( $d['ruta'] ) );
+		if ( '' === $dest ) { return new WP_Error( 'cfs_eat', 'No he podido apartarlo en Dropbox. No he cambiado nada; inténtalo otra vez.' ); }
+		cfs_eat_caduca_apunta( $dest );
+		$v = array( 'nov' => $nov, 'titulo' => 'Ya lo teníamos', 'texto' => 'No lo he guardado otra vez; queda apuntado en el registro de documentos.', 'que_es' => cfs_eat_frase( $inf['que_es'] ?? '' ), 'resumen' => cfs_eat_frase( $inf['resumen'] ?? '' ), 'donde' => array(), 'acciones_tit' => '', 'acciones' => array(), 'duda' => '' );
+		foreach ( $ya as $r ) { $v['donde'][] = array( 'tit' => 'Está aquí', 'ruta' => $r ); }
+		cfs_eat_guarda_doc( $id, array( 'estado' => 'digerido', 'vista' => $v, 'informe' => cfs_eat_vista_texto( $v ), 'destino' => $dest, 'hecho' => current_time( 'Y-m-d H:i' ), 'propuesta' => null ) );
+		cfs_eat_registro( $d, $inf, implode( ' | ', $ya ), array(), array(), 'ya estaba' );
+		cfs_eat_avisa( $id ); return true;
+	}
+	$carpeta = rtrim( trim( (string) ( $inf['carpeta'] ?? '' ) ), '/' ); $destino = '';
+	if ( cfs_eat_carpeta_ok( $carpeta ) ) { $destino = cfs_eat_mueve( $d['ruta'], $carpeta . '/' . cfs_eat_nombre_final( $d, $inf ) ); }
+	if ( '' === $destino ) { return new WP_Error( 'cfs_eat', 'No he podido guardarlo en esa carpeta de Dropbox. No he cambiado nada; inténtalo otra vez.' ); }
+	$v = array( 'nov' => $nov, 'titulo' => 'Guardado', 'texto' => 'en_parte' === $nov ? 'Traía algo nuevo: ' . lcfirst( cfs_eat_frase( $inf['nuevo'] ?? '' ) ) : 'Era nuevo y ya está en su sitio.', 'que_es' => cfs_eat_frase( $inf['que_es'] ?? '' ), 'resumen' => cfs_eat_frase( $inf['resumen'] ?? '' ),
+		'donde' => array( array( 'tit' => 'Guardado aquí', 'ruta' => trim( $destino, '/' ) ) ), 'acciones_tit' => 'Lo que he hecho', 'acciones' => array(), 'duda' => '' );
+	/* Versión anterior: a «zz_Versiones anteriores» de su carpeta. */
+	$sus = rtrim( trim( (string) ( $inf['sustituye_a'] ?? '' ) ), '/' );
+	if ( '' !== $sus && strtolower( $sus ) !== strtolower( $destino ) && function_exists( 'cfs_comp_api' ) ) {
+		$md = cfs_comp_api( 'files/get_metadata', array( 'path' => $sus ) );
+		if ( ! empty( $md['ok'] ) && 'file' === ( $md['data']['.tag'] ?? '' ) ) { $vv = cfs_eat_mueve( $sus, dirname( $sus ) . '/zz_Versiones anteriores/' . basename( $sus ) ); if ( '' !== $vv ) { $v['donde'][] = array( 'tit' => 'Versión anterior, apartada aquí', 'ruta' => trim( $vv, '/' ) ); } }
+	}
+	$resueltos = array(); $creados = array();
+	foreach ( (array) ( $inf['resuelve'] ?? array() ) as $x ) {
+		$l = sanitize_key( (string) ( $x['lista'] ?? '' ) ); if ( ! function_exists( 'cfs_pend_lista' ) || ! cfs_pend_lista( $l ) ) { continue; }
+		$f = cfs_pend_lee( $l, true ); if ( ! is_array( $f ) ) { continue; }
+		foreach ( $f as $k => $p ) {
+			if ( ( $p['id'] ?? '' ) !== (string) $x['id'] || 'resuelto' === ( $p['estado'] ?? '' ) ) { continue; }
+			$f[ $k ] = array_merge( $p, array( 'estado' => 'resuelto', 'respuesta' => 'Documento recibido por Eat: ' . sanitize_text_field( (string) $x['respuesta'] ), 'documento' => ltrim( $destino, '/' ), 'resuelto por' => $quien, 'fecha' => current_time( 'Y-m-d' ) ) );
+			if ( cfs_pend_escribe( $l, $f ) ) { cfs_pend_historial( $l, $f[ $k ], 'resuelto por Eat' ); apply_filters( 'cfs_pend_resuelto', '', $l, $f[ $k ] ); $resueltos[] = $p['pendiente'] . ' (' . cfs_pend_lista( $l )['nombre'] . ')'; }
+		}
+	}
+	/* Datos nuevos: a la lista de su sección (o a la de Eat si no encaja en ninguna); cambios de texto, para que los apruebe Master. */
+	$porlista = array();
+	foreach ( (array) ( $inf['datos'] ?? array() ) as $x ) { $l = sanitize_key( (string) ( $x['lista'] ?? '' ) ); if ( ! function_exists( 'cfs_pend_lista' ) || ! cfs_pend_lista( $l ) ) { $l = 'eat'; } $porlista[ $l ][] = array( 'paso' => 'eat' === $l ? '1 · Datos para apuntar' : '0 · Llegado por Eat', 'tipo' => 'tarea', 'pendiente' => 'Apuntar: ' . sanitize_text_field( (string) $x['dato'] ) ); }
+	foreach ( (array) ( $inf['propuestas'] ?? array() ) as $x ) { $porlista['eat'][] = array( 'paso' => '2 · Cambios de texto para aprobar', 'tipo' => 'pregunta', 'pendiente' => '¿Cambiamos «' . sanitize_text_field( (string) $x['pagina'] ) . '»? ' . sanitize_text_field( (string) $x['cambio'] ), 'opciones' => 'Sí, cámbialo|No' ); }
+	$adm = function_exists( 'cfs_pend_destinatarios' ) ? cfs_pend_destinatarios( array() ) : array(); $nadm = array(); foreach ( $adm as $c ) { $x = get_user_by( 'email', $c ); if ( $x ) { $nadm[] = trim( $x->first_name . ' ' . $x->last_name ); } }
+	$n = 0;
+	foreach ( $porlista as $l => $items ) {
+		$f = function_exists( 'cfs_pend_lee' ) ? cfs_pend_lee( $l, true ) : null; if ( null === $f ) { if ( 'eat' !== $l ) { continue; } $f = array(); }
+		foreach ( $items as $x ) {
+			$es_texto = 'pregunta' === $x['tipo']; $n++;
+			$f[] = array( 'id' => $id . '-' . $n, 'paso' => $x['paso'], 'tipo' => $x['tipo'], 'pendiente' => mb_substr( $x['pendiente'], 0, 300 ), 'por qué' => 'Llega en el documento «' . $d['nombre'] . '» (' . ltrim( $destino, '/' ) . ').',
+				'responsable' => $es_texto ? 'Master' : 'Administración' . ( $nadm ? ' (' . implode( ', ', $nadm ) . ')' : '' ), 'correo' => $es_texto ? (string) get_userdata( 1 )->user_email : implode( ',', $adm ), 'opciones' => $x['opciones'] ?? '', 'enlace' => '', 'aplicar' => '',
+				'estado' => 'pendiente', 'respuesta' => '', 'documento' => ltrim( $destino, '/' ), 'resuelto por' => '', 'fecha' => '', 'creado' => current_time( 'Y-m-d' ) );
+			$creados[] = $x['pendiente'] . ' (' . cfs_pend_lista( $l )['nombre'] . ')';
+		}
+		cfs_pend_escribe( $l, $f );
+	}
+	foreach ( $resueltos as $x ) { $v['acciones'][] = 'He dado por resuelto el pendiente «' . $x . '».'; }
+	foreach ( $creados as $x ) { $v['acciones'][] = 'He apuntado para revisar: ' . $x . '.'; }
+	cfs_eat_guarda_doc( $id, array( 'estado' => 'digerido', 'vista' => $v, 'informe' => cfs_eat_vista_texto( $v ), 'destino' => $destino, 'hecho' => current_time( 'Y-m-d H:i' ), 'propuesta' => null ) );
+	cfs_eat_registro( $d, $inf, $destino, $resueltos, $creados, 'en_parte' === $nov ? 'digerido (en parte nuevo)' : 'digerido (nuevo)' );
+	cfs_eat_avisa( $id );
+	return true;
+}
+/* Rechazado: el documento sale de la bandeja (a «Descartados», nunca se borra) y su interpretación se olvida. */
+function cfs_eat_descarta( $id, $d ) {
+	$dest = $d['ruta'];
+	if ( function_exists( 'cfs_comp_api' ) ) { $m = cfs_comp_api( 'files/move_v2', array( 'from_path' => $d['ruta'], 'to_path' => CFS_EAT_DIR . '/Descartados/' . basename( $d['ruta'] ), 'autorename' => true ) ); if ( ! empty( $m['ok'] ) ) { $dest = (string) ( $m['data']['metadata']['path_display'] ?? '' ); } }
+	if ( $dest !== $d['ruta'] ) { cfs_eat_caduca_apunta( $dest ); cfs_eat_mov_apunta( $d['ruta'], $dest ); }
+	$u = wp_get_current_user();
+	cfs_eat_guarda_doc( $id, array( 'estado' => 'descartado', 'propuesta' => null, 'informe' => 'Descartado por ' . $u->display_name . ' el ' . current_time( 'Y-m-d H:i' ) . '. No se ha guardado nada en su sitio ni se ha cambiado nada en Madre.' ) );
+	cfs_eat_registro( $d, array( 'que_es' => '', 'resumen' => '' ), $dest, array(), array(), 'descartado' );
+	return true;
+}
+/* Registro de documentos (Dropbox): para que todo lo que entra por Eat esté localizado. */
+function cfs_eat_registro( $d, $inf, $destino, $resueltos, $creados, $estado ) {
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) || ! function_exists( 'cfs_pend_csv' ) ) { return; }
+	$p = CFS_EAT_DIR . '/Registro de documentos.csv'; $cab = array( 'fecha', 'documento', 'subido por', 'qué es', 'resumen', 'guardado en', 'pendientes resueltos', 'pendientes creados', 'estado', 'id' );
+	$t = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( $p ) : false; $h = ( $t && function_exists( 'cfs_comp_csv' ) ) ? (array) cfs_comp_csv( $t ) : array();
+	$u = get_userdata( (int) $d['quien'] );
+	$h[] = array( 'fecha' => current_time( 'Y-m-d H:i' ), 'documento' => $d['nombre'], 'subido por' => $u ? $u->display_name : '', 'qué es' => (string) ( $inf['que_es'] ?? '' ), 'resumen' => (string) ( $inf['resumen'] ?? '' ), 'guardado en' => ltrim( $destino, '/' ), 'pendientes resueltos' => implode( ' | ', $resueltos ), 'pendientes creados' => implode( ' | ', $creados ), 'estado' => $estado, 'id' => $d['id'] );
+	cfs_ed_dbx_sube( $p, cfs_pend_csv( $cab, $h ) );
+}
+/* Informe final a quien lo subió (Slack y correo de Madre). */
+function cfs_eat_avisa( $id ) {
+	$d = cfs_eat_lista()[ $id ] ?? null; if ( ! $d || empty( $d['correo'] ) ) { return; }
+	$tit = ( 'nada_nuevo' === ( $d['novedad'] ?? '' ) ? 'Ya estaba en Madre: «' : 'Digerido: «' ) . $d['nombre'] . '»';
+	if ( function_exists( 'cfs_slack_dm' ) ) { cfs_slack_dm( $d['correo'], '*' . $tit . '*' . "\n" . $d['informe'] . "\n<" . home_url( '/?cfs_eat=abrir' ) . '|Ver en Madre>' ); }
+	if ( function_exists( 'cfs_mail_plantilla' ) ) {
+		wp_mail( $d['correo'], '#madre Eat · ' . $tit, cfs_mail_plantilla( array( 'pre' => 'Eat', 'titulo' => $tit, 'texto' => nl2br( esc_html( $d['informe'] ) ), 'estado' => 'aprobada', 'boton' => 'Ver en Madre', 'url' => home_url( '/?cfs_eat=abrir' ) ) ), array( 'Content-Type: text/html; charset=UTF-8', 'From: Madre <madre@confirmsign.com>' ) );
+	}
+}
+function cfs_eat_es_suyo( $d ) { return current_user_can( 'manage_options' ) || (int) $d['quien'] === get_current_user_id(); }
+/* ---------- Vista previa del archivo y su pista en Dropbox (Claude, 22-10-2026)
+ * Frankie: «si no sé con qué estoy trabajando no sé qué me dices; una vista previa del archivo es procedente» y «¿qué pasa si se borra en Dropbox o cambia de sitio?».
+ * Cada archivo se busca por su número fijo de Dropbox (no cambia aunque lo muevan); si ya no está, se avisa «Ya no está en el Dropbox».
+ * La vista previa la sirve la propia web solo a quien puede usar Eat (Master y Administración): PDF y fotos tal cual; Word y PowerPoint en páginas y Excel como tabla, convertidos por Dropbox. El archivo no sale de Dropbox. */
+function cfs_eat_donde_esta( $id ) {
+	$d = cfs_eat_lista()[ $id ] ?? null; if ( ! $d || ! function_exists( 'cfs_comp_api' ) ) { return $d; }
+	if ( ! empty( $d['dbx'] ) && ! empty( $d['ahora'] ) && empty( $d['falta'] ) && time() - (int) ( $d['visto'] ?? 0 ) < 120 ) { return $d; }
+	$prueba = array(); if ( ! empty( $d['dbx'] ) ) { $prueba[] = (string) $d['dbx']; }
+	foreach ( array( 'ahora', 'destino', 'ruta' ) as $k ) { if ( ! empty( $d[ $k ] ) ) { $prueba[] = (string) $d[ $k ]; } }
+	$falta = false;
+	foreach ( array_unique( $prueba ) as $p ) {
+		$m = cfs_comp_api( 'files/get_metadata', array( 'path' => $p ) );
+		if ( ! empty( $m['ok'] ) && 'file' === ( $m['data']['.tag'] ?? '' ) ) { $c = array( 'ahora' => (string) $m['data']['path_display'], 'dbx' => (string) $m['data']['id'], 'falta' => false, 'visto' => time() ); cfs_eat_guarda_doc( $id, $c ); return array_merge( $d, $c ); }
+		if ( 409 === (int) ( $m['code'] ?? 0 ) ) { $falta = true; continue; }
+		return array_merge( $d, array( 'sin_respuesta' => true ) ); /* Dropbox no contesta: no se da por borrado */
+	}
+	if ( $falta ) { cfs_eat_guarda_doc( $id, array( 'falta' => true, 'visto' => time() ) ); return array_merge( $d, array( 'falta' => true ) ); }
+	return $d;
+}
+function cfs_eat_tipo_ver( $nombre ) {
+	$e = strtolower( pathinfo( (string) $nombre, PATHINFO_EXTENSION ) );
+	if ( 'pdf' === $e ) { return 'pdf'; }
+	if ( in_array( $e, array( 'jpg', 'jpeg', 'png', 'gif', 'webp' ), true ) ) { return 'img'; }
+	if ( in_array( $e, array( 'heic', 'heif' ), true ) ) { return 'foto'; }
+	if ( in_array( $e, array( 'doc', 'docx', 'docm', 'odt', 'rtf', 'ppt', 'pptx', 'pptm', 'pps', 'ppsx', 'odp' ), true ) ) { return 'paginas'; }
+	if ( in_array( $e, array( 'xls', 'xlsx', 'xlsm', 'ods', 'csv' ), true ) ) { return 'tabla'; }
+	if ( in_array( $e, array( 'txt', 'md', 'json', 'xml' ), true ) ) { return 'texto'; }
+	return '';
+}
+function cfs_eat_contenido( $fn, $args ) {
+	if ( ! function_exists( 'cfs_dbx99_token' ) ) { return array( 'code' => 0 ); }
+	$tok = cfs_dbx99_token(); if ( ! $tok ) { return array( 'code' => 0 ); }
+	$o = function_exists( 'cfs_dbx99_opt' ) ? cfs_dbx99_opt() : array();
+	$h = array( 'Authorization' => 'Bearer ' . $tok, 'Dropbox-API-Arg' => wp_json_encode( $args ) );
+	if ( ! empty( $o['ns'] ) ) { $h['Dropbox-API-Path-Root'] = wp_json_encode( array( '.tag' => 'root', 'root' => (string) $o['ns'] ) ); }
+	$r = wp_remote_post( 'https://content.dropboxapi.com/2/' . $fn, array( 'timeout' => 60, 'headers' => $h, 'body' => '' ) );
+	if ( is_wp_error( $r ) ) { return array( 'code' => 0 ); }
+	return array( 'code' => (int) wp_remote_retrieve_response_code( $r ), 'body' => (string) wp_remote_retrieve_body( $r ) );
+}
+/* La vista previa se enseña con el componente «Documento incrustado» (fragmento 165): la misma caja y el mismo lector que en las fichas. */
+function cfs_eat_doc_html( $d, $vn ) {
+	if ( ! function_exists( 'cfs_documento_caja' ) || 'descartado' === ( $d['estado'] ?? '' ) ) { return ''; }
+	$tv = cfs_eat_tipo_ver( $d['nombre'] ); $t = array( 'pdf' => 'pdf', 'paginas' => 'pdf', 'img' => 'imagen', 'foto' => 'imagen', 'tabla' => 'marco', 'texto' => 'marco' )[ $tv ] ?? '';
+	if ( '' === $t ) { return ''; }
+	$url = add_query_arg( array( 'id' => $d['id'], '_wpnonce' => $vn ), rest_url( 'cfs-eat/v1/ver' ) );
+	$nom = preg_replace( '/^EAT-[\d-]+ - /', '', basename( (string) ( ! empty( $d['ahora'] ) ? $d['ahora'] : $d['nombre'] ) ) );
+	$meta = array( strtoupper( pathinfo( $nom, PATHINFO_EXTENSION ) ), 'paginas' === $tv ? 'en páginas, convertido por Dropbox' : ( 'tabla' === $tv ? 'como tabla, convertido por Dropbox' : '' ) );
+	return cfs_documento_caja( array( 'url' => $url, 'titulo' => $nom, 'meta' => $meta, 'tipo' => $t ) );
+}
+function cfs_eat_ver( WP_REST_Request $r ) {
+	$id = sanitize_text_field( (string) $r['id'] ); $d = cfs_eat_donde_esta( $id );
+	if ( ! $d ) { return new WP_Error( 'cfs_eat', 'No encuentro ese documento.', array( 'status' => 404 ) ); }
+	$tv = cfs_eat_tipo_ver( $d['nombre'] );
+	if ( ! empty( $r['info'] ) ) { return array( 'falta' => ! empty( $d['falta'] ), 'sin_respuesta' => ! empty( $d['sin_respuesta'] ), 'tipo' => $tv, 'ahora' => ltrim( (string) ( $d['ahora'] ?? '' ), '/' ) ); }
+	if ( ! empty( $d['falta'] ) ) { return new WP_Error( 'cfs_eat', 'Ya no está en el Dropbox.', array( 'status' => 404 ) ); }
+	if ( '' === $tv ) { return new WP_Error( 'cfs_eat', 'Este tipo de archivo no se puede ver aquí.', array( 'status' => 415 ) ); }
+	$p = ! empty( $d['dbx'] ) ? (string) $d['dbx'] : (string) ( ! empty( $d['ahora'] ) ? $d['ahora'] : $d['ruta'] );
+	$nom = preg_replace( '/^EAT-[\d-]+ - /', '', basename( (string) ( ! empty( $d['ahora'] ) ? $d['ahora'] : $d['nombre'] ) ) );
+	$e = strtolower( pathinfo( $nom, PATHINFO_EXTENSION ) ); $csp = false;
+	if ( 'paginas' === $tv ) { $x = cfs_eat_contenido( 'files/get_preview', array( 'path' => $p ) ); $mime = 'application/pdf'; $nom = pathinfo( $nom, PATHINFO_FILENAME ) . '.pdf'; }
+	elseif ( 'tabla' === $tv ) { $x = cfs_eat_contenido( 'files/get_preview', array( 'path' => $p ) ); $mime = 'text/html; charset=utf-8'; $nom = pathinfo( $nom, PATHINFO_FILENAME ) . '.html'; $csp = true; }
+	elseif ( 'foto' === $tv ) { $x = cfs_eat_contenido( 'files/get_thumbnail_v2', array( 'resource' => array( '.tag' => 'path', 'path' => $p ), 'format' => 'jpeg', 'size' => 'w2048h1536', 'mode' => 'fitone_bestfit' ) ); $mime = 'image/jpeg'; $nom = pathinfo( $nom, PATHINFO_FILENAME ) . '.jpg'; }
+	else { $x = cfs_eat_contenido( 'files/download', array( 'path' => $p ) ); $mime = array( 'pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp' )[ $e ] ?? 'text/plain; charset=utf-8'; $csp = 'texto' === $tv; }
+	if ( 200 !== (int) $x['code'] || '' === (string) ( $x['body'] ?? '' ) ) { return new WP_Error( 'cfs_eat', 'Dropbox no ha podido enseñarlo ahora. Inténtalo en un momento.', array( 'status' => 502 ) ); }
+	while ( ob_get_level() ) { ob_end_clean(); }
+	header( 'Content-Type: ' . $mime ); header( "Content-Disposition: inline; filename*=UTF-8''" . rawurlencode( $nom ) ); header( 'X-Content-Type-Options: nosniff' ); header( 'Cache-Control: private, max-age=600' ); header( 'Content-Length: ' . strlen( $x['body'] ) );
+	if ( $csp ) { header( "Content-Security-Policy: sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:" ); } /* lo que convierte Dropbox a página web se enseña sin poder ejecutar nada */
+	echo $x['body']; exit;
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-eat/v1', '/ver', array( 'methods' => 'GET', 'permission_callback' => 'cfs_eat_puede', 'callback' => 'cfs_eat_ver' ) );
+	register_rest_route( 'cfs-eat/v1', '/subir', array( 'methods' => 'POST', 'permission_callback' => 'cfs_eat_puede', 'callback' => 'cfs_eat_subir' ) );
+	register_rest_route( 'cfs-eat/v1', '/digerir-ya', array( 'methods' => 'POST', 'permission_callback' => 'cfs_eat_puede', 'callback' => function ( $r ) { $GLOBALS['cfs_eat_en_ventana'] = true; $id = sanitize_text_field( (string) $r['id'] ); cfs_eat_digerir( $id ); $d = cfs_eat_lista()[ $id ] ?? array(); return array( 'estado' => $d['estado'] ?? '' ); } ) );
+	register_rest_route( 'cfs-eat/v1', '/decidir', array( 'methods' => 'POST', 'permission_callback' => 'cfs_eat_puede', 'callback' => function ( $r ) {
+		$GLOBALS['cfs_eat_en_ventana'] = true;
+		$id = sanitize_text_field( (string) $r['id'] ); $d = cfs_eat_lista()[ $id ] ?? null; $q = sanitize_key( (string) $r['decision'] );
+		if ( ! $d ) { return new WP_Error( 'cfs_eat', 'No encuentro ese documento.', array( 'status' => 404 ) ); }
+		if ( ! cfs_eat_es_suyo( $d ) ) { return new WP_Error( 'cfs_eat', 'Lo decide quien lo subió.', array( 'status' => 403 ) ); }
+		if ( 'eliminar' === $q ) { /* Frankie 10-11-2026: «si un archivo se sube por error, que tenga la opción de descartar y eliminarlo». Solo quien lo subió o un Master; vale también mientras espera turno en la cola; el archivo va a la papelera de Dropbox y queda apuntado en el registro de movimientos. */
+			if ( ! in_array( $d['estado'], array( 'propuesta', 'ayuda', 'digiriendo' ), true ) ) { return new WP_Error( 'cfs_eat', 'Este documento ya está decidido.', array( 'status' => 409 ) ); }
+			if ( 'digiriendo' === $d['estado'] && get_transient( 'cfs_eat_lock_' . $id ) ) { return new WP_Error( 'cfs_eat', 'Madre lo está leyendo ahora mismo. Espera a que termine y vuelve a pulsarlo.', array( 'status' => 409 ) ); }
+			cfs_eat_guarda_doc( $id, array( 'estado' => 'descartado' ) );
+			$m = function_exists( 'cfs_comp_api' ) ? cfs_comp_api( 'files/delete_v2', array( 'path' => $d['ruta'] ) ) : array();
+			if ( empty( $m['ok'] ) ) { cfs_eat_guarda_doc( $id, array( 'estado' => $d['estado'] ) ); return new WP_Error( 'cfs_eat', 'No he podido eliminarlo de Dropbox. Inténtalo otra vez o descártalo.', array( 'status' => 502 ) ); }
+			cfs_eat_guarda_doc( $id, array( 'vista' => null, 'propuesta' => null, 'hecho' => current_time( 'Y-m-d H:i' ), 'informe' => 'Subido por error: eliminado. El archivo está en la papelera de Dropbox.' ) );
+			cfs_eat_mov_apunta( $d['ruta'], 'papelera de Dropbox (subido por error; eliminado por ' . wp_get_current_user()->display_name . ')' );
+			return array( 'estado' => 'descartado' );
+		}
+		if ( ! in_array( $d['estado'], array( 'propuesta', 'ayuda' ), true ) ) { return new WP_Error( 'cfs_eat', 'Este documento ya está decidido.', array( 'status' => 409 ) ); }
+		if ( 'rechazar' === $q ) { cfs_eat_descarta( $id, $d ); return array( 'estado' => 'descartado' ); }
+		if ( 'reintentar' === $q ) { /* Claude 21-10-2026: el aviso decía «puedes volver a intentarlo» y no había botón */ cfs_eat_guarda_doc( $id, array( 'estado' => 'digiriendo', 'informe' => '', 'propuesta' => null ) ); cfs_eat_digerir( $id ); $d = cfs_eat_lista()[ $id ]; return array( 'estado' => $d['estado'] ); }
+		if ( 'aclarar' === $q ) {
+			$a = trim( sanitize_textarea_field( wp_unslash( (string) $r['aclaracion'] ) ) ); if ( '' === $a ) { return new WP_Error( 'cfs_eat', 'Escribe la aclaración.', array( 'status' => 400 ) ); }
+			cfs_eat_guarda_doc( $id, array( 'estado' => 'digiriendo', 'nota' => trim( $d['nota'] . ' Aclaración: ' . $a ), 'informe' => '', 'propuesta' => null ) ); cfs_eat_digerir( $id );
+			$d = cfs_eat_lista()[ $id ]; return array( 'estado' => $d['estado'] );
+		}
+		$vale = 'propuesta' === $d['estado'] || ( 'ayuda' === $d['estado'] && 'nada_nuevo' === ( $d['novedad'] ?? '' ) && ! empty( $d['propuesta'] ) && cfs_eat_ya_esta( $d['propuesta'] ) );
+		if ( 'aceptar' === $q && $vale && ! empty( $d['propuesta'] ) ) { $x = cfs_eat_aplica( $id, $d, $d['propuesta'] ); if ( is_wp_error( $x ) ) { return $x; } return array( 'estado' => 'digerido' ); }
+		return new WP_Error( 'cfs_eat', 'No se puede aceptar todavía: falta saber dónde guardarlo. Aclárale a Madre lo que necesita o descártalo.', array( 'status' => 400 ) );
+	} ) );
+	register_rest_route( 'cfs-eat/v1', '/ultimo-error', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { return get_option( 'cfs_eat_ultimo_error' ); } ) ); /* Claude 21-10-2026: para ver por qué falla una lectura */
+	register_rest_route( 'cfs-eat/v1', '/estado', array( 'methods' => 'GET', 'permission_callback' => 'cfs_eat_puede', 'callback' => function () {
+		$o = array(); $hechos = 0; $vn = wp_create_nonce( 'wp_rest' ); foreach ( array_reverse( cfs_eat_lista() ) as $d ) { $pe = in_array( $d['estado'], array( 'digiriendo', 'propuesta', 'ayuda' ), true ); if ( 'descartado' === $d['estado'] ) { continue; } /* Frankie 21-10-2026: lo descartado desaparece de la lista */ if ( ! $pe && $hechos >= 40 ) { continue; } if ( ! $pe ) { $hechos++; } /* todos los pendientes y los 40 últimos decididos */ $u = get_userdata( (int) $d['quien'] ); $vi = $d['vista'] ?? ( ( in_array( $d['estado'], array( 'propuesta', 'ayuda' ), true ) && ! empty( $d['propuesta'] ) ) ? cfs_eat_vista_propuesta( $d, $d['propuesta'] ) : null ); if ( is_array( $vi ) && ! empty( $d['ahora'] ) && ! empty( $d['destino'] ) && empty( $d['falta'] ) && strtolower( (string) $d['ahora'] ) !== strtolower( (string) $d['destino'] ) ) { $vi['donde'][] = array( 'tit' => 'Lo han movido. Ahora está aquí', 'ruta' => ltrim( (string) $d['ahora'], '/' ) ); } $o[] = array( 'id' => $d['id'], 'huella' => (string) ( $d['huella'] ?? '' ), 'nombre' => $d['nombre'], 'estado' => $d['estado'], 'informe' => $d['informe'], 'creado' => $d['creado'], 'quien' => $u ? $u->display_name : '', 'avatar' => $u ? get_avatar_url( $u->ID, array( 'size' => 48 ) ) : '', 'mio' => cfs_eat_es_suyo( $d ), 'novedad' => $d['novedad'] ?? '', 'vista' => $vi, 'tv' => cfs_eat_tipo_ver( $d['nombre'] ), 'falta' => ! empty( $d['falta'] ), 'paso' => (string) ( $d['paso'] ?? '' ), 'yo' => (int) $d['quien'] === get_current_user_id(), 'doc' => cfs_eat_doc_html( $d, $vn ) ); }
+		return $o;
+	} ) );
+} );
+
+/* ---------- La pestaña y la ventana ---------- */
+add_action( 'wp_footer', function () {
+	if ( is_admin() || ! is_user_logged_in() || ! empty( $_GET['cfs_actividad'] ) || ! cfs_eat_puede() ) { return; }
+	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 21V3c-2 1.5-3 4-3 7v3h3"/></svg>';
+	?>
+<style id="cfs-eat-css">:root{--m259-eat-tab-ancho:22px;--m259-eat-tab-alto:22px;--m259-dot-ancho:12px;--m259-dot-alto:12px;--m259-eat-ancho:620px;--m259-eat-ancho-max:calc(100vw - 24px);--m259-eat-alto-max:calc(100vh - 48px);--m259-eat-cab-ancho:32px;--m259-eat-cab-alto:32px;--m259-eat-ic-ancho:32px;--m259-eat-ic-alto:40px;--m259-eat-ic-ancho-2:10px;--m259-eat-ic-alto-2:10px;--m259-eat-alto-min:70px;--m259-mini-ancho:16px;--m259-mini-alto:16px;--m259-vi-ancho:28px;--m259-vi-alto:28px;--m259-vi-ancho-2:16px;--m259-vi-alto-2:16px;--m259-xs-ancho:26px;--m259-xs-alto:32px;--m259-acl-alto-min:60px;--m259-eat-giro-ancho:48px;--m259-eat-giro-alto:48px;--m259-eat-tab-ancho-2:42px;--m259-eat-tab-alto-2:44px;--m259-eat-cab-ancho-2:24px;--m259-eat-cab-alto-2:24px;--m259-eat-fi-base:1 1 calc(100% - 42px);--m259-eat-pv-alto:min(46vh,520px);--m259-eat-pv-alto-max:min(46vh,520px);--m259-ancha-ancho:1180px;--m259-eat-pv-alto-min:180px;--m259-eat-pv-alto-2:min(68vh,760px);--m259-eat-pv-alto-max-2:min(68vh,760px);--m259-mini-ancho-2:14px;--m259-mini-alto-2:14px;--m259-bar-alto:8px;--m259-eat-ocu-ancho:min(440px,calc(100vw - 48px));--m259-tt-base:1 1 200px;--m259-br-alto:8px}
+.cfs-eat-tab{position:fixed;right:0;top:calc(50% - 62px);transform:translateY(-100%);z-index:99989;display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-right:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);background:var(--ttk-color-fondo);color:var(--cfs-noir,#001524);font:700 var(--ttk-letra-pequena)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);letter-spacing:var(--ttk-espaciado-mayusculas);cursor:pointer;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transition:padding var(--ttk-tiempo-rapido)}
+.cfs-eat-tab:hover,.cfs-eat-tab:focus-visible{padding-right:var(--ttk-espacio-12);outline:none}
+.cfs-eat-tab span{writing-mode:vertical-rl;transform:rotate(180deg)}
+.cfs-eat-tab svg{width:var(--m259-eat-tab-ancho);height:var(--m259-eat-tab-alto)}
+.cfs-eat-tab .dot{position:absolute;top:calc(-1 * var(--ttk-espacio-4));left:calc(-1 * var(--ttk-espacio-4));width:var(--m259-dot-ancho);height:var(--m259-dot-alto);border-radius:50%;background:var(--ttk-paleta-rojo-400);border:var(--ttk-foco) solid var(--ttk-color-linea-sobre-oscuro);display:none}
+.cfs-eat-tab.aviso .dot{display:block}
+.cfs-eat{border:0;padding:0;width:var(--m259-eat-ancho);max-width:var(--m259-eat-ancho-max);max-height:var(--m259-eat-alto-max);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));font:var(--ttk-letra-campo)/1.5 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--cfs-noir,#001524);background:var(--ttk-color-fondo);overflow:auto}
+.cfs-eat::backdrop{background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) 45%,transparent)}
+.cfs-eat-cab{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-16) var(--ttk-espacio-16) var(--ttk-espacio-16);background:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-eat-cab svg{flex:none;width:var(--m259-eat-cab-ancho);height:var(--m259-eat-cab-alto);color:var(--cfs-lime,#dbe64c)}
+.cfs-eat-cab b{display:block;font-size:var(--ttk-letra-campo)}
+.cfs-eat-cab small{color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 75%,transparent);font-size:var(--ttk-letra-pequena)}
+.cfs-eat-x{margin-left:auto;background:none;border:0;color:var(--ttk-color-texto-sobre-oscuro);font-size:var(--cfs-letra-titulo,28px);line-height:1;cursor:pointer;padding:var(--ttk-espacio-4) var(--ttk-espacio-4)}
+.cfs-eat-x[disabled]{opacity:.3;cursor:not-allowed}
+.cfs-eat-c{position:relative;padding:var(--ttk-espacio-16);display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}
+.cfs-eat-zona{border:var(--ttk-foco) dashed var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-24);text-align:center;background:var(--ttk-color-fondo-suave);transition:border-color var(--ttk-tiempo-rapido),background var(--ttk-tiempo-rapido)}
+.cfs-eat-zona.encima{border-color:var(--cfs-noir,#001524);background:var(--ttk-color-fondo-acento-suave)}
+.cfs-eat-zona p{margin:0 0 var(--ttk-espacio-8);color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-pequena)}
+.cfs-eat-elige{position:relative;display:inline-block}
+.cfs-eat .cfs-eat-elige input[type=file]{position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer;border:0;padding:0;margin:0}
+.cfs-eat-elige:focus-within{outline:var(--ttk-foco) solid var(--cfs-noir,#001524);outline-offset:var(--ttk-foco)}
+.cfs-eat-carp{background:var(--ttk-color-fondo);color:var(--cfs-noir,#001524);border:var(--ttk-borde) solid var(--ttk-color-linea);margin-left:var(--ttk-espacio-8)}
+.cfs-eat-sel{margin:var(--ttk-espacio-8) 0 0;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto);text-align:left}
+.cfs-eat-ch{list-style:none;margin:var(--ttk-espacio-16) 0 0;padding:0;display:flex;flex-direction:column;gap:var(--ttk-espacio-8);text-align:left}
+.cfs-eat-ch[hidden]{display:none}
+.cfs-eat-ch li{display:flex;align-items:center;gap:var(--ttk-espacio-12);margin:0;background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-8) var(--ttk-espacio-8) var(--ttk-espacio-8)}
+.cfs-eat-ch li.mal{border-color:var(--ttk-paleta-rojo-200);background:var(--ttk-color-fondo-suave)}
+.cfs-eat-ic{flex:none;position:relative;width:var(--m259-eat-ic-ancho);height:var(--m259-eat-ic-alto);box-sizing:border-box;border-radius:var(--ttk-radio-grande) var(--ttk-radio-grande) var(--ttk-radio-grande) var(--ttk-radio-grande);display:flex;align-items:flex-end;justify-content:center;padding-bottom:var(--ttk-espacio-4);font:var(--ttk-peso-negrita) var(--ttk-letra-nota)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-color-texto-sobre-oscuro);background:var(--ttk-color-texto-secundario)}
+.cfs-eat-ic::before{content:"";position:absolute;top:0;right:0;width:var(--m259-eat-ic-ancho-2);height:var(--m259-eat-ic-alto-2);border-radius:0 var(--ttk-radio-grande) 0 var(--ttk-radio-grande);background:color-mix(in srgb,var(--ttk-color-fondo) 45%,transparent)}
+.cfs-eat-ic.pdf{background:var(--ttk-color-error)}.cfs-eat-ic.doc{background:var(--ttk-color-fondo-al-pasar)}.cfs-eat-ic.xls{background:var(--ttk-color-correcto)}.cfs-eat-ic.ppt{background:var(--ttk-paleta-naranja-800)}.cfs-eat-ic.img{background:var(--ttk-color-fondo-al-pasar)}
+.cfs-eat-ch .nm{flex:1;min-width:0;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfs-eat-ch .pe{flex:none;font-size:var(--ttk-letra-minima);color:var(--ttk-color-texto-secundario)}
+.cfs-eat-ch li.mal .pe{color:var(--ttk-paleta-naranja-800);font-weight:var(--ttk-peso-negrita)}
+.cfs-eat-ch .qu{flex:none;border:0;background:none;font-size:var(--ttk-letra-h2);line-height:1;color:var(--ttk-color-texto-secundario);cursor:pointer;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande)}
+.cfs-eat-ch .qu:hover,.cfs-eat-ch .qu:focus-visible{color:var(--ttk-paleta-naranja-800);background:var(--ttk-color-fondo-suave);outline:none}
+.cfs-eat label.t{display:block;font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena);margin:0 0 var(--ttk-espacio-4)}
+.cfs-eat textarea{width:100%;min-height:var(--m259-eat-alto-min);box-sizing:border-box;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);font:var(--ttk-letra-campo)/1.5 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);resize:vertical}
+.cfs-eat-pie{display:flex;align-items:center;gap:var(--ttk-espacio-8);flex-wrap:wrap}
+.cfs-eat-b{border:0;border-radius:var(--ttk-radio-pildora);background:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);cursor:pointer}
+.cfs-eat-b:hover,.cfs-eat-b:focus-visible{background:var(--cfs-lime,#dbe64c);color:var(--ttk-color-texto);outline:none}
+.cfs-eat-b.sec{background:var(--ttk-color-fondo);color:var(--ttk-color-texto);border:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-eat-b.sec:hover{background:var(--ttk-color-fondo-suave);border-color:var(--ttk-paleta-rojo-200);color:var(--ttk-paleta-naranja-800)}
+.cfs-eat-b.lig{background:none;color:var(--ttk-color-texto);padding:var(--ttk-espacio-8) var(--ttk-espacio-4);text-decoration:underline}
+.cfs-eat-err{color:var(--ttk-paleta-naranja-800);font-size:var(--ttk-letra-pequena);margin:0}.cfs-eat-pr{display:flex;flex-direction:column;gap:var(--ttk-espacio-8);margin-top:var(--ttk-espacio-4)}.cfs-eat-pr .acl{display:flex;flex-direction:column;gap:var(--ttk-espacio-8)}.cfs-eat .cfs-eat-f{display:flex;flex-direction:column;gap:var(--ttk-espacio-12)}.cfs-eat-mas{display:flex;flex-direction:column;gap:var(--ttk-espacio-12)}.cfs-eat-mas[hidden]{display:none}
+.cfs-eat-h{margin:var(--ttk-espacio-4) 0 0;font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto-secundario)}
+.cfs-eat-l{display:flex;flex-direction:column;gap:var(--ttk-espacio-8)}
+.cfs-eat-d{border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-fino) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-12)}
+.cfs-eat-d.digerido{border-left-color:var(--ttk-color-control-marcado)}.cfs-eat-d.ayuda{border-left-color:var(--ttk-paleta-rojo-400)}.cfs-eat-d.digiriendo{border-left-color:var(--cfs-lime,#dbe64c)}.cfs-eat-d.propuesta{border-left-color:var(--ttk-color-texto-suave);background:var(--ttk-color-fondo-suave)}.cfs-eat-d.descartado{opacity:.6}
+.cfs-eat-d .cab{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena)}
+.cfs-eat-d .cab b{font-size:var(--ttk-letra-campo);word-break:break-word}
+.cfs-eat-d .es{border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--ttk-letra-minima);font-weight:var(--ttk-peso-negrita);background:var(--ttk-color-fondo-suave)}
+.cfs-eat-d.digerido .es{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}.cfs-eat-d.ayuda .es{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}.cfs-eat-d.digiriendo .es{background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-correcto)}.cfs-eat-d.propuesta .es{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-suave)}
+.cfs-eat-d .cab small{margin-left:auto;color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-minima)}
+.cfs-eat-d .nv{display:inline-block;margin:var(--ttk-espacio-8) 0 0;border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita)}.cfs-eat-d .nv-no{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-suave)}.cfs-eat-d .nv-si{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}.cfs-eat-d .nv-parte{background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion)}
+.cfs-eat-d .cab{display:flex;align-items:center;gap:var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena)}
+.cfs-eat-d .cab .cn{flex:1;min-width:0}
+.cfs-eat-d .cab .cn b{display:block;font-size:var(--ttk-letra-campo);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfs-eat-d .cab .cn small{display:block;color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-minima)}
+.cfs-eat-d .lee{display:flex;align-items:center;gap:var(--ttk-espacio-8);margin:var(--ttk-espacio-12) 0 0;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-suave)}
+.cfs-eat-giro.mini{width:var(--m259-mini-ancho);height:var(--m259-mini-alto);border-width:3px}
+.cfs-eat-d .vr .nv2{color:var(--ttk-color-atencion)}
+.cfs-eat-d .du{margin:var(--ttk-espacio-12) 0 0;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion);font-size:var(--ttk-letra-pequena)}
+.cfs-eat-hl{display:flex;flex-direction:column;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);overflow:hidden}
+.cfs-eat-fi+.cfs-eat-fi{border-top:var(--ttk-borde) solid var(--ttk-color-linea)}
+.cfs-eat-fi>summary{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) var(--ttk-espacio-12);cursor:pointer;list-style:none;font-size:var(--ttk-letra-pequena)}
+.cfs-eat-fi>summary::-webkit-details-marker{display:none}
+.cfs-eat-fi>summary:hover{background:var(--ttk-color-fondo-suave)}
+.cfs-eat-fi>summary b{flex:1;min-width:0;font-weight:var(--ttk-peso-normal);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ttk-color-texto)}
+.cfs-eat-fi .et{flex:none;border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--ttk-letra-minima);font-weight:var(--ttk-peso-negrita);background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}
+.cfs-eat-fi.descartado .et{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-secundario)}
+.cfs-eat-fi.yalo .et{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}
+.cfs-eat-fi>summary small{flex:none;color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-minima)}
+.cfs-eat-fi .fc.cfs-eat-d.plano{border:0;border-radius:0;background:none;opacity:1;padding:0 var(--ttk-espacio-12) var(--ttk-espacio-12)}
+.cfs-eat-d .vr{display:flex;gap:var(--ttk-espacio-12);align-items:flex-start;margin:var(--ttk-espacio-12) 0 0;padding:var(--ttk-espacio-12) var(--ttk-espacio-12);border-radius:var(--ttk-radio-grande)}
+.cfs-eat-d .vr.ya{background:var(--ttk-color-fondo-suave)}.cfs-eat-d .vr.nuevo{background:var(--ttk-color-correcto-fondo)}.cfs-eat-d .vr.parte{background:var(--ttk-color-fondo-acento-suave)}
+.cfs-eat-d .vi{flex:none;width:var(--m259-vi-ancho);height:var(--m259-vi-alto);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-eat-d .vr.ya .vi{background:var(--ttk-paleta-naranja-800)}.cfs-eat-d .vr.nuevo .vi{background:var(--ttk-color-correcto)}.cfs-eat-d .vr.parte .vi{background:var(--ttk-color-atencion)}
+.cfs-eat-d .vi svg{width:var(--m259-vi-ancho-2);height:var(--m259-vi-alto-2)}
+.cfs-eat-d .vr b{display:block;font-size:var(--ttk-letra-campo);line-height:1.3}
+.cfs-eat-d .vr div span{display:block;margin-top:var(--ttk-espacio-4);font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-suave)}
+.cfs-eat-d .qe{margin:var(--ttk-espacio-12) 0 0;font-size:var(--ttk-letra-campo);line-height:1.5;color:var(--ttk-color-texto)}
+.cfs-eat-d .rs{margin:var(--ttk-espacio-4) 0 0;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-suave)}
+.cfs-eat-d .rs summary{cursor:pointer;color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-pequena);width:max-content}
+.cfs-eat-d .rs p{margin:var(--ttk-espacio-4) 0 0;line-height:1.55}
+.cfs-eat-d .dn{margin:var(--ttk-espacio-12) 0 0}
+.cfs-eat-d .dt{display:block;margin:0 0 var(--ttk-espacio-4);font-size:var(--ttk-letra-minima);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto-secundario);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas)}
+.cfs-eat-d .rt{display:flex;align-items:center;gap:var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-8) var(--ttk-espacio-8)}
+.cfs-eat-d .rt div{flex:1;min-width:0}
+.cfs-eat-d .rt b{display:block;font-size:var(--ttk-letra-pequena);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfs-eat-d .rt small{display:block;font-size:var(--ttk-letra-minima);color:var(--ttk-color-texto-secundario);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfs-eat-d .rt a{flex:none;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-suave);text-decoration:underline}
+.cfs-eat-ic.xs{width:var(--m259-xs-ancho);height:var(--m259-xs-alto);font-size:var(--cfs-letra-distintivo,9px);padding-bottom:var(--ttk-espacio-4)}
+.cfs-eat-d .ac{margin:0;padding:0 0 0 var(--ttk-espacio-16);font-size:var(--ttk-letra-pequena);line-height:1.5;color:var(--ttk-color-texto)}
+.cfs-eat-d .ac li{margin:var(--ttk-espacio-4) 0}
+.cfs-eat-d .du{margin:var(--ttk-espacio-12) 0 0;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}
+.cfs-eat-d .du b{font-size:var(--ttk-letra-pequena)}.cfs-eat-d .du p{margin:var(--ttk-espacio-4) 0 0;font-size:var(--ttk-letra-pequena)}
+@media (max-width:767px){.cfs-eat-d .rt a{display:none}}
+.cfs-eat-d .tit{margin:var(--ttk-espacio-8) 0 0;font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto-secundario);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas)}
+.cfs-eat-d .inf{margin:var(--ttk-espacio-4) 0 0;font-size:var(--ttk-letra-pequena);line-height:1.55;white-space:pre-line;color:var(--ttk-color-texto)}
+.cfs-eat-d .acc{margin-top:var(--ttk-espacio-12);display:flex;flex-direction:column;gap:var(--ttk-espacio-8)}
+.cfs-eat-d .acl[hidden]{display:none}
+.cfs-eat-d .acl textarea{min-height:var(--m259-acl-alto-min)}
+.cfs-eat-ocu{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-24);text-align:center;background:color-mix(in srgb,var(--ttk-color-fondo) 94%,transparent)}
+.cfs-eat.ocupado .cfs-eat-ocu{display:flex}
+.cfs-eat-giro{width:var(--m259-eat-giro-ancho);height:var(--m259-eat-giro-alto);border-radius:50%;border:5px solid var(--ttk-color-linea);border-top-color:var(--cfs-noir,#001524);animation:cfs-eat-g 0.9s linear infinite}
+.cfs-eat-ocu b{font-size:var(--ttk-letra-campo)}
+.cfs-eat-ocu small{color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-pequena)}
+@keyframes cfs-eat-g{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cfs-eat-giro{animation-duration:3s}}
+/* Claude 10-11-2026 (Frankie: «empieza por el primero», por la columna de pestanas): en el telefono las cinco pestanas con su nombre ocupaban mas de media pantalla de alto. Ahora en el movil se queda solo el icono, cada una mide 44 pixeles y las cinco juntas ocupan un tercio de lo de antes. El nombre sigue estando para quien lo necesite. */@media (max-width:767px){.cfs-eat-tab{padding:0;width:var(--m259-eat-tab-ancho-2);height:var(--m259-eat-tab-alto-2);gap:0;justify-content:center;top:calc(50% - 28px)}.cfs-eat-tab span{display:none}}/* Claude 10-11-2026 (Frankie: «revisa con detalle las pestanas para un uso optimo en moviles»): en el telefono la fila de cada documento no cabia en una linea, asi que el nombre y la pregunta salian cortados a siete letras. Ahora el nombre ocupa todo el ancho y la etiqueta y la hora bajan a una segunda linea. Ademas la cabecera deja de ir fija (se comia un tercio de la pantalla y el selector de Eat y Brunch se le montaba encima) y el documento se ve mas bajo. */@media (max-width:767px){.cfs-eat-cab{position:static;padding:var(--ttk-espacio-12) var(--ttk-espacio-12);gap:var(--ttk-espacio-8)}.cfs-eat-cab svg{width:var(--m259-eat-cab-ancho-2);height:var(--m259-eat-cab-alto-2)}.cfs-eat-cab b{font-size:var(--ttk-letra-campo)}.cfs-eat-cab small{font-size:var(--ttk-letra-minima);line-height:1.35}.cfs-eat-fi>summary{flex-wrap:wrap;row-gap:var(--ttk-espacio-4);padding:var(--ttk-espacio-8) var(--ttk-espacio-12)}.cfs-eat-fi>summary b{flex:var(--m259-eat-fi-base);white-space:normal;overflow:visible;line-height:1.3;overflow-wrap:anywhere}.cfs-eat-fi>summary b .qd{white-space:normal;overflow:visible;line-height:1.35;margin-top:var(--ttk-espacio-4)}.cfs-eat-fi .et{margin-left:var(--ttk-espacio-40)}.cfs-eat-fi .cp{margin-left:0}.cfs-eat-fi>summary>small{margin-left:auto}.cfs-eat-pv iframe{height:var(--m259-eat-pv-alto)}.cfs-eat-pv img{max-height:var(--m259-eat-pv-alto-max)}}
+/* Para revisar en filas cortas (Frankie, 21-10-2026: «qué pasa si hay 100 archivos») */
+.cfs-eat-hb{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-8) var(--ttk-espacio-12);flex-wrap:wrap;margin:var(--ttk-espacio-4) 0 0}
+.cfs-eat-hb .cfs-eat-h{margin:0}
+.cfs-eat-h .n{display:inline-block;margin-left:var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--ttk-letra-minima);background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-suave)}
+.cfs-eat-hl.pend{margin-top:var(--ttk-espacio-8)}
+.cfs-eat-fi.pend .et{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}
+.cfs-eat-fi.pend.ya .et{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}
+.cfs-eat-fi.pend.par .et{background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion)}
+.cfs-eat-fi.pend.ayu .et{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}
+.cfs-eat-fi.pend.lee .et{background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-correcto)}
+.cfs-eat-fi .cp{flex:none;border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);font-size:var(--ttk-letra-minima);background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion)}
+.cfs-eat-fi.pend[open]>summary{background:var(--ttk-color-fondo-suave)}
+.cfs-eat-fi.pend .fc .cfs-eat-d{border:0;border-radius:0;background:none;padding:0 var(--ttk-espacio-12) var(--ttk-espacio-12)}
+.cfs-eat-fi.pend .fc .cab .cfs-eat-ic,.cfs-eat-fi.pend .fc .cab .cn b{display:none}
+.cfs-eat-fi.pend .fc .cab{padding-top:var(--ttk-espacio-8)}
+.cfs-eat-d .cp2{margin:var(--ttk-espacio-8) 0 0;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-acento-suave);color:var(--ttk-color-atencion);font-size:var(--ttk-letra-pequena)}
+button.cfs-eat-mas{display:block;margin:var(--ttk-espacio-8) 0 0;padding:var(--ttk-espacio-4) 0;border:0;background:none;color:var(--ttk-color-texto-suave);font:inherit;font-size:var(--ttk-letra-pequena);text-decoration:underline;cursor:pointer}
+.cfs-eat-b.cfs-eat-todos{padding:var(--ttk-espacio-4) var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena)}
+/* Vista previa al lado de lo que entiende Madre (Claude, 22-10-2026) */
+.cfs-eat{transition:width var(--ttk-tiempo-rapido) ease}
+.cfs-eat.ancha{width:var(--m259-ancha-ancho)}
+.cfs-eat-dv{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--ttk-espacio-16);align-items:start}
+.cfs-eat-fi .fc>.cfs-eat-dv{padding:var(--ttk-espacio-8) var(--ttk-espacio-12) 0}
+.cfs-eat-fi .fc.plano>.cfs-eat-dv{padding:var(--ttk-espacio-8) 0 0}
+.cfs-eat-dv .cfs-eat-dr>.cfs-eat-d{padding-left:0!important;padding-right:0!important}
+.cfs-eat-pv{position:relative;display:flex;flex-direction:column;min-height:var(--m259-eat-pv-alto-min);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);overflow:hidden;background:var(--ttk-color-fondo-suave)}
+.cfs-eat-pv .pb{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-8) var(--ttk-espacio-8);background:var(--ttk-color-fondo);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);font-size:var(--ttk-letra-minima);color:var(--ttk-color-texto-secundario)}
+.cfs-eat-pv .pb a{flex:none;font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto-suave);text-decoration:underline}
+.cfs-eat-pv iframe{display:block;width:100%;height:var(--m259-eat-pv-alto-2);border:0;background:var(--ttk-color-fondo)}
+.cfs-eat-pv img{display:block;max-width:100%;max-height:var(--m259-eat-pv-alto-max-2);margin:0 auto;object-fit:contain;background:var(--ttk-color-fondo)}
+.cfs-eat-pv .cg,.cfs-eat-pv .fa{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ttk-espacio-8);flex:1;margin:0;padding:var(--ttk-espacio-24);text-align:center;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-suave)}
+.cfs-eat-pv .fa b{display:block;font-size:var(--ttk-letra-campo);color:var(--ttk-paleta-naranja-800)}
+.cfs-eat-pv.falta{background:var(--ttk-color-fondo-suave);border-color:var(--ttk-paleta-rojo-200)}
+.cfs-eat-giro.mini{flex:none}
+.cfs-eat-fi>summary .cfs-eat-giro.mini{width:var(--m259-mini-ancho-2);height:var(--m259-mini-alto-2)}
+.cfs-eat-fi .cp.fa{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}
+.cfs-eat-pv{border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-left:var(--ttk-acento-fino) solid var(--cfs-lime,#dbe64c);background:var(--ttk-color-fondo)}
+.cfs-eat-pv.falta{border-left-color:var(--ttk-paleta-rojo-400)}
+.cfs-eat-pv.doc{border:0;background:none;min-height:0;overflow:visible}
+.cfs-eat-pv.doc .cfs-doc{margin:0}
+.cfs-eat .cfs-doc-barra{position:static}
+/* Subida (Frankie, 22-10-2026: «pesa más el botón de elegir archivos que Dar a Madre y no hay barra de carga») */
+.cfs-eat-zona.con .cfs-eat-elige{background:var(--ttk-color-fondo);color:var(--cfs-noir,#001524);border:var(--ttk-borde) solid var(--ttk-color-linea);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);font-size:var(--ttk-letra-pequena)}
+.cfs-eat-zona.con .cfs-eat-elige:hover{background:var(--ttk-color-fondo-acento-suave)}
+.cfs-eat-zona.con .cfs-eat-elige:focus-within{outline-width:var(--ttk-borde)}
+.cfs-eat-f .cfs-eat-pie .cfs-eat-b[type=submit]{padding:var(--ttk-espacio-12) var(--ttk-espacio-32);font-size:var(--ttk-letra-campo)}
+.cfs-eat-f .cfs-eat-b[type=submit][disabled]{opacity:.8;cursor:progress;background:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-eat-f.subiendo .cfs-eat-elige{display:none}
+.cfs-eat-ch li .bar{display:none;flex:1 0 100%;height:var(--m259-bar-alto);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo-suave);overflow:hidden}
+.cfs-eat-ch li.sube{flex-wrap:wrap;row-gap:var(--ttk-espacio-8)}
+.cfs-eat-ch li.sube .bar{display:block}
+.cfs-eat-ch li .bar i{display:block;height:100%;width:0;background:var(--cfs-navy,#334450);border-radius:var(--ttk-radio-pildora);transition:width var(--ttk-tiempo-rapido) ease}
+.cfs-eat-ch li.sube .qu{visibility:hidden}
+.cfs-eat-ch li.sube .pe{color:var(--cfs-noir,#001524);font-weight:var(--ttk-peso-negrita);font-variant-numeric:tabular-nums}
+.cfs-eat-ch li.ok .bar i{background:var(--ttk-color-correcto)}
+.cfs-eat-ch li.ok .pe{color:var(--ttk-color-correcto)}
+/* Avisos de espera en el centro de la ventana (Frankie, 22-10-2026: «o salen en el medio o así es un truño») */
+.cfs-eat.ocupado .cfs-eat-ocu{position:fixed;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--m259-eat-ocu-ancho);box-sizing:border-box;justify-content:center;padding:var(--ttk-espacio-24) var(--ttk-espacio-24);gap:var(--ttk-espacio-12);background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));z-index:5}
+.cfs-eat.ocupado .cfs-eat-c>*:not(.cfs-eat-ocu){opacity:.25;pointer-events:none;transition:opacity var(--ttk-tiempo-rapido)}
+.cfs-eat-ocu b{overflow-wrap:anywhere;line-height:1.35}
+/* Contador de la tanda (Claude, 22-10-2026) */
+.cfs-eat-tanda{display:flex;flex-direction:column;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-fino) solid var(--cfs-navy,#334450);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo-suave)}
+.cfs-eat-tanda.ok{border-left-color:var(--ttk-color-control-marcado);background:var(--ttk-color-correcto-fondo)}
+.cfs-eat-tanda .tt{display:flex;align-items:baseline;gap:var(--ttk-espacio-4) var(--ttk-espacio-12);flex-wrap:wrap;min-width:0}
+.cfs-eat-tanda .tt b{font-size:var(--ttk-letra-campo);font-variant-numeric:tabular-nums}
+.cfs-eat-tanda .tt span{flex:var(--m259-tt-base);min-width:0;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-secundario);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfs-eat-tanda .br{height:var(--m259-br-alto);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo-imagen);overflow:hidden}
+.cfs-eat-tanda .br i{display:block;height:100%;background:var(--cfs-navy,#334450);border-radius:var(--ttk-radio-pildora);transition:width var(--ttk-tiempo-rapido) ease}
+.cfs-eat-tanda.ok .br i{background:var(--ttk-color-control-marcado)}
+/* Qué falta en cada pendiente (Claude, 22-10-2026) */
+.cfs-eat-fi.pend .et.acc{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}
+.cfs-eat-fi.pend .et.acc.ya{background:var(--ttk-color-fondo-suave);color:var(--ttk-paleta-naranja-800)}
+.cfs-eat-fi.pend .et.acc.preg{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-suave)}
+.cfs-eat-fi.pend .et.acc.nol{background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-secundario)}
+.cfs-eat-fi>summary b small.qd{display:block;margin-top:var(--ttk-espacio-4);font-size:var(--ttk-letra-minima);font-weight:var(--ttk-peso-normal);color:var(--ttk-color-texto-secundario);overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1023px){.cfs-eat-dv{grid-template-columns:minmax(0,1fr)}.cfs-eat-pv{position:static}.cfs-eat-pv iframe{height:58vh}}
+@media print{.cfs-eat-tab,.cfs-eat{display:none!important}}
+</style>
+<button type="button" class="cfs-eat-tab" aria-haspopup="dialog" title="Dale un documento a Madre"><i class="dot"></i><?php echo $ico; ?><span>Eat</span></button>
+<dialog class="cfs-eat" aria-labelledby="cfs-eat-t">
+ <div class="cfs-eat-cab"><?php echo $ico; ?><div><b id="cfs-eat-t">Eat</b><small>Dale documentos nuevos a Madre: los lee y, si entiende qué son y tienen su sitio, los guarda. Si tiene una duda, te pregunta.</small></div><button type="button" class="cfs-eat-x" aria-label="Cerrar">×</button></div>
+ <div class="cfs-eat-c">
+  <div class="cfs-eat-ocu" role="status" aria-live="polite"><span class="cfs-eat-giro" aria-hidden="true"></span><b>Madre está leyendo…</b><small>No cierres esta ventana hasta que termine.</small></div>
+  <form class="cfs-eat-f" novalidate>
+   <div class="cfs-eat-zona"><p>Arrastra aquí los archivos o una carpeta, o elígelos: PDF, Word, Excel, PowerPoint, texto, fotos, un zip o una carpeta. Puedes dar hasta 50 a la vez, de hasta <?php echo esc_html( size_format( wp_max_upload_size() ) ); ?> cada uno.</p><label class="cfs-eat-b cfs-eat-elige"><input type="file" class="cfs-eat-in" multiple accept=".pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.jpg,.jpeg,.png,.heic,.webp,.zip" aria-label="Elegir archivos"><span class="tx">Elegir archivos</span></label><label class="cfs-eat-b cfs-eat-elige cfs-eat-carp"><input type="file" class="cfs-eat-dir" webkitdirectory aria-label="Elegir una carpeta entera"><span class="tx">Elegir carpeta</span></label><ul class="cfs-eat-ch" aria-label="Archivos elegidos" aria-live="polite" hidden></ul></div>
+   <p class="cfs-eat-err" hidden></p>
+   <div class="cfs-eat-mas" hidden><div><label class="t" for="cfs-eat-nota">Qué es o para qué sirve (opcional)</label><textarea id="cfs-eat-nota" name="nota" placeholder="Por ejemplo: póliza nueva del seguro del coche, sustituye a la anterior"></textarea></div>
+   <div class="cfs-eat-pie"><button type="submit" class="cfs-eat-b">Dar a Madre</button></div></div>
+  </form>
+  
+  <div class="cfs-eat-l"><p class="cfs-eat-sel">Cargando…</p></div>
+ </div>
+</dialog>
+<script>window.cfsEat=<?php echo wp_json_encode( array( 'rest' => esc_url_raw( rest_url( 'cfs-eat/v1/' ) ), 'nonce' => wp_create_nonce( 'wp_rest' ), 'max' => wp_max_upload_size(), 'aviso' => count( (array) array_filter( cfs_eat_lista(), function ( $d ) { return in_array( $d['estado'] ?? '', array( 'propuesta', 'ayuda' ), true ) && cfs_eat_es_suyo( $d ); } ) ) ) /* Claude 22-10-2026: el punto rojo sale de aquí; la lista solo se pide al abrir (antes se pedía en cada página y hacía esperar al siguiente clic) */ ); ?>;</script>
+<script><?php echo <<<'JS'
+(function(){
+var E=window.cfsEat,t=document.querySelector('.cfs-eat-tab'),d=document.querySelector('.cfs-eat');if(!t||!d)return;
+var f=d.querySelector('.cfs-eat-f'),inp=f.querySelector('.cfs-eat-in'),ch=f.querySelector('.cfs-eat-ch'),elegidos=[],MAX=E.max||15728640,zona=f.querySelector('.cfs-eat-zona'),er=f.querySelector('.cfs-eat-err'),lista=d.querySelector('.cfs-eat-l'),x=d.querySelector('.cfs-eat-x'),ocu=d.querySelector('.cfs-eat-ocu'),reloj=null,ocupado=false;
+function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var NOM={digiriendo:'Leyendo',propuesta:'Por revisar',digerido:'Digerido',descartado:'Descartado',ayuda:'Necesita ayuda'};
+function ocupa(si,tit,sub){ocupado=si;d.classList.toggle('ocupado',si);x.disabled=si;if(si){ocu.querySelector('b').textContent=tit||'Madre está leyendo…';ocu.querySelector('small').textContent=sub||'No cierres esta ventana hasta que termine.';}}
+function api(ruta,datos){var fd=new FormData();for(var k in datos)fd.append(k,datos[k]);return fetch(E.rest+ruta,{method:'POST',headers:{'X-WP-Nonce':E.nonce},body:fd,credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};},function(){return{ok:false,j:{}};});}).then(function(o){if(!o.ok)throw new Error((o.j&&o.j.message)||'No se ha podido hacer. Inténtalo otra vez.');return o.j;});}
+var SVG={ya:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',nuevo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'};
+function ruta(p){var s=String(p||'').replace(/^\/+|\/+$/g,'').split('/'),a=s.pop(),c=s.slice(),t=tipo(a),cr=c.length>4?[c[0],'…'].concat(c.slice(-2)):c;
+ var url='https://www.dropbox.com/home/'+c.map(encodeURIComponent).join('/');
+ return '<div class="rt" title="'+esc(s.concat(a).join(' › '))+'"><span class="cfs-eat-ic xs '+t[0]+'" aria-hidden="true">'+t[1]+'</span><div><b>'+esc(a)+'</b><small>'+esc(cr.join(' › '))+'</small></div><a href="'+esc(url)+'" target="_blank" rel="noopener">Abrir carpeta</a></div>';}
+function vista(v,hecho){var k={nada_nuevo:'ya',en_parte:'parte'}[v.nov]||'nuevo',h='<div class="vr '+k+'"><span class="vi" aria-hidden="true">'+(k==='ya'?SVG.ya:SVG.nuevo)+'</span><div><b>'+esc(v.titulo)+'</b>'+(v.que_es?'<span>'+esc(v.que_es)+'</span>':'')+(k==='parte'&&v.texto?'<span class="nv2">Lo nuevo: '+esc(v.texto)+'</span>':'')+'</div></div>';
+ (v.donde||[]).forEach(function(w,i){h+='<div class="dn"><span class="dt">'+esc(w.tit)+'</span>'+ruta(w.ruta)+'</div>';});
+ var ac=(v.acciones||[]).filter(function(a){return v.nov!=='nada_nuevo'&&a!=='Lo guardo en esa carpeta.';});
+ if(ac.length)h+='<div class="dn"><span class="dt">'+(hecho?'También he hecho':'Además')+'</span><ul class="ac">'+ac.map(function(a){return '<li>'+esc(a)+'</li>';}).join('')+'</ul></div>';
+ if(v.duda&&v.nov!=='nada_nuevo')h+='<p class="du"><b>Una pregunta:</b> '+esc(v.duda)+'</p>';
+ if(v.resumen)h+='<details class="rs"><summary>Más detalle</summary><p>'+esc(v.resumen)+'</p></details>';
+ return h;}
+function cab(x){var t=tipo(x.nombre);return '<div class="cab"><span class="cfs-eat-ic '+t[0]+'" aria-hidden="true">'+t[1]+'</span><div class="cn"><b>'+esc(x.nombre)+'</b><small>'+esc(x.quien)+' · '+esc(x.creado)+'</small></div></div>';}
+function tarjeta(x,ids){ids=ids||[x.id];
+ var v=x.vista&&x.vista.titulo?x.vista:null,ya=v&&v.nov==='nada_nuevo',puede=x.estado==='propuesta'||(x.estado==='ayuda'&&ya),h='<div class="cfs-eat-d '+esc(x.estado)+'" data-id="'+esc(x.id)+'" data-ids="'+esc(ids.join(','))+'">'+cab(x)+(ids.length>1?'<p class="cp2">Has subido este mismo archivo '+ids.length+' veces. Lo que decidas vale para todas: se queda una sola y las copias se apartan.</p>':'');
+ if(x.estado==='digiriendo')h+='<p class="lee"><span class="cfs-eat-giro mini" aria-hidden="true"></span>'+esc(x.paso?x.paso+'…':'Esperando turno para leerlo…')+'</p>';
+ if(x.estado==='digiriendo'&&x.mio)h+='<div class="acc"><div class="cfs-eat-pie"><button type="button" class="cfs-eat-b lig" data-a="eliminar">Subido por error: eliminar</button></div><p class="cfs-eat-err" hidden></p></div>';
+ else if(v)h+=vista(v,false);else if(x.informe)h+='<p class="inf">'+esc(x.informe)+'</p>';
+ if((x.estado==='propuesta'||x.estado==='ayuda')&&x.mio){
+  if(x.estado==='ayuda'&&v&&v.duda){var op=(v.opciones||[]).map(function(o){return '<button type="button" class="cfs-eat-b" data-a="aclarar" data-r="'+esc(o)+'">'+esc(o)+'</button>';}).join('');
+   return h+'<div class="acc cfs-eat-pr">'+(op?'<div class="cfs-eat-pie">'+op+'</div>':'')+'<div class="acl"><label class="t">'+(op?'O contéstale con tus palabras':'Tu respuesta')+'</label><textarea placeholder="Por ejemplo: sustituye a la que ya hay"></textarea><div class="cfs-eat-pie"><button type="button" class="cfs-eat-b" data-a="aclarar">Responder</button><button type="button" class="cfs-eat-b sec" data-a="rechazar">Descartar</button><button type="button" class="cfs-eat-b lig" data-a="eliminar">Subido por error: eliminar</button></div></div><p class="cfs-eat-err" hidden></p></div></div>';}
+  h+='<div class="acc"><div class="cfs-eat-pie">'+(x.estado==='ayuda'&&!v?'<button type="button" class="cfs-eat-b" data-a="reintentar">Volver a intentarlo</button>':'')+(puede?'<button type="button" class="cfs-eat-b" data-a="aceptar">'+(ya?'De acuerdo, no lo guardes':'Aceptar y guardar')+'</button>':'')+'<button type="button" class="cfs-eat-b sec" data-a="rechazar">Descartar</button>'+(puede?'<button type="button" class="cfs-eat-b lig" data-a="eliminar">Subido por error: eliminar</button>':'')+'<button type="button" class="cfs-eat-b lig" data-a="abre-acl">Aclarar algo</button></div>'
+   +'<div class="acl" hidden><textarea placeholder="Cuéntale a Madre lo que necesita saber"></textarea><div class="cfs-eat-pie"><button type="button" class="cfs-eat-b" data-a="aclarar">Volver a leerlo con esto</button></div></div><p class="cfs-eat-err" hidden></p></div>';}
+ return h+'</div>';}
+function fila(x){var v=x.vista&&x.vista.titulo?x.vista:null,ya=!!(v&&v.nov==='nada_nuevo'&&x.estado!=='descartado'),et=x.estado==='descartado'?'DESCARTADO':(ya?'YA LO TENEMOS':(v?'NUEVO':'HECHO')),t=tipo(x.nombre);
+ return '<details class="cfs-eat-fi '+esc(x.estado)+(ya?' yalo':'')+'" data-g="'+esc(x.id)+'"'+(abierta===x.id?' open':'')+'><summary>'+cfsFilaDoc({tipo:t[0],tipoTxt:t[1],nombre:x.nombre,antes:(x.falta?'<span class="cp fa">Ya no está en el Dropbox</span>':''),et:et,etClase:(x.estado==='descartado'?'na':(ya?'ya':'ok')),avatar:x.avatar,quien:'Lo subió '+(x.quien||''),hora:x.creado.slice(-5)})+'</summary><div class="fc cfs-eat-d plano">'+conVista(x,(v?vista(v,true):'<p class="inf">'+esc(x.informe||'')+'</p>'))+'</div></details>';}
+var abierta=null,ver=10,verH=10,ultima=[],ultH='';
+var PV={pdf:'PDF',img:'Imagen',foto:'Foto',paginas:'En páginas (lo convierte Dropbox)',tabla:'Como tabla (lo convierte Dropbox)',texto:'Texto'};
+function conVista(x,dentro){if(x.estado==='descartado')return dentro;var p=x.falta?'<div class="cfs-eat-pv falta"><p class="fa"><b>Ya no está en el Dropbox</b>Lo han borrado o se ha perdido. Lo que Madre entendió sigue aquí al lado.</p></div>':(x.tv?'<div class="cfs-eat-pv" data-id="'+esc(x.id)+'" data-tv="'+esc(x.tv)+'"><p class="cg"><span class="cfs-eat-giro mini" aria-hidden="true"></span>Trayendo la vista previa…</p></div>':'');return p?'<div class="cfs-eat-dv">'+p+'<div class="cfs-eat-dr">'+dentro+'</div></div>':dentro;}
+function pv(){lista.querySelectorAll('details.cfs-eat-fi[open] .cfs-eat-pv[data-id]:not(.listo)').forEach(function(p){p.classList.add('listo');var id=p.getAttribute('data-id'),tv=p.getAttribute('data-tv');
+ fetch(E.rest+'ver?info=1&id='+encodeURIComponent(id),{headers:{'X-WP-Nonce':E.nonce},credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){
+  if(!j||j.code)throw new Error('');
+  if(j.falta){p.classList.add('falta');p.innerHTML='<p class="fa"><b>Ya no está en el Dropbox</b>Lo han borrado o se ha perdido. Lo que Madre entendió sigue aquí al lado.</p>';return;}
+  var it=null;ultima.forEach(function(y){if(y.id===id)it=y;});if(it&&it.doc&&window.cfsDocumento){p.classList.add('doc');p.innerHTML=it.doc;var cj=p.querySelector('.cfs-doc');window.cfsDocumento.mini(cj);window.cfsDocumento.abrir(cj);return;}
+  var src=E.rest+'ver?id='+encodeURIComponent(id)+'&_wpnonce='+encodeURIComponent(E.nonce);
+  p.innerHTML='<div class="pb"><span>'+esc(PV[tv]||'Vista previa')+'</span><a href="'+esc(src)+'" target="_blank" rel="noopener">Abrir entero</a></div>'+(tv==='img'||tv==='foto'?'<img src="'+esc(src)+'" alt="Vista previa del archivo">':'<iframe src="'+esc(src)+'" title="Vista previa del archivo"></iframe>');
+ }).catch(function(){p.classList.remove('listo');p.innerHTML='<p class="fa">No he podido traer la vista previa ahora. Ciérralo y vuelve a abrirlo en un momento.</p>';});});
+ d.classList.toggle('ancha',!!lista.querySelector('details.cfs-eat-fi[open] .cfs-eat-pv'));}
+function esPend(x){return x.estado==='propuesta'||x.estado==='ayuda'||x.estado==='digiriendo';}
+function veredicto(x){var v=x.vista&&x.vista.titulo?x.vista:null;if(x.estado==='digiriendo')return['lee',x.paso?x.paso+'…':'Esperando turno…'];if(v&&v.nov==='nada_nuevo')return['ya','Ya lo tenemos'];if(x.estado==='ayuda'||!v)return['ayu','Necesita ayuda'];return v.nov==='en_parte'?['par','Aporta algo']:['nue','Nuevo'];}
+function clave(x){if(x.estado==='digiriendo'||!x.mio)return 'u:'+x.id;var v=x.vista||{},r=(v.donde&&v.donde[0]&&v.donde[0].ruta)||'';return (x.huella?'h:'+x.huella:'n:'+x.nombre+'|'+r);}
+function grupos(pend){var g=[],m={};pend.forEach(function(x){var k=clave(x);if(m[k]){m[k].copias.push(x);}else{m[k]={x:x,copias:[]};g.push(m[k]);}});return g;}
+function esYa(o){var v=o.x.vista;return o.x.mio&&v&&v.nov==='nada_nuevo'&&(o.x.estado==='propuesta'||o.x.estado==='ayuda');}
+/* Qué falta y quién lo decide (Frankie, 22-10-2026: «no queda claro qué queda pendiente») */
+/* Frankie 09-11-2026: etiquetas en mayúsculas y con color (rojo lo que ya tenemos, naranja lo listo para guardar, azul las preguntas); textos del 10-11. */
+function accion(x){var v=x.vista&&x.vista.titulo?x.vista:null;if(v&&v.nov==='nada_nuevo')return 'YA LO TENEMOS';if(x.estado==='propuesta')return 'LISTO PARA GUARDAR';if(v&&v.duda)return 'TE PREGUNTO UNA COSA';return 'NO LO HE PODIDO LEER';}
+function accClase(x){var v=x.vista&&x.vista.titulo?x.vista:null;if(v&&v.nov==='nada_nuevo')return 'ya';if(x.estado==='propuesta')return 'donde';if(v&&v.duda)return 'preg';return 'nol';}
+function quienDecide(x){var v=x.vista&&x.vista.titulo?x.vista:null,t='';if(v&&v.duda){t=v.duda;}else if(v&&v.donde&&v.donde.length){var r=String(v.donde[0].ruta||'').split('/');r.pop();t=v.donde[0].tit+': '+(r.slice(-2).join(' › ')||'Madre');}else if(!v&&x.estado!=='digiriendo'){t='No se ha podido abrir el archivo. Puedes reintentarlo.';}if(t.length>95){t=t.slice(0,92)+'…';}var q=(!x.yo&&x.quien&&x.estado!=='digiriendo')?'Lo decide '+x.quien:'';return t?(t+(q?' · '+q:'')):q;}
+function pfila(o){var x=o.x,t=tipo(x.nombre),ve=veredicto(x),ids=[x.id].concat(o.copias.map(function(y){return y.id;}));
+ return '<details class="cfs-eat-fi pend '+ve[0]+'" data-g="'+esc(x.id)+'"'+(abierta===x.id?' open':'')+'><summary>'+cfsFilaDoc({tipo:t[0],tipoTxt:t[1],nombre:x.nombre,nombreHtml:(quienDecide(x)?'<small class="qd">'+esc(quienDecide(x))+'</small>':''),antes:(o.copias.length?'<span class="cp">'+(o.copias.length+1)+' copias</span>':'')+(ve[0]==='lee'&&x.paso?'<span class="cfs-eat-giro mini" aria-hidden="true"></span>':''),et:(ve[0]==='lee'?ve[1]:accion(x)),etClase:(ve[0]==='lee'?'na':'acc '+accClase(x)),avatar:x.avatar,quien:'Lo subió '+(x.quien||''),hora:x.creado.slice(-5)})+'</summary><div class="fc">'+conVista(x,tarjeta(x,ids))+'</div></details>';}
+/* Contador de la tanda (Frankie, 22-10-2026: «y si subo una docena de archivos»; «hazlo»): «Leídos 3 de 12» con su barra. Se recuerda en este navegador por si se cierra la ventana. */
+var TANDA=null;try{TANDA=JSON.parse(localStorage.getItem('cfsEatTanda')||'null');}catch(e4){TANDA=null;}
+function guardaTanda(){try{if(TANDA)localStorage.setItem('cfsEatTanda',JSON.stringify(TANDA));else localStorage.removeItem('cfsEatTanda');}catch(e4){}}
+function nuevaTanda(hs){var ids=hs.map(function(y){return y.id;});if(!ids.length)return;if(TANDA&&TANDA.ids&&!TANDA.fin)ids=TANDA.ids.concat(ids);if(ids.length<2)return;TANDA={ids:ids,t:Date.now()};guardaTanda();}
+function tandaHtml(l){var lee=l.filter(function(y){return y.estado==='digiriendo';});
+ if(TANDA&&TANDA.ids){var m={};l.forEach(function(y){m[y.id]=y;});var ids=TANDA.ids.filter(function(id){return m[id];}),tot=ids.length;
+  if(tot<2){TANDA=null;guardaTanda();}else{var hc=ids.filter(function(id){return m[id].estado!=='digiriendo';}).length,ah=null;ids.forEach(function(id){if(!ah&&m[id].estado==='digiriendo'&&m[id].paso)ah=m[id];});
+   if(hc>=tot){if(!TANDA.fin){TANDA.fin=Date.now();guardaTanda();}else if(Date.now()-TANDA.fin>20000){TANDA=null;guardaTanda();return '';}}
+   return '<div class="cfs-eat-tanda'+(hc>=tot?' ok':'')+'" role="status"><div class="tt"><b>'+(hc>=tot?'Leídos los '+tot:'Leídos '+hc+' de '+tot)+'</b><span>'+(hc>=tot?'Ya puedes revisarlos aquí debajo.':(ah?esc(ah.paso)+': «'+esc(ah.nombre)+'»':'Esperando turno…'))+'</span></div><div class="br"><i style="width:'+Math.round(hc*100/tot)+'%"></i></div></div>';}}
+ if(lee.length>1)return '<div class="cfs-eat-tanda" role="status"><div class="tt"><b>Quedan '+lee.length+' por leer</b><span>Madre los lee de uno en uno.</span></div></div>';
+ return '';}
+/* Frankie 10-11-2026 («están intentando subir archivos y parece que falla»): si hay archivos esperando y nadie los está leyendo, la propia ventana arranca la cola. */
+var motorOn=false;
+function motor(l){if(motorOn)return;var est=(l||[]).filter(function(x){return x.estado==='digiriendo'&&!x.paso&&(Date.now()-Date.parse(String(x.creado||'').replace(' ','T'))>120000);});if(!est.length)return;motorOn=true;
+est.reduce(function(p,x){return p.then(function(){return api('digerir-ya',{id:x.id}).catch(function(){});});},Promise.resolve()).then(function(){motorOn=false;carga();},function(){motorOn=false;});}
+function pinta(l){ultima=l;motor(l);
+ if(!l.length){ultH='';lista.innerHTML='<p class="cfs-eat-sel">Todavía no has dado nada a Madre.</p>';return;}
+ var g=grupos(l.filter(esPend)),hechT=l.filter(function(x){return !esPend(x);}),hech=hechT.slice(0,verH),ya=g.filter(esYa),h=tandaHtml(l);
+ if(g.length){h+='<div class="cfs-eat-hb"><p class="cfs-eat-h">Esperan una decisión<span class="n">'+g.length+'</span></p>'+(ya.length>1?'<button type="button" class="cfs-eat-b sec cfs-eat-todos" data-a="todos-ya">Resolver los '+ya.length+' que ya teníamos</button>':'')+'</div><div class="cfs-eat-hl pend">'+g.slice(0,ver).map(pfila).join('')+'</div>'+(g.length>ver?'<button type="button" class="cfs-eat-mas" data-a="mas">Ver '+Math.min(10,g.length-ver)+' más · quedan '+(g.length-ver)+'</button>':'');}
+ if(hech.length){h+='<p class="cfs-eat-h">Hecho</p><div class="cfs-eat-hl">'+hech.map(fila).join('')+'</div>'+(hechT.length>verH?'<button type="button" class="cfs-eat-mas" data-a="masH">Ver '+Math.min(10,hechT.length-verH)+' más · quedan '+(hechT.length-verH)+'</button>':'');}
+ var hk=h.replace(/" open>/g,'">');if(hk!==ultH){ultH=hk;var st=d.scrollTop;lista.innerHTML=h;d.scrollTop=st;}pv();
+ var nAv=l.filter(function(x){return x.mio&&(x.estado==='propuesta'||x.estado==='ayuda');}).length;t.classList.toggle('aviso',nAv>0);t.title=nAv?'Tienes '+nAv+' por decidir en Eat':'Dale un documento a Madre';
+ clearTimeout(reloj);if(!ocupado&&l.some(function(x){return x.estado==='digiriendo';})){reloj=setTimeout(carga,4000);}}
+function lee(ids){ids.reduce(function(p,id){return p.then(function(){return api('digerir-ya',{id:id}).catch(function(){}).then(carga);});},Promise.resolve());}
+function todosYa(){var g=grupos(ultima.filter(esPend)).filter(esYa),n=0,tot=g.length;if(!tot)return;
+ g.reduce(function(p,o){return p.then(function(){n++;ocupa(true,'Resolviendo los que ya teníamos ('+n+' de '+tot+')…','No se guarda ninguno otra vez. Un momento.');return api('decidir',{id:o.x.id,decision:'aceptar'}).then(function(){return o.copias.reduce(function(q,y){return q.then(function(){return api('decidir',{id:y.id,decision:'rechazar'}).catch(function(){});});},Promise.resolve());}).catch(function(){});});},Promise.resolve()).then(function(){ocupa(false);carga();});}
+function carga(){return fetch(E.rest+'estado',{headers:{'X-WP-Nonce':E.nonce},credentials:'same-origin'}).then(function(r){return r.json();}).then(function(l){if(Array.isArray(l))pinta(l);}).catch(function(){});}
+function abre(){if(!d.open){if(d.showModal)d.showModal();else d.setAttribute('open','');}carga();}
+function cierra(){if(ocupado)return;clearTimeout(reloj);if(d.close)d.close();else d.removeAttribute('open');}
+function tipo(n){var e=(String(n).split('.').pop()||'').toLowerCase();if(e==='pdf')return['pdf','PDF'];if(/^docx?$/.test(e))return['doc','DOC'];if(/^xlsx?$/.test(e))return['xls','XLS'];if(e==='csv')return['xls','CSV'];if(/^pptx?$/.test(e))return['ppt','PPT'];if(/^(jpe?g|png|webp|gif|heic|heif)$/.test(e))return['img','IMG'];return['txt',(e.toUpperCase().slice(0,4)||'DOC')];}
+function peso(b){return b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1).replace('.',',')+' MB';}
+function muestra(){ch.innerHTML='';ch.hidden=!elegidos.length;var mas=f.querySelector('.cfs-eat-mas');if(mas)mas.hidden=!elegidos.length;zona.classList.toggle('con',!!elegidos.length);var tx=zona.querySelector('.cfs-eat-elige .tx');if(tx)tx.textContent=elegidos.length?'Añadir más':'Elegir archivos';elegidos.forEach(function(fi,i){var t=tipo(fi.name),gr=fi.size>MAX,li=document.createElement('li');if(gr)li.className='mal';
+ li.innerHTML='<span class="cfs-eat-ic '+t[0]+'" aria-hidden="true">'+t[1]+'</span><span class="nm" title="'+esc(fi.name)+'">'+esc(fi.name)+'</span><span class="pe">'+(gr?'pasa de '+peso(MAX):peso(fi.size))+'</span><button type="button" class="qu" data-i="'+i+'" aria-label="Quitar '+esc(fi.name)+'">×</button><span class="bar" aria-hidden="true"><i></i></span>';ch.appendChild(li);});}
+/* Frankie 09-11-2026 (repuesto el 10-11): carpetas enteras (botón y arrastre) y tope de 50 por tanda. */
+function anade(fs){var tope=false;Array.prototype.forEach.call(fs||[],function(fi){if(elegidos.some(function(y){return y.name===fi.name&&y.size===fi.size;}))return;if(elegidos.length>=50){tope=true;return;}elegidos.push(fi);});try{inp.value='';}catch(e){}var di=f.querySelector('.cfs-eat-dir');if(di){try{di.value='';}catch(e2){}}
+if(tope){er.textContent='Dame hasta 50 por tanda; cuando termine con estos, dame el resto.';er.hidden=false;}else{er.hidden=true;}muestra();}
+var EXTOK=['pdf','docx','xlsx','pptx','csv','txt','md','jpg','jpeg','png','heic','webp','zip'];
+function filtraCarpeta(fs){var out=[];Array.prototype.forEach.call(fs||[],function(fi){var n=fi.name||'';if(n.charAt(0)==='.'||n==='Thumbs.db'||n.indexOf('~$')===0)return;if(EXTOK.indexOf(n.toLowerCase().split('.').pop())>=0)out.push(fi);});return out;}
+function recoge(ents){var out=[];function uno(en){return new Promise(function(res){if(en.isFile){en.file(function(fi){out.push(fi);res();},function(){res();});}else if(en.isDirectory){var rd=en.createReader(),todas=[];var lee=function(){rd.readEntries(function(es){if(!es.length){Promise.all(todas.map(uno)).then(res);}else{todas=todas.concat(es);lee();}},function(){res();});};lee();}else{res();}});}
+return Promise.all(ents.map(uno)).then(function(){return out;});}
+var dirInp=f.querySelector('.cfs-eat-dir');if(dirInp)dirInp.addEventListener('change',function(){anade(filtraCarpeta(dirInp.files));});
+ch.addEventListener('click',function(e){var b=e.target.closest('.qu');if(!b)return;elegidos.splice(+b.getAttribute('data-i'),1);muestra();});
+t.addEventListener('click',abre);x.addEventListener('click',cierra);
+d.addEventListener('click',function(e){if(e.target===d)cierra();});
+d.addEventListener('cancel',function(e){if(ocupado)e.preventDefault();});
+window.addEventListener('beforeunload',function(e){if(ocupado){e.preventDefault();e.returnValue='';}});
+inp.addEventListener('change',function(){anade(inp.files);});
+['dragenter','dragover'].forEach(function(ev){zona.addEventListener(ev,function(e){e.preventDefault();zona.classList.add('encima');});});
+['dragleave','drop'].forEach(function(ev){zona.addEventListener(ev,function(e){e.preventDefault();zona.classList.remove('encima');});});
+zona.addEventListener('drop',function(e){var dt=e.dataTransfer;if(!dt)return;var ents=[];if(dt.items){for(var i2=0;i2<dt.items.length;i2++){var en=dt.items[i2].webkitGetAsEntry?dt.items[i2].webkitGetAsEntry():null;if(en)ents.push(en);}}
+if(ents.some(function(en){return en.isDirectory;})){recoge(ents).then(function(fs){anade(filtraCarpeta(fs));});}else if(dt.files.length){anade(dt.files);}});
+/* Subida con barra por archivo (Frankie, 22-10-2026: «no hay una barra de carga ni un spinner que nos diga que se está subiendo»): el porcentaje es el real de lo enviado. */
+function pinta1(li,p,tx){if(!li)return;li.classList.add('sube');var b=li.querySelector('.bar i');if(b)b.style.width=p+'%';var pe=li.querySelector('.pe');if(pe)pe.textContent=tx||(p+' %');}
+function sube(fi,nota,li){return new Promise(function(ok,ko){var fd=new FormData();fd.append('archivos[]',fi,fi.name);fd.append('nota',nota);var rq=new XMLHttpRequest();rq.open('POST',E.rest+'subir');rq.setRequestHeader('X-WP-Nonce',E.nonce);rq.withCredentials=true;
+ rq.upload.onprogress=function(ev){if(ev.lengthComputable)pinta1(li,Math.min(99,Math.round(ev.loaded*100/ev.total)));};
+ rq.upload.onload=function(){pinta1(li,100,'Guardando en Dropbox…');};
+ rq.onload=function(){var j={};try{j=JSON.parse(rq.responseText);}catch(e3){}if(rq.status>=200&&rq.status<300&&j.ids&&j.ids.length)ok(j);else ko(new Error((j&&j.message)||('No se ha podido subir «'+fi.name+'». Inténtalo otra vez.')));};
+ rq.onerror=function(){ko(new Error('Se ha cortado la conexión al subir «'+fi.name+'». Inténtalo otra vez.'));};rq.send(fd);});}
+f.addEventListener('submit',function(e){e.preventDefault();er.hidden=true;if(ocupado)return;
+ if(!elegidos.length){er.textContent='Elige al menos un archivo.';er.hidden=false;return;}
+ for(var i=0;i<elegidos.length;i++){if(elegidos[i].size>MAX){er.textContent='«'+elegidos[i].name+'» pasa de '+peso(MAX)+'. Quítalo de la lista para seguir.';er.hidden=false;return;}}
+ var va=elegidos.slice(),nota=f.querySelector('textarea').value,n=va.length,hechos=[],bt=f.querySelector('button[type=submit]'),lis=ch.querySelectorAll('li');
+ function fin(){ocupado=false;x.disabled=false;bt.disabled=false;bt.textContent='Dar a Madre';f.classList.remove('subiendo');}
+ ocupado=true;x.disabled=true;bt.disabled=true;f.classList.add('subiendo');
+ va.reduce(function(p,fi,i){return p.then(function(){bt.textContent='Subiendo'+(n>1?' '+(i+1)+' de '+n:'')+'…';var li=lis[i];pinta1(li,0);
+  return sube(fi,nota,li).then(function(j){hechos.push({id:j.ids[0],nom:fi.name,fi:fi});if(li){li.classList.add('ok');pinta1(li,100,'Subido');}});});},Promise.resolve())
+ .then(function(){return new Promise(function(r){setTimeout(r,800);});})
+ .then(function(){fin();f.reset();elegidos=[];muestra();nuevaTanda(hechos);carga();lee(hechos.map(function(h){return h.id;}));})
+ .catch(function(e2){fin();elegidos=elegidos.filter(function(y){return !hechos.some(function(h){return h.fi===y;});});muestra();
+  er.textContent=e2.message+(hechos.length?' Lo que ya se había subido ya lo está leyendo Madre.':'');er.hidden=false;nuevaTanda(hechos);carga();if(hechos.length)lee(hechos.map(function(h){return h.id;}));});
+});
+lista.addEventListener('click',function(e){var b=e.target.closest('button[data-a]');if(!b)return;var a0=b.getAttribute('data-a');if(a0==='mas'){ver+=10;pinta(ultima);return;}if(a0==='masH'){verH+=10;pinta(ultima);return;}if(a0==='todos-ya'){todosYa();return;}var c=b.closest('.cfs-eat-d'),id=c.getAttribute('data-id'),a=b.getAttribute('data-a'),err=c.querySelector('.cfs-eat-err'),nom=c.querySelector('.cab .cn b').textContent;
+ if(a==='abre-acl'){var z=c.querySelector('.acl');z.hidden=!z.hidden;if(!z.hidden)z.querySelector('textarea').focus();return;}
+ if(a==='eliminar'&&!b.dataset.arm){b.dataset.arm='1';b.textContent='¿Seguro? Se elimina';setTimeout(function(){if(b&&b.isConnected){delete b.dataset.arm;b.textContent='Subido por error: eliminar';}},6000);return;}
+ var datos={id:id,decision:a};
+ if(a==='aclarar'){var du=c.querySelector('.du'),rr=b.getAttribute('data-r');datos.aclaracion=(rr||c.querySelector('.acl textarea').value).trim();if(datos.aclaracion&&du)datos.aclaracion='A tu pregunta «'+du.textContent.replace(/^Una pregunta:\s*/,'')+'»: '+datos.aclaracion;if(!datos.aclaracion){err.textContent='Escribe la aclaración.';err.hidden=false;return;}}
+ ocupa(true,a==='aceptar'?'Guardando «'+nom+'» en su sitio…':(a==='rechazar'?'Descartando «'+nom+'»…':(a==='eliminar'?'Eliminando «'+nom+'»…':'Madre está volviendo a leer «'+nom+'»…')),a==='aclarar'?'Con tu aclaración. No cierres esta ventana hasta que termine.':'Un momento.');
+ var vig=null;if(a==='aclarar'||a==='reintentar'){vig=setInterval(function(){fetch(E.rest+'estado',{headers:{'X-WP-Nonce':E.nonce},credentials:'same-origin'}).then(function(r){return r.json();}).then(function(l){(l||[]).forEach(function(y){if(y.id===id&&y.paso&&ocupado)ocu.querySelector('small').textContent=y.paso+'…';});}).catch(function(){});},3000);}
+ api('decidir',datos).then(function(){var o=(c.getAttribute('data-ids')||'').split(',').filter(function(y){return y&&y!==id;});if(a==='aclarar'||a==='reintentar'||!o.length)return;return o.reduce(function(p,y){return p.then(function(){return api('decidir',{id:y,decision:'rechazar'}).catch(function(){});});},Promise.resolve());}).then(function(){clearInterval(vig);ocupa(false);abierta=null;carga();}).catch(function(e2){clearInterval(vig);ocupa(false);carga().then(function(){var c2=lista.querySelector('.cfs-eat-d[data-id="'+id+'"] .cfs-eat-err');if(c2){c2.textContent=e2.message;c2.hidden=false;}});});
+});
+lista.addEventListener('toggle',function(e){var g=e.target;if(!g.matches||!g.matches('details.cfs-eat-fi'))return;var id=g.getAttribute('data-g');if(g.open){abierta=id;lista.querySelectorAll('details.cfs-eat-fi[open]').forEach(function(o){if(o!==g)o.open=false;});}else if(abierta===id){abierta=null;}pv();},true);
+if(E.aviso){var tE=document.querySelector('.cfs-eat-tab');if(tE){tE.classList.add('aviso');tE.title='Tienes '+E.aviso+' por decidir en Eat';}}
+if(/[?&]cfs_eat=abrir/.test(location.search))abre();
+})();
+JS;
+?></script>
+<?php
+}, 1 );
+/* «Ya estaban» y «Descartados»: cada archivo vive ahí 90 días y después se borra (Frankie, 21-10-2026: «tienen que vivir 90 días en esa carpeta y borrarse»).
+ * Es la única excepción a «nunca borrar»: solo estas dos carpetas de Eat. Se borra con la papelera de Dropbox (se puede recuperar un tiempo) y queda apuntado en el registro. */
+function cfs_eat_caduca_apunta( $ruta ) { $m = get_option( 'cfs_eat_caducidad', array() ); $m = is_array( $m ) ? $m : array(); $m[ strtolower( $ruta ) ] = time(); update_option( 'cfs_eat_caducidad', $m, false ); }
+function cfs_eat_caduca() {
+	if ( ! function_exists( 'cfs_comp_api' ) ) { return array(); }
+	$m = get_option( 'cfs_eat_caducidad', array() ); $m = is_array( $m ) ? $m : array(); $limite = time() - 90 * DAY_IN_SECONDS; $hechos = array();
+	foreach ( array( 'Ya estaban', 'Descartados' ) as $sub ) {
+		$r = cfs_comp_api( 'files/list_folder', array( 'path' => CFS_EAT_DIR . '/' . $sub, 'recursive' => false, 'limit' => 500 ) ); $vueltas = 0;
+		while ( ! empty( $r['ok'] ) && $vueltas++ < 20 ) {
+			foreach ( (array) ( $r['data']['entries'] ?? array() ) as $e ) {
+				if ( 'file' !== ( $e['.tag'] ?? '' ) ) { continue; }
+				$k = strtolower( (string) $e['path_display'] ); $t = $m[ $k ] ?? 0;
+				if ( ! $t && preg_match( '/^EAT-(\d{2})(\d{2})(\d{2})-/', (string) $e['name'], $q ) ) { $t = (int) strtotime( '20' . $q[1] . '-' . $q[2] . '-' . $q[3] . ' 12:00' ); $m[ $k ] = $t; }
+				if ( ! $t ) { $t = time(); $m[ $k ] = $t; }
+				if ( $t > $limite ) { continue; }
+				$b = cfs_comp_api( 'files/delete_v2', array( 'path' => $e['path_display'] ) );
+				if ( ! empty( $b['ok'] ) ) { unset( $m[ $k ] ); $hechos[] = $e['path_display']; $nom = preg_replace( '/^EAT-[\d-]+ - /', '', (string) $e['name'] ); preg_match( '/^(EAT-[\d-]+?) - /', (string) $e['name'], $idm );
+					cfs_eat_registro( array( 'nombre' => $nom, 'quien' => 0, 'id' => $idm[1] ?? '' ), array( 'que_es' => '', 'resumen' => 'Borrado al cumplir 90 días en «' . $sub . '».' ), $e['path_display'], array(), array(), 'borrado a los 90 días' ); }
+			}
+			if ( empty( $r['data']['has_more'] ) ) { break; }
+			$r = cfs_comp_api( 'files/list_folder/continue', array( 'cursor' => $r['data']['cursor'] ) );
+		}
+	}
+	update_option( 'cfs_eat_caducidad', $m, false ); return $hechos;
+}
+add_action( 'cfs_eat_caduca', 'cfs_eat_caduca' );
+add_action( 'cfs_eat_caduca', function () { foreach ( cfs_eat_lista() as $k => $d ) { if ( 'descartado' !== ( $d['estado'] ?? '' ) ) { cfs_eat_donde_esta( $k ); } } }, 20 ); /* Claude 22-10-2026: una vez al día se comprueba dónde está cada archivo y si sigue en Dropbox */
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_eat_caduca' ) ) { wp_schedule_event( strtotime( 'tomorrow 04:20' ), 'daily', 'cfs_eat_caduca' ); } } );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['eat_madre'] = array( 'nombre' => 'Eat: dar documentos nuevos a Madre; los interpreta y, si entiende qué son y tienen su sitio, los guarda solos (norma 28.8); si tiene dudas, pregunta. Se resuelven pendientes, se registran y se informa', 'actual' => 'Fragmento «[M25 Eat]»', 'destino' => 'Igual (fuente única desde su creación, 21-10-2026)', 'global' => true );
+	return $f;
+}, 20 );
+
+/* Gestor web (normas 17 y 27.7, 22-10-2026): las piezas de la ventana de Eat se registran para cambiarlas desde Gestor web › Componentes. Brunch usa las mismas. */
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$c = function ( $n, $prop, $sub = '' ) { return array( 'n' => $n, 'prop' => $prop, 'sub' => $sub, 'ops' => null ); };
+	$p = function ( $n, $sel, $ctrl, $nota ) { return array( 'n' => $n, 'ver' => $sel, 'sel' => $sel, 'ej' => '/?cfs_eat=abrir', 'inv' => '', 'ctrl' => $ctrl, 'acceso' => array( 'filas' => array( array( 'Verla y usarla', 'master' ) ), 'nota' => $nota ) ); };
+	$P['eat_madre'] = array( 'v' => array(
+		'cabecera' => $p( 'Cabecera de la ventana', '.cfs-eat-cab', array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'texto' => $c( 'Color del texto', 'color' ) ), 'Claude, 22-10-2026: título y frase de Eat, Brunch y Show.' ),
+		'zona'     => $p( 'Zona para dejar archivos', '.cfs-eat-zona', array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'borde' => $c( 'Color del borde', 'border-color' ) ), 'Claude, 22-10-2026: arrastrar o elegir archivos. Lo de debajo (nota y botones) solo sale cuando hay archivos elegidos.' ),
+		'boton'    => $p( 'Botón principal', '.cfs-eat .cfs-eat-b:not(.sec):not(.lig)', array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'texto' => $c( 'Color del texto', 'color' ) ), 'Claude, 22-10-2026: «Dar a Madre», «Responder», «Informe (vertical)»… Centrados (fragmento 290).' ),
+		'boton2'   => $p( 'Botón secundario', '.cfs-eat .cfs-eat-b.sec', array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'texto' => $c( 'Color del texto', 'color' ), 'borde' => $c( 'Color del borde', 'border-color' ) ), 'Claude, 22-10-2026: «Descartar», «Cancelar».' ),
+		'pregunta' => $p( 'Pregunta de Madre', '.cfs-eat-pr', array( 'fondo' => $c( 'Color de fondo', 'background-color' ) ), 'Claude, 22-10-2026: cuando Madre necesita ayuda: respuestas para elegir, campo para contestar, «Responder» y «Descartar».' ),
+		'aviso'    => $p( 'Aviso de error', '.cfs-eat-err', array( 'texto' => $c( 'Color del texto', 'color' ) ), 'Claude, 22-10-2026: sale justo debajo de lo que lo causa.' ),
+	) );
+	return $P;
+} );

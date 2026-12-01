@@ -1,0 +1,177 @@
+/* Reflejo en GitHub del fragmento 401 de Madre («[M31 Mantenimiento] Claude - modo mantenimiento: Master lo enciende y los demás quedan fuera»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M31 Mantenimiento] Claude - modo mantenimiento: Master lo enciende y los demás quedan fuera (23-10-2026).
+ * Frankie, 23-10-2026: «Master tiene que poder activar un modo mantenimiento que expulse a los conectados y cree una pantalla similar a la de registro
+ * con un mensaje de "en mantenimiento"»; plan aprobado con «ok».
+ * - Se enciende y se apaga en Gestor web › Herramientas › Modo mantenimiento (solo Master, el rol «administrator» real, nunca simulado con «Ver como»).
+ * - Al encenderlo se cierran todas las sesiones de quien no es Master y nadie más puede entrar mientras siga encendido.
+ * - La pantalla de entrada (fragmento 5) enseña el aviso en lugar del formulario; «Entrar como Master» abre el formulario. Responde 503 con Retry-After.
+ * - Las revisiones automáticas que entran con contraseña de aplicación siguen funcionando: no son sesiones de navegador.
+ * - Cada encendido y apagado queda en la opción cfs_mant_hist (quién, cuándo, mensaje y sesiones cerradas).
+ * Revertir: apagar el modo y desactivar este fragmento; quitar la línea do_action( 'cfs_gw_herramientas_tarjetas' ) del fragmento 94 (copia previa en su log).
+ */
+function cfs_mant() {
+	$d = get_option( 'cfs_mant', array() );
+	return wp_parse_args( is_array( $d ) ? $d : array(), array( 'on' => false, 'msg' => '', 'vuelta' => '', 't' => 0, 'u' => '' ) );
+}
+function cfs_mant_on() { $d = cfs_mant(); return ! empty( $d['on'] ); }
+function cfs_mant_master( $u = null ) {
+	$u = $u ? $u : wp_get_current_user();
+	return $u && ! empty( $u->ID ) && in_array( 'administrator', (array) $u->roles, true );
+}
+function cfs_mant_msg() {
+	$d = cfs_mant();
+	$m = trim( (string) $d['msg'] );
+	return '' !== $m ? $m : 'He cerrado el acceso mientras reviso mis sistemas. Tu sesión se ha cerrado. Vuelve a identificarte cuando termine.';
+}
+
+/* Cierra las sesiones de navegador de todos los que no son Master. Devuelve cuántas personas tenían sesión abierta. */
+function cfs_mant_expulsa() {
+	$n = 0;
+	foreach ( get_users( array( 'role__not_in' => array( 'administrator' ), 'fields' => 'ID', 'number' => -1 ) ) as $id ) {
+		$s = WP_Session_Tokens::get_instance( (int) $id );
+		if ( $s->get_all() ) { $n++; $s->destroy_all(); }
+	}
+	return $n;
+}
+function cfs_mant_cuenta() {
+	$n = 0;
+	foreach ( get_users( array( 'role__not_in' => array( 'administrator' ), 'fields' => 'ID', 'number' => -1 ) ) as $id ) {
+		if ( WP_Session_Tokens::get_instance( (int) $id )->get_all() ) { $n++; }
+	}
+	return $n;
+}
+
+/* Nadie que no sea Master puede entrar mientras esté encendido. */
+add_filter( 'authenticate', function ( $user ) {
+	if ( ! cfs_mant_on() || ! ( $user instanceof WP_User ) || cfs_mant_master( $user ) ) { return $user; }
+	return new WP_Error( 'cfs_mantenimiento', esc_html( cfs_mant_msg() ) );
+}, PHP_INT_MAX );
+
+/* Por si alguien conserva una sesión: al primer clic queda fuera (solo sesiones de navegador, no contraseñas de aplicación). */
+add_action( 'init', function () {
+	if ( ! cfs_mant_on() || ! is_user_logged_in() || cfs_mant_master() || '' === wp_get_session_token() ) { return; }
+	WP_Session_Tokens::get_instance( get_current_user_id() )->destroy_all();
+	wp_clear_auth_cookie();
+	wp_set_current_user( 0 );
+	if ( wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) { return; }
+	wp_safe_redirect( wp_login_url() );
+	exit;
+}, 1 );
+
+/* Pantalla de entrada en mantenimiento: la misma del fragmento 5, con el aviso en lugar del formulario. */
+/* Vista previa: la pide el Gestor web desde el servidor, sin sesión, con una clave del día (WordPress no deja ver la pantalla de entrada a quien ya ha entrado). */
+function cfs_mant_clave() { return substr( wp_hash( 'cfs_mant_vista|' . gmdate( 'Ymd' ) ), 0, 20 ); }
+function cfs_mant_es_vista() { return isset( $_GET['cfs_mant_vista'] ) && hash_equals( cfs_mant_clave(), (string) wp_unslash( $_GET['cfs_mant_vista'] ) ); }
+function cfs_mant_pantalla() {
+	if ( cfs_mant_es_vista() ) { return true; }
+	if ( ! cfs_mant_on() ) { return false; }
+	$a = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : 'login';
+	if ( ! in_array( $a, array( 'login', '' ), true ) ) { return false; }
+	return empty( $_GET['master'] ) && 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? 'GET' );
+}
+add_action( 'login_init', function () {
+	if ( ! cfs_mant_pantalla() || cfs_mant_es_vista() ) { return; }
+	status_header( 503 );
+	header( 'Retry-After: 3600' );
+	nocache_headers();
+} );
+add_filter( 'login_body_class', function ( $c ) { if ( cfs_mant_pantalla() ) { $c[] = 'cfs-mant'; } elseif ( cfs_mant_on() ) { $c[] = 'cfs-mant-master'; } return $c; } );
+add_action( 'login_enqueue_scripts', function () {
+	if ( ! cfs_mant_on() && ! cfs_mant_es_vista() ) { return; }
+	echo '<style id="cfs-m31-mant">:root{--m401-mant-master-l-subrayado:3px}'
+		. 'body.cfs-mant #loginform,body.cfs-mant #nav,body.cfs-mant #backtoblog,body.cfs-mant .login .message,body.cfs-mant #login_error,body.cfs-mant .cfs-acc-txt>p:not(.cfs-mant-txt){display:none!important}'
+		. '#login .cfs-mant-aviso{background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-grande);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));padding:var(--ttk-espacio-24) var(--ttk-espacio-24) var(--ttk-espacio-32)!important;color:var(--ttk-color-texto)}'
+		. '.cfs-mant-aviso h2{margin:0 0 var(--ttk-espacio-12);font-size:var(--cfs-letra-grande,20px);color:var(--ttk-color-texto)}.cfs-mant-aviso p{margin:0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-normal,16px);line-height:1.5}'
+		. '.cfs-mant-aviso .cfs-mant-vuelta{color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-peque,14px)}'
+		. '.cfs-mant-master-l{display:inline-block;margin:var(--ttk-espacio-16) 0 0 var(--ttk-espacio-4);color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 80%,transparent);font-size:var(--cfs-letra-peque,14px);text-decoration:underline;text-underline-offset:var(--m401-mant-master-l-subrayado)}.cfs-mant-master-l:hover{color:var(--ttk-color-acento)}'
+		. '.cfs-mant-txt{margin:var(--ttk-espacio-12) 0 0!important}'
+		. '</style>';
+} );
+add_action( 'login_footer', function () {
+	if ( ! cfs_mant_pantalla() && ! cfs_mant_on() ) { return; }
+	$d = cfs_mant();
+	if ( cfs_mant_pantalla() ) {
+		$v = trim( (string) $d['vuelta'] );
+		$caja = '<div class="cfs-mant-aviso" role="status"><h2>MANTENIMIENTO EN CURSO</h2><p>' . esc_html( cfs_mant_msg() ) . '</p>' . ( '' !== $v ? '<p class="cfs-mant-vuelta">Vuelta prevista: ' . esc_html( $v ) . '</p>' : '' ) . '</div>'
+			. '<a class="cfs-mant-master-l" href="' . esc_url( add_query_arg( 'master', '1', wp_login_url() ) ) . '">Entrar como Master</a>';
+		$txt = ''; /* Frankie, 23-10-2026: sin textos repetidos; el aviso va solo en el recuadro. */
+	} else {
+		$caja = '';
+		$txt = 'Modo mantenimiento encendido: solo puede entrar Master.';
+	}
+	/* El aviso se coloca en el mismo hueco que el formulario, antes de que se pinte la página (el fragmento 5 lo mueve en DOMContentLoaded). */
+	echo '<script>(function(){var l=document.getElementById("login");if(!l)return;' . ( $caja ? 'var w=document.createElement("div");w.innerHTML=' . wp_json_encode( $caja ) . ';while(w.firstChild){l.appendChild(w.firstChild);}' : '' )
+		. ( '' !== $txt ? 'var t=document.querySelector(".cfs-acc-txt");if(t){var p=document.createElement("p");p.className="cfs-mant-txt";p.textContent=' . wp_json_encode( $txt ) . ';t.appendChild(p);}' : '' ) . '})();</script>';
+}, 1 );
+
+/* Aviso a Master mientras está encendido: en la barra de arriba. */
+add_action( 'admin_bar_menu', function ( $bar ) {
+	if ( ! cfs_mant_on() || ! cfs_mant_master() ) { return; }
+	$bar->add_node( array( 'id' => 'cfs-mant', 'title' => 'Mantenimiento encendido', 'href' => admin_url( 'admin.php?page=cfs-gestor&sec=herramientas#cfs-mant' ), 'meta' => array( 'class' => 'cfs-mant-barra' ) ) );
+}, 1 );
+add_action( 'wp_head', function () { if ( cfs_mant_on() && cfs_mant_master() ) { echo '<style id="cfs-m31-barra">#wpadminbar .cfs-mant-barra>a{background:var(--ttk-color-error)!important;color:var(--ttk-color-texto-sobre-oscuro)!important}</style>'; } } );
+add_action( 'admin_head', function () { if ( cfs_mant_on() && cfs_mant_master() ) { echo '<style id="cfs-m31-barra">#wpadminbar .cfs-mant-barra>a{background:var(--ttk-color-error)!important;color:var(--ttk-color-texto-sobre-oscuro)!important}</style>'; } } );
+
+/* Encender y apagar (solo Master). */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-mant/v1', '/estado', array(
+		array( 'methods' => 'GET', 'permission_callback' => function () { return cfs_mant_master(); }, 'callback' => function () { $d = cfs_mant(); $d['conectados'] = cfs_mant_cuenta(); return $d; } ),
+		array( 'methods' => 'POST', 'permission_callback' => function () { return cfs_mant_master(); }, 'callback' => function ( WP_REST_Request $q ) {
+			$p = (array) $q->get_json_params();
+			$d = cfs_mant();
+			$on = ! empty( $p['on'] );
+			$d['msg'] = sanitize_textarea_field( (string) ( $p['msg'] ?? $d['msg'] ) );
+			$d['vuelta'] = sanitize_text_field( (string) ( $p['vuelta'] ?? $d['vuelta'] ) );
+			$d['on'] = $on; $d['t'] = time(); $d['u'] = wp_get_current_user()->display_name;
+			update_option( 'cfs_mant', $d, true );
+			$n = $on ? cfs_mant_expulsa() : 0;
+			$h = (array) get_option( 'cfs_mant_hist', array() );
+			$h[] = array( 't' => wp_date( 'd-m-Y H:i' ), 'u' => $d['u'], 'on' => $on, 'msg' => $d['msg'], 'fuera' => $n );
+			update_option( 'cfs_mant_hist', array_slice( $h, -200 ), false );
+			$d['fuera'] = $n;
+			return $d;
+		} ),
+	) );
+	register_rest_route( 'cfs-mant/v1', '/vista', array( 'methods' => 'GET', 'permission_callback' => function () { return cfs_mant_master(); }, 'callback' => function () {
+		$r = wp_remote_get( add_query_arg( 'cfs_mant_vista', cfs_mant_clave(), wp_login_url() ), array( 'timeout' => 20, 'redirection' => 0 ) );
+		if ( is_wp_error( $r ) ) { return array( 'error' => $r->get_error_message() ); }
+		return array( 'html' => (string) wp_remote_retrieve_body( $r ) );
+	} ) );
+} );
+
+/* Tarjeta en Gestor web › Herramientas (fragmento 94). */
+add_action( 'cfs_gw_herramientas_tarjetas', function () {
+	if ( ! cfs_mant_master() ) { return; }
+	$d = cfs_mant(); $on = ! empty( $d['on'] );
+	$h = array_reverse( array_slice( (array) get_option( 'cfs_mant_hist', array() ), -5 ) );
+	echo '<div class="cfs-gw-card" id="cfs-mant"><h3>Modo mantenimiento</h3>'
+		. '<p id="cfs-mant-est"><strong>' . ( $on ? 'Encendido' : 'Apagado' ) . '</strong>' . ( $on ? ' desde el ' . esc_html( wp_date( 'd-m-Y H:i', (int) $d['t'] ) ) . ' (' . esc_html( $d['u'] ) . '). Solo entra Master.' : '. Al encenderlo, todos los que no son Master quedan fuera al momento y no pueden volver a entrar hasta que se apague.' ) . '</p>'
+		. '<p><label>Mensaje de la pantalla<br><textarea id="cfs-mant-msg" rows="3" class="large-text">' . esc_textarea( cfs_mant_msg() ) . '</textarea></label></p>'
+		. '<p><label>Vuelta prevista (opcional)<br><input id="cfs-mant-vuelta" type="text" class="large-text" value="' . esc_attr( (string) $d['vuelta'] ) . '" placeholder="Por ejemplo: hoy a las 14:00"></label></p>'
+		. '<button class="button ' . ( $on ? '' : 'button-primary' ) . '" id="cfs-mant-b" type="button">' . ( $on ? 'Apagar' : 'Encender' ) . '</button> '
+		. '<button class="button" id="cfs-mant-v" type="button">Ver la pantalla</button> <span id="cfs-mant-r"></span>';
+	if ( $h ) { echo '<p class="description"><small>'; foreach ( $h as $x ) { echo esc_html( $x['t'] . ' · ' . $x['u'] . ' · ' . ( $x['on'] ? 'encendido (' . (int) $x['fuera'] . ' fuera)' : 'apagado' ) ) . '<br>'; } echo '</small></p>'; }
+	echo '</div>';
+	$url = esc_url_raw( rest_url( 'cfs-mant/v1/estado' ) ); $nonce = wp_create_nonce( 'wp_rest' ); $vurl = esc_url_raw( rest_url( 'cfs-mant/v1/vista' ) );
+	echo '<script>(function(){var v=document.getElementById("cfs-mant-v"),r=document.getElementById("cfs-mant-r");if(!v)return;v.addEventListener("click",function(){var w=window.open("","_blank");r.textContent="Preparando la vista…";fetch(' . wp_json_encode( $vurl ) . ',{credentials:"same-origin",headers:{"X-WP-Nonce":' . wp_json_encode( $nonce ) . '}}).then(function(x){return x.json();}).then(function(d){r.textContent="";if(!d.html){r.textContent="No se ha podido preparar la vista.";if(w)w.close();return;}if(w){w.document.open();w.document.write(d.html);w.document.close();}}).catch(function(){r.textContent="No se ha podido preparar la vista.";});});})();</script>';
+	echo '<script>(function(){var b=document.getElementById("cfs-mant-b"),r=document.getElementById("cfs-mant-r"),on=' . ( $on ? 'true' : 'false' ) . ';if(!b)return;b.addEventListener("click",function(){'
+		. 'function go(){b.disabled=true;r.textContent=on?"Apagando…":"Encendiendo…";fetch(' . wp_json_encode( $url ) . ',{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":' . wp_json_encode( $nonce ) . ',"Content-Type":"application/json"},body:JSON.stringify({on:!on,msg:document.getElementById("cfs-mant-msg").value,vuelta:document.getElementById("cfs-mant-vuelta").value})}).then(function(x){return x.json();}).then(function(d){if(typeof d.on==="undefined"){r.textContent="No se ha podido cambiar.";b.disabled=false;return;}location.reload();}).catch(function(){r.textContent="No se ha podido cambiar.";b.disabled=false;});}'
+		. 'if(on){go();return;}if(typeof modal==="function"){modal("Encender el modo mantenimiento",[h("p",{text:"Todos los que no son Master quedarán fuera ahora mismo y verán el aviso hasta que lo apagues."})],[{t:"Cancelar"},{t:"Encender",p:true,f:go}]);}else if(window.confirm("Todos los que no son Master quedarán fuera ahora mismo. ¿Encender?")){go();}'
+		. '});})();</script>';
+} );
+
+/* Registro en el Gestor web. */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['mantenimiento'] = array( 'nombre' => 'Modo mantenimiento: aviso en la pantalla de entrada (solo Master lo enciende)', 'actual' => 'Fragmento «[M31 Mantenimiento]»', 'destino' => 'Igual (fuente única); usa la pantalla de entrada del fragmento 5', 'global' => true );
+	return $f;
+}, 20 );
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$P['mantenimiento'] = array( 'v' => array(
+		'aviso' => array( 'n' => 'Aviso «En mantenimiento» de la pantalla de entrada', 'ver' => '.cfs-mant-aviso', 'sel' => '.cfs-mant-aviso', 'ej' => '/wp-admin/admin.php?page=cfs-gestor&sec=herramientas', 'inv' => '',
+			'ctrl' => array( 'fondo' => array( 'n' => 'Color de fondo', 'prop' => 'background-color', 'sub' => '', 'ops' => null ) ),
+			'acceso' => array( 'filas' => array( array( 'Encenderlo y apagarlo', 'Master' ), array( 'Ver el aviso', 'todos mientras está encendido' ) ), 'nota' => 'Claude, 23-10-2026: Gestor web › Herramientas › Modo mantenimiento. Al encenderlo se cierran las sesiones de quien no es Master.' ) ),
+	) );
+	return $P;
+}, 20 );

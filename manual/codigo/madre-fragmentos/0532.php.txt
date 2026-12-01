@@ -1,0 +1,25 @@
+/* Reflejo en GitHub del fragmento 532 de Madre («[M7 Índice] Claude - el índice de las fichas con el mismo aspecto en toda la web (11-11-2026)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M7 Índice] Claude 11-11-2026 (Frankie: «¿qué pasa con los índices?»): el cuadro «Índice» de las fichas
+   (div class cfs-indice) se ve igual en TODAS las fichas, no solo en las que cargan la plantilla de Manual:
+   mismas reglas que el bloque [M7 Manual] índice de la hoja del manual, sin exigir la clase cfs-manual y
+   con colores de reserva por si una página no trae las variables. Si se cambia el aspecto del índice del
+   Manual, cambiarlo también aquí. Volver atrás: desactivar este fragmento. */
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	$css = <<<'CFSIND'
+<style id="cfs-indice-css">:root{--m532-indice-ancho-min:22px;--m532-indice-subrayado:3px}
+.betterdocs-content .cfs-indice{max-width:min(var(--cfs-7col),100%);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--cfs-c-bordeclaro,var(--ttk-color-linea-suave));border-left:var(--ttk-acento-fino) solid var(--cfs-c-lima,var(--ttk-color-acento));border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16) var(--ttk-espacio-12);margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-8)}
+.betterdocs-content .cfs-indice p{margin:0 0 var(--ttk-espacio-8) var(--ttk-espacio-8);font-size:var(--cfs-letra-grande,20px)!important;font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-noir,var(--ttk-color-texto))!important;letter-spacing:normal}
+.betterdocs-content .cfs-indice ol{list-style:none;padding:0;margin:0;columns:2;column-gap:var(--ttk-espacio-16);counter-reset:ind}
+.betterdocs-content .cfs-indice li{counter-increment:ind;margin:0 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-normal,16px);line-height:1.35;break-inside:avoid}
+.betterdocs-content .cfs-indice a{display:flex;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande);color:var(--cfs-c-azul,var(--ttk-color-texto-suave))!important;text-decoration:none;transition:background var(--ttk-tiempo-rapido)}
+.betterdocs-content .cfs-indice a::before{content:counter(ind);flex:0 0 auto;min-width:var(--m532-indice-ancho-min);text-align:center;background:var(--cfs-c-lima,var(--ttk-color-acento));color:var(--cfs-c-marino,var(--ttk-color-texto));font-family:var(--cfs-mono,"Courier New",Courier,monospace);font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);padding:var(--ttk-espacio-4) var(--ttk-espacio-4);border-radius:var(--ttk-radio-grande)}
+.betterdocs-content .cfs-indice a::after{content:"↓";margin-left:auto;color:var(--cfs-c-azul,var(--ttk-color-texto-suave));opacity:.35;transform:none;transition:opacity var(--ttk-tiempo-rapido)}
+.betterdocs-content .cfs-indice a:hover,.betterdocs-content .cfs-indice a:focus{background:var(--cfs-c-fondo,var(--ttk-color-fondo-suave));text-decoration:underline!important;text-underline-offset:var(--m532-indice-subrayado)}
+.betterdocs-content .cfs-indice a:hover::after,.betterdocs-content .cfs-indice a:focus::after{opacity:1}
+@media (max-width:767px){.betterdocs-content .cfs-indice ol{columns:1}}
+</style>
+CFSIND;
+	echo $css;
+}, 20 );

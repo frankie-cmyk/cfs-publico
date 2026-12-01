@@ -1,0 +1,35 @@
+/* Reflejo en GitHub del fragmento 174 de Madre («[M7 Lo que falta] Claude - cuadro único «Lo que falta por confirmar»»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M7 Lo que falta] Claude 20-10-2026 (Frankie: lo que falta en una ficha «debería mostrarse con un componente único para todas ellas»).
+ * Una sola pieza para decir qué dato falta y dónde se buscará, en vez de notas sueltas sobre la herramienta («se agotó el cupo», «en esta sesión»…).
+ * En la ficha (Dropbox o WordPress) se escribe un apartado «### Lo que falta por confirmar» con una lista; cada línea, «Dato — dónde se buscará».
+ * La web lo pinta como un cuadro fijo, visible (no plegado), con el número de datos pendientes. Mientras falte, el dato cuenta como «no disponible».
+ * Diseño de partida aquí; en el Gestor web, Figura, nota, tabla… › Lo que falta por confirmar. Revertir: desactivar este fragmento (se ve como lista normal).
+ */
+function cfs_falta_css() {
+	static $hecho = false; if ( $hecho ) { return ''; } $hecho = true;
+	return '<style id="cfs-falta-css">'
+	. '.cfs-falta{background:var(--ttk-color-fondo-suave);border-left:var(--ttk-acento-fino) solid var(--ttk-color-linea-fuerte);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16) var(--ttk-espacio-12);margin:var(--ttk-espacio-16) 0}'
+	. '.cfs-falta-t{display:flex;align-items:center;gap:var(--ttk-espacio-8);font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-noir,var(--ttk-color-texto));margin:0 0 var(--ttk-espacio-4)}'
+	. '.cfs-falta-t span{background:var(--ttk-color-fondo-imagen);color:var(--ttk-color-texto-suave);font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-4) var(--ttk-espacio-8)}'
+	. '.cfs-falta ul{margin:0;padding:0;list-style:none}'
+	. '.cfs-falta li{padding:var(--ttk-espacio-4) 0;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave);line-height:1.45}.cfs-falta li:first-child{border-top:0}'
+	. '.cfs-falta li b{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto)}.cfs-falta li small{display:block;color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-peque,14px);margin-top:var(--ttk-espacio-4)}'
+	. '.cfs-falta-pie{margin:var(--ttk-espacio-8) 0 0;font-size:var(--cfs-letra-peque,14px);color:var(--ttk-color-texto-secundario)}'
+	. '</style>';
+}
+function cfs_falta_pinta( $lis ) {
+	preg_match_all( '#<li\b[^>]*>(.*?)</li>#s', $lis, $m ); if ( ! $m[1] ) { return ''; }
+	$o = '';
+	foreach ( $m[1] as $x ) { $p = preg_split( '/\s+[—–]\s+/u', trim( $x ), 2 ); $o .= '<li><b>' . $p[0] . '</b>' . ( isset( $p[1] ) ? '<small>' . $p[1] . '</small>' : '' ) . '</li>'; }
+	return cfs_falta_css() . '<div class="cfs-falta"><div class="cfs-falta-t">Lo que falta por confirmar <span>' . count( $m[1] ) . '</span></div><ul>' . $o . '</ul><p class="cfs-falta-pie">Mientras no se confirme, cada dato cuenta como «no disponible». La revisión periódica de la sección lo va completando.</p></div>';
+}
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || false === stripos( $c, 'Lo que falta por confirmar</h' ) ) { return $c; }
+	return preg_replace_callback( '#<h([2-4])\b[^>]*>\s*Lo que falta por confirmar\s*</h\1>\s*(<ul\b[^>]*>.*?</ul>)#su', function ( $m ) { $h = cfs_falta_pinta( $m[2] ); return $h ? $h : $m[0]; }, $c );
+}, 1000 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['lo-que-falta'] = array( 'nombre' => 'Lo que falta por confirmar (M7)', 'actual' => 'Avisos sueltos sobre la herramienta («se agotó el cupo», «en esta sesión no se pudo», «aviso de método») repartidos por el texto', 'destino' => 'Un cuadro único al final de la conclusión con cada dato que falta y dónde se buscará (fragmento [M7 Lo que falta])' );
+	return $f;
+}, 20 );

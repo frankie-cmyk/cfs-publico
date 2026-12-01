@@ -1,0 +1,557 @@
+/* Reflejo en GitHub del fragmento 85 de Madre («[M0 Componentes] Claude - motor de presentación, versión 2: las cinco configuraciones (sustituye al 83)»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/* [M0 Componentes] Claude 18-10-2026 · Motor de presentación: una sola decisión para cada tarjeta y cada dato,
+ * según qué es, dónde sale y quién mira (pedido por Frankie: «tipo de contenido + lugar donde aparece + perfil del usuario → presentación y datos autorizados»).
+ * Cada configuración (Aplicación, y después Persona, Documento, Proveedor…) guarda: cuándo se usa, sus campos y de dónde sale cada uno,
+ * qué perfiles reciben cada campo, la presentación en cada sitio, los cambios de presentación por perfil, quién ve la tarjeta y qué acciones tiene,
+ * las opciones locales permitidas y quién puede cambiar contenido, diseño y reglas. Se gestiona en Ajustes › Componentes (fragmento del panel).
+ * Los datos se quitan en el servidor antes de enviarse: en la página, en el listado, en las relacionadas y en las rutas de datos.
+ * Orden de prioridad: configuración base, después el sitio, después el perfil; lo local solo oculta o renombra, nunca da acceso a más.
+ * Conectado hoy: Aplicación (listado de su sección, relacionadas y ficha completa). Lo demás sigue como antes hasta conectarlo.
+ * Revertir: desactivar este fragmento (todo vuelve a pintarse como antes; los fragmentos que lo usan preguntan antes si existe).
+ */
+
+/* ---------- Perfiles, sitios y presentaciones ---------- */
+function cfs_mot_perfiles() {
+	$p = array( 'master' => 'Master' );
+	foreach ( ( function_exists( 'cfs_capas' ) ? cfs_capas() : array() ) as $k => $n ) { $p[ $k ] = $n; }
+	return $p;
+}
+function cfs_mot_contextos() {
+	return array( 'listado' => 'Listado de su sección', 'relacionada' => 'Relacionadas de otra ficha', 'ficha' => 'Ficha completa' );
+}
+function cfs_mot_formas() {
+	return array( 'listado' => 'Listado: logo, título, fecha y resumen', 'compacta' => 'Compacta: logo y título en un botón', 'ficha' => 'Ficha completa' );
+}
+function cfs_mot_locales_def() {
+	return array( 'oculta' => 'Ocultarla solo en esta aparición', 'titulo' => 'Otro título solo en esta aparición' );
+}
+
+/* ---------- Configuración: valores de partida (iguales a como se ve hoy) ----------
+ * Tipos de campo: logo, nombre, fecha, resumen y enlaces (de la propia ficha); «cuadro» (cuadro gris por su título), «blanco» (cuadro blanco de resumen),
+ * «fila» (una fila de un cuadro, por su etiqueta) y «bloque» (un párrafo o caja por su clase). En las tarjetas solo se pintan logo, nombre, fecha, resumen,
+ * filas y los cuadros que tienen «linea» (una fila suya que se enseña como dato); en la ficha completa se quitan enlaces, cuadros, filas y bloques. */
+function cfs_mot_campos_comunes( $todos ) {
+	return array(
+		'logo'    => array( 'n' => 'Logo, foto o icono', 'o' => 'Imagen destacada de la ficha', 'tipo' => 'logo', 'ver' => $todos ),
+		'nombre'  => array( 'n' => 'Nombre', 'o' => 'Título de la ficha', 'tipo' => 'nombre', 'ver' => $todos ),
+		'fecha'   => array( 'n' => 'Última actualización', 'o' => 'Fecha del último cambio de la ficha', 'tipo' => 'fecha', 'ver' => $todos ),
+		'resumen' => array( 'n' => 'Resumen', 'o' => 'Extracto de la ficha o, si no tiene, el principio del texto sin cuadros ni botones', 'tipo' => 'resumen', 'ver' => $todos ),
+		'enlaces' => array( 'n' => 'Botones de enlace', 'o' => 'Botones de enlace de la ficha (web, redes)', 'tipo' => 'enlaces', 'ver' => $todos ),
+		/* Claude 11-11-2026 (Frankie: el cuadro Origen es único en todas las páginas): el cuadro «Origen» entra en todas las configuraciones. Revertir: quitar esta línea. */
+		'origen'  => array( 'n' => 'Cuadro «Origen»', 'o' => 'Cuadro gris «Origen» de la ficha', 'tipo' => 'cuadro', 't' => 'Origen', 'linea' => '', 'ver' => $todos ),
+		/* Claude 11-11-2026 (Frankie): el panel «Administrar» entra en la lista de permisos; por defecto solo Master. Solo funciona para administradores de la web (perfil Master). Revertir: quitar esta línea. */
+		'administrar' => array( 'n' => 'Panel «Administrar»', 'o' => 'Panel Administrar del final de la ficha (solo funciona para el perfil Master)', 'tipo' => 'bloque', 'clase' => 'cfs-adm', 'ver' => array( 'master' ) ),
+	);
+}
+function cfs_mot_conf_base() {
+	$todos = array_keys( cfs_mot_perfiles() );
+	$fila   = function ( $n, $l, $o = '' ) use ( $todos ) { return array( 'n' => $n, 'o' => $o ? $o : 'Fila «' . implode( '» o «', (array) $l ) . '» de su cuadro', 'tipo' => 'fila', 'l' => (array) $l, 'ver' => $todos ); };
+	$cuadro = function ( $n, $t, $linea = '', $ver = null ) use ( $todos ) { return array( 'n' => $n, 'o' => 'Cuadro gris «' . $t . '» de la ficha', 'tipo' => 'cuadro', 't' => $t, 'linea' => $linea, 'ver' => null === $ver ? $todos : $ver ); };
+	$bloque = function ( $n, $clase, $o ) use ( $todos ) { return array( 'n' => $n, 'o' => $o, 'tipo' => 'bloque', 'clase' => $clase, 'ver' => $todos ); };
+	$blanco = array( 'n' => 'Cuadro de resumen', 'o' => 'Cuadro blanco de la ficha', 'tipo' => 'blanco', 'ver' => $todos );
+	$tarjetas = function ( $extra_ficha ) { return array(
+		'listado'     => array( 'forma' => 'listado', 'campos' => array( 'logo', 'nombre', 'fecha', 'resumen' ) ),
+		'relacionada' => array( 'forma' => 'compacta', 'campos' => array( 'logo', 'nombre' ) ),
+		'ficha'       => array( 'forma' => 'ficha', 'campos' => array_merge( array( 'enlaces' ), $extra_ficha ) ),
+	); };
+	$comun = array( 'perfil_forma' => array(), 'ver' => $todos, 'acciones' => array( 'abrir' => $todos ), 'locales' => array( 'oculta', 'titulo' ), 'condicion' => array() );
+	return array( 'configs' => array(
+		'aplicacion' => array_merge( $comun, array(
+			'nombre' => 'Aplicación', 'familia' => 'Tarjeta', 'conectada' => true,
+			'funcion' => 'Herramienta de software que usamos: qué es, para qué sirve y cómo la usamos.',
+			'secciones' => array( 10 ), 'prioridad' => 10,
+			'campos' => array_merge( cfs_mot_campos_comunes( $todos ), array( 'empresa' => $cuadro( 'Datos de la empresa', 'Datos de la empresa', 'Empresa', array( 'master', 'cfs_administracion' ) ) ) ),
+			'contextos' => $tarjetas( array( 'empresa' ) ),
+		) ),
+		'proveedor' => array_merge( $comun, array(
+			'nombre' => 'Proveedor o colaborador', 'familia' => 'Tarjeta', 'conectada' => false,
+			'funcion' => 'Empresa o profesional que nos da un servicio o colabora con nosotros: qué nos da, desde cuándo y cómo lo gestionamos.',
+			'secciones' => array( 27, 84, 11, 35, 32 ) /* Claude 10-11-2026: 84 = Partners y proveedores › Proveedores */, 'prioridad' => 20,
+			'condicion' => array( 32 => array( 'fila' => 'Servicio' ) ),
+			'campos' => array_merge( cfs_mot_campos_comunes( $todos ), array(
+				'servicio' => $fila( 'Servicio', 'Servicio' ),
+				'periodo'  => $fila( 'Con nosotros', 'Con nosotros' ),
+				'ficha'    => $cuadro( 'Cuadro «Ficha»', 'Ficha' ),
+				'empresa'  => $cuadro( 'Datos de la empresa', 'Datos de la empresa', 'Empresa' ),
+			) ),
+			'contextos' => $tarjetas( array( 'servicio', 'periodo', 'ficha', 'empresa' ) ),
+		) ),
+		'persona' => array_merge( $comun, array(
+			'nombre' => 'Persona', 'familia' => 'Tarjeta', 'conectada' => false,
+			'funcion' => 'Compañeros, antiguos compañeros y socios: quién es, qué hace o hizo aquí y su relación con la empresa.',
+			'secciones' => array( 32, 33, 47 ), 'prioridad' => 10,
+			'campos' => array_merge( cfs_mot_campos_comunes( $todos ), array(
+				'puesto'         => $fila( 'Puesto', 'Puesto' ),
+				'area'           => $fila( 'Área', 'Área' ),
+				'periodo'        => $fila( 'En Confirmsign', 'En Confirmsign' ),
+				'correo'         => $fila( 'Correo', 'Correo' ),
+				'tipo_socio'     => $fila( 'Tipo de socio', 'Tipo de socio' ),
+				'socio_desde'    => $fila( 'Socio o socia desde', array( 'Socio desde', 'Socia desde' ) ),
+				'participaciones'=> $fila( 'Participaciones', 'Participaciones' ),
+				'porcentaje'     => $fila( 'Porcentaje', 'Porcentaje' ),
+				'trayectoria'    => $bloque( 'Trayectoria (antes de Confirmsign)', 'cfs-exp', 'Párrafo de trayectoria de la ficha (antiguos compañeros)' ),
+				'ficha'          => $cuadro( 'Cuadro «Ficha»', 'Ficha' ),
+				'empresa'        => $cuadro( 'Datos de la empresa', 'Datos de la empresa', 'Empresa' ),
+			) ),
+			'contextos' => $tarjetas( array( 'puesto', 'area', 'periodo', 'correo', 'tipo_socio', 'socio_desde', 'participaciones', 'porcentaje', 'trayectoria', 'ficha', 'empresa' ) ),
+		) ),
+		'documento' => array_merge( $comun, array(
+			'nombre' => 'Documento o instrucción', 'familia' => 'Tarjeta', 'conectada' => false,
+			'funcion' => 'Manuales, flujos, acuerdos, buenas prácticas, la bienvenida y En datos: de qué trata, su estado y su última actualización.',
+			'secciones' => array( 48, 52, 37, 9, 8, 50 ), 'prioridad' => 10,
+			'campos' => array_merge( cfs_mot_campos_comunes( $todos ), array(
+				'blanco'  => $blanco,
+				'estado'  => $fila( 'Estado', 'Estado' ),
+				'ficha'   => $cuadro( 'Cuadro «Ficha»', 'Ficha' ),
+				'origen'  => $cuadro( 'Cuadro «Origen»', 'Origen' ),
+			) ),
+			'contextos' => $tarjetas( array( 'blanco', 'estado', 'ficha', 'origen' ) ),
+		) ),
+		'entorno' => array_merge( $comun, array(
+			'nombre' => 'Entorno o producto', 'familia' => 'Tarjeta', 'conectada' => false,
+			'funcion' => 'Los entornos y productos de la plataforma: su papel, quién lo usa y dónde están sus diseños.',
+			'secciones' => array( 12, 43, 44, 45, 46 ), 'prioridad' => 10,
+			'campos' => array_merge( cfs_mot_campos_comunes( $todos ), array(
+				'blanco'   => $blanco,
+				'papel'    => $fila( 'Papel', 'Papel' ),
+				'quien'    => $fila( 'Quién lo usa', 'Quién lo usa' ),
+				'disenos'  => $fila( 'Sus diseños', 'Sus diseños' ),
+				'relacion' => $bloque( 'Tarjetas de relación', 'cfs-vinc', 'Tarjetas que enlazan con otras fichas' ),
+				'empresa'  => $cuadro( 'Datos de la empresa', 'Datos de la empresa', 'Empresa' ),
+			) ),
+			'contextos' => $tarjetas( array( 'blanco', 'papel', 'quien', 'disenos', 'relacion', 'empresa' ) ),
+		) ),
+	) );
+}
+/* La configuración en uso: la guardada (o el borrador de quien previsualiza) sobre la base. De lo guardado solo se toman las decisiones
+ * (secciones, prioridad, conectada, quién ve, campos por sitio, presentaciones, locales); qué es cada campo lo dice siempre la base. */
+function cfs_mot_mezcla( $b, $c ) {
+	if ( ! is_array( $c ) ) { return $b; }
+	foreach ( array( 'secciones', 'prioridad', 'perfil_forma', 'ver', 'locales', 'conectada' ) as $k ) { if ( array_key_exists( $k, $c ) ) { $b[ $k ] = $c[ $k ]; } }
+	if ( isset( $c['acciones']['abrir'] ) ) { $b['acciones']['abrir'] = (array) $c['acciones']['abrir']; }
+	foreach ( $b['campos'] as $f => $v ) { if ( isset( $c['campos'][ $f ]['ver'] ) ) { $b['campos'][ $f ]['ver'] = (array) $c['campos'][ $f ]['ver']; } }
+	foreach ( $b['contextos'] as $x => $v ) {
+		if ( ! empty( $c['contextos'][ $x ]['forma'] ) ) { $b['contextos'][ $x ]['forma'] = $c['contextos'][ $x ]['forma']; }
+		if ( isset( $c['contextos'][ $x ]['campos'] ) ) { $b['contextos'][ $x ]['campos'] = array_values( array_intersect( (array) $c['contextos'][ $x ]['campos'], array_keys( $b['campos'] ) ) ); }
+	}
+	if ( ! is_array( $b['perfil_forma'] ) ) { $b['perfil_forma'] = array(); }
+	return $b;
+}
+function cfs_mot_conf_completa( $g ) {
+	$out = cfs_mot_conf_base();
+	if ( is_array( $g ) && ! empty( $g['configs'] ) ) { foreach ( $out['configs'] as $id => $b ) { if ( isset( $g['configs'][ $id ] ) ) { $out['configs'][ $id ] = cfs_mot_mezcla( $b, $g['configs'][ $id ] ); } } }
+	return $out;
+}
+function cfs_mot_conf( $borrador = null ) {
+	static $cache = array();
+	if ( null === $borrador ) { $borrador = cfs_mot_usa_borrador(); }
+	$k = $borrador ? 'b' : 'g';
+	if ( isset( $cache[ $k ] ) ) { return $cache[ $k ]; }
+	$g = $borrador ? get_user_meta( get_current_user_id(), 'cfs_mot_borrador', true ) : get_option( 'cfs_mot_conf' );
+	if ( $borrador && ! is_array( $g ) ) { $g = get_option( 'cfs_mot_conf' ); }
+	return $cache[ $k ] = apply_filters( 'cfs_mot_conf', cfs_mot_conf_completa( $g ) );
+}
+function cfs_mot_es_master_real() { return function_exists( 'cfs_es_master_real' ) ? cfs_es_master_real() : current_user_can( 'manage_options' ); }
+function cfs_mot_usa_borrador() { return ! empty( $_GET['cfs_mot_borrador'] ) && is_user_logged_in() && cfs_mot_es_master_real(); }
+
+/* ---------- Vista previa: la página real, vista con otro perfil (solo Master) ---------- */
+add_action( 'init', function () {
+	if ( empty( $_GET['cfs_mot_perfil'] ) || ! is_user_logged_in() || ! cfs_mot_es_master_real() ) { return; }
+	$p = sanitize_key( wp_unslash( $_GET['cfs_mot_perfil'] ) );
+	if ( 'master' === $p ) { unset( $_COOKIE['cfs_ver_como'] ); } elseif ( isset( cfs_mot_perfiles()[ $p ] ) ) { $_COOKIE['cfs_ver_como'] = $p; }
+}, 0 );
+add_action( 'wp_footer', function () {
+	if ( empty( $_GET['cfs_mot_perfil'] ) || ! cfs_mot_es_master_real() ) { return; }
+	echo '<style id="cfs-mot-vista">:root{--m85-mot-foco-foco-aire:6px}.cfs-vercomo{display:none!important}.cfs-mot-foco{outline:var(--ttk-foco) solid var(--ttk-color-error);outline-offset:var(--m85-mot-foco-foco-aire);border-radius:var(--ttk-radio-grande)}</style>';
+	echo '<script>(function(){var f=document.querySelector(".cfs-mot-foco");if(f){window.scrollTo(0,Math.max(0,f.getBoundingClientRect().top+window.pageYOffset-120));}document.addEventListener("click",function(e){var a=e.target.closest("a");if(a){e.preventDefault();}},true);})();</script>';
+}, 99 );
+
+/* ---------- Perfil de quien mira (distinto de los permisos de quien administra) ---------- */
+function cfs_mot_perfil() {
+	if ( isset( $GLOBALS['cfs_mot_perfil_forzado'] ) ) { return $GLOBALS['cfs_mot_perfil_forzado']; }
+	$c = function_exists( 'cfs_capa_actual' ) ? cfs_capa_actual() : '';
+	if ( '' === $c ) {
+		$u = wp_get_current_user();
+		$c = ( $u && $u->ID && user_can( $u, 'manage_options' ) ) ? 'master' : 'cfs_visita'; /* sin capa conocida: lo mínimo */
+	}
+	return $c;
+}
+
+/* ---------- Qué configuración le toca a una ficha (regla explícita: secciones, condición y prioridad) ---------- */
+function cfs_mot_probando() { return ! empty( $_GET['cfs_mot_probar'] ) && is_user_logged_in() && cfs_mot_es_master_real(); }
+function cfs_mot_config_de( $post ) {
+	$post = get_post( $post );
+	if ( ! $post || 'docs' !== $post->post_type ) { return ''; }
+	$intro = function_exists( 'cfs_tarjeta_conf' ) ? (int) cfs_tarjeta_conf()['intro_tag'] : 38;
+	if ( $intro && has_term( $intro, 'doc_tag', $post ) ) { return ''; }
+	$terms = wp_get_post_terms( $post->ID, 'doc_category', array( 'fields' => 'ids' ) );
+	if ( is_wp_error( $terms ) ) { $terms = array(); }
+	$terms = array_map( 'intval', $terms ); $mejor = ''; $pri = -1; $probar = cfs_mot_probando() || ! empty( $GLOBALS['cfs_mot_todas'] ); /* «todas»: el panel calcula también las que aún no están conectadas */
+	foreach ( cfs_mot_conf()['configs'] as $id => $c ) {
+		if ( empty( $c['conectada'] ) && ! $probar ) { continue; }
+		$ok = false;
+		foreach ( array_intersect( array_map( 'intval', (array) $c['secciones'] ), $terms ) as $s ) {
+			$cond = isset( $c['condicion'][ $s ] ) ? $c['condicion'][ $s ] : ( isset( $c['condicion'][ (string) $s ] ) ? $c['condicion'][ (string) $s ] : null );
+			if ( ! $cond || ( ! empty( $cond['fila'] ) && ( false !== strpos( $post->post_content, '<span class="lbl">' . $cond['fila'] . '</span>' ) || ( function_exists( 'cfs_cuadros_tiene_fila' ) && cfs_cuadros_tiene_fila( $post, $cond['fila'] ) ) ) ) ) { $ok = true; break; }
+		}
+		if ( $ok && (int) $c['prioridad'] > $pri ) { $mejor = $id; $pri = (int) $c['prioridad']; }
+	}
+	return (string) apply_filters( 'cfs_mot_config_de', $mejor, $post );
+}
+
+/* ---------- Datos de una ficha (una sola fuente: la propia ficha) ---------- */
+function cfs_mot_re_cuadro( $t ) { return '#<div class="app-card app-admin"><p class="app-admin-t">' . preg_quote( $t, '#' ) . '[^<]*</p>.*?</div>\s*#s'; }
+function cfs_mot_re_blanco() { return '#<div class="app-card"><table>.*?</table></div>\s*#s'; }
+function cfs_mot_re_fila( $l ) { return '#<tr><td><span class="lbl">' . preg_quote( $l, '#' ) . '</span></td><td>.*?</td></tr>\s*#s'; }
+function cfs_mot_re_bloque( $clase ) { return '#<(p|div) class="' . preg_quote( $clase, '#' ) . '[^"]*">.*?</\1>\s*#s'; }
+function cfs_mot_datos( $post, $tam = 'medium' ) {
+	$post = get_post( $post ); $html = (string) $post->post_content;
+	$filas = array();
+	if ( preg_match_all( '#<span class="lbl">(.*?)</span></td><td>(.*?)</td>#s', $html, $mm, PREG_SET_ORDER ) ) {
+		foreach ( $mm as $m ) { $k = trim( wp_strip_all_tags( $m[1] ) ); if ( ! isset( $filas[ $k ] ) ) { $filas[ $k ] = trim( wp_strip_all_tags( strip_shortcodes( $m[2] ) ) ); } }
+	}
+	if ( function_exists( 'cfs_cuadros_filas' ) ) { foreach ( cfs_cuadros_filas( $post ) as $k => $v ) { if ( ! isset( $filas[ $k ] ) ) { $filas[ $k ] = $v; } } } /* cuadros ya pasados a su campo protegido (familia Cuadro de datos) */
+	/* Resumen: el mismo extracto que pinta hoy el listado, calculado con lo que este perfil puede ver (el texto pasa por el filtro de la ficha). */
+	$antes = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;
+	$GLOBALS['post'] = $post; setup_postdata( $post );
+	$resumen = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) get_the_excerpt( $post ) ) ) );
+	$GLOBALS['post'] = $antes; if ( $antes instanceof WP_Post ) { setup_postdata( $antes ); }
+	$resumen = str_replace( '...', '…', preg_replace( '/\s*\[(…|&hellip;|\.\.\.)\]$/u', '…', $resumen ) ); /* como el listado de hoy: los tres puntos del recorte pasan a «…» */
+	return array(
+		'logo'    => (string) get_the_post_thumbnail_url( $post, $tam ),
+		'nombre'  => get_the_title( $post ),
+		'url'     => get_permalink( $post ),
+		'fecha'   => date_i18n( 'j \d\e F \d\e Y', strtotime( $post->post_modified ) ),
+		'resumen' => $resumen,
+		'filas'   => $filas,
+	);
+}
+/* Valor de un campo de tipo fila (o de la «linea» de un cuadro) para pintarlo en una tarjeta. */
+function cfs_mot_valor( $campo, $d ) {
+	$ls = 'fila' === $campo['tipo'] ? (array) $campo['l'] : ( ! empty( $campo['linea'] ) ? array( $campo['linea'] ) : array() );
+	foreach ( $ls as $l ) { if ( isset( $d['filas'][ $l ] ) && '' !== $d['filas'][ $l ] ) { return array( $l, $d['filas'][ $l ] ); } }
+	return null;
+}
+
+/* ---------- La decisión única ---------- */
+function cfs_mot_resolver( $post, $ctx, $perfil = null, $local = array(), $forma_forzada = '' ) {
+	$post = get_post( $post ); $cid = cfs_mot_config_de( $post );
+	if ( null === $perfil ) { $perfil = cfs_mot_perfil(); }
+	$perf = cfs_mot_perfiles(); $pn = isset( $perf[ $perfil ] ) ? $perf[ $perfil ] : $perfil;
+	$r = array( 'config' => $cid, 'visible' => true, 'forma' => '', 'campos' => array(), 'quitados' => array(), 'acciones' => array(), 'perfil' => $perfil, 'explica' => '' );
+	if ( ! $cid ) { $r['explica'] = 'Esta ficha no usa ninguna configuración conectada: se pinta como antes.'; return $r; }
+	$c = cfs_mot_conf()['configs'][ $cid ]; $ctxs = cfs_mot_contextos();
+	/* 1. ¿Puede ver la tarjeta y la ficha de destino? */
+	if ( 'publish' !== $post->post_status && 'master' !== $perfil ) { $r['visible'] = false; }
+	/* Quién ve cada ficha lo decide solo la Tabla de accesos (Permisos › Tabla de accesos), igual para todos los roles: aquí ya no se filtra por perfil. Frankie lo autorizó el 23-10-2026 («autorizo»). Claude; copia previa 400. */
+	if ( ! empty( $local['oculta'] ) && in_array( 'oculta', (array) $c['locales'], true ) ) { $r['visible'] = false; $r['explica'] = 'Oculta solo en esta aparición (opción local).'; return $r; }
+	if ( ! $r['visible'] ) { $r['explica'] = 'Configuración ' . $c['nombre'] . ': el perfil ' . $pn . ' no ve esta tarjeta ni su ficha.'; return $r; }
+	/* 2. Presentación: la del sitio, cambiada por perfil si hay regla. */
+	$base = isset( $c['contextos'][ $ctx ] ) ? $c['contextos'][ $ctx ] : array( 'forma' => 'compacta', 'campos' => array( 'logo', 'nombre' ) );
+	$forma = $base['forma']; $regla = 'presentación ' . $forma . ' del sitio «' . ( isset( $ctxs[ $ctx ] ) ? $ctxs[ $ctx ] : $ctx ) . '»';
+	if ( ! empty( $c['perfil_forma'][ $perfil ][ $ctx ] ) ) { $forma = $c['perfil_forma'][ $perfil ][ $ctx ]; $regla .= ', cambiada a ' . $forma . ' para ' . $pn; }
+	if ( $forma_forzada && 'ficha' !== $ctx ) { $forma = $forma_forzada; $regla .= ' (variante elegida en la vista previa: ' . $forma . ')'; }
+	/* 3. Campos: los del sitio que este perfil puede recibir. */
+	foreach ( (array) $base['campos'] as $f ) {
+		if ( ! isset( $c['campos'][ $f ] ) ) { continue; }
+		if ( in_array( $perfil, (array) $c['campos'][ $f ]['ver'], true ) ) { $r['campos'][] = $f; } else { $r['quitados'][] = $f; }
+	}
+	/* 4. Acciones. */
+	foreach ( (array) $c['acciones'] as $a => $quien ) { if ( in_array( $perfil, (array) $quien, true ) ) { $r['acciones'][] = $a; } }
+	$r['forma'] = $forma;
+	$nom = function ( $l ) use ( $c ) { return implode( ', ', array_map( function ( $f ) use ( $c ) { return $c['campos'][ $f ]['n']; }, $l ) ); };
+	$r['explica'] = 'Configuración ' . $c['nombre'] . ' · ' . $regla . ' · perfil ' . $pn . '. Recibe: ' . ( $r['campos'] ? $nom( $r['campos'] ) : 'nada' ) . '.'
+		. ( $r['quitados'] ? ' No recibe: ' . $nom( $r['quitados'] ) . '.' : '' )
+		. ( ! empty( $local['titulo'] ) && in_array( 'titulo', (array) $c['locales'], true ) ? ' Título local en esta aparición: «' . $local['titulo'] . '».' : '' );
+	return $r;
+}
+
+/* ---------- Pintar una tarjeta con lo decidido (mismas clases y estructura que hoy) ---------- */
+function cfs_mot_tarjeta( $post, $ctx, $local = array(), $icono = '' ) {
+	$post = get_post( $post ); if ( ! $post ) { return ''; }
+	$forzada = ( ! empty( $_GET['cfs_mot_forma'] ) && cfs_mot_es_master_real() ) ? sanitize_key( wp_unslash( $_GET['cfs_mot_forma'] ) ) : '';
+	$r = cfs_mot_resolver( $post, $ctx, null, $local, isset( cfs_mot_formas()[ $forzada ] ) ? $forzada : '' );
+	if ( ! $r['config'] ) { return null; }
+	if ( ! $r['visible'] ) { return ''; }
+	$c = cfs_mot_conf()['configs'][ $r['config'] ];
+	$d = cfs_mot_datos( $post, 'compacta' === $r['forma'] ? 'thumbnail' : 'medium' );
+	$tiene = function ( $f ) use ( $r ) { return in_array( $f, $r['campos'], true ); };
+	$datos = array(); /* filas y cuadros con «linea» que esta tarjeta lleva, en su orden */
+	foreach ( $r['campos'] as $f ) { if ( isset( $c['campos'][ $f ] ) && in_array( $c['campos'][ $f ]['tipo'], array( 'fila', 'cuadro' ), true ) ) { $v = cfs_mot_valor( $c['campos'][ $f ], $d ); if ( $v ) { $datos[] = $v; } } }
+	$titulo = ( ! empty( $local['titulo'] ) ) ? (string) $local['titulo'] : $d['nombre'];
+	$abre = in_array( 'abrir', $r['acciones'], true );
+	$foco = ( ! empty( $_GET['cfs_mot_foco'] ) && (int) $_GET['cfs_mot_foco'] === (int) $post->ID ) ? ' cfs-mot-foco' : '';
+	$attr = ' data-cfs-mot="' . esc_attr( $r['config'] . '|' . $ctx . '|' . $r['forma'] . '|' . $r['perfil'] ) . '"' . ( ! empty( $_GET['cfs_mot_perfil'] ) && cfs_mot_es_master_real() ? ' title="' . esc_attr( $r['explica'] ) . '"' : '' );
+	if ( 'listado' === $r['forma'] ) {
+		$o = '<div class="betterdocs-title-excerpt-list' . $foco . '"' . $attr . '>' . "\n" . '<h2 class="betterdocs-entry-title">' . "\n" . ( $icono ? $icono . "\n" : '' );
+		if ( $tiene( 'logo' ) && $d['logo'] ) { $o .= '<img class="cfs-card-logo" src="' . esc_url( $d['logo'] ) . '" alt="">'; }
+		$o .= $abre ? '<a href="' . esc_url( $d['url'] ) . '">' . "\n" . esc_html( $titulo ) . "\n" . '</a>' : '<span>' . esc_html( $titulo ) . '</span>';
+		$o .= "\n" . '</h2>' . "\n";
+		if ( $tiene( 'fecha' ) ) { $o .= '<span class="update-date">Última actualización: ' . esc_html( $d['fecha'] ) . '</span>'; }
+		foreach ( $datos as $v ) { $o .= '<span class="update-date cfs-mot-dato">' . esc_html( $v[0] . ': ' . $v[1] ) . '</span>'; }
+		if ( $tiene( 'resumen' ) && $d['resumen'] ) { $o .= '<p>' . esc_html( $d['resumen'] ) . '</p>'; }
+		return $o . '</div>';
+	}
+	/* compacta */
+	$o = $abre ? '<a class="app-chip cfs-rel-i' . $foco . '" href="' . esc_url( $d['url'] ) . '"' . $attr . '>' : '<span class="app-chip cfs-rel-i' . $foco . '"' . $attr . '>';
+	if ( $tiene( 'logo' ) && $d['logo'] ) { $o .= '<img src="' . esc_url( $d['logo'] ) . '" alt="" />'; }
+	$o .= esc_html( $titulo );
+	foreach ( $datos as $v ) { $o .= ' · ' . esc_html( $v[1] ); }
+	return $o . ( $abre ? '</a>' : '</span>' );
+}
+
+/* ---------- Opciones locales de cada aparición (guardadas en la ficha donde aparece) ---------- */
+function cfs_mot_local( $host, $ficha ) {
+	$l = get_post_meta( (int) $host, 'cfs_mot_local', true );
+	return ( is_array( $l ) && isset( $l[ (int) $ficha ] ) && is_array( $l[ (int) $ficha ] ) ) ? $l[ (int) $ficha ] : array();
+}
+
+/* ---------- Ficha completa: quitar en el servidor lo que este perfil no recibe (también en las rutas de datos) ---------- */
+add_filter( 'the_content', function ( $c ) {
+	$p = get_post();
+	if ( ! $p || 'docs' !== $p->post_type ) { return $c; }
+	$cid = cfs_mot_config_de( $p ); if ( ! $cid ) { return $c; }
+	$r = cfs_mot_resolver( $p, 'ficha' );
+	if ( ! $r['visible'] ) { return ''; }
+	$conf = cfs_mot_conf()['configs'][ $cid ];
+	foreach ( $conf['campos'] as $f => $campo ) {
+		if ( in_array( $f, $r['campos'], true ) ) { continue; }
+		switch ( $campo['tipo'] ) {
+			case 'enlaces': $c = preg_replace( '#<p class="app-links">.*?</p>\s*#s', '', $c ); break;
+			case 'cuadro':  $c = preg_replace( cfs_mot_re_cuadro( $campo['t'] ), '', $c ); break;
+			case 'blanco':  $c = preg_replace( cfs_mot_re_blanco(), '', $c ); break;
+			case 'bloque':  $c = preg_replace( cfs_mot_re_bloque( $campo['clase'] ), '', $c ); break;
+			case 'fila':    foreach ( (array) $campo['l'] as $l ) { $c = preg_replace( cfs_mot_re_fila( $l ), '', $c ); } break;
+		}
+	}
+	/* Un cuadro que se ha quedado sin filas no se enseña. */
+	$c = preg_replace( '#<div class="app-card[^"]*">(<p class="app-admin-t">[^<]*</p>)?<table><tbody>\s*</tbody></table></div>\s*#s', '', $c );
+	return $c;
+}, 5 );
+/* Fichas que el perfil no puede ver: fuera de listados, búsquedas, «lo último» y rutas de datos. */
+function cfs_mot_ocultas() {
+	static $o = null, $dentro = false;
+	if ( null !== $o ) { return $o; }
+	/* Parte del mismo filtro antiguo por perfil: ya no oculta fichas; lo decide solo la Tabla de accesos (Frankie, «autorizo», 23-10-2026; copia previa 400). */ return $o = array();
+	if ( $dentro ) { return array(); }
+	$dentro = true; $res = array(); $perfil = cfs_mot_perfil();
+	foreach ( cfs_mot_conf()['configs'] as $id => $c ) {
+		if ( empty( $c['conectada'] ) || in_array( $perfil, (array) $c['ver'], true ) ) { continue; }
+		$ids = get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids',
+			'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => array_map( 'intval', (array) $c['secciones'] ), 'include_children' => false ) ) ) );
+		foreach ( $ids as $pid ) { if ( cfs_mot_config_de( $pid ) === $id ) { $res[] = (int) $pid; } }
+	}
+	$dentro = false;
+	return $o = $res;
+}
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( is_admin() && ! wp_doing_ajax() ) { return; }
+	$pt = (array) $q->get( 'post_type' );
+	if ( ! in_array( 'docs', $pt, true ) && ! $q->is_search() && ! $q->is_tax( 'doc_category' ) && ! $q->is_tax( 'doc_tag' ) ) { return; }
+	$o = cfs_mot_ocultas();
+	if ( $o ) { $q->set( 'post__not_in', array_merge( (array) $q->get( 'post__not_in' ), $o ) ); }
+} );
+add_filter( 'rest_docs_query', function ( $args ) {
+	$o = cfs_mot_ocultas();
+	if ( $o ) { $args['post__not_in'] = array_merge( isset( $args['post__not_in'] ) ? (array) $args['post__not_in'] : array(), $o ); }
+	return $args;
+} );
+add_filter( 'rest_prepare_docs', function ( $res, $post, $req ) {
+	if ( ! cfs_mot_config_de( $post ) || 'edit' === $req['context'] ) { return $res; }
+	$r = cfs_mot_resolver( $post, 'ficha' );
+	if ( ! $r['visible'] ) { return new WP_Error( 'cfs_no_autorizado', 'No tienes acceso a esta ficha.', array( 'status' => 403 ) ); }
+	return $res;
+}, 10, 3 );
+/* Ficha que el perfil no puede ver: no se abre. */
+add_action( 'template_redirect', function () {
+	if ( ! is_singular( 'docs' ) ) { return; }
+	$p = get_queried_object();
+	if ( cfs_mot_config_de( $p ) && ! cfs_mot_resolver( $p, 'ficha' )['visible'] ) { global $wp_query; $wp_query->set_404(); status_header( 404 ); nocache_headers(); }
+}, 5 );
+
+/* ---------- Listado de una sección: cada tarjeta conectada sale de la decisión única ---------- */
+add_action( 'template_redirect', function () {
+	if ( is_admin() || ! is_tax( 'doc_category' ) ) { return; }
+	ob_start( 'cfs_mot_reescribe_listado' );
+}, 1 );
+function cfs_mot_reescribe_listado( $html ) {
+	if ( false === strpos( $html, 'betterdocs-title-excerpt-list' ) ) { return $html; }
+	return preg_replace_callback( '#<div class="betterdocs-title-excerpt-list">\s*<h2 class="betterdocs-entry-title">\s*(<span>.*?</span>)?\s*<a href="([^"]+)">.*?</div>#s', function ( $m ) {
+		$path = trim( (string) wp_parse_url( $m[2], PHP_URL_PATH ), '/' );
+		$path = preg_replace( '#^docs/#', '', $path );
+		$p = $path ? get_page_by_path( $path, OBJECT, 'docs' ) : null;
+		if ( ! $p ) { return $m[0]; }
+		$o = cfs_mot_tarjeta( $p, 'listado', array(), isset( $m[1] ) ? $m[1] : '' );
+		return null === $o ? $m[0] : $o;
+	}, $html );
+}
+
+/* ---------- Dónde aparece cada configuración ---------- */
+function cfs_mot_apariciones( $cid ) {
+	$c = cfs_mot_conf()['configs'][ $cid ]; $out = array(); $antes = ! empty( $GLOBALS['cfs_mot_todas'] ); $GLOBALS['cfs_mot_todas'] = true;
+	$fichas = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC',
+		'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => array_map( 'intval', (array) $c['secciones'] ), 'include_children' => false ) ) ) );
+	foreach ( $fichas as $p ) {
+		if ( cfs_mot_config_de( $p ) !== $cid ) { continue; }
+		$t = wp_get_post_terms( $p->ID, 'doc_category' ); $sec = ( $t && ! is_wp_error( $t ) ) ? $t[0] : null;
+		$out[] = array( 'ficha' => $p->ID, 'nombre' => get_the_title( $p ), 'ctx' => 'listado', 'host' => 0, 'donde' => $sec ? 'Sección ' . $sec->name : '', 'url' => $sec ? get_term_link( $sec ) : '' );
+		$out[] = array( 'ficha' => $p->ID, 'nombre' => get_the_title( $p ), 'ctx' => 'ficha', 'host' => 0, 'donde' => 'Su propia ficha', 'url' => get_permalink( $p ) );
+		$tags = wp_get_post_terms( $p->ID, 'doc_tag', array( 'fields' => 'ids' ) );
+		if ( $tags && ! is_wp_error( $tags ) ) {
+			foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'post__not_in' => array( $p->ID ), 'orderby' => 'title', 'order' => 'ASC',
+				'tax_query' => array( array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => $tags ) ) ) ) as $h ) {
+				$out[] = array( 'ficha' => $p->ID, 'nombre' => get_the_title( $p ), 'ctx' => 'relacionada', 'host' => $h->ID, 'donde' => 'Relacionadas de ' . get_the_title( $h ), 'url' => get_permalink( $h ), 'local' => cfs_mot_local( $h->ID, $p->ID ) );
+			}
+		}
+	}
+	$GLOBALS['cfs_mot_todas'] = $antes;
+	return $out;
+}
+
+/* ---------- Rutas del panel (solo Master: las reglas solo las cambia Master) ---------- */
+function cfs_mot_limpia( $in ) {
+	$base = cfs_mot_conf_base(); $perf = array_keys( cfs_mot_perfiles() ); $formas = array( 'listado', 'compacta' ); $out = array( 'configs' => array() );
+	$solo = function ( $l, $ok ) { return array_values( array_intersect( array_map( 'strval', (array) $l ), $ok ) ); };
+	$actual = get_option( 'cfs_mot_conf' );
+	foreach ( $base['configs'] as $id => $b ) {
+		if ( empty( $in['configs'][ $id ] ) || ! is_array( $in['configs'][ $id ] ) ) {
+			if ( is_array( $actual ) && isset( $actual['configs'][ $id ] ) ) { $out['configs'][ $id ] = $actual['configs'][ $id ]; } /* las demás configuraciones se quedan como estaban */
+			continue;
+		}
+		$c = $in['configs'][ $id ]; $o = array();
+		$o['conectada'] = ! empty( $c['conectada'] );
+		$o['secciones'] = array_values( array_filter( array_map( 'intval', (array) ( $c['secciones'] ?? $b['secciones'] ) ) ) );
+		$o['prioridad'] = (int) ( $c['prioridad'] ?? $b['prioridad'] );
+		foreach ( $b['campos'] as $f => $fv ) { $o['campos'][ $f ]['ver'] = $solo( $c['campos'][ $f ]['ver'] ?? $fv['ver'], $perf ); }
+		foreach ( $b['contextos'] as $x => $xv ) {
+			$o['contextos'][ $x ]['forma'] = 'ficha' === $x ? 'ficha' : ( in_array( $c['contextos'][ $x ]['forma'] ?? '', $formas, true ) ? $c['contextos'][ $x ]['forma'] : $xv['forma'] );
+			$o['contextos'][ $x ]['campos'] = $solo( $c['contextos'][ $x ]['campos'] ?? $xv['campos'], array_keys( $b['campos'] ) );
+		}
+		$o['perfil_forma'] = array();
+		foreach ( (array) ( $c['perfil_forma'] ?? array() ) as $pf => $xs ) { if ( ! in_array( $pf, $perf, true ) ) { continue; } foreach ( (array) $xs as $x => $fo ) { if ( isset( $b['contextos'][ $x ] ) && 'ficha' !== $x && in_array( $fo, $formas, true ) ) { $o['perfil_forma'][ $pf ][ $x ] = $fo; } } }
+		$o['ver'] = $solo( $c['ver'] ?? $b['ver'], $perf );
+		$o['acciones']['abrir'] = $solo( $c['acciones']['abrir'] ?? $b['acciones']['abrir'], $perf );
+		$o['locales'] = $solo( $c['locales'] ?? $b['locales'], array_keys( cfs_mot_locales_def() ) );
+		$out['configs'][ $id ] = $o;
+	}
+	return $out;
+}
+function cfs_mot_alcance( $a, $b ) {
+	/* Qué cambia entre dos configuraciones: por configuración, sitio y perfil, campos que entran o salen y presentación. */
+	$cambios = array(); $perf = cfs_mot_perfiles(); $ctxs = cfs_mot_contextos();
+	foreach ( $b['configs'] as $id => $nb ) {
+		$na = isset( $a['configs'][ $id ] ) ? $a['configs'][ $id ] : $nb; $nAp = null;
+		foreach ( $ctxs as $x => $xn ) {
+			foreach ( $perf as $p => $pn ) {
+				$sel = function ( $c ) use ( $x, $p ) {
+					$v = in_array( $p, (array) $c['ver'], true );
+					$f = array(); foreach ( (array) ( $c['contextos'][ $x ]['campos'] ?? array() ) as $k ) { if ( in_array( $p, (array) $c['campos'][ $k ]['ver'], true ) ) { $f[] = $k; } }
+					$fo = ! empty( $c['perfil_forma'][ $p ][ $x ] ) ? $c['perfil_forma'][ $p ][ $x ] : ( $c['contextos'][ $x ]['forma'] ?? '' );
+					return array( $v, $f, $fo );
+				};
+				list( $va, $fa, $foa ) = $sel( $na ); list( $vb, $fb, $fob ) = $sel( $nb );
+				$t = array();
+				if ( $va !== $vb ) { $t[] = $vb ? 'pasa a ver la tarjeta' : 'deja de ver la tarjeta'; }
+				$mas = array_diff( $fb, $fa ); $menos = array_diff( $fa, $fb );
+				if ( $mas ) { $t[] = 'recibe además: ' . implode( ', ', array_map( function ( $k ) use ( $nb ) { return $nb['campos'][ $k ]['n']; }, $mas ) ); }
+				if ( $menos ) { $t[] = 'deja de recibir: ' . implode( ', ', array_map( function ( $k ) use ( $nb ) { return $nb['campos'][ $k ]['n']; }, $menos ) ); }
+				if ( $foa !== $fob ) { $t[] = 'presentación ' . $foa . ' → ' . $fob; }
+				if ( $t ) {
+					if ( null === $nAp ) { $nAp = array_count_values( wp_list_pluck( cfs_mot_apariciones( $id ), 'ctx' ) ); }
+					$cambios[] = array( 'config' => $nb['nombre'], 'sitio' => $xn, 'perfil' => $pn, 'que' => implode( '; ', $t ), 'apariciones' => isset( $nAp[ $x ] ) ? $nAp[ $x ] : 0 );
+				}
+			}
+		}
+		foreach ( array( 'secciones', 'prioridad', 'locales', 'conectada' ) as $k ) { if ( wp_json_encode( $na[ $k ] ) !== wp_json_encode( $nb[ $k ] ) ) { $cambios[] = array( 'config' => $nb['nombre'], 'sitio' => 'Todos', 'perfil' => 'Todos', 'que' => 'cambia: ' . $k, 'apariciones' => '' ); } }
+	}
+	return $cambios;
+}
+add_action( 'rest_api_init', function () {
+	$m = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-comp/v1', '/motor/conf', array( 'methods' => 'GET', 'permission_callback' => $m, 'callback' => function () {
+		$b = get_user_meta( get_current_user_id(), 'cfs_mot_borrador', true );
+		$h = get_option( 'cfs_mot_hist', array() );
+		return array( 'conf' => cfs_mot_conf( false ), 'borrador' => is_array( $b ) ? cfs_mot_conf( true ) : null, 'hist' => array_map( function ( $x ) { return array( 't' => $x['t'], 'u' => $x['u'], 'nota' => $x['nota'] ); }, array_reverse( (array) $h, true ) ),
+			'perfiles' => cfs_mot_perfiles(), 'contextos' => cfs_mot_contextos(), 'formas' => cfs_mot_formas(), 'locales' => cfs_mot_locales_def() );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/motor/borrador', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function () { return new WP_Error( 'cfs_gestor', 'Las reglas de las tarjetas se cambian, aplican y descartan por partes en el Gestor web.', array( 'status' => 410 ) ); } ) ); /* retirada el 18-10-2026: se usa el Gestor web */
+	register_rest_route( 'cfs-comp/v1', '/motor/descartar', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function () { return new WP_Error( 'cfs_gestor', 'Las reglas de las tarjetas se cambian, aplican y descartan por partes en el Gestor web.', array( 'status' => 410 ) ); } ) ); /* retirada el 18-10-2026 */
+	register_rest_route( 'cfs-comp/v1', '/motor/aplicar', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function () { return new WP_Error( 'cfs_gestor', 'Las reglas de las tarjetas se cambian, aplican y descartan por partes en el Gestor web.', array( 'status' => 410 ) ); } ) ); /* retirada el 18-10-2026: aplicaba de golpe el borrador de reglas de todas las tarjetas */
+	register_rest_route( 'cfs-comp/v1', '/motor/recuperar', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function ( $r ) {
+		$h = get_option( 'cfs_mot_hist', array() ); $i = (int) $r['i'];
+		if ( ! isset( $h[ $i ]['conf'] ) ) { return new WP_Error( 'cfs_no_hay', 'No existe esa versión.', array( 'status' => 404 ) ); }
+		$u = wp_get_current_user();
+		$h[] = array( 't' => current_time( 'Y-m-d H:i:s' ), 'u' => $u->display_name, 'nota' => 'Antes de recuperar la versión del ' . $h[ $i ]['t'], 'conf' => cfs_mot_conf( false ) );
+		update_option( 'cfs_mot_conf', cfs_mot_limpia( $h[ $i ]['conf'] ), false ); update_option( 'cfs_mot_hist', array_slice( $h, -30 ), false );
+		return array( 'ok' => true );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/motor/explica', array( 'methods' => 'GET', 'permission_callback' => $m, 'callback' => function ( $r ) {
+		$GLOBALS['cfs_mot_perfil_forzado'] = sanitize_key( (string) $r['perfil'] ); $GLOBALS['cfs_mot_todas'] = true;
+		if ( ! empty( $r['borrador'] ) ) { $_GET['cfs_mot_borrador'] = 1; }
+		$local = ! empty( $r['host'] ) ? cfs_mot_local( (int) $r['host'], (int) $r['ficha'] ) : array();
+		$x = cfs_mot_resolver( (int) $r['ficha'], sanitize_key( (string) $r['ctx'] ), null, $local, sanitize_key( (string) $r['forma'] ) );
+		unset( $GLOBALS['cfs_mot_perfil_forzado'] );
+		return $x;
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/motor/apariciones', array( 'methods' => 'GET', 'permission_callback' => $m, 'callback' => function ( $r ) {
+		return cfs_mot_apariciones( sanitize_key( (string) $r['config'] ) );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/motor/local', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function ( $r ) {
+		$host = (int) $r['host']; $f = (int) $r['ficha'];
+		if ( ! get_post( $host ) || ! get_post( $f ) ) { return new WP_Error( 'cfs_no_hay', 'Ficha no encontrada.', array( 'status' => 404 ) ); }
+		$l = get_post_meta( $host, 'cfs_mot_local', true ); if ( ! is_array( $l ) ) { $l = array(); }
+		$v = array_filter( array( 'oculta' => ! empty( $r['oculta'] ) ? 1 : 0, 'titulo' => sanitize_text_field( (string) $r['titulo'] ) ) );
+		if ( $v ) { $l[ $f ] = $v; } else { unset( $l[ $f ] ); }
+		if ( $l ) { update_post_meta( $host, 'cfs_mot_local', $l ); } else { delete_post_meta( $host, 'cfs_mot_local' ); }
+		return array( 'ok' => true, 'local' => isset( $l[ $f ] ) ? $l[ $f ] : array() );
+	} ) );
+} );
+
+/* ---------- Relacionadas de una ficha (las pinta el fragmento 11): las tarjetas conectadas salen de la decisión única, con las opciones locales de esta aparición ---------- */
+add_filter( 'the_content', function ( $c ) {
+	if ( ! is_singular( 'docs' ) || false === strpos( $c, 'cfs-rel-i' ) ) { return $c; }
+	$host = get_queried_object_id();
+	return preg_replace_callback( '#<a class="app-chip cfs-rel-i" href="([^"]+)">.*?</a>#s', function ( $m ) use ( $host ) {
+		$path = preg_replace( '#^docs/#', '', trim( (string) wp_parse_url( $m[1], PHP_URL_PATH ), '/' ) );
+		$p = $path ? get_page_by_path( $path, OBJECT, 'docs' ) : null;
+		if ( ! $p ) { return $m[0]; }
+		$o = cfs_mot_tarjeta( $p, 'relacionada', cfs_mot_local( $host, $p->ID ) );
+		return null === $o ? $m[0] : $o;
+	}, $c );
+}, 21 );
+
+/* ---------- Prueba con una cuenta real (solo Master): se hace dentro de una sola llamada, como esa persona, sin entrar con su contraseña ni guardar nada en su cuenta.
+ * Si se pide otra capa, se cambia solo en memoria durante la prueba (su cuenta no cambia). ---------- */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-comp/v1', '/motor/prueba', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $r ) {
+		$uid = (int) $r['usuario']; $capa = sanitize_key( (string) $r['capa'] ); $ficha = (int) $r['ficha'];
+		$u = get_userdata( $uid ); $p = get_post( $ficha );
+		if ( ! $u || ! $p ) { return new WP_Error( 'cfs_no_hay', 'Usuario o ficha no encontrados.', array( 'status' => 404 ) ); }
+		if ( user_can( $u, 'manage_options' ) ) { return new WP_Error( 'cfs_master', 'Para probar hace falta una cuenta que no sea Master.', array( 'status' => 400 ) ); }
+		$yo = get_current_user_id();
+		wp_set_current_user( $uid ); $cu = wp_get_current_user();
+		if ( $capa && isset( cfs_mot_perfiles()[ $capa ] ) && 'master' !== $capa ) { $cu->roles = array( $capa ); }
+		$marca = 'Datos de la empresa';
+		$out = array( 'usuario' => $u->display_name, 'capa_de_su_cuenta' => implode( ', ', $u->roles ), 'capa_probada' => implode( ', ', $cu->roles ), 'perfil_que_ve_el_motor' => cfs_mot_perfil(), 'ficha' => get_the_title( $p ) );
+		/* 1. La ficha tal como se pinta en la página. */
+		$GLOBALS['post'] = $p; setup_postdata( $p );
+		$html = apply_filters( 'the_content', $p->post_content );
+		$out['pagina_recibe_empresa'] = false !== strpos( $html, $marca );
+		/* 2. La ficha por la ruta de datos. */
+		$res = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/docs/' . $ficha ) );
+		$out['ruta_ficha'] = array( 'respuesta' => $res->get_status(), 'recibe_empresa' => false !== strpos( wp_json_encode( $res->get_data() ), $marca ) );
+		/* 3. La lista y el buscador por la ruta de datos. */
+		$q = new WP_REST_Request( 'GET', '/wp/v2/docs' ); $q->set_param( 'search', get_the_title( $p ) );
+		$res = rest_do_request( $q );
+		$out['ruta_buscador'] = array( 'respuesta' => $res->get_status(), 'recibe_empresa' => false !== strpos( wp_json_encode( $res->get_data() ), $marca ) );
+		/* 4. El texto original (modo edición) y las versiones anteriores: deben negarse a quien no edita. */
+		$q = new WP_REST_Request( 'GET', '/wp/v2/docs/' . $ficha ); $q->set_param( 'context', 'edit' ); $res = rest_do_request( $q );
+		$out['ruta_texto_original'] = array( 'respuesta' => $res->get_status(), 'recibe_empresa' => 200 === $res->get_status() && false !== strpos( wp_json_encode( $res->get_data() ), $marca ) );
+		$res = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/docs/' . $ficha . '/revisions' ) );
+		$out['ruta_versiones_anteriores'] = array( 'respuesta' => $res->get_status(), 'recibe_empresa' => 200 === $res->get_status() && false !== strpos( wp_json_encode( $res->get_data() ), $marca ) );
+		wp_reset_postdata();
+		wp_set_current_user( $yo );
+		return $out;
+	} ) );
+} );

@@ -1,0 +1,737 @@
+/* Reflejo en GitHub del fragmento 53 de Madre («[M10 Gráficas] Claude - En datos: histórico de envíos desde 2014»), tal como está el 01-12-2026 tras pasar sus colores a papeles. Solo es una copia: la web no lo lee de aquí. */
+
+/*
+ * [M10 Gráficas] Claude 17-10-2026 · Bienvenida › En datos: histórico de envíos desde 2014 (pedido por Frankie).
+ * Datos: Rhino, «Pantallas estadísticas» (consulta por fechas, tipo Hilos), por operador y mes; se guardan en la opción cfs_rhino_historico.
+ * Carga inicial del 17-10-2026 (leída de Rhino por Claude con la sesión de Frankie). Desde el 17-10-2026 el año en curso se renueva con cada actualización de la portada
+ * (fragmento 50, cada 15 minutos), aprovechando su entrada en Rhino: ver «Año en curso al día» al final. Se ve y se apaga en Ajustes › Datos de Rhino.
+ * Se muestra con el código [cfs_en_datos] usando el patrón de gráficas (fragmento 52). Revertir: desactivar este fragmento.
+ */
+
+if ( ! function_exists( 'cfs_hist_ops' ) ) { function cfs_hist_ops() { return array( 1 => 'Confirmsign', 3 => 'MRW Burofax', 50 => 'Buzón Digital', 35 => 'Cerone' ); } }
+if ( ! function_exists( 'cfs_hist_estado' ) ) { function cfs_hist_estado( $ok, $msg ) { update_option( 'cfs_rhino_historico_estado', array( 't' => time(), 'ok' => (bool) $ok, 'msg' => (string) $msg ), false ); if ( function_exists( 'cfs_ed_estado_fuente' ) ) { cfs_ed_estado_fuente( 'uso', $ok, $msg ); } } }
+
+/* Guarda filas (operador, AAAA-MM, envíos, directos, FTP, web services, reiteraciones), sustituyendo los meses que ya hubiera. */
+if ( ! function_exists( 'cfs_hist_guardar_filas' ) ) { function cfs_hist_guardar_filas( $filas, $origen ) {
+	$h = get_option( 'cfs_rhino_historico', array() );
+	$d = ( is_array( $h ) && isset( $h['d'] ) && is_array( $h['d'] ) ) ? $h['d'] : array();
+	foreach ( (array) $filas as $f ) {
+		if ( ! is_array( $f ) || count( $f ) < 7 ) { continue; }
+		$op = sanitize_text_field( (string) $f[0] ); $m = (string) $f[1];
+		if ( '' === $op || ! preg_match( '/^\d{4}-\d{2}$/', $m ) ) { continue; }
+		$d[ $op . '|' . $m ] = array( (int) $f[2], (int) $f[3], (int) $f[4], (int) $f[5], (int) $f[6] );
+	}
+	ksort( $d );
+	update_option( 'cfs_rhino_historico', array( 'd' => $d, 't' => time(), 'origen' => (string) $origen ), false );
+	return count( $d );
+} }
+
+add_action( 'rest_api_init', function () {
+	$adm = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-hist/v1', '/cargar', array( 'methods' => 'POST', 'permission_callback' => $adm, 'callback' => function ( WP_REST_Request $q ) { $p = (array) $q->get_json_params(); return array( 'meses_guardados' => cfs_hist_guardar_filas( $p['filas'] ?? array(), sanitize_text_field( $p['origen'] ?? 'carga manual' ) ) ); } ) );
+	register_rest_route( 'cfs-hist/v1', '/estado', array( 'methods' => 'GET', 'permission_callback' => $adm, 'callback' => function () { $h = get_option( 'cfs_rhino_historico' ); return array( 'estado' => get_option( 'cfs_rhino_historico_estado' ), 'meses' => is_array( $h ) && isset( $h['d'] ) ? count( $h['d'] ) : 0, 't' => is_array( $h ) ? ( $h['t'] ?? 0 ) : 0, 'origen' => is_array( $h ) ? ( $h['origen'] ?? '' ) : '' ); } ) );
+} );
+
+/* =============================================================================================
+ * En datos: modelo de cálculo único (Claude, 17-10-2026, pedido por Frankie: «los cálculos deben estar centralizados y
+ * documentados para que una misma métrica tenga siempre el mismo resultado»). Instrucción: 00_Instrucciones/00_instruccion_web_en-datos.md.
+ * Todo lo que enseña la página (recuadros, gráficas, detalle) sale de cfs_ed_modelo( $filtro ). La página lo pinta al cargar y,
+ * al cambiar un filtro, la ruta cfs-ed/v1/modelo devuelve lo mismo recalculado y la página lo cambia en su sitio.
+ * Reglas: las tasas y medias se calculan siempre como suma del numerador entre suma del denominador del conjunto elegido,
+ * nunca como media de porcentajes. Los datos salen de lo guardado por el motor (fragmento 57): nada se escribe a mano.
+ * Atajo: [cfs_en_datos punto="..."] con fuentes, filtros, resumen, clientes, usuarios, 1, 2, 3 (uso), 4 (tickets),
+ * retencion, riesgos, economia, caja y objetivos.
+ * ============================================================================================= */
+
+function cfs_ed_productos() { return array( 'Confirmsign', 'MRW Burofax', 'Buzón Digital', 'Cerone' ); }
+function cfs_ed_mes( $m, $corto = false ) {
+	$n = $corto ? array( 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' ) : array( 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' );
+	return $n[ max( 1, min( 12, (int) $m ) ) - 1 ];
+}
+function cfs_ed_mes_txt( $k ) { return cfs_ed_mes( (int) substr( $k, 5, 2 ) ) . ' de ' . substr( $k, 0, 4 ); }
+function cfs_ed_n( $v, $d = 0 ) { return null === $v ? '—' : number_format_i18n( $v, $d ); }
+function cfs_ed_eur( $v ) {
+	$a = abs( $v );
+	if ( $a >= 1000000 ) { return number_format_i18n( $v / 1000000, 2 ) . ' M€'; }
+	if ( $a >= 1000 ) { return number_format_i18n( round( $v / 1000 ) ) . ' mil €'; }
+	return number_format_i18n( $v, 2 ) . ' €';
+}
+function cfs_ed_var( $a, $b, $txt ) { if ( ! $b ) { return ''; } $p = ( $a / $b - 1 ) * 100; return ( $p >= 0 ? '+' : '−' ) . number_format_i18n( abs( $p ), 1 ) . ' % ' . $txt; }
+function cfs_ed_pct( $v ) { return number_format_i18n( $v * 100, 1 ) . ' %'; }
+function cfs_ed_div( $a, $b ) { return $b ? $a / $b : null; }
+
+/* Cuentas anuales: las cargadas y comprobadas desde Dropbox por el motor (fragmento 57). Si aún no hay, la copia de seguridad del 17-10-2026.
+   Cifras en euros y con los gastos en negativo, como en las cuentas. Orden de la copia: cifra de negocios, aprovisionamientos, otros ingresos
+   de explotación, gastos de personal, otros gastos de explotación, amortización, resultado de explotación, resultado financiero,
+   resultado del ejercicio, efectivo, total activo, patrimonio neto, deudas a largo y a corto con entidades de crédito, pasivo no corriente y corriente. */
+function cfs_ed_cuentas() {
+	static $o = null; if ( null !== $o ) { return $o; }
+	$o = array();
+	$g = get_option( 'cfs_ed_cuentas_datos' );
+	if ( is_array( $g ) && ! empty( $g['anios'] ) ) { foreach ( $g['anios'] as $y => $c ) { $o[ (int) $y ] = $c; } }
+	else {
+		$k = array( 'cn', 'ap', 'oi', 'gp', 'og', 'am', 're', 'rf', 'rn', 'ef', 'ta', 'pn', 'dl', 'dc', 'pnc', 'pc' );
+		$d = array(
+			2009 => array( 112165, -1756.14, 32907.23, -82943.23, -30996.66, -3380.65, 27295.55, -1.13, 25938.82, 42351.43, 50990.19, 28963.82, 0, 0, 0, 22026.37 ),
+			2010 => array( 163936.94, -2107.2, 0.41, -147931.57, -46578.03, -3946.18, 8661.31, -232.86, 7096.53, 22610.84, 100746.51, 36060.35, 0, 0, 50000, 14686.16 ),
+			2011 => array( 42462.59, 10.2, 6675, -214091.04, -77642.59, -10361.14, -122281.03, 3277.14, -95203.11, 77548.46, 310949.39, 243357.08, 0, 425.6, 44444.44, 23147.87 ),
+			2012 => array( 273098.26, -782.05, 0.04, -222152.78, -283495.31, -43755.94, 16913.66, -6234.07, 56920.93, 44770.09, 731377.8, 393477.6, 0, 78273.96, 145183.2, 192717 ),
+			2013 => array( 109378.55, -24731.16, 0, -320289.47, -226398.9, -111095.54, -315073.75, -16910.93, -265587.74, 275295.55, 1436884.17, 520388.5, 0, 19624.98, 712293.03, 204202.64 ),
+			2014 => array( 121058.1, -46309.26, 179948.46, -537748.35, -177253.82, -114284.29, -155876.48, -19475.86, -53534.9, 373024.73, 2178466.56, 1006816.14, 67109.57, 80013.01, 913869.09, 257781.33 ),
+			2015 => array( 412413.77, -31659.73, -22460.97, -535304.48, -28432.93, -49139.47, 39075.07, -25084.5, 9968.8, 138604.16, 2187366.25, 754790.74, 48545.05, 132353.12, 893049.2, 539526.31 ),
+			2016 => array( 494154.7, -61092.77, 0, -563914.57, -204843.19, -52359.06, 54123.9, -39347.69, 9757.38, 8103.42, 2352696.85, 758682.52, 22308.28, 70313.5, 816714.96, 777299.37 ),
+			2017 => array( 642707.48, -49773.08, 0, -367205.34, -143148.04, -16391.03, 72901.99, -42888.98, 21403.73, 17239.26, 2368448.51, 773374.25, 22308.28, 53970.94, 1076914.21, 518160.05 ),
+			2018 => array( 706335.74, -98901.85, 0, -383229.08, -134114.37, -10949.82, 88842.73, -43397.45, 31732.22, 23479.44, 2310822.42, 799065.67, 0, -2148.71, 1310455.48, 201301.27 ),
+			2019 => array( 700569.51, -103196.22, 0, -270037.08, -197625.19, -1999.95, 57549.23, -27835.61, 29713.62, 51046.91, 2116898.22, 768371.29, 0, 100361.39, 1058297.82, 290229.11 ),
+			2020 => array( 701010.77, -8836.98, 0, -273744.18, -194548.33, 1184.69, 162526.12, -48435.92, 114090.2, 47743.7, 2138716.01, 884479.12, 224759.47, 85622.04, 1133706.06, 120530.83 ),
+			2021 => array( 682783.54, -55962.44, 0, -293487, -175645.03, 0, 128005.83, -49445.37, 78701.22, 17446.92, 2006062.35, 963180.34, 85601.91, 97921.58, 804922.71, 237959.3 ),
+			2022 => array( 815629.86, -72920.6, 0.26, -312560.65, -189508.94, -55460.24, 179138.89, -38521.05, 112170.71, -55007.1, 1869781.42, 1081391.85, 69903.72, 89587.99, 659365.31, 129024.26 ),
+			2023 => array( 833886, -80898.47, 1200, -351193.57, -173632.26, -55291, 173208.63, -43074.66, 110790, -65814.25, 1787461.22, 1192181.85, 7713.12, 64203.74, 488573.57, 106705.8 ),
+			2024 => array( 990519.69, -197744.09, 15302.27, -421926.96, -177135.93, -56817.31, 152796.91, -35773.62, 90071.21, 26240.31, 1854797.45, 1103711.82, 90758.15, 96986.43, 465017.52, 286068.11 ),
+			2025 => array( 1474524.83, -206908.98, 16649.12, -596848.73, -180071.37, -56942.99, 393118.17, -22206.84, 287917.92, 226863.97, 1953296.54, 1338181.64, 63093.97, 21298.58, 337452.24, 277662.66 ),
+		);
+		foreach ( $d as $y => $v ) { $o[ $y ] = array_combine( $k, $v ); }
+	}
+	foreach ( $o as $y => $c ) { $o[ $y ]['ebitda'] = $c['re'] - $c['am']; $o[ $y ]['bancos'] = $c['dl'] + $c['dc']; $o[ $y ]['pasivo'] = $c['pnc'] + $c['pc']; }
+	ksort( $o );
+	return $o;
+}
+
+/* Base consolidada de uso: una fila por mes y producto (envíos, directos, FTP, web services, reiteraciones y tickets). */
+function cfs_ed_base() {
+	static $B = null; if ( null !== $B ) { return $B; }
+	$h = get_option( 'cfs_rhino_historico' ); $tk = get_option( 'cfs_rhino_tickets', array() );
+	$B = array( 'm' => array(), 't' => is_array( $h ) ? (int) ( $h['t'] ?? 0 ) : 0 );
+	foreach ( (array) ( is_array( $h ) ? ( $h['d'] ?? array() ) : array() ) as $k => $v ) { list( $op, $mm ) = explode( '|', $k, 2 ); $B['m'][ $mm ][ $op ] = array( 'env' => (int) $v[0], 'dir' => (int) $v[1], 'ftp' => (int) $v[2], 'ws' => (int) $v[3], 'rei' => (int) $v[4], 'tic' => null ); }
+	foreach ( (array) ( is_array( $tk ) ? ( $tk['d'] ?? array() ) : array() ) as $k => $v ) { list( $op, $mm ) = explode( '|', $k, 2 ); if ( ! isset( $B['m'][ $mm ][ $op ] ) ) { $B['m'][ $mm ][ $op ] = array( 'env' => 0, 'dir' => 0, 'ftp' => 0, 'ws' => 0, 'rei' => 0, 'tic' => null ); } $B['m'][ $mm ][ $op ]['tic'] = (int) $v['t']; }
+	if ( cfs_ed_en_prueba() ) { foreach ( cfs_ed_prueba_filas() as $p ) { list( $op, $mm, $dd ) = $p; if ( ! isset( $B['m'][ $mm ][ $op ] ) ) { $B['m'][ $mm ][ $op ] = array( 'env' => 0, 'dir' => 0, 'ftp' => 0, 'ws' => 0, 'rei' => 0, 'tic' => null ); } foreach ( $dd as $k => $v ) { $B['m'][ $mm ][ $op ][ $k ] = ( $B['m'][ $mm ][ $op ][ $k ] ?? 0 ) + $v; } } }
+	ksort( $B['m'] );
+	return $B;
+}
+/* Modo prueba (criterio de aceptación de Frankie, 17-10-2026): solo administradores y solo con ?prueba=1 en la dirección. Suma datos de prueba
+   a la base sin tocar los guardados: una operación nueva en el último mes cerrado (1 proceso directo, 1 envío y 3 tickets de Confirmsign) y la
+   corrección de un consumo histórico (1.000 procesos directos menos de Confirmsign en marzo de 2024). Sirve para comprobar que todo se recalcula solo. */
+function cfs_ed_en_prueba() { return empty( $GLOBALS['cfs_ed_pinta'] ) && ! empty( $_GET['prueba'] ) && current_user_can( 'manage_options' ); } /* al pintar la página nunca: los archivos de las gráficas son de todos; la prueba se aplica después, en el navegador */
+function cfs_ed_prueba_filas() { $ult = cfs_ed_mas( wp_date( 'Y-m' ), -1 ); return array( array( 'Confirmsign', $ult, array( 'dir' => 1, 'env' => 1, 'tic' => 3 ) ), array( 'Confirmsign', '2024-03', array( 'dir' => -1000, 'env' => -1000 ) ) ); }
+/* Suma de los meses entre $desde y $hasta (AAAA-MM), del producto elegido o de todos. «env_tic»: envíos de los meses que tienen tickets,
+   para que «tickets por envío» compare siempre el mismo periodo. */
+function cfs_ed_suma( $desde, $hasta, $prod = '' ) {
+	$s = array( 'env' => 0, 'dir' => 0, 'ftp' => 0, 'ws' => 0, 'rei' => 0, 'tic' => 0, 'env_tic' => 0, 'meses' => array() );
+	foreach ( cfs_ed_base()['m'] as $mm => $ops ) {
+		if ( $mm < $desde || $mm > $hasta ) { continue; }
+		foreach ( $ops as $op => $v ) {
+			if ( $prod && $op !== $prod ) { continue; }
+			foreach ( array( 'env', 'dir', 'ftp', 'ws', 'rei' ) as $k ) { $s[ $k ] += $v[ $k ]; }
+			if ( null !== $v['tic'] ) { $s['tic'] += $v['tic']; $s['env_tic'] += $v['env']; }
+			$s['meses'][ $mm ] = 1;
+		}
+	}
+	$s['pro'] = $s['dir'] + $s['ftp'] + $s['ws']; $s['meses'] = count( $s['meses'] );
+	return $s;
+}
+function cfs_ed_mas( $k, $n ) { $t = gmmktime( 12, 0, 0, (int) substr( $k, 5, 2 ) + $n, 1, (int) substr( $k, 0, 4 ) ); return gmdate( 'Y-m', $t ); }
+function cfs_ed_nmeses( $a, $b ) { return ( (int) substr( $b, 0, 4 ) - (int) substr( $a, 0, 4 ) ) * 12 + (int) substr( $b, 5, 2 ) - (int) substr( $a, 5, 2 ) + 1; }
+
+/* Filtro: periodo (desde y hasta, AAAA-MM), producto. Segmento y cliente, cuando haya datos de clientes. */
+function cfs_ed_filtro( $f = array() ) {
+	$y = (int) wp_date( 'Y' ); $m = (int) wp_date( 'n' );
+	$hoy = sprintf( '%04d-%02d', $y, $m ); $ult = cfs_ed_mas( $hoy, -1 );
+	$d = ( isset( $f['desde'] ) && preg_match( '/^\d{4}-\d{2}$/', (string) $f['desde'] ) ) ? $f['desde'] : '2009-01';
+	$h = ( isset( $f['hasta'] ) && preg_match( '/^\d{4}-\d{2}$/', (string) $f['hasta'] ) ) ? $f['hasta'] : $hoy;
+	if ( $h > $hoy ) { $h = $hoy; } if ( $d < '2009-01' ) { $d = '2009-01'; } if ( $d > $h ) { $d = $h; }
+	$p = ( isset( $f['producto'] ) && in_array( $f['producto'], cfs_ed_productos(), true ) ) ? $f['producto'] : '';
+	$cerr = min( $h, $ult ); /* último mes cerrado dentro del periodo: las comparaciones solo usan meses enteros */
+	return array( 'desde' => $d, 'hasta' => $h, 'producto' => $p, 'hoy' => $hoy, 'ult' => $ult, 'cerr' => $cerr, 'defecto' => '2009-01' === $d && $hoy === $h && '' === $p );
+}
+function cfs_ed_fuente_rhino() { $B = cfs_ed_base(); return 'Fuente: Rhino, «Pantallas estadísticas» · actualizado el ' . wp_date( 'j \d\e F \d\e Y', $B['t'] ); }
+function cfs_ed_fuente_cuentas() { return 'Fuente: cuentas anuales cerradas de Confirmsign (cifras y documentos de origen en 99_cfs.us, «Datos financieros y de uso 2009-2025.xlsx»)'; }
+function cfs_ed_txt_prod( $F ) { return $F['producto'] ? ' de ' . $F['producto'] : ''; }
+
+/* ---------- El modelo: una caja por punto, con sus recuadros y sus gráficas ---------- */
+function cfs_ed_modelo( $f = array() ) {
+	$F = cfs_ed_filtro( $f ); $B = cfs_ed_base(); $P = $F['producto'];
+	$cajas = array();
+	$cerr = $F['cerr']; $Yc = (int) substr( $cerr, 0, 4 ); $Mc = (int) substr( $cerr, 5, 2 );
+	$yd = (int) substr( $F['desde'], 0, 4 ); $yh = (int) substr( $F['hasta'], 0, 4 );
+	$y_hoy = (int) substr( $F['hoy'], 0, 4 );
+
+	/* Periodo de comparación del resumen: el del filtro hasta el último mes cerrado; frente al mismo periodo del año anterior si cabe en un año,
+	   o frente al periodo inmediatamente anterior de la misma duración si es más largo. Con el filtro por defecto: de enero al último mes cerrado. */
+	$p1d = $F['defecto'] ? sprintf( '%04d-01', $Yc ) : $F['desde']; $p1h = $cerr; if ( $p1d > $p1h ) { $p1d = $p1h; }
+	$n = cfs_ed_nmeses( $p1d, $p1h ); $salto = $n <= 12 ? 12 : $n;
+	$p0d = cfs_ed_mas( $p1d, -$salto ); $p0h = cfs_ed_mas( $p1h, -$salto );
+	$s1 = cfs_ed_suma( $p1d, $p1h, $P ); $s0 = cfs_ed_suma( $p0d, $p0h, $P );
+	$per1 = $p1d === $p1h ? cfs_ed_mes_txt( $p1d ) : 'de ' . cfs_ed_mes_txt( $p1d ) . ' a ' . cfs_ed_mes_txt( $p1h );
+	/* Claude, 17-10-2026 (Frankie: «haz que los datos sean siempre consecuentes unos con otros»): el periodo de comparación se nombra siempre, nunca «un periodo antes». */
+	$per_c = function ( $a, $b ) { $m = function ( $k ) { return cfs_ed_mes( (int) substr( $k, 5, 2 ), true ); }; if ( $a === $b ) { return $m( $a ) . ' ' . substr( $a, 0, 4 ); } if ( substr( $a, 0, 4 ) === substr( $b, 0, 4 ) ) { return $m( $a ) . '–' . $m( $b ) . ' ' . substr( $b, 0, 4 ); } return $m( $a ) . ' ' . substr( $a, 0, 4 ) . '–' . $m( $b ) . ' ' . substr( $b, 0, 4 ); };
+	$c1 = $per_c( $p1d, $p1h ); $c0 = $per_c( $p0d, $p0h );
+	$frente = 'frente a ' . $c0;
+	$C = cfs_ed_cuentas(); $yc = array_values( array_filter( array_keys( $C ), function ( $y ) use ( $yd, $yh ) { return $y >= $yd && $y <= $yh; } ) );
+	$u = $yc ? max( $yc ) : max( array_keys( $C ) ); $a = isset( $C[ $u - 1 ] ) ? $u - 1 : null; $cu = $C[ $u ]; $ca = $a ? $C[ $a ] : null;
+	$proc_anio = array(); foreach ( array_keys( $C ) as $y ) { $proc_anio[ $y ] = cfs_ed_suma( $y . '-01', $y . '-12' )['pro']; } /* lo económico es de toda la empresa: siempre todos los productos */
+	$primer_real = ''; foreach ( $B['m'] as $mm => $x ) { $primer_real = $mm; break; }
+	$completo = (int) substr( $primer_real, 0, 4 ) + ( '01' === substr( $primer_real, 5, 2 ) ? 0 : 1 ); /* primer año entero con datos de uso */
+
+	$k = array(
+		/* Las tres primeras van encadenadas: procesos + reiteraciones = envíos; tickets por envío = tickets entre esos envíos. Mismo periodo en las tres. */
+		array( 'Procesos' . cfs_ed_txt_prod( $F ) . ' ' . $c1, cfs_ed_n( $s1['pro'] ), cfs_ed_var( $s1['pro'], $s0['pro'], $frente ) ),
+		array( 'Envíos' . cfs_ed_txt_prod( $F ) . ' ' . $c1, cfs_ed_n( $s1['env'] ), 'los procesos más ' . cfs_ed_n( $s1['rei'] ) . ' reiteraciones' ),
+		array( 'Tickets por envío' . cfs_ed_txt_prod( $F ) . ' ' . $c1, $s1['env_tic'] ? cfs_ed_n( cfs_ed_div( $s1['tic'], $s1['env_tic'] ), 2 ) : '—', ! $s1['env_tic'] ? 'solo hay tickets desde enero de 2022' : ( $s1['env_tic'] === $s1['env'] && $s0['env_tic'] && $s0['env_tic'] === $s0['env'] ? cfs_ed_n( $s1['tic'] ) . ' tickets · ' . cfs_ed_n( cfs_ed_div( $s0['tic'], $s0['env_tic'] ), 2 ) . ' en ' . $c0 : 'solo hay tickets desde enero de 2022' ) ),
+		array( 'Cifra de negocios ' . $u, cfs_ed_eur( $cu['cn'] ), $ca ? cfs_ed_var( $cu['cn'], $ca['cn'], 'frente a ' . $a ) : '' ),
+		array( 'Margen EBITDA ' . $u, cfs_ed_pct( $cu['ebitda'] / $cu['cn'] ), $ca ? cfs_ed_pct( $ca['ebitda'] / $ca['cn'] ) . ' en ' . $a : '' ),
+		array( 'Ingreso por proceso ' . $u, $u >= $completo && $proc_anio[ $u ] ? cfs_ed_n( $cu['cn'] / $proc_anio[ $u ], 2 ) . ' €' : '—', $ca && $a >= $completo && $proc_anio[ $a ] ? cfs_ed_n( $ca['cn'] / $proc_anio[ $a ], 2 ) . ' € en ' . $a : '' ),
+	);
+	$cajas[] = array( 'id' => 'resumen', 'titulo' => 'Cifras clave', 'nota' => 'Actualizado el ' . wp_date( 'j \d\e F, H:i', $B['t'] ), 'kpis' => $k, 'graficas' => array(),
+		'pie' => 'Uso: ' . $per1 . cfs_ed_txt_prod( $F ) . ', ' . $frente . ' (Rhino). Procesos: directos, FTP y web services, sin reiteraciones. Envíos: procesos más reiteraciones. Tickets por envío: tickets entre envíos del mismo periodo. Economía: ' . $u . ', el último año con las cuentas cerradas dentro del periodo, de toda la empresa. Clientes, usuarios, retención, oportunidades y objetivos, en preparación.' );
+
+	/* Punto 1: consumo por año. Estimación de 2009 al primer mes con datos: sube en línea recta desde cero (solo con todos los productos). */
+	$grupos = array( 'Confirmsign', 'MRW Burofax', 'Otros' );
+	$v0 = 0; foreach ( (array) ( $B['m'][ $primer_real ] ?? array() ) as $x ) { $v0 += $x['dir'] + $x['ftp'] + $x['ws']; }
+	$n_est = cfs_ed_nmeses( '2009-01', $primer_real ) - 1;
+	$anios = array(); $i = 0;
+	for ( $mm = '2009-01'; $mm <= $F['hasta']; $mm = cfs_ed_mas( $mm, 1 ), $i++ ) {
+		if ( $mm < $F['desde'] ) { continue; }
+		$y = (int) substr( $mm, 0, 4 );
+		if ( ! isset( $anios[ $y ] ) ) { $anios[ $y ] = array( 'Estimado' => 0, 'Confirmsign' => 0, 'MRW Burofax' => 0, 'Otros' => 0 ); }
+		if ( $i < $n_est && ! $P ) { $anios[ $y ]['Estimado'] += (int) round( $v0 * $i / max( 1, $n_est ) ); }
+		foreach ( (array) ( $B['m'][ $mm ] ?? array() ) as $op => $x ) { if ( $P && $op !== $P ) { continue; } $g = in_array( $op, $grupos, true ) ? $op : 'Otros'; $anios[ $y ][ $g ] += $x['dir'] + $x['ftp'] + $x['ws']; }
+	}
+	$cerrados = array(); foreach ( $anios as $y => $x ) { $r = $x['Confirmsign'] + $x['MRW Burofax'] + $x['Otros']; if ( $y < $y_hoy && $r > 0 ) { $cerrados[ $y ] = $r; } }
+	$sP = cfs_ed_suma( max( $F['desde'], $primer_real ), $F['hasta'], $P ); $sm = cfs_ed_suma( max( $F['desde'], $primer_real ), $cerr, $P );
+	$hasta_txt = $F['hasta'] === $F['hoy'] ? 'hasta el ' . wp_date( 'j \d\e F', $B['t'] - DAY_IN_SECONDS ) : 'hasta ' . cfs_ed_mes_txt( $F['hasta'] );
+	$k1 = array( array( 'Consumo' . cfs_ed_txt_prod( $F ), cfs_ed_n( $sP['pro'] ), 'procesos reales ' . $hasta_txt ) );
+	if ( $cerrados ) { $mej = array_search( max( $cerrados ), $cerrados, true ); $k1[] = array( 'Mejor año', (string) $mej, cfs_ed_n( $cerrados[ $mej ] ) . ' procesos' ); }
+	if ( $yh === $y_hoy ) { $sy = cfs_ed_suma( max( $F['desde'], $y_hoy . '-01' ), $F['hasta'], $P ); $k1[] = array( 'En ' . $y_hoy, cfs_ed_n( $sy['pro'] ), 'procesos ' . $hasta_txt ); }
+	if ( $sm['meses'] ) { $k1[] = array( 'Media al mes', cfs_ed_n( round( $sm['pro'] / $sm['meses'] ) ), 'meses cerrados del periodo' ); }
+	$ts = array(); $hl = array(); $se = array( 'Estimado' => array(), 'Confirmsign' => array(), 'MRW Burofax' => array(), 'Otros' => array(), 'Total' => array() );
+	foreach ( $anios as $y => $x ) {
+		if ( $y >= $y_hoy ) { continue; } /* el año en curso no se dibuja: va en su recuadro */
+		$ts[] = gmmktime( 12, 0, 0, 1, 1, $y ); $real = $x['Confirmsign'] + $x['MRW Burofax'] + $x['Otros'];
+		$hl[] = $y . ( $x['Estimado'] > 0 && 0 === $real ? ' (estimado)' : '' );
+		foreach ( array( 'Estimado', 'Confirmsign', 'MRW Burofax', 'Otros' ) as $g ) { $se[ $g ][] = $x[ $g ]; }
+		$se['Total'][] = $real + $x['Estimado']; /* en los años estimados, el total es la estimación */
+	}
+	$ser = array(); foreach ( $se as $g => $v ) { $ser[] = array( 'n' => $g, 'v' => $v ); }
+	$cajas[] = array( 'id' => 'uso1', 'titulo' => 'Consumo desde 2009', 'nota' => 'Rhino · actualizado el ' . wp_date( 'j \d\e F, H:i', $B['t'] ), 'kpis' => $k1, 'grupo' => true,
+		'graficas' => array( array( 'titulo' => 'Consumo por año', 'sub' => 'Procesos de cada año' . cfs_ed_txt_prod( $F ) . ': una línea por producto y, en oscuro, el total. Consumo real: directos, FTP y web services, sin reiteraciones. ' . ( $P ? '' : 'En gris, la estimación de 2009 a mayo de 2014, años sin datos en Rhino: sube en línea recta desde cero hasta el primer mes con datos. ' ) . 'El año en curso no se dibuja: va en su recuadro.', 'fuente' => cfs_ed_fuente_rhino(), 'ts' => $ts, 'h' => $hl, 'series' => $ser, 'unidad' => 'procesos', 'alto' => 260 ) ) );
+
+	/* Puntos 2 y 3: los últimos cinco años, mes a mes, hasta el último mes cerrado del periodo. */
+	$cinco = function ( $titulo, $sub, $prod ) use ( $F, $B, $Yc, $cerr, $Mc ) {
+		$ts = array(); $hl = array(); for ( $m = 1; $m <= 12; $m++ ) { $ts[] = gmmktime( 12, 0, 0, $m, 1, 2001 ); $hl[] = cfs_ed_mes( $m, true ); }
+		$ser = array();
+		for ( $y = $Yc - 4; $y <= $Yc; $y++ ) { $v = array(); for ( $m = 1; $m <= 12; $m++ ) { $kk = sprintf( '%04d-%02d', $y, $m ); if ( $kk > $cerr || $kk < $F['desde'] ) { $v[] = null; continue; } $s = 0; foreach ( (array) ( $B['m'][ $kk ] ?? array() ) as $op => $x ) { if ( $prod && $op !== $prod ) { continue; } $s += $x['dir'] + $x['ftp'] + $x['ws']; } $v[] = $s; } $ser[] = array( 'n' => 'Año ' . $y, 'v' => $v ); }
+		return array( 'titulo' => $titulo, 'sub' => $sub . ' ' . $Yc . ' llega hasta ' . cfs_ed_mes( $Mc ) . '.', 'fuente' => cfs_ed_fuente_rhino(), 'ts' => $ts, 'h' => $hl, 'series' => $ser, 'unidad' => 'procesos', 'alto' => 300 );
+	};
+	$cajas[] = array( 'id' => 'uso2', 'titulo' => 'Últimos 5 años, mes a mes', 'nota' => 'Rhino · actualizado el ' . wp_date( 'j \d\e F, H:i', $B['t'] ), 'kpis' => array(), 'grupo' => true,
+		'graficas' => array( $cinco( 'Consumo mes a mes, últimos 5 años', 'Procesos de cada mes (directos, FTP y web services)' . ( $P ? ' de ' . $P : ', de todos los productos' ) . ', un año por línea.', $P ) ) );
+	$cajas[] = array( 'id' => 'uso3', 'titulo' => 'Confirmsign y MRW Burofax, últimos 5 años', 'nota' => 'Rhino · actualizado el ' . wp_date( 'j \d\e F, H:i', $B['t'] ), 'kpis' => array(), 'grupo' => true,
+		'graficas' => array( $cinco( 'Confirmsign mes a mes, últimos 5 años', 'Procesos de Confirmsign de cada mes (directos, FTP y web services), un año por línea.', 'Confirmsign' ), $cinco( 'MRW Burofax mes a mes, últimos 5 años', 'Procesos de MRW Burofax de cada mes (directos, FTP y web services), un año por línea.', 'MRW Burofax' ) ) );
+
+	/* Punto 4: tickets por envío, año a año, y por producto. */
+	$tsg = array(); $hlg = array(); $rat = array(); $k4 = array(); $rp = array( 'Confirmsign' => array(), 'MRW Burofax' => array() );
+	for ( $y = $Yc - 4; $y <= $Yc; $y++ ) {
+		$d = max( $y . '-01', $F['desde'] ); $hh = min( $y . '-12', $cerr );
+		$s = cfs_ed_suma( $d, $hh, $P ); $r = cfs_ed_div( $s['tic'], $s['env_tic'] );
+		$tsg[] = gmmktime( 12, 0, 0, 1, 1, $y ); $hlg[] = (string) $y; $rat[] = null === $r ? null : round( $r, 2 );
+		if ( ! ( $d === $p1d && $hh === $p1h ) ) { /* el periodo de Cifras clave no se repite aquí */ $k4[] = array( $y . ( $y === $Yc && $Mc < 12 ? ', hasta ' . cfs_ed_mes( $Mc ) : '' ), null === $r ? '—' : cfs_ed_n( $r, 2 ), 'tickets por envío · ' . cfs_ed_n( $s['env_tic'] ) . ' envíos y ' . cfs_ed_n( $s['tic'] ) . ' tickets' ); }
+		foreach ( $rp as $op => $vv ) { $so = cfs_ed_suma( $d, $hh, $op ); $ro = cfs_ed_div( $so['tic'], $so['env_tic'] ); $rp[ $op ][] = null === $ro ? null : round( $ro, 2 ); }
+	}
+	$serp = array(); foreach ( $rp as $op => $vv ) { $serp[] = array( 'n' => $op, 'v' => $vv ); }
+	$cajas[] = array( 'id' => 'tickets', 'titulo' => 'Envíos y tickets, últimos 5 años', 'nota' => 'Rhino · actualizado el ' . wp_date( 'j \d\e F, H:i', $B['t'] ), 'kpis' => $k4, 'grupo' => true,
+		'graficas' => array(
+			array( 'titulo' => 'Tickets por envío, año a año', 'sub' => 'Cuántos tickets (los eventos de cada envío) genera de media cada envío' . ( $P ? ' de ' . $P : ', de todos los productos' ) . ': tickets del año entre envíos del año. ' . $Yc . ' llega hasta ' . cfs_ed_mes( $Mc ) . ', el último mes cerrado.', 'fuente' => cfs_ed_fuente_rhino(), 'ts' => $tsg, 'h' => $hlg, 'series' => array( array( 'n' => 'Tickets por envío', 'v' => $rat ) ), 'unidad' => 'tickets por envío', 'alto' => 280 ),
+			array( 'titulo' => 'Tickets por envío según el producto', 'sub' => 'Lo mismo, separado por producto: Confirmsign y MRW Burofax. Buzón Digital y Cerone tienen muy pocos envíos y no se dibujan. ' . $Yc . ' llega hasta ' . cfs_ed_mes( $Mc ) . '.', 'fuente' => cfs_ed_fuente_rhino(), 'ts' => $tsg, 'h' => $hlg, 'series' => $serp, 'unidad' => 'tickets por envío', 'alto' => 260 ),
+		) );
+
+	/* Puntos 8 y 9: cuentas anuales, dentro del periodo. Lo económico es siempre de toda la empresa (las cuentas no se reparten por producto). */
+	$ini = $yc ? min( $yc ) : $u; $desde_uso = max( $ini, $completo );
+	$eje = function ( $min ) use ( $C, $ini, $u ) { $ts = array(); $hl = array(); foreach ( $C as $y => $c ) { if ( $y >= max( $min, $ini ) && $y <= $u ) { $ts[] = gmmktime( 12, 0, 0, 1, 1, $y ); $hl[] = (string) $y; } } return array( $ts, $hl ); };
+	$serie = function ( $n, $fn, $min ) use ( $C, $ini, $u, $proc_anio ) { $v = array(); foreach ( $C as $y => $c ) { if ( $y >= max( $min, $ini ) && $y <= $u ) { $v[] = $fn( $c, $proc_anio[ $y ] ?? 0, $y ); } } return array( 'n' => $n, 'v' => $v ); };
+	$gr = function ( $tit, $sub, $min, $series, $unidad, $alto ) use ( $eje ) { list( $ts, $hl ) = $eje( $min ); return array( 'titulo' => $tit, 'sub' => $sub, 'fuente' => cfs_ed_fuente_cuentas(), 'ts' => $ts, 'h' => $hl, 'series' => $series, 'unidad' => $unidad, 'alto' => $alto ); };
+	$nota_prod = $P ? ' Las cuentas son de toda la empresa: el filtro de producto no se aplica aquí.' : '';
+	$k8 = array(
+		/* Cifra de negocios, margen EBITDA e ingreso por proceso ya están en Cifras clave: aquí no se repiten (Claude, 17-10-2026). */
+		array( 'EBITDA ' . $u, cfs_ed_eur( $cu['ebitda'] ), $ca ? cfs_ed_var( $cu['ebitda'], $ca['ebitda'], 'frente a ' . $a ) : '' ),
+		array( 'Resultado del ejercicio ' . $u, cfs_ed_eur( $cu['rn'] ), $ca ? cfs_ed_var( $cu['rn'], $ca['rn'], 'frente a ' . $a ) : '' ),
+		array( 'Gastos de personal ' . $u, cfs_ed_eur( -$cu['gp'] ), cfs_ed_pct( -$cu['gp'] / $cu['cn'] ) . ' de la cifra de negocios' ),
+	);
+	$base = $C[ $desde_uso ] ?? null; $pb = $proc_anio[ $desde_uso ] ?? 0;
+	$cajas[] = array( 'id' => 'economia', 'titulo' => 'Cuentas anuales', 'nota' => 'Cerradas, de ' . $ini . ' a ' . $u, 'kpis' => $k8,
+		'graficas' => array(
+			$gr( 'Ingresos y resultados por año', 'Cifra de negocios, EBITDA (resultado de explotación sin la amortización) y resultado del ejercicio, en euros. 2009 es un ejercicio de junio a diciembre.' . $nota_prod, 0,
+				array( $serie( 'Cifra de negocios', function ( $c ) { return $c['cn']; }, 0 ), $serie( 'EBITDA', function ( $c ) { return $c['ebitda']; }, 0 ), $serie( 'Resultado del ejercicio', function ( $c ) { return $c['rn']; }, 0 ) ), '€', 300 ),
+			$gr( 'Gastos de explotación por año', 'En qué se va el dinero cada año, en euros: personal, otros gastos de explotación (servicios, alquileres, suministros…), aprovisionamientos y amortización, uno encima de otro.', 0,
+				array( $serie( 'Gastos de personal', function ( $c ) { return -$c['gp']; }, 0 ), $serie( 'Otros gastos de explotación', function ( $c ) { return -$c['og']; }, 0 ), $serie( 'Aprovisionamientos', function ( $c ) { return -$c['ap']; }, 0 ), $serie( 'Amortización', function ( $c ) { return -$c['am']; }, 0 ) ), '€', 300 ),
+			$gr( 'Ingresos frente a procesos', 'Cuánto han crecido la cifra de negocios y los procesos desde ' . $desde_uso . ' (' . $desde_uso . ' = 100), el primer año completo con datos de uso dentro del periodo. Si la línea de ingresos va por encima, cada proceso deja más dinero. Procesos de todos los productos.', $desde_uso,
+				array( $serie( 'Cifra de negocios', function ( $c ) use ( $base ) { return $base && $base['cn'] ? round( $c['cn'] / $base['cn'] * 100, 1 ) : null; }, $desde_uso ), $serie( 'Procesos', function ( $c, $p ) use ( $pb ) { return $p && $pb ? round( $p / $pb * 100, 1 ) : null; }, $desde_uso ) ), 'índice', 280 ),
+			$gr( 'Ingreso y gasto por proceso', 'Euros por proceso de cada año: cifra de negocios, gastos de personal y EBITDA entre los procesos del año, de todos los productos. Desde ' . $desde_uso . ', el primer año completo con datos de uso dentro del periodo.', $desde_uso,
+				array( $serie( 'Ingreso por proceso', function ( $c, $p ) { return $p ? round( $c['cn'] / $p, 2 ) : null; }, $desde_uso ), $serie( 'Gasto de personal por proceso', function ( $c, $p ) { return $p ? round( -$c['gp'] / $p, 2 ) : null; }, $desde_uso ), $serie( 'EBITDA por proceso', function ( $c, $p ) { return $p ? round( $c['ebitda'] / $p, 2 ) : null; }, $desde_uso ) ), '€ por proceso', 280 ),
+			$gr( 'Márgenes por año', 'EBITDA, resultado de explotación y resultado del ejercicio, en porcentaje de la cifra de negocios. Desde ' . $desde_uso . ': antes, con muy pocas ventas, los márgenes llegan al −288 % y no dejarían ver el resto.', $desde_uso,
+				array( $serie( 'Margen EBITDA', function ( $c ) { return round( $c['ebitda'] / $c['cn'] * 100, 1 ); }, $desde_uso ), $serie( 'Margen de explotación', function ( $c ) { return round( $c['re'] / $c['cn'] * 100, 1 ); }, $desde_uso ), $serie( 'Margen neto', function ( $c ) { return round( $c['rn'] / $c['cn'] * 100, 1 ); }, $desde_uso ) ), '%', 260 ),
+		) );
+	$k9 = array(
+		array( 'Efectivo al cierre de ' . $u, cfs_ed_eur( $cu['ef'] ), $ca ? cfs_ed_eur( $ca['ef'] ) . ' en ' . $a : '' ),
+		array( 'Deuda con bancos', cfs_ed_eur( $cu['bancos'] ), $ca ? cfs_ed_var( $cu['bancos'], $ca['bancos'], 'frente a ' . $a ) : '' ),
+		array( 'Patrimonio neto', cfs_ed_eur( $cu['pn'] ), $ca ? cfs_ed_var( $cu['pn'], $ca['pn'], 'frente a ' . $a ) : '' ),
+		array( 'Deuda con bancos entre EBITDA', $cu['ebitda'] > 0 ? cfs_ed_n( $cu['bancos'] / $cu['ebitda'], 2 ) : '—', 'años de EBITDA para devolverla' . ( $ca && $ca['ebitda'] > 0 ? ' (' . cfs_ed_n( $ca['bancos'] / $ca['ebitda'], 2 ) . ' en ' . $a . ')' : '' ) ),
+	);
+	$cajas[] = array( 'id' => 'caja', 'titulo' => 'Al cierre de cada año', 'nota' => 'Balances cerrados, de ' . $ini . ' a ' . $u, 'kpis' => $k9,
+		'graficas' => array( $gr( 'Patrimonio, deuda y caja al cierre de cada año', 'Patrimonio neto, todo el pasivo (todo lo que se debe, a corto y a largo plazo), la parte que se debe a bancos y el efectivo, al cierre de cada ejercicio, en euros. En 2022 y 2023 el efectivo sale negativo por los descubiertos bancarios, tal cual en las cuentas.' . $nota_prod, 0,
+			array( $serie( 'Patrimonio neto', function ( $c ) { return $c['pn']; }, 0 ), $serie( 'Pasivo total', function ( $c ) { return $c['pasivo']; }, 0 ), $serie( 'Deuda con bancos', function ( $c ) { return $c['bancos']; }, 0 ), $serie( 'Efectivo', function ( $c ) { return $c['ef']; }, 0 ) ), '€', 300 ) ),
+		'pie' => 'La caja de cada mes, la autonomía y los escenarios necesitan los saldos y movimientos de los bancos, que todavía no están conectados.' );
+
+	return array( 'filtro' => $F, 'cajas' => $cajas );
+}
+
+/* Detalle que explica una cifra: al pulsar un punto de una gráfica. */
+function cfs_ed_detalle( $caja, $periodo, $f = array() ) {
+	$F = cfs_ed_filtro( $f ); $P = $F['producto'];
+	if ( in_array( $caja, array( 'economia', 'caja' ), true ) ) {
+		$C = cfs_ed_cuentas(); $y = (int) $periodo; if ( ! isset( $C[ $y ] ) ) { return array( 'titulo' => 'Sin cuentas de ' . $periodo, 'cab' => array(), 'filas' => array() ); }
+		$c = $C[ $y ]; $pro = cfs_ed_suma( $y . '-01', $y . '-12' )['pro'];
+		$L = array( 'cn' => 'Cifra de negocios', 'ap' => 'Aprovisionamientos', 'oi' => 'Otros ingresos de explotación', 'gp' => 'Gastos de personal', 'og' => 'Otros gastos de explotación', 'am' => 'Amortización', 're' => 'Resultado de explotación', 'ebitda' => 'EBITDA', 'rf' => 'Resultado financiero', 'rn' => 'Resultado del ejercicio', 'ta' => 'Total activo', 'pn' => 'Patrimonio neto', 'pnc' => 'Pasivo no corriente', 'pc' => 'Pasivo corriente', 'dl' => 'Deudas a largo con bancos', 'dc' => 'Deudas a corto con bancos', 'ef' => 'Efectivo' );
+		$filas = array(); foreach ( $L as $kk => $n ) { $filas[] = array( $n, number_format_i18n( $c[ $kk ], 2 ) . ' €', $pro && in_array( $kk, array( 'cn', 'gp', 'og', 'ap', 're', 'ebitda', 'rn' ), true ) ? number_format_i18n( abs( $c[ $kk ] ) / $pro, 3 ) . ' €' : '' ); }
+		$filas[] = array( 'Procesos del año (Rhino, todos los productos)', cfs_ed_n( $pro ), '' );
+		return array( 'titulo' => 'Cuentas de ' . $y . ( ! empty( $c['fuente'] ) ? ' · ' . $c['fuente'] : '' ), 'cab' => array( 'Partida', 'Importe', 'Por proceso' ), 'filas' => $filas );
+	}
+	if ( preg_match( '/^\d{4}$/', $periodo ) ) { $d = $periodo . '-01'; $h = $periodo . '-12'; } elseif ( preg_match( '/^\d{4}-\d{2}$/', $periodo ) ) { $d = $h = $periodo; } else { return array( 'titulo' => '', 'cab' => array(), 'filas' => array() ); }
+	$d = max( $d, $F['desde'] ); $h = min( $h, $F['hasta'] );
+	$filas = array(); $t = array( 0, 0, 0, 0, 0, 0, 0, 0 );
+	foreach ( cfs_ed_base()['m'] as $mm => $ops ) {
+		if ( $mm < $d || $mm > $h ) { continue; }
+		foreach ( $ops as $op => $x ) {
+			if ( $P && $op !== $P ) { continue; }
+			$pr = $x['dir'] + $x['ftp'] + $x['ws'];
+			$filas[] = array( cfs_ed_mes_txt( $mm ), $op, cfs_ed_n( $x['dir'] ), cfs_ed_n( $x['ftp'] ), cfs_ed_n( $x['ws'] ), cfs_ed_n( $pr ), cfs_ed_n( $x['rei'] ), cfs_ed_n( $x['env'] ), null === $x['tic'] ? '—' : cfs_ed_n( $x['tic'] ), null === $x['tic'] || ! $x['env'] ? '—' : cfs_ed_n( $x['tic'] / $x['env'], 2 ) );
+			$t[0] += $x['dir']; $t[1] += $x['ftp']; $t[2] += $x['ws']; $t[3] += $pr; $t[4] += $x['rei']; $t[5] += $x['env']; if ( null !== $x['tic'] ) { $t[6] += $x['tic']; $t[7] += $x['env']; }
+		}
+	}
+	$filas[] = array( 'Total', $P ? $P : 'Todos', cfs_ed_n( $t[0] ), cfs_ed_n( $t[1] ), cfs_ed_n( $t[2] ), cfs_ed_n( $t[3] ), cfs_ed_n( $t[4] ), cfs_ed_n( $t[5] ), $t[7] ? cfs_ed_n( $t[6] ) : '—', $t[7] ? cfs_ed_n( $t[6] / $t[7], 2 ) : '—' );
+	return array( 'titulo' => 'Detalle ' . ( $d === $h ? 'de ' . cfs_ed_mes_txt( $d ) : 'de ' . cfs_ed_mes_txt( $d ) . ' a ' . cfs_ed_mes_txt( $h ) ) . cfs_ed_txt_prod( $F ), 'cab' => array( 'Mes', 'Producto', 'Directos', 'FTP', 'Web services', 'Procesos', 'Reiteraciones', 'Envíos', 'Tickets', 'Tickets por envío' ), 'filas' => $filas );
+}
+
+add_action( 'rest_api_init', function () {
+	$lee = function () { return is_user_logged_in(); };
+	register_rest_route( 'cfs-ed/v1', '/modelo', array( 'methods' => 'GET', 'permission_callback' => $lee, 'callback' => function ( $q ) {
+		return cfs_ed_modelo( array( 'desde' => (string) $q['desde'], 'hasta' => (string) $q['hasta'], 'producto' => (string) $q['producto'] ) );
+	} ) );
+	register_rest_route( 'cfs-ed/v1', '/detalle', array( 'methods' => 'GET', 'permission_callback' => $lee, 'callback' => function ( $q ) {
+		return cfs_ed_detalle( sanitize_key( (string) $q['caja'] ), sanitize_text_field( (string) $q['periodo'] ), array( 'desde' => (string) $q['desde'], 'hasta' => (string) $q['hasta'], 'producto' => (string) $q['producto'] ) );
+	} ) );
+} );
+
+/* ---------- Pintar ---------- */
+function cfs_ed_pinta_caja( $c ) {
+	$html = '';
+	foreach ( $c['graficas'] as $g ) {
+		$html .= cfs_graf( array( 'titulo' => $g['titulo'], 'sub' => $g['sub'], 'fuente' => $g['fuente'], 'ts' => $g['ts'], 'h' => $g['h'], 'series' => $g['series'], 'marcas' => array_map( null, $g['ts'], $g['h'] ), 'apilado' => false, 'total' => false, 'unidad' => $g['unidad'], 'prep' => 'en', 'alto' => $g['alto'] ) );
+	}
+	if ( ! empty( $c['grupo'] ) ) { $html = '<div class="cfs-en-datos">' . $html . '</div>'; }
+	if ( ! empty( $c['pie'] ) ) { $html .= '<p class="cfs-graf-fuente cfs-ed-pie">' . esc_html( $c['pie'] ) . '</p>'; }
+	return '<div class="cfs-ed-caja" data-caja="' . esc_attr( $c['id'] ) . '">' . cfs_graf_caja( $c['titulo'], $c['nota'], $c['kpis'], $html ) . '</div>';
+}
+function cfs_ed_pendiente( $p ) {
+	$L = array(
+		'clientes'  => array( 'Cuántos clientes hay al cierre de cada mes, cuántos entran y cuántos se van, y el crecimiento neto.', 'cada cliente (la empresa), su fecha de alta, su estado y su fecha de baja, su segmento y los productos que tiene contratados', 'maestro de clientes o contratos; se está viendo qué da Rhino por cliente' ),
+		'usuarios'  => array( 'Cuántos usuarios tiene cada cliente, cuántos están activos (los que hacen al menos un proceso) y qué parte de las cuentas está activa.', 'cada usuario, su cliente, su fecha de alta y su estado, y los procesos de cada usuario', 'usuarios de Rhino y sus procesos' ),
+		'retencion' => array( 'Qué parte de los clientes que entraron cada año sigue usando la plataforma (retención de uso) y qué parte sigue con contrato (retención comercial), siempre por separado.', 'el año de entrada de cada cliente, su contrato y sus procesos de cada mes', 'clientes y contratos, con el uso por cliente de Rhino' ),
+		'riesgos'   => array( 'Las cuentas que caen y las que crecen, las que usan varios productos y cuánto del consumo se concentra en pocas cuentas.', 'los procesos y los tickets de cada cliente, mes a mes, y los productos que usa; agrupados por empresa y sin correos', 'uso por cliente de Rhino' ),
+		'objetivos' => array( 'Las metas del año y del trimestre frente a lo conseguido: valor de partida, meta, fecha, responsable, acciones e hitos a 30, 60 y 90 días.', 'la tabla de objetivos aprobada por un Master; las metas que proponga Madre a partir del histórico salen marcadas como propuesta hasta que se aprueben', 'tabla de objetivos' ),
+	);
+	if ( ! isset( $L[ $p ] ) ) { return ''; }
+	$x = $L[ $p ];
+	return cfs_graf_caja( 'En preparación', 'Faltan datos', array(), '<p>' . esc_html( $x[0] ) . '</p><p><strong>Qué falta:</strong> ' . esc_html( $x[1] ) . '.</p><p class="cfs-graf-fuente">Fuente prevista: ' . esc_html( $x[2] ) . '.</p>' );
+}
+/* Barra de filtros (Frankie, 17-10-2026: con los estilos aprobados): cuadro de datos M5 blanco con periodo, producto, segmento y cliente;
+   botones con el estilo de los botones de vista de las gráficas (M10). Al cambiar, todo se recalcula con cfs-ed/v1/modelo. */
+function cfs_ed_filtros_html() {
+	$F = cfs_ed_filtro(); $op = '<option value="">Todos los productos</option>';
+	foreach ( cfs_ed_productos() as $p ) { $op .= '<option value="' . esc_attr( $p ) . '">' . esc_html( $p ) . '</option>'; }
+	$url = esc_url( rest_url( 'cfs-ed/v1/' ) ); $non = esc_attr( wp_create_nonce( 'wp_rest' ) );
+	$h = '<div class="app-card cfs-ed-filtros" data-url="' . $url . '" data-n="' . $non . '" data-desde="2009-01" data-hasta="' . esc_attr( $F['hoy'] ) . '"><table><tbody>'
+		. '<tr><td><span class="lbl">Periodo</span></td><td>De <input type="month" name="desde" min="2009-01" max="' . esc_attr( $F['hoy'] ) . '" value="2009-01"> a <input type="month" name="hasta" min="2009-01" max="' . esc_attr( $F['hoy'] ) . '" value="' . esc_attr( $F['hoy'] ) . '"></td></tr>'
+		. '<tr><td><span class="lbl">Producto</span></td><td><select name="producto">' . $op . '</select></td></tr>'
+		. '<tr><td><span class="lbl">Segmento y cliente</span></td><td>En preparación: hacen falta los datos de clientes.</td></tr>'
+		. '<tr><td><span class="lbl">Vista</span></td><td><span class="cfs-ed-estado">Toda la información, sin filtros.</span><div class="cfs-vista"><button type="button" class="cfs-ed-limpia">Quitar filtros</button></div></td></tr>'
+		. '</tbody></table></div>';
+	if ( cfs_ed_en_prueba() ) { $h = '<p class="cfs-graf-sub"><strong>Modo prueba.</strong> A los datos reales se les suman, solo en esta vista, una operación nueva en el último mes cerrado y una corrección de marzo de 2024 en Confirmsign. Nada se guarda. Quita «prueba=1» de la dirección para volver a lo real.</p>' . $h; }
+	$js = '<script>(function(){var B=document.querySelector(".cfs-ed-filtros");if(!B||B.$ok)return;B.$ok=1;var U=B.dataset.url,N=B.dataset.n;'
+		. 'function v(n){return B.querySelector("[name="+n+"]").value}function q(){var p=new URLSearchParams();p.set("desde",v("desde")||B.dataset.desde);p.set("hasta",v("hasta")||B.dataset.hasta);p.set("producto",v("producto"));if(new URLSearchParams(location.search).get("prueba"))p.set("prueba","1");return p}'
+		. 'function tit(g){var h=g.querySelector("h3");if(!h)return"";var t=h.firstChild&&h.firstChild.nodeType===3?h.firstChild.textContent:h.textContent;return t.trim()}'
+		. 'function graf(el){var o={};el.querySelectorAll(".cfs-graf").forEach(function(g){var c=g.querySelector("canvas");var ch=c&&window.Chart&&Chart.getChart(c);if(ch)o[tit(g)]={ch:ch,g:g}});return o}'
+		. 'function pon(M){(M.cajas||[]).forEach(function(c){var el=document.querySelector(".cfs-ed-caja[data-caja=\""+c.id+"\"]");if(!el)return;var s=el.querySelector(".cfs-caja-cab small");if(s)s.textContent=c.nota;'
+		. 'var ks=el.querySelectorAll(".cfs-caja-kpi");c.kpis.forEach(function(k,i){var d=ks[i];if(!d)return;d.style.display="";d.querySelector("span").textContent=k[0];d.querySelector("strong").textContent=k[1];var e=d.querySelector("em");if(!e&&k[2]){e=document.createElement("em");d.appendChild(e)}if(e)e.textContent=k[2]||""});for(var i=c.kpis.length;i<ks.length;i++)ks[i].style.display="none";'
+		. 'var pie=el.querySelector(".cfs-ed-pie");if(pie&&c.pie)pie.textContent=c.pie;var G=graf(el);(c.graficas||[]).forEach(function(g){var x=G[g.titulo];if(!x)return;var ch=x.ch,sb=x.g.querySelector(".cfs-graf-sub");if(sb)sb.textContent=g.sub;'
+		. 'var nom={};g.series.forEach(function(z){nom[z.n]=z});var porNombre=ch.data.datasets.every(function(d){return nom[d.label]});ch.data.labels=g.h.slice();'
+		. 'ch.data.datasets.forEach(function(d,i){var z=porNombre?nom[d.label]:g.series[i];if(z&&!porNombre)d.label=z.n;d.data=z?z.v.slice():g.h.map(function(){return null});delete d.$cfsOrig});ch.update();'
+		. 'var bm=el.querySelector(".cfs-modo.on");if(bm&&ch.$cfsModo&&ch.$cfsModo!=="mes")bm.click();if(ch.$cfsVista==="tabla"&&ch.$cfsPon)ch.$cfsPon("tabla");var dt=x.g.querySelector(".cfs-ed-detalle");if(dt)dt.remove()})})}'
+		. 'function pide(guarda){var p=q(),E=B.querySelector(".cfs-ed-estado");E.textContent="Recalculando…";fetch(U+"modelo?"+p,{headers:{"X-WP-Nonce":N},credentials:"same-origin"}).then(function(r){return r.json()}).then(function(M){pon(M);var f=M.filtro||{};E.textContent=f.defecto?"Toda la información, sin filtros.":"Filtrado: "+(f.producto||"todos los productos")+", de "+f.desde+" a "+f.hasta+".";if(guarda){var l=new URL(location.href);["desde","hasta","producto"].forEach(function(k){l.searchParams.delete(k)});if(!f.defecto)p.forEach(function(val,k){if(val&&k!=="prueba")l.searchParams.set(k,val)});history.replaceState(null,"",l)}}).catch(function(){E.textContent="No se pudo recalcular."})}'
+		. 'B.addEventListener("change",function(){pide(true)});B.querySelector(".cfs-ed-limpia").addEventListener("click",function(){B.querySelector("[name=desde]").value=B.dataset.desde;B.querySelector("[name=hasta]").value=B.dataset.hasta;B.querySelector("[name=producto]").value="";pide(true)});'
+		. 'function detalle(ev){var c=ev.target;if(c.tagName!=="CANVAS")return;var ch=window.Chart&&Chart.getChart(c);if(!ch)return;var pts=ch.getElementsAtEventForMode(ev,"nearest",{intersect:false},true);if(!pts.length)return;var pt=pts[0],lab=String(ch.data.labels[pt.index]||"").replace(" (estimado)",""),ds=ch.data.datasets[pt.datasetIndex]||{},per=lab;'
+		. 'var meses=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"],im=meses.indexOf(lab);if(im>=0){var y=String(ds.label||"").replace("Año ","");if(!/^[0-9]{4}$/.test(y))return;per=y+"-"+("0"+(im+1)).slice(-2)}if(!/^[0-9]{4}(-[0-9]{2})?$/.test(per))return;'
+		. 'var caja=c.closest(".cfs-ed-caja"),g=c.closest(".cfs-graf");if(!caja||!g)return;var p=q();p.set("caja",caja.dataset.caja);p.set("periodo",per);var PR=["Confirmsign","MRW Burofax","Buzón Digital","Cerone"],tt=tit(g);if(PR.indexOf(ds.label)>=0)p.set("producto",ds.label);PR.forEach(function(o){if(tt.indexOf(o+" mes a mes")===0)p.set("producto",o)});'
+		. 'fetch(U+"detalle?"+p,{headers:{"X-WP-Nonce":N},credentials:"same-origin"}).then(function(r){return r.json()}).then(function(D){var o=g.querySelector(".cfs-ed-detalle");if(o)o.remove();if(!D||!D.filas||!D.filas.length)return;'
+		. 'var w=document.createElement("div");w.className="cfs-graf-tabla-c cfs-ed-detalle";var t=document.createElement("h3");t.className="cfs-graf-tabla-t";t.textContent=D.titulo;w.appendChild(t);'
+		. 'var tb=document.createElement("table");tb.className="cfs-graf-tabla";var th=document.createElement("thead"),tr=document.createElement("tr");D.cab.forEach(function(h){var e=document.createElement("th");e.textContent=h;tr.appendChild(e)});th.appendChild(tr);tb.appendChild(th);var bd=document.createElement("tbody"),ft=document.createElement("tfoot");D.filas.forEach(function(f,i){var r=document.createElement("tr");f.forEach(function(v,j){var e=document.createElement(j?"td":"th");e.textContent=v;r.appendChild(e)});(i===D.filas.length-1&&f[0]==="Total"?ft:bd).appendChild(r)});tb.appendChild(bd);tb.appendChild(ft);w.appendChild(tb);'
+		. 'var bv=document.createElement("div");bv.className="cfs-vista";var x=document.createElement("button");x.type="button";x.textContent="Cerrar el detalle";x.onclick=function(){w.remove()};bv.appendChild(x);w.appendChild(bv);var fu=g.querySelector(".cfs-graf-fuente");g.insertBefore(w,fu||null)})}'
+		. 'document.addEventListener("click",detalle);'
+		. 'var l=new URLSearchParams(location.search);if(l.get("desde")||l.get("hasta")||l.get("producto")||l.get("prueba")){["desde","hasta","producto"].forEach(function(k){if(l.get(k))B.querySelector("[name="+k+"]").value=l.get(k)});window.addEventListener("load",function(){setTimeout(function(){pide(false)},300)})}})();</script>';
+	return $h . $js;
+}
+
+/* [cfs_en_datos punto="..."] */
+add_shortcode( 'cfs_en_datos', function ( $atts = array() ) {
+	$punto = is_array( $atts ) && isset( $atts['punto'] ) ? (string) $atts['punto'] : '';
+	if ( 'fuentes' === $punto ) { return function_exists( 'cfs_ed_fuentes_html' ) ? cfs_ed_fuentes_html() : ''; }
+	if ( 'mando' === $punto ) { return function_exists( 'cfs_mando_html' ) ? cfs_mando_html() : ''; }
+	if ( 'filtros' === $punto ) { return cfs_ed_filtros_html(); }
+	if ( 'objetivos' === $punto ) { return cfs_ed_objetivos_html(); }
+	if ( 'escenarios' === $punto ) { return cfs_ed_escenario_html(); }
+	if ( 'presenta' === $punto ) { return cfs_ed_presenta_html(); }
+	if ( 'soporte' === $punto ) { return function_exists( 'cfs_fd_en_datos' ) ? cfs_fd_en_datos() : ''; } /* M51 Freshdesk (11-11-2026) */
+	if ( in_array( $punto, array( 'clientes', 'usuarios', 'retencion', 'riesgos' ), true ) ) {
+		/* Desde el 10-11-2026, lo que se puede calcular del libro de facturación
+		 * lo pinta la pieza de clientes y concentración; lo que no, sigue saliendo
+		 * como pendiente con lo que falta. */
+		if ( function_exists( 'cfs_cart_html' ) ) {
+			$x = cfs_cart_html( $punto );
+			if ( '' !== $x ) { return $x; }
+		}
+		return cfs_ed_pendiente( $punto );
+	}
+	if ( ! function_exists( 'cfs_graf' ) ) { return ''; }
+	$B = cfs_ed_base(); if ( ! $B['m'] ) { return '<p>Los datos todavía no están cargados.</p>'; }
+	static $M = null; if ( null === $M ) { $GLOBALS['cfs_ed_pinta'] = true; $M = cfs_ed_modelo(); $GLOBALS['cfs_ed_pinta'] = false; }
+	$ids = array( 'resumen' => array( 'resumen' ), '1' => array( 'uso1' ), '2' => array( 'uso2' ), '3' => array( 'uso3' ), '4' => array( 'tickets' ), 'economia' => array( 'economia' ), 'caja' => array( 'caja' ) );
+	if ( ! isset( $ids[ $punto ] ) ) { return ''; }
+	$o = ''; foreach ( $M['cajas'] as $c ) { if ( in_array( $c['id'], $ids[ $punto ], true ) ) { $o .= cfs_ed_pinta_caja( $c ); } }
+	return $o;
+} );
+
+
+/* =============================================================================================
+ * En datos: objetivos, escenarios y modo presentación (Claude, 17-10-2026, pedido por Frankie).
+ * Objetivos: tabla en la opción cfs_ed_objetivos; historial de cambios en cfs_ed_obj_hist. Los administradores crean, cambian y aprueban;
+ * el responsable de cada objetivo puede actualizar sus acciones e hitos, no la meta (Frankie, 17-10-2026). Nada se borra: un objetivo se archiva.
+ * El avance, lo que falta, el ritmo necesario y la previsión se recalculan cada vez con el mismo modelo (cfs_ed_indicador), sin tocar la meta.
+ * Escenarios: supuestos que se pueden cambiar en la página; se calculan aparte y nunca se mezclan con los datos reales.
+ * ============================================================================================= */
+
+function cfs_ed_indicadores() {
+	return array(
+		'procesos'        => array( 'Procesos', 'suma', 0, '' ),
+		'envios'          => array( 'Envíos', 'suma', 0, '' ),
+		'tickets'         => array( 'Tickets', 'suma', 0, '' ),
+		'tickets_envio'   => array( 'Tickets por envío', 'tasa', 2, '' ),
+		'cifra_negocios'  => array( 'Cifra de negocios', 'anual', 0, ' €' ),
+		'margen_ebitda'   => array( 'Margen EBITDA', 'anual', 1, ' %' ),
+		'ingreso_proceso' => array( 'Ingreso por proceso', 'anual', 2, ' €' ),
+	);
+}
+/* Valor de un indicador en un periodo (meses AAAA-MM, ambos incluidos). Mismo cálculo que el resto de la página. */
+function cfs_ed_indicador( $ind, $desde, $hasta, $prod = '' ) {
+	$s = cfs_ed_suma( $desde, $hasta, $prod );
+	switch ( $ind ) {
+		case 'procesos': return $s['pro'];
+		case 'envios': return $s['env'];
+		case 'tickets': return $s['env_tic'] ? $s['tic'] : null;
+		case 'tickets_envio': return cfs_ed_div( $s['tic'], $s['env_tic'] );
+	}
+	$C = cfs_ed_cuentas(); $y = (int) substr( $hasta, 0, 4 ); if ( ! isset( $C[ $y ] ) ) { return null; }
+	$c = $C[ $y ]; $pro = cfs_ed_suma( $y . '-01', $y . '-12' )['pro'];
+	switch ( $ind ) {
+		case 'cifra_negocios': return $c['cn'];
+		case 'margen_ebitda': return $c['cn'] ? $c['ebitda'] / $c['cn'] * 100 : null;
+		case 'ingreso_proceso': return $pro ? $c['cn'] / $pro : null;
+	}
+	return null;
+}
+function cfs_ed_fmt_ind( $ind, $v ) { $I = cfs_ed_indicadores(); if ( null === $v || ! isset( $I[ $ind ] ) ) { return '—'; } return number_format_i18n( $v, $I[ $ind ][2] ) . $I[ $ind ][3]; }
+
+function cfs_ed_objetivos() { $o = get_option( 'cfs_ed_objetivos', array() ); return is_array( $o ) ? $o : array(); }
+/* Seguimiento de un objetivo: real, avance, lo que falta, ritmo necesario y actual, previsión al cierre. */
+function cfs_ed_obj_calcula( $o ) {
+	$I = cfs_ed_indicadores(); $ind = $o['indicador']; $tipo = $I[ $ind ][1] ?? 'suma';
+	$F = cfs_ed_filtro(); $cerr = $F['cerr'];
+	$ini = $o['inicio']; $fin = $o['fin']; $hasta = min( $fin, $cerr );
+	$tot = cfs_ed_nmeses( $ini, $fin ); $pas = $hasta >= $ini ? cfs_ed_nmeses( $ini, $hasta ) : 0; $quedan = max( 0, $tot - $pas );
+	$partida = ( '' !== (string) ( $o['partida'] ?? '' ) ) ? (float) $o['partida'] : cfs_ed_indicador( $ind, cfs_ed_mas( $ini, -12 ), cfs_ed_mas( $fin, -12 ), $o['producto'] ); /* por defecto, el mismo periodo un año antes */
+	$meta = (float) $o['meta']; $r = array( 'partida' => $partida, 'real' => null, 'avance' => null, 'falta' => null, 'ritmo_nec' => null, 'ritmo_act' => null, 'prevision' => null, 'situacion' => '', 'meses' => $pas . ' de ' . $tot );
+	if ( 'anual' === $tipo ) {
+		$real = cfs_ed_indicador( $ind, $fin, $fin );
+		if ( null === $real ) { $r['situacion'] = 'Se sabrá al cerrar las cuentas de ' . substr( $fin, 0, 4 ); return $r; }
+		$r['real'] = $real; $r['avance'] = $meta ? $real / $meta : null; $r['falta'] = $meta - $real; $r['situacion'] = $real >= $meta ? 'Conseguido' : 'No alcanzado'; return $r;
+	}
+	if ( ! $pas ) { $r['situacion'] = 'Aún no ha empezado'; return $r; }
+	$real = cfs_ed_indicador( $ind, $ini, $hasta, $o['producto'] ); $r['real'] = $real;
+	if ( null === $real ) { $r['situacion'] = 'Sin datos'; return $r; }
+	if ( 'tasa' === $tipo ) { $r['avance'] = $meta ? $real / $meta : null; $r['falta'] = $meta - $real; $r['situacion'] = $real >= $meta ? 'Por encima de la meta' : 'Por debajo de la meta'; return $r; }
+	$r['avance'] = $meta ? $real / $meta : null; $r['falta'] = max( 0, $meta - $real );
+	$r['ritmo_act'] = $real / $pas; $r['ritmo_nec'] = $quedan ? $r['falta'] / $quedan : null; $r['prevision'] = $real + $r['ritmo_act'] * $quedan;
+	$r['situacion'] = $real >= $meta ? 'Conseguido' : ( ! $quedan ? 'No alcanzado' : ( $r['prevision'] >= $meta ? 'En camino' : 'Por debajo del ritmo necesario' ) );
+	return $r;
+}
+function cfs_ed_obj_salida() {
+	$I = cfs_ed_indicadores(); $out = array(); $uid = get_current_user_id(); $adm = current_user_can( 'manage_options' );
+	foreach ( cfs_ed_objetivos() as $o ) {
+		if ( ! empty( $o['archivado'] ) ) { continue; }
+		$r = cfs_ed_obj_calcula( $o ); $u = $o['responsable'] ? get_userdata( (int) $o['responsable'] ) : null; $i = $o['indicador'];
+		$out[] = array(
+			'id' => $o['id'], 'indicador' => $i, 'nombre' => ( $I[ $i ][0] ?? $i ) . ( $o['producto'] ? ' de ' . $o['producto'] : '' ), 'producto' => $o['producto'],
+			'inicio' => $o['inicio'], 'fin' => $o['fin'], 'periodo' => cfs_ed_mes_txt( $o['inicio'] ) . ' a ' . cfs_ed_mes_txt( $o['fin'] ),
+			'meta' => $o['meta'], 'meta_t' => cfs_ed_fmt_ind( $i, (float) $o['meta'] ), 'partida' => $o['partida'] ?? '', 'partida_t' => cfs_ed_fmt_ind( $i, $r['partida'] ),
+			'real_t' => cfs_ed_fmt_ind( $i, $r['real'] ), 'avance' => null === $r['avance'] ? null : round( $r['avance'] * 100, 1 ), 'falta_t' => null === $r['falta'] ? '—' : cfs_ed_fmt_ind( $i, $r['falta'] ),
+			'ritmo_nec_t' => null === $r['ritmo_nec'] ? '—' : cfs_ed_fmt_ind( $i, $r['ritmo_nec'] ) . ' al mes', 'ritmo_act_t' => null === $r['ritmo_act'] ? '—' : cfs_ed_fmt_ind( $i, $r['ritmo_act'] ) . ' al mes',
+			'prevision_t' => null === $r['prevision'] ? '—' : cfs_ed_fmt_ind( $i, $r['prevision'] ), 'situacion' => $r['situacion'], 'meses' => $r['meses'],
+			'responsable' => (int) $o['responsable'], 'responsable_t' => $u ? $u->display_name : 'Sin responsable', 'acciones' => $o['acciones'] ?? '', 'h30' => $o['h30'] ?? '', 'h60' => $o['h60'] ?? '', 'h90' => $o['h90'] ?? '',
+			'estado' => $o['estado'] ?? 'propuesta', 'puede' => $adm ? 'todo' : ( $uid && $uid === (int) $o['responsable'] ? 'acciones' : '' ),
+			'historial' => array_values( array_map( function ( $h ) { $u = get_userdata( (int) $h['u'] ); return wp_date( 'j M Y, H:i', (int) $h['t'] ) . ' · ' . ( $u ? $u->display_name : 'Madre' ) . ' · ' . $h['x']; }, array_filter( (array) get_option( 'cfs_ed_obj_hist', array() ), function ( $h ) use ( $o ) { return $h['id'] === $o['id']; } ) ) ),
+		);
+	}
+	return $out;
+}
+/* Guardar: los administradores, todo; el responsable, solo acciones e hitos. Cada cambio queda en el historial. */
+function cfs_ed_obj_guarda( $p ) {
+	$uid = get_current_user_id(); $adm = current_user_can( 'manage_options' ); $I = cfs_ed_indicadores();
+	$lista = cfs_ed_objetivos(); $id = sanitize_key( (string) ( $p['id'] ?? '' ) ); $pos = null;
+	foreach ( $lista as $i => $o ) { if ( $o['id'] === $id ) { $pos = $i; break; } }
+	if ( null === $pos ) {
+		if ( ! $adm ) { return new WP_Error( 'cfs_ed', 'Solo un administrador puede crear objetivos.', array( 'status' => 403 ) ); }
+		$o = array( 'id' => 'o' . substr( md5( uniqid( '', true ) ), 0, 8 ), 'indicador' => 'procesos', 'producto' => '', 'inicio' => wp_date( 'Y' ) . '-01', 'fin' => wp_date( 'Y' ) . '-12', 'meta' => 0, 'partida' => '', 'responsable' => 0, 'acciones' => '', 'h30' => '', 'h60' => '', 'h90' => '', 'estado' => 'propuesta', 'creado' => time(), 'autor' => $uid );
+		$nuevo = true;
+	} else { $o = $lista[ $pos ]; $nuevo = false; if ( ! $adm && $uid !== (int) $o['responsable'] ) { return new WP_Error( 'cfs_ed', 'Solo un administrador o el responsable pueden cambiar este objetivo.', array( 'status' => 403 ) ); } }
+	$campos_adm = array( 'indicador', 'producto', 'inicio', 'fin', 'meta', 'partida', 'responsable', 'estado', 'archivado' );
+	$campos_resp = array( 'acciones', 'h30', 'h60', 'h90' );
+	$cambios = array();
+	foreach ( array_merge( $campos_adm, $campos_resp ) as $k ) {
+		if ( ! array_key_exists( $k, $p ) ) { continue; }
+		if ( in_array( $k, $campos_adm, true ) && ! $adm ) { continue; }
+		$v = $p[ $k ];
+		if ( 'indicador' === $k && ! isset( $I[ $v ] ) ) { continue; }
+		if ( 'producto' === $k && '' !== $v && ! in_array( $v, cfs_ed_productos(), true ) ) { continue; }
+		if ( in_array( $k, array( 'inicio', 'fin' ), true ) && ! preg_match( '/^\d{4}-\d{2}$/', (string) $v ) ) { continue; }
+		if ( 'meta' === $k ) { $v = (float) str_replace( ',', '.', (string) $v ); }
+		if ( 'partida' === $k ) { $v = '' === trim( (string) $v ) ? '' : (float) str_replace( ',', '.', (string) $v ); }
+		if ( 'responsable' === $k ) { $v = (int) $v; }
+		if ( 'estado' === $k && ! in_array( $v, array( 'propuesta', 'aprobada' ), true ) ) { continue; }
+		if ( 'archivado' === $k ) { $v = $v ? 1 : 0; }
+		if ( in_array( $k, $campos_resp, true ) ) { $v = sanitize_textarea_field( (string) $v ); }
+		if ( (string) ( $o[ $k ] ?? '' ) !== (string) $v ) { $cambios[] = array( $k, $o[ $k ] ?? '', $v ); $o[ $k ] = $v; }
+	}
+	if ( $o['fin'] < $o['inicio'] ) { return new WP_Error( 'cfs_ed', 'La fecha de la meta no puede ser anterior al inicio.', array( 'status' => 400 ) ); }
+	if ( ! $cambios && ! $nuevo ) { return array( 'ok' => true, 'msg' => 'Sin cambios.' ); }
+	if ( $nuevo ) { $lista[] = $o; } else { $lista[ $pos ] = $o; }
+	update_option( 'cfs_ed_objetivos', $lista, false );
+	$nom = array( 'indicador' => 'indicador', 'producto' => 'producto', 'inicio' => 'inicio', 'fin' => 'fecha de la meta', 'meta' => 'meta', 'partida' => 'valor de partida', 'responsable' => 'responsable', 'estado' => 'estado', 'archivado' => 'archivado', 'acciones' => 'acciones', 'h30' => 'hito a 30 días', 'h60' => 'hito a 60 días', 'h90' => 'hito a 90 días' );
+	$h = get_option( 'cfs_ed_obj_hist', array() ); if ( ! is_array( $h ) ) { $h = array(); }
+	$h[] = array( 't' => time(), 'u' => $uid, 'id' => $o['id'], 'x' => $nuevo ? 'Creado (' . $o['estado'] . ').' : implode( '; ', array_map( function ( $c ) use ( $nom ) { return ( $nom[ $c[0] ] ?? $c[0] ) . ': «' . wp_strip_all_tags( (string) $c[1] ) . '» → «' . wp_strip_all_tags( (string) $c[2] ) . '»'; }, $cambios ) ) . '.' );
+	update_option( 'cfs_ed_obj_hist', $h, false );
+	return array( 'ok' => true, 'msg' => $nuevo ? 'Objetivo creado.' : 'Guardado.', 'id' => $o['id'] );
+}
+
+/* Escenario: supuestos sobre el último año cerrado. Nunca se mezcla con lo real. */
+function cfs_ed_escenario( $q = array() ) {
+	$C = cfs_ed_cuentas(); $u = max( array_keys( $C ) ); $c = $C[ $u ];
+	$s = cfs_ed_suma( $u . '-01', $u . '-12' ); $s0 = cfs_ed_suma( ( $u - 1 ) . '-01', ( $u - 1 ) . '-12' );
+	$base = array( 'crec' => $s0['pro'] ? round( ( $s['pro'] / $s0['pro'] - 1 ) * 100, 1 ) : 0, 'tpe' => round( (float) cfs_ed_div( $s['tic'], $s['env_tic'] ), 2 ), 'ipp' => round( $c['cn'] / max( 1, $s['pro'] ), 2 ), 'personal' => 0, 'otros' => 0 );
+	$h = array(); foreach ( $base as $k => $v ) { $h[ $k ] = isset( $q[ $k ] ) && '' !== (string) $q[ $k ] && is_numeric( str_replace( ',', '.', (string) $q[ $k ] ) ) ? (float) str_replace( ',', '.', (string) $q[ $k ] ) : $v; }
+	$epp = $s['pro'] ? $s['env'] / $s['pro'] : 1; /* envíos por proceso del año base */
+	$fila = function ( $pro, $anios ) use ( $h, $c, $epp ) {
+		$env = $pro * $epp; $tic = $env * $h['tpe']; $cn = $pro * $h['ipp'];
+		$gp = -$c['gp'] * pow( 1 + $h['personal'] / 100, $anios ); $otr = ( -$c['og'] - $c['ap'] ) * pow( 1 + $h['otros'] / 100, $anios );
+		$eb = $cn - $gp - $otr;
+		return array( 'procesos' => $pro, 'envios' => $env, 'tickets' => $tic, 'cn' => $cn, 'personal' => $gp, 'otros' => $otr, 'ebitda' => $eb, 'margen' => $cn ? $eb / $cn * 100 : null );
+	};
+	$real = array( 'procesos' => $s['pro'], 'envios' => $s['env'], 'tickets' => $s['tic'], 'cn' => $c['cn'], 'personal' => -$c['gp'], 'otros' => -$c['og'] - $c['ap'], 'ebitda' => $c['cn'] + $c['gp'] + $c['og'] + $c['ap'], 'margen' => null );
+	$real['margen'] = $c['cn'] ? $real['ebitda'] / $c['cn'] * 100 : null;
+	$e1 = $fila( $s['pro'] * ( 1 + $h['crec'] / 100 ), 1 ); $e2 = $fila( $s['pro'] * pow( 1 + $h['crec'] / 100, 2 ), 2 );
+	$L = array( 'procesos' => array( 'Procesos', 0, '' ), 'envios' => array( 'Envíos', 0, '' ), 'tickets' => array( 'Tickets', 0, '' ), 'cn' => array( 'Cifra de negocios', 0, ' €' ), 'personal' => array( 'Gastos de personal', 0, ' €' ), 'otros' => array( 'Otros gastos y aprovisionamientos', 0, ' €' ), 'ebitda' => array( 'Ingresos menos gastos de explotación', 0, ' €' ), 'margen' => array( 'Margen sobre la cifra de negocios', 1, ' %' ) );
+	$filas = array(); foreach ( $L as $k => $l ) { $filas[] = array( $l[0], cfs_ed_n( $real[ $k ], $l[1] ) . $l[2], cfs_ed_n( $e1[ $k ], $l[1] ) . $l[2], cfs_ed_n( $e2[ $k ], $l[1] ) . $l[2] ); }
+	return array( 'base' => $base, 'hipotesis' => $h, 'anios' => array( 'Real ' . $u, 'Escenario ' . ( $u + 1 ), 'Escenario ' . ( $u + 2 ) ), 'filas' => $filas,
+		'nota' => 'Escenario, no son datos reales. Parte de ' . $u . ', el último año cerrado: procesos de Rhino y cuentas anuales. Los envíos por proceso se mantienen como en ' . $u . '. La amortización, los otros ingresos, los otros resultados, los deterioros y el resultado financiero no entran. Clientes y retención entrarán cuando haya datos de clientes.' );
+}
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-ed/v1', '/objetivos', array(
+		array( 'methods' => 'GET', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => function () {
+			$us = array(); if ( current_user_can( 'manage_options' ) ) { foreach ( get_users( array( 'fields' => array( 'ID', 'display_name' ), 'orderby' => 'display_name' ) ) as $u ) { $us[] = array( (int) $u->ID, $u->display_name ); } }
+			$ind = array(); foreach ( cfs_ed_indicadores() as $k => $v ) { $ind[] = array( $k, $v[0] ); }
+			return array( 'objetivos' => cfs_ed_obj_salida(), 'indicadores' => $ind, 'productos' => cfs_ed_productos(), 'usuarios' => $us, 'admin' => current_user_can( 'manage_options' ) );
+		} ),
+		array( 'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => function ( $q ) { return cfs_ed_obj_guarda( (array) $q->get_json_params() ); } ),
+	) );
+	register_rest_route( 'cfs-ed/v1', '/escenario', array( 'methods' => 'GET', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => function ( $q ) { return cfs_ed_escenario( $q->get_params() ); } ) );
+} );
+
+/* Objetivos en la página (estilos aprobados): cada objetivo con su título y subtítulo como una gráfica (M10), sus cifras en los recuadros de
+   la caja (M10) y, al abrirlo, sus acciones, hitos e historial en un cuadro de datos (M5); los cambios, en el cuadro gris de administración. */
+function cfs_ed_objetivos_html() {
+	$url = esc_url( rest_url( 'cfs-ed/v1/' ) ); $non = esc_attr( wp_create_nonce( 'wp_rest' ) );
+	$js = '<script>(function(){var W=document.querySelector(".cfs-ed-obj");if(!W||W.$ok)return;W.$ok=1;var U=W.dataset.url,N=W.dataset.n,D=null,P=new URLSearchParams(location.search).get("prueba")?"?prueba=1":"";'
+		. 'function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}'
+		. 'var IC={"Acciones":"task01","Hitos":"calendar03","Historial":"workhistory","Indicador":"target02","Producto":"package01","Periodo":"calendar03","Meta":"target02","Partida":"calendarcheckin01","Responsable":"user","Estado":"checkmarkcircle02","Hito a 30 días":"calendar03","Hito a 60 días":"calendar03","Hito a 90 días":"calendar03"};'
+		. 'function fila(tb,lb,nodo){var r=el("tr"),a=el("td"),b=el("td"),s=el("span","lbl",lb);if(IC[lb])s.dataset.i=IC[lb];a.appendChild(s);if(typeof nodo==="string")b.textContent=nodo;else b.appendChild(nodo);r.appendChild(a);r.appendChild(b);tb.appendChild(r)}'
+		. 'function inp(t,v,n){var i=el(t==="textarea"?"textarea":"input");if(t!=="textarea")i.type=t;i.value=v==null?"":v;i.name=n;if(t==="textarea")i.rows=2;return i}'
+		. 'function sel(n,ops,v){var s=el("select");s.name=n;ops.forEach(function(o){var x=el("option",null,o[1]);x.value=o[0];if(String(o[0])===String(v))x.selected=true;s.appendChild(x)});return s}'
+		. 'function boton(t,f){var b=el("button",null,t);b.type="button";b.onclick=f;return b}'
+		. 'function guarda(d,box){var b={};box.querySelectorAll("[name]").forEach(function(i){b[i.name]=i.value});if(d)b.id=d.id;fetch(U+"objetivos",{method:"POST",headers:{"X-WP-Nonce":N,"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(b)}).then(function(r){return r.json()}).then(function(j){if(j&&j.message){var m=box.querySelector(".cfs-graf-sub")||el("p","cfs-graf-sub");m.textContent=j.message;box.appendChild(m);return}carga()})}'
+		. 'function form(d){var f=el("div","app-card app-admin");f.appendChild(el("p","app-admin-t",d?"Cambiar el objetivo (para administración y responsable)":"Nuevo objetivo (para administración)"));var t=el("table"),tb=el("tbody");t.appendChild(tb);f.appendChild(t);var todo=!d||d.puede==="todo";'
+		. 'if(todo){fila(tb,"Indicador",sel("indicador",D.indicadores,d?d.indicador:"procesos"));fila(tb,"Producto",sel("producto",[["","Todos"]].concat(D.productos.map(function(p){return[p,p]})),d?d.producto:""));var pe=el("span");pe.appendChild(inp("month",d?d.inicio:(new Date().getFullYear()+"-01"),"inicio"));pe.appendChild(document.createTextNode(" a "));pe.appendChild(inp("month",d?d.fin:(new Date().getFullYear()+"-12"),"fin"));fila(tb,"Periodo",pe);fila(tb,"Meta",inp("text",d?d.meta:"","meta"));fila(tb,"Partida",inp("text",d?d.partida:"","partida"));fila(tb,"Responsable",sel("responsable",[[0,"Sin responsable"]].concat(D.usuarios),d?d.responsable:0));fila(tb,"Estado",sel("estado",[["propuesta","Propuesta"],["aprobada","Aprobada"]],d?d.estado:"propuesta"))}'
+		. 'fila(tb,"Acciones",inp("textarea",d?d.acciones:"","acciones"));fila(tb,"Hito a 30 días",inp("textarea",d?d.h30:"","h30"));fila(tb,"Hito a 60 días",inp("textarea",d?d.h60:"","h60"));fila(tb,"Hito a 90 días",inp("textarea",d?d.h90:"","h90"));'
+		. 'var bv=el("div","cfs-vista");bv.appendChild(boton(d?"Guardar":"Crear objetivo",function(){guarda(d,f)}));if(d&&d.puede==="todo")bv.appendChild(boton("Archivar",function(){var x=el("input");x.type="hidden";x.name="archivado";x.value="1";f.appendChild(x);guarda(d,f)}));f.appendChild(bv);return f}'
+		. 'function pinta(){var C=W.querySelector(".cuerpo");C.innerHTML="";if(!D.objetivos.length)C.appendChild(el("p","cfs-graf-sub","Todavía no hay objetivos. Los aprueba un Master; las metas que proponga Madre salen marcadas como propuesta."));'
+		. 'D.objetivos.forEach(function(d){var g=el("div","cfs-graf");g.appendChild(el("h3",null,d.nombre+" · "+(d.estado==="aprobada"?"aprobado":"propuesta")));g.appendChild(el("p","cfs-graf-sub",d.periodo+". Responsable: "+d.responsable_t+". "+d.situacion+"."));'
+		. 'var ks=el("div","cfs-caja-kpis");[["Partida",d.partida_t],["Meta",d.meta_t],["Real",d.real_t],["Avance",d.avance==null?"—":d.avance.toLocaleString("es-ES")+" %"],["Falta",d.falta_t],["Ritmo necesario",d.ritmo_nec_t],["Ritmo actual",d.ritmo_act_t],["Previsión al cierre",d.prevision_t]].forEach(function(x){var k=el("div","cfs-caja-kpi");k.appendChild(el("span",null,x[0]));k.appendChild(el("strong",null,x[1]));ks.appendChild(k)});g.appendChild(ks);'
+		. 'var det=el("div");det.style.display="none";var c=el("div","app-card"),t=el("table"),tb=el("tbody");t.appendChild(tb);c.appendChild(t);fila(tb,"Acciones",d.acciones||"Sin apuntar.");fila(tb,"Hitos","A 30 días: "+(d.h30||"—")+". A 60 días: "+(d.h60||"—")+". A 90 días: "+(d.h90||"—")+".");fila(tb,"Historial",d.historial.length?d.historial.slice().reverse().join(" · "):"Sin cambios.");det.appendChild(c);if(d.puede)det.appendChild(form(d));'
+		. 'var bv=el("div","cfs-vista");bv.appendChild(boton(d.puede?"Ver acciones, hitos e historial, y cambiar":"Ver acciones, hitos e historial",function(){det.style.display=det.style.display==="none"?"":"none"}));g.appendChild(bv);g.appendChild(det);C.appendChild(g)});'
+		. 'if(D.admin){var nb=el("div","cfs-vista"),nf=null;nb.appendChild(boton("Añadir objetivo",function(){if(nf)return;nf=form(null);C.appendChild(nf)}));C.appendChild(nb)}}'
+		. 'function carga(){fetch(U+"objetivos"+P,{headers:{"X-WP-Nonce":N},credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){D=j;pinta()})}carga()})();</script>';
+	return cfs_graf_caja( 'Seguimiento de objetivos', 'Se recalcula con cada actualización de los datos', array(), '<div class="cfs-ed-obj" data-url="' . $url . '" data-n="' . $non . '"><div class="cuerpo"><p class="cfs-graf-sub">Cargando…</p></div></div><p class="cfs-graf-fuente">Avance: lo conseguido entre la meta. Ritmo necesario: lo que falta entre los meses que quedan. Previsión: lo conseguido más el ritmo actual por los meses que quedan. Las metas aprobadas no cambian solas: solo un administrador puede cambiarlas, y queda en el historial. El responsable de cada objetivo puede actualizar sus acciones e hitos.</p>' . $js );
+}
+/* Escenarios (estilos aprobados): supuestos en un cuadro de datos (M5) y resultado en la tabla de las gráficas (M10). Siempre separados de lo real. */
+function cfs_ed_escenario_html() {
+	$E = cfs_ed_escenario(); $b = $E['base'];
+	$url = esc_url( rest_url( 'cfs-ed/v1/escenario' ) ); $non = esc_attr( wp_create_nonce( 'wp_rest' ) );
+	$campos = array( 'crec' => 'Crecimiento de procesos', 'tpe' => 'Tickets por envío', 'ipp' => 'Ingreso por proceso', 'personal' => 'Gastos de personal', 'otros' => 'Otros gastos' );
+	$uni = array( 'crec' => '% al año', 'tpe' => '', 'ipp' => '€', 'personal' => '% al año', 'otros' => '% al año' );
+	$in = ''; foreach ( $campos as $k => $l ) { $in .= '<tr><td><span class="lbl">' . esc_html( $l ) . '</span></td><td><input type="number" step="0.01" name="' . $k . '" value="' . esc_attr( $b[ $k ] ) . '" data-base="' . esc_attr( $b[ $k ] ) . '"> ' . esc_html( $uni[ $k ] ) . '</td></tr>'; }
+	$t = '<table class="cfs-graf-tabla"><thead><tr><th></th>'; foreach ( $E['anios'] as $a ) { $t .= '<th>' . esc_html( $a ) . '</th>'; } $t .= '</tr></thead><tbody>';
+	foreach ( $E['filas'] as $f ) { $t .= '<tr>'; foreach ( $f as $i => $v ) { $t .= ( 0 === $i ? '<th>' : '<td>' ) . esc_html( $v ) . ( 0 === $i ? '</th>' : '</td>' ); } $t .= '</tr>'; } $t .= '</tbody></table>';
+	$js = '<script>(function(){var W=document.querySelector(".cfs-ed-esc");if(!W||W.$ok)return;W.$ok=1;var tm=null;function calc(){var p=new URLSearchParams();W.querySelectorAll("input[name]").forEach(function(i){p.set(i.name,i.value)});fetch(W.dataset.url+"?"+p,{headers:{"X-WP-Nonce":W.dataset.n},credentials:"same-origin"}).then(function(r){return r.json()}).then(function(E){var tb=W.querySelector("tbody.res");tb.innerHTML="";E.filas.forEach(function(f){var r=document.createElement("tr");f.forEach(function(v,i){var c=document.createElement(i?"td":"th");c.textContent=v;r.appendChild(c)});tb.appendChild(r)})})}W.addEventListener("input",function(){clearTimeout(tm);tm=setTimeout(calc,350)});W.querySelector(".cfs-vista button").addEventListener("click",function(){W.querySelectorAll("input[name]").forEach(function(i){i.value=i.dataset.base});calc()})})();</script>';
+	$t = str_replace( '<tbody>', '<tbody class="res">', $t );
+	return cfs_graf_caja( 'Escenarios', 'Escenario: no son datos reales', array(), '<div class="cfs-ed-esc" data-url="' . $url . '" data-n="' . $non . '"><p class="cfs-graf-sub"><strong>Escenario: no son datos reales.</strong> Cambia los supuestos y la tabla se recalcula. Los valores de partida son los reales de ' . esc_html( substr( $E['anios'][0], 5 ) ) . '.</p><div class="app-card"><table><tbody>' . $in . '</tbody></table></div><div class="cfs-graf-tabla-c">' . $t . '</div><div class="cfs-vista"><button type="button">Volver a los valores reales</button></div></div><p class="cfs-graf-fuente">' . esc_html( $E['nota'] ) . '</p>' . $js );
+}
+/* Modo presentación y PDF con la fecha de corte; botones con el estilo de los botones de vista (M10). */
+function cfs_ed_presenta_html() {
+	$corte = wp_date( 'j \d\e F \d\e Y, H:i' );
+	$css = '<style>body.cfs-ed-pres{overflow:hidden}body.cfs-ed-pres .cfs-ed-lienzo{position:fixed;inset:0;z-index:99990;background:var(--ttk-color-fondo);overflow:auto;padding:var(--ttk-espacio-24) max(var(--ttk-espacio-24),calc(50vw - var(--ttk-ventana-ancho-grande))) var(--ttk-espacio-80)}.cfs-ed-pres-nav{position:fixed;bottom:var(--ttk-espacio-16);left:50%;transform:translateX(-50%);z-index:99991;margin:0}.cfs-ed-corte{display:none}@media print{.cfs-ed-corte{display:block}header,footer,.wp-block-template-part,.betterdocs-sidebar,.cfs-ed-filtros,.cfs-ed-pres-bar,.cfs-vista,.cfs-volver,.cfs-volver-flot,#wpadminbar,.cfs-ed-fuentes{display:none!important}.cfs-caja{break-inside:avoid}}</style>';
+	$js = '<script>(function(){var bar=document.querySelector(".cfs-ed-pres-bar");if(!bar||bar.$ok)return;bar.$ok=1;'
+		. 'bar.querySelector(".pdf").onclick=function(){var f=document.querySelector(".cfs-ed-filtros .cfs-ed-estado");var c=document.querySelector(".cfs-ed-corte");if(c)c.textContent="Fecha de corte: "+c.dataset.corte+". "+(f?f.textContent:"");window.print()};'
+		. 'bar.querySelector(".pres").onclick=function(){var cuerpo=bar.closest(".betterdocs-content")||document.body;var hs=[].slice.call(cuerpo.querySelectorAll("h2[id]"));if(!hs.length)return;var L=document.createElement("div");L.className="cfs-ed-lienzo betterdocs-content";var i=0,guardado=[];'
+		. 'function trozo(k){var h=hs[k],n=h,o=[h];while((n=n.nextElementSibling)&&!(n.tagName==="H2"&&n.id))o.push(n);return o}'
+		. 'function ve(k){guardado.slice().reverse().forEach(function(g){g.p.insertBefore(g.e,g.s)});guardado=[];L.innerHTML="";trozo(k).forEach(function(e){if(e.classList&&e.classList.contains("cfs-volver"))return;guardado.push({e:e,p:e.parentNode,s:e.nextSibling});});guardado.forEach(function(g){L.appendChild(g.e)});i=k;nav.querySelector(".n").textContent=(k+1)+" de "+hs.length;L.scrollTop=0;setTimeout(function(){Object.values(Chart.instances||{}).forEach(function(c){c.resize()})},60)}'
+		. 'var nav=document.createElement("div");nav.className="cfs-vista cfs-ed-pres-nav";["Anterior","n","Siguiente","Salir"].forEach(function(t){var b=document.createElement("button");b.type="button";if(t==="n"){b.className="n on";b.disabled=true}else{b.textContent=t;b.className=t.toLowerCase()}nav.appendChild(b)});'
+		. 'function sal(){guardado.slice().reverse().forEach(function(g){g.p.insertBefore(g.e,g.s)});guardado=[];L.remove();nav.remove();document.body.classList.remove("cfs-ed-pres");document.removeEventListener("keydown",tecla);setTimeout(function(){Object.values(Chart.instances||{}).forEach(function(c){c.resize()})},60)}'
+		. 'function tecla(e){if(e.key==="ArrowRight"||e.key==="PageDown"){if(i<hs.length-1)ve(i+1)}else if(e.key==="ArrowLeft"||e.key==="PageUp"){if(i>0)ve(i-1)}else if(e.key==="Escape")sal()}'
+		. 'nav.querySelector(".anterior").onclick=function(){if(i>0)ve(i-1)};nav.querySelector(".siguiente").onclick=function(){if(i<hs.length-1)ve(i+1)};nav.querySelector(".salir").onclick=sal;document.body.appendChild(L);document.body.appendChild(nav);document.body.classList.add("cfs-ed-pres");document.addEventListener("keydown",tecla);ve(0)}})();</script>';
+	return '<div class="cfs-vista cfs-ed-pres-bar"><button type="button" class="pres">Modo presentación</button><button type="button" class="pdf">Descargar PDF</button></div><p class="cfs-graf-fuente cfs-ed-corte" data-corte="' . esc_attr( $corte ) . '"></p>' . $css . $js;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Año en curso al día (Frankie, 17-10-2026: «cada vez que se actualiza home, debería actualizarse también»; «lo veo perfecto»).
+ * No tiene acceso ni tarea programada propios: se engancha a la actualización de la portada (fragmento 50, cada 15 minutos),
+ * que ya ha entrado en Rhino con el acceso guardado en Ajustes › Datos de Rhino, y aprovecha esa misma sesión.
+ * Pide a «Pantallas estadísticas» el mes en curso de cada operador; los tres primeros días de cada mes, también el anterior,
+ * para dejarlo cerrado con su cifra definitiva. Los meses y años pasados no se tocan.
+ * Se ve y se gestiona en Ajustes › Datos de Rhino (apartado «En datos»), donde se puede apagar.
+ * --------------------------------------------------------------------------------------------- */
+function cfs_hist_auto_activo() { return '0' !== (string) get_option( 'cfs_hist_auto', '1' ); }
+function cfs_hist_mes_en_curso( $B, $jar ) {
+	if ( ! cfs_hist_auto_activo() || ! function_exists( 'cfs_rh_ir' ) ) { return; }
+	/* La consulta de Rhino solo trae días cerrados (el de hoy aparece mañana): basta con preguntar una vez cada hora. */
+	$st = get_option( 'cfs_rhino_historico_estado' ); if ( is_array( $st ) && ! empty( $st['ok'] ) && time() - (int) $st['t'] < HOUR_IN_SECONDS && empty( $GLOBALS['cfs_hist_forzar'] ) ) { return; }
+	$campos = array( 'hilos_totales', 'hilos_directos', 'hilos_ftp_t', 'hilos_webservice_t', 'hilos_reiteraciones_t' );
+	$y = (int) wp_date( 'Y' ); $m = (int) wp_date( 'n' ); $dia = (int) wp_date( 'j' );
+	$ini = sprintf( '%04d-%02d-01', $y, $m );
+	if ( $dia <= 3 ) { $ini = 1 === $m ? sprintf( '%04d-12-01', $y - 1 ) : sprintf( '%04d-%02d-01', $y, $m - 1 ); }
+	$meses = array(); $t = strtotime( $ini . ' 12:00:00' );
+	while ( wp_date( 'Y-m', $t ) <= wp_date( 'Y-m' ) ) { $meses[] = gmdate( 'Y-m', $t ); $t = strtotime( '+1 month', $t ); if ( count( $meses ) > 3 ) { break; } }
+	$h = get_option( 'cfs_rhino_historico', array() ); $prev = ( is_array( $h ) && isset( $h['d'] ) ) ? $h['d'] : array();
+	$filas = array(); $fallos = array();
+	/* Rhino devuelve siempre el año natural entero de la fecha de inicio (comprobado el 17-10-2026): si los meses son de dos años (primeros días de enero), se pregunta por cada año. */
+	$anios = array_values( array_unique( array_map( function ( $k ) { return substr( $k, 0, 4 ); }, $meses ) ) );
+	foreach ( cfs_hist_ops() as $cod => $nom ) {
+		$suma = array(); foreach ( $meses as $k ) { $suma[ $k ] = array( 0, 0, 0, 0, 0 ); } $resp = false;
+		foreach ( $anios as $an ) {
+			$body = array( 'id_informe' => '', 'nombre' => 'm-cfs.us', 'id_usuario_propietario' => '', 'email_propietario' => '', 'operadorcod' => $cod, 'consulta' => 'consulta_fechas', 'periodo' => 'anual', 'destinatario_email' => '', 'tipo_grafica' => 'Hilos', 'filtro_grafica' => implode( ',', $campos ), 'id_usuario' => '', 'email_usuario' => '', 'clientecod' => '', 'clienteemail' => '', 'fecha_inicio' => $an . '-01-01 00:00:00', 'fecha_fin' => $an . '-12-31 23:59:59', 'proyeccion' => 0, 'objetivo' => 0, 'incluir_otros' => 0 );
+			$r = cfs_rh_ir( $B . '/rh1no/stats/obtenerDatosGraficaIdInforme/json', array( 'method' => 'POST', 'timeout' => 40, 'body' => $body, 'headers' => array( 'X-Requested-With' => 'XMLHttpRequest', 'Referer' => $B . '/rh1no/screen_stats/' ) ), $jar );
+			$j = is_wp_error( $r ) ? null : json_decode( (string) wp_remote_retrieve_body( $r ), true );
+			if ( empty( $j['success'] ) || ! isset( $j['data']['values'] ) || ! is_array( $j['data']['values'] ) ) { continue; }
+			$resp = true;
+			foreach ( $j['data']['values'] as $v ) {
+				if ( ! preg_match( '#^(\d{2})/(\d{2})/(\d{2})$#', (string) ( $v['date'] ?? '' ), $q ) ) { continue; }
+				$k = '20' . $q[3] . '-' . $q[2]; if ( ! isset( $suma[ $k ] ) ) { continue; }
+				foreach ( $campos as $i => $c ) { $suma[ $k ][ $i ] += (int) ( $v[ $c ] ?? 0 ); }
+			}
+		}
+		if ( ! $resp ) { $fallos[] = $nom; continue; }
+		foreach ( $suma as $k => $s ) { if ( array_sum( $s ) > 0 || isset( $prev[ $nom . '|' . $k ] ) ) { $filas[] = array_merge( array( $nom, $k ), $s ); } }
+	}
+	if ( count( $fallos ) === count( cfs_hist_ops() ) ) { cfs_hist_estado( false, 'Rhino no ha devuelto el mes en curso.' ); return; }
+	cfs_hist_guardar_filas( $filas, 'Rhino, mes en curso (con la actualización de la portada)' );
+	if ( function_exists( 'cfs_tickets_leer' ) ) { foreach ( $anios as $an ) { $ma = array_values( array_filter( $meses, function ( $k ) use ( $an ) { return 0 === strpos( $k, $an ); } ) ); $fallos = array_merge( $fallos, array_map( function ( $x ) { return $x . ' (tickets)'; }, cfs_tickets_leer( $B, $jar, $an . '-01-01', $an . '-12-31', $ma ) ) ); } }
+	$nm = array( '01' => 'enero', '02' => 'febrero', '03' => 'marzo', '04' => 'abril', '05' => 'mayo', '06' => 'junio', '07' => 'julio', '08' => 'agosto', '09' => 'septiembre', '10' => 'octubre', '11' => 'noviembre', '12' => 'diciembre' );
+	cfs_hist_estado( true, 'Actualizado ' . implode( ' y ', array_map( function ( $k ) use ( $nm ) { return $nm[ substr( $k, 5, 2 ) ] . ' de ' . substr( $k, 0, 4 ); }, $meses ) ) . ( $fallos ? '. Sin respuesta de: ' . implode( ', ', $fallos ) : '' ) . '.' );
+}
+add_action( 'cfs_rhino_tras_actualizar', 'cfs_hist_mes_en_curso', 10, 2 );
+
+/* Apartado «En datos» en Ajustes › Datos de Rhino. */
+add_action( 'cfs_rh_pagina_extra', function () {
+	$h = get_option( 'cfs_rhino_historico' ); $st = get_option( 'cfs_rhino_historico_estado' ); $on = cfs_hist_auto_activo();
+	$post = esc_url( admin_url( 'admin-post.php' ) );
+	echo '<hr><h2>En datos: consumo por meses</h2>';
+	echo '<p>Lo que muestra Bienvenida › En datos. Los años pasados están guardados y no cambian. El año en curso se renueva aprovechando la actualización de la portada, como mucho una vez cada hora: la web pide a Rhino el consumo del mes en curso de cada operador (y, los tres primeros días del mes, también el del mes anterior). Rhino solo da los días cerrados, así que las cifras llegan hasta ayer. No usa ningún acceso aparte.</p>';
+	if ( is_array( $h ) && ! empty( $h['t'] ) ) { echo '<p>Datos guardados: ' . esc_html( count( (array) ( $h['d'] ?? array() ) ) ) . ' meses por operador · última actualización: ' . esc_html( wp_date( 'j \d\e F, H:i', (int) $h['t'] ) ) . ( ! empty( $h['origen'] ) ? ' · ' . esc_html( $h['origen'] ) : '' ) . '.</p>'; }
+	if ( is_array( $st ) ) { echo '<div class="notice ' . ( $st['ok'] ? 'notice-success' : 'notice-error' ) . ' inline"><p><strong>Último intento:</strong> ' . esc_html( wp_date( 'j \d\e F, H:i', (int) $st['t'] ) ) . ' · ' . esc_html( $st['msg'] ) . '</p></div>'; }
+	$tk = get_option( 'cfs_rhino_tickets' ); if ( is_array( $tk ) && ! empty( $tk['t'] ) ) { echo '<p>Tickets guardados (eventos de cada envío, desde 2022): ' . esc_html( count( (array) ( $tk['d'] ?? array() ) ) ) . ' meses por operador · última actualización: ' . esc_html( wp_date( 'j \\d\\e F, H:i', (int) $tk['t'] ) ) . '.</p>'; }
+	echo '<p>Actualización del año en curso: <strong>' . ( $on ? 'encendida' : 'apagada' ) . '</strong>.</p>';
+	echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="cfs_hist_auto">' . wp_nonce_field( 'cfs_hist_auto', '_cfsha', true, false ) . '<input type="hidden" name="on" value="' . ( $on ? '0' : '1' ) . '"><button class="button">' . ( $on ? 'Apagar la actualización de En datos' : 'Encender la actualización de En datos' ) . '</button></form>';
+	echo '<p class="description">«Actualizar ahora», arriba, actualiza a la vez la portada y En datos (aunque no haya pasado una hora).</p>';
+} );
+add_action( 'admin_post_cfs_hist_auto', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); }
+	check_admin_referer( 'cfs_hist_auto', '_cfsha' );
+	update_option( 'cfs_hist_auto', '1' === ( $_POST['on'] ?? '' ) ? '1' : '0', false );
+	wp_safe_redirect( admin_url( 'options-general.php?page=cfs-rhino' ) ); exit;
+} );
+
+/* ---------------------------------------------------------------------------------------------
+ * Tickets por mes (Frankie, 17-10-2026: «5 años comparando envíos y tickets»; «son los eventos que tiene cada envío, son accesibles en las consultas»).
+ * Fuente: Rhino, «Pantallas estadísticas», clase «Tickets» (tickets de envío, lectura, entrega, CRC, respuestas, adjuntos, OTP, servicios adicionales…).
+ * Se guarda el total de tickets de cada operador y mes, y el desglose por tipo, en la opción cfs_rhino_tickets. Sin datos de personas.
+ * Carga inicial: 2022 a 2026, año a año, a petición de un administrador. Después, el mes en curso se renueva con «Año en curso al día» (arriba).
+ * --------------------------------------------------------------------------------------------- */
+function cfs_tickets_campos() {
+	return array( 'ticket_t_akc', 'ticket_t_crc_envio', 'ticket_t_crc_respuesta', 'ticket_t_descarga', 'ticket_t_desconocido', 'ticket_t_entrega', 'ticket_t_envio', 'ticket_t_fadc', 'ticket_t_imposicion', 'ticket_t_lectura', 'ticket_t_otp', 'ticket_t_pagos_funcion', 'ticket_t_rehusado', 'ticket_t_respuesta', 'ticket_t_respuesta_conformidad', 'ticket_t_respuesta_fadc', 'ticket_t_respuesta_pagos', 'ticket_t_respuesta_texto', 'ticket_t_tamano_adjunto', 'ticket_t_tamano_adjunto_respuesta',
+		'ticket_a_acta_notarial_comunicacion', 'ticket_a_acta_notarial_funcionamiento', 'ticket_a_acuse_recibo', 'ticket_a_adicional_email', 'ticket_a_adicional_sms', 'ticket_a_certificacion_contenido', 'ticket_a_certificacion_contenido_resp', 'ticket_a_comprobacion_email', 'ticket_a_cotejo_evidencia_cfsdata', 'ticket_a_cotejo_evidencia_crc', 'ticket_a_descarga_cfsdata', 'ticket_a_envio_email', 'ticket_a_envio_postal', 'ticket_a_envio_sms', 'ticket_a_hilo_consigna', 'ticket_a_importacion_agenda', 'ticket_a_pagina_adicional', 'ticket_a_usuario_alta', 'ticket_a_usuario_identificacion',
+		'ticket_b_cover', 'ticket_b_plantillas_borradores', 'ticket_b_plantillas_identidad', 'ticket_f_avisos', 'ticket_f_integracion_bbdd', 'ticket_f_integracion_externa' );
+}
+/* Lee de Rhino los tickets de cada operador entre dos fechas y los guarda por mes (solo los meses de $meses). Devuelve los operadores que no respondieron. */
+function cfs_tickets_leer( $B, $jar, $ini, $fin, $meses ) {
+	$campos = cfs_tickets_campos(); $fallos = array();
+	$o = get_option( 'cfs_rhino_tickets', array() ); $d = ( is_array( $o ) && isset( $o['d'] ) ) ? $o['d'] : array();
+	foreach ( cfs_hist_ops() as $cod => $nom ) {
+		$body = array( 'id_informe' => '', 'nombre' => 'm-cfs.us', 'id_usuario_propietario' => '', 'email_propietario' => '', 'operadorcod' => $cod, 'consulta' => 'consulta_fechas', 'periodo' => 'anual', 'destinatario_email' => '', 'tipo_grafica' => 'Tickets', 'filtro_grafica' => implode( ',', $campos ), 'id_usuario' => '', 'email_usuario' => '', 'clientecod' => '', 'clienteemail' => '', 'fecha_inicio' => $ini . ' 00:00:00', 'fecha_fin' => $fin . ' 23:59:59', 'proyeccion' => 0, 'objetivo' => 0, 'incluir_otros' => 0 );
+		$r = cfs_rh_ir( $B . '/rh1no/stats/obtenerDatosGraficaIdInforme/json', array( 'method' => 'POST', 'timeout' => 60, 'body' => $body, 'headers' => array( 'X-Requested-With' => 'XMLHttpRequest', 'Referer' => $B . '/rh1no/screen_stats/' ) ), $jar );
+		$j = is_wp_error( $r ) ? null : json_decode( (string) wp_remote_retrieve_body( $r ), true );
+		if ( empty( $j['success'] ) || ! isset( $j['data']['values'] ) || ! is_array( $j['data']['values'] ) ) { $fallos[] = $nom; continue; }
+		$suma = array(); foreach ( $meses as $k ) { $suma[ $k ] = array(); }
+		foreach ( $j['data']['values'] as $v ) {
+			if ( ! preg_match( '#^(\d{2})/(\d{2})/(\d{2})$#', (string) ( $v['date'] ?? '' ), $q ) ) { continue; }
+			$k = '20' . $q[3] . '-' . $q[2]; if ( ! isset( $suma[ $k ] ) ) { continue; }
+			foreach ( $campos as $c ) { $x = (int) ( $v[ $c ] ?? 0 ); if ( $x ) { $suma[ $k ][ $c ] = ( $suma[ $k ][ $c ] ?? 0 ) + $x; } }
+		}
+		foreach ( $suma as $k => $s ) { if ( $s || isset( $d[ $nom . '|' . $k ] ) ) { $d[ $nom . '|' . $k ] = array( 't' => array_sum( $s ), 'c' => $s ); } }
+	}
+	ksort( $d );
+	update_option( 'cfs_rhino_tickets', array( 'd' => $d, 't' => time() ), false );
+	if ( function_exists( 'cfs_ed_estado_fuente' ) ) { $nop = count( cfs_hist_ops() ); cfs_ed_estado_fuente( 'tickets', count( $fallos ) < $nop, count( $fallos ) < $nop ? 'Tickets de ' . substr( $ini, 0, 4 ) . ' leídos' . ( $fallos ? '; sin respuesta de: ' . implode( ', ', $fallos ) : '' ) . '.' : 'Rhino no ha devuelto los tickets. Se mantienen los anteriores.' ); }
+	return $fallos;
+}
+/* Carga inicial de un año, a petición de un administrador (ruta cfs-hist/v1/tickets?anio=AAAA). Aprovecha la entrada en Rhino de la portada. */
+add_action( 'cfs_rhino_tras_actualizar', function ( $B, $jar ) {
+	$an = (int) get_transient( 'cfs_tickets_anio' ); if ( ! $an ) { return; }
+	delete_transient( 'cfs_tickets_anio' );
+	$meses = array(); for ( $m = 1; $m <= 12; $m++ ) { $k = sprintf( '%04d-%02d', $an, $m ); if ( $k <= wp_date( 'Y-m' ) ) { $meses[] = $k; } }
+	$fallos = cfs_tickets_leer( $B, $jar, $an . '-01-01', min( $an . '-12-31', wp_date( 'Y-m-d' ) ), $meses );
+	set_transient( 'cfs_tickets_res', array( 'anio' => $an, 'fallos' => $fallos, 't' => time() ), HOUR_IN_SECONDS );
+}, 20, 2 );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-hist/v1', '/tickets', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		if ( $q['anio'] ) { set_transient( 'cfs_tickets_anio', (int) $q['anio'], 600 ); $GLOBALS['cfs_hist_forzar'] = true; delete_transient( 'cfs_rhino_lock' ); cfs_rh_actualizar(); }
+		$o = get_option( 'cfs_rhino_tickets', array() ); $tot = array();
+		foreach ( (array) ( $o['d'] ?? array() ) as $k => $v ) { $mm = substr( $k, strpos( $k, '|' ) + 1 ); $tot[ $mm ] = ( $tot[ $mm ] ?? 0 ) + $v['t']; }
+		return array( 'res' => get_transient( 'cfs_tickets_res' ), 'meses' => $tot, 't' => $o['t'] ?? 0 );
+	} ) );
+} );
+
