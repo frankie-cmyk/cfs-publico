@@ -1,3 +1,4 @@
+/* 01-12-2026 Claude (Frankie: CAMBIALO 21:15): fuera los 21 nombres viejos de Tatanka para texto, fondo, línea y acción (--ttk-texto-oscuro, --ttk-linea-clara…): las piezas usan los papeles (--ttk-color-…). */
 /* 01-12-2026 Claude (Frankie: CAMBIALO 20:57): fuera los 13 nombres que repetían otro color (azul y verde petróleo = tonos de noche; crema 800, 400 y 200 = crema 600 y 00). Lo que los usaba apunta ya a su color, que es el mismo: no cambia nada a la vista. Copia de antes: historial de GitHub. */
 /* Paleta de pintor sin dinero (Frankie, 25-11-2026): cinco pigmentos (noche, verde, lima, rojo y naranja) con cinco tonos cada uno, más crema y papel (crema 00, en lugar del blanco). Azul y verde petróleo se juntan en noche; los tonos de crema que no se distinguen, en crema y papel. Los nombres viejos siguen valiendo y apuntan al color que queda. */
 /* Colores simplificados a la paleta del Sketch (Frankie, 25-11-2026: «simplifica a los más próximos»; sin blanco puro: el más claro es crema 00; rojo 800 #E00307 con su degradado). */
@@ -45,31 +46,10 @@
   --ttk-paleta-naranja-800:#c75519;--ttk-paleta-naranja-600:color-mix(in srgb, var(--ttk-paleta-naranja-800), white 20%);--ttk-paleta-naranja-400:color-mix(in srgb, var(--ttk-paleta-naranja-800), white 40%);--ttk-paleta-naranja-200:color-mix(in srgb, var(--ttk-paleta-naranja-800), white 60%);--ttk-paleta-naranja-00:color-mix(in srgb, var(--ttk-paleta-naranja-800), white 80%);
   --ttk-paleta-crema-600:#f9efe3;
   --ttk-paleta-crema-00:#fdfbf8;
-  --ttk-texto-oscuro:var(--ttk-paleta-noche-800);
-  --ttk-texto-gris:var(--ttk-paleta-noche-400);
-  --ttk-texto-titular:var(--ttk-paleta-noche-800);
-  --ttk-texto-enlace:var(--ttk-paleta-noche-600);
-  --ttk-texto-blanco:var(--ttk-paleta-crema-00);
-  --ttk-accion-verde:var(--ttk-paleta-verde-800);
-  --ttk-accion-verde-al-pasar:var(--ttk-paleta-noche-600);
-  --ttk-accion-azul-marino:var(--ttk-paleta-noche-800);
-  --ttk-accion-claro:var(--ttk-paleta-crema-600);
-  --ttk-accion-claro-al-pasar:var(--ttk-paleta-noche-00);
-  --ttk-fondo-blanco:var(--ttk-paleta-crema-00);
-  --ttk-fondo-gris-claro:var(--ttk-paleta-crema-600);
-  --ttk-fondo-arena:var(--ttk-paleta-crema-00);
-  --ttk-fondo-crema-menu:var(--ttk-paleta-crema-600);
-  --ttk-fondo-noche:var(--ttk-paleta-noche-800);
-  --ttk-fondo-sesion:var(--ttk-paleta-noche-800);
-  --ttk-linea-clara:var(--ttk-paleta-noche-00);
-  --ttk-linea-gris:var(--ttk-paleta-noche-00);
-  --ttk-linea-separador-canal:var(--ttk-paleta-noche-00);
-  --ttk-linea-documento:var(--ttk-paleta-noche-200);
   --ttk-estado-cerrar-sesion:var(--ttk-paleta-rojo-600);
   --ttk-etiqueta-pastilla:var(--ttk-paleta-noche-400);
   --ttk-etiqueta-blog:var(--ttk-paleta-naranja-800);
   --ttk-banner-ayuda:var(--ttk-paleta-noche-600);
-  --ttk-texto-etiqueta-de-seccion:var(--ttk-paleta-noche-600);
   /* Espacios, radios y sombras */
   --ttk-espacio-4:4px;
   --ttk-espacio-8:8px;
