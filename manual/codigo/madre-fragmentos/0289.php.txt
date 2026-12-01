@@ -1,0 +1,310 @@
+/* Reflejo en GitHub del fragmento 289 de Madre («[M2 Portada de sección] Claude - portada de cada sección como Inicio: fotos, frase de Madre, buscador de la sección, cifras, subsecciones, lo último y pendientes»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M2 Portada de sección] Claude 21-10-2026 · Frankie: «propón una home como la de Facturación o Inicio para cada sección; cada buscador trabaja en su área,
+ * menos la barra izquierda y el buscador de Inicio, que buscan en todo»; «hagamos una aproximación y vamos depurando».
+ * Un solo molde para las portadas de sección (Facturación tiene la suya en el fragmento 278 y pasará a este molde al depurar):
+ *  - Cabecera con las fotos de Inicio, saludo, frase de Madre sobre la sección y buscador que solo busca en esa sección.
+ *  - Caja de cifras y gráficas como «Actividad de la plataforma», solo donde hay datos reales (cada sección dice los suyos abajo).
+ *  - Subsecciones en tarjetas como en Inicio, las fichas sueltas de la sección, lo último actualizado y pendientes al pie si la sección tiene lista.
+ *  - Sin la barra lateral ni el listado de siempre en la portada (las fichas siguen con su barra).
+ * Usa piezas existentes: tarjetas (fragmento 68), caja y gráficas (52), aspecto y fotos de la portada de Facturación (278), pendientes (215).
+ * Permisos: los de siempre; las cifras de pagos solo para Master y Administración. Revertir: desactivar este fragmento. */
+function cfs_ps_secciones() { return array_map( 'intval', (array) apply_filters( 'cfs_ps_secciones', array( 8, 12, 48, 27, 57, 54 ) ) ); } /* Claude 05-11-2026: otras secciones se dan de alta desde su fragmento (Pruebas, 425) */
+function cfs_ps_tid() {
+	static $t = null; if ( null !== $t ) { return $t; }
+	$t = 0;
+	if ( is_admin() || ! is_user_logged_in() || ! is_tax( 'doc_category' ) ) { return $t; }
+	$q = get_queried_object(); if ( ! $q ) { return $t; } /* Claude 10-11-2026: también en subsecciones de la lista (menú de seis); antes: || ! empty( $q->parent ) */
+	if ( in_array( (int) $q->term_id, cfs_ps_secciones(), true ) ) { $t = (int) $q->term_id; }
+	return $t;
+}
+function cfs_ps_eur( $v ) { return function_exists( 'cfs_cf_eur' ) ? cfs_cf_eur( $v ) : number_format_i18n( (float) $v ) . ' €'; }
+function cfs_ps_pct( $v ) { return number_format_i18n( (float) $v, 0 ) . "\u{a0}%"; }
+/* Fichas publicadas de un término (con o sin sus subsecciones), sin las versiones anidadas ni las introducciones. */
+function cfs_ps_fichas( $tid, $hijos = true, $n = -1, $orden = 'title' ) {
+	$C = function_exists( 'cfs_tarjeta_conf' ) ? cfs_tarjeta_conf() : array( 'intro_tag' => 38 );
+	return get_posts( array( 'suppress_filters' => false, /* Claude 22-10-2026: respeta lo reservado (Facturación, temas solo para Master) */ 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => $n, 'post_parent' => 0, 'orderby' => $orden, 'order' => 'title' === $orden ? 'ASC' : 'DESC',
+		'tax_query' => array( 'relation' => 'AND', array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => (int) $tid, 'include_children' => $hijos ), array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => array( (int) ( $C['intro_tag'] ?? 38 ) ), 'operator' => 'NOT IN' ) ) ) );
+}
+function cfs_ps_n( $tid, $hijos = true ) { return count( cfs_ps_fichas( $tid, $hijos ) ); }
+function cfs_ps_kpi( $a, $b, $c = '' ) { return array( $a, $b, $c ); }
+
+/* ---------- Lo propio de cada sección: cifras, gráficas y frase (solo datos reales) ---------- */
+function cfs_ps_datos( $tid ) {
+	$r = array( 'kpis' => array(), 'graf' => '', 'frase' => '', 'nota' => '', 'pie' => '' );
+	if ( 8 === $tid ) { /* Bienvenida: el equipo y lo que hay en la sección */
+		$eq = cfs_ps_n( 32, false ); $ac = cfs_ps_n( 35 ); $ap = cfs_ps_n( 33 ); $so = cfs_ps_n( 47 ); $apl = cfs_ps_n( 10 ); $acu = cfs_ps_n( 37 );
+		$r['kpis'] = array( cfs_ps_kpi( 'Equipo', (string) $eq, 'personas con ficha en Compañeros' ), cfs_ps_kpi( 'Socios', (string) $so, 'con ficha en Socios' ), cfs_ps_kpi( 'Aplicaciones', (string) $apl, 'que usamos' ), cfs_ps_kpi( 'Acuerdos', (string) $acu, 'con su ficha' ), cfs_ps_kpi( 'Antiguos compañeros', (string) $ap, '' ), cfs_ps_kpi( 'Antiguos colaboradores', (string) $ac, '' ) );
+		$d1 = cfs_graf_dona( 'Quién ha pasado por Confirmsign', array( array( 'Equipo actual', $eq ), array( 'Antiguos compañeros', $ap ), array( 'Antiguos colaboradores', $ac ) ), 'personas', 'Fichas de Compañeros' );
+		$it = array(); foreach ( array( 32 => 'Compañeros', 9 => 'Buenas prácticas', 10 => 'Aplicaciones', 37 => 'Acuerdos', 47 => 'Socios' /* Claude 10-11-2026: sin Equipos (51), que pasó a Acuerdos */ ) as $k => $n ) { $it[] = array( $n, cfs_ps_n( $k ) ); }
+		$d2 = cfs_graf_dona( 'Qué hay en Bienvenida', $it, 'fichas', 'Fichas por subsección' );
+		$r['graf'] = '<div class="cfs-ps-dos">' . $d1 . $d2 . '</div>';
+		$r['frase'] = 'Somos ' . $eq . ' en el equipo y ' . $so . ' socios. Aquí está quiénes somos, cómo trabajamos, las ' . $apl . ' aplicaciones que usamos y los acuerdos que tenemos.';
+		$r['nota'] = 'Fichas de Bienvenida · se cuenta cada ficha publicada';
+	} elseif ( 12 === $tid ) { /* Entornos: la actividad de Rhino por entorno */
+		$d = get_option( 'cfs_rhino_stats' );
+		if ( ! empty( $d['tot'] ) ) {
+			$t = $d['tot']; $f = function ( $n ) { return number_format_i18n( (float) $n ); };
+			$dia = wp_date( 'Y-m-d', $d['actualizado'] ); $tarde = 0; $hay = false; foreach ( (array) ( $d['serie'] ?? array() ) as $p ) { if ( wp_date( 'Y-m-d', $p[0] ) !== $dia ) { $hay = true; $tarde += (int) $p[1] + (int) $p[2] + (int) $p[3]; } }
+			$igual = $hay ? max( 0, $t['ayer'] - $tarde ) : 0; $var = $igual > 0 ? ( $t['hoy'] - $igual ) / $igual * 100 : null;
+			$r['kpis'] = array( cfs_ps_kpi( 'Hoy', $f( $t['hoy'] ), null === $var ? 'procesos' : number_format_i18n( abs( $var ), 0 ) . "\u{a0}% " . ( $var >= 0 ? 'más' : 'menos' ) . ' que ayer a esta hora' ), cfs_ps_kpi( 'Ayer', $f( $t['ayer'] ), 'procesos' ), cfs_ps_kpi( 'Últimos 7 días', $f( $t['semana'] ), 'hasta ayer' ), cfs_ps_kpi( 'Últimos 30 días', $f( $t['mes'] ), 'hasta ayer' ) );
+			$h = array(); $m = array(); foreach ( (array) $d['ops'] as $o ) { if ( (int) $o['hoy'] > 0 ) { $h[] = array( $o['n'], (int) $o['hoy'] ); } if ( (float) $o['m30'] > 0 ) { $m[] = array( $o['n'], round( (float) $o['m30'] ) ); } }
+			usort( $h, function ( $a, $b ) { return $b[1] <=> $a[1]; } );
+			$r['graf'] = '<div class="cfs-ps-dos">' . ( $h ? cfs_graf_dona( 'Hoy por producto', $h, 'procesos', 'Procesos sin reiteraciones' ) : '' ) . ( $m ? cfs_graf_dona( 'Un día normal, por producto', $m, 'procesos', 'Media diaria de los últimos 30 días' ) : '' ) . '</div>';
+			$r['frase'] = 'Hoy van ' . $f( $t['hoy'] ) . ' procesos en Rhino' . ( null === $var ? '' : ', un ' . number_format_i18n( abs( $var ), 0 ) . "\u{a0}% " . ( $var >= 0 ? 'más' : 'menos' ) . ' que ayer a esta hora' ) . '.' . ( $h ? ' El producto que más envía hoy es ' . $h[0][0] . '.' : '' );
+			$r['nota'] = 'Procesos en Rhino · actualizado el ' . wp_date( 'j \d\e F, H:i', $d['actualizado'] );
+		} else { $r['frase'] = 'Los entornos de la plataforma Confirmsign: qué es cada uno y qué papel juega.'; }
+	} elseif ( 48 === $tid ) { /* Manuales: manuales y flujos por canal */
+		$man = cfs_ps_n( 48, false ); $fl = cfs_ps_fichas( 52 ); $c = array( 'Contratos' => 0, 'Correo certificado' => 0, 'Correo registrado' => 0, 'SMS' => 0, 'Generales' => 0 );
+		foreach ( $fl as $p ) { $t = cfs_cf_norm_ps( get_the_title( $p ) ); if ( 0 === strpos( $t, 'contrat' ) ) { $c['Contratos']++; } elseif ( false !== strpos( $t, 'certificado' ) ) { $c['Correo certificado']++; } elseif ( false !== strpos( $t, 'registrado' ) && 0 !== strpos( $t, 'sms' ) ) { $c['Correo registrado']++; } elseif ( 0 === strpos( $t, 'sms' ) ) { $c['SMS']++; } else { $c['Generales']++; } }
+		$r['kpis'] = array( cfs_ps_kpi( 'Manuales', (string) $man, 'de uso y de diseño' ), cfs_ps_kpi( 'Flujos', (string) count( $fl ), 'flujos tipo del servicio' ) );
+		$it = array(); foreach ( $c as $k => $v ) { $it[] = array( $k, $v ); }
+		arsort( $c ); $top = key( $c );
+		$r['graf'] = '<div class="cfs-ps-dos">' . cfs_graf_dona( 'Flujos por canal', $it, 'flujos', 'Según el nombre de cada flujo' ) . '<div></div></div>';
+		$r['frase'] = 'Hay ' . $man . ' manuales y ' . count( $fl ) . ' flujos. El canal con más flujos es ' . mb_strtolower( $top ) . ', con ' . $c[ $top ] . '.';
+		$r['nota'] = 'Fichas de Manuales y Flujos';
+	} elseif ( 27 === $tid ) { /* Partners y proveedores: cuántos y, para Master y Administración, lo que se paga */
+		$pa = cfs_ps_n( 11 ); $pr = cfs_ps_n( 84 ); /* Claude 10-11-2026: los proveedores pasan a su apartado; antes, cfs_ps_n( 27, false ) */
+		$r['kpis'] = array( cfs_ps_kpi( 'Partners', (string) $pa, 'con los que colaboramos' ), cfs_ps_kpi( 'Proveedores', (string) $pr, 'con su ficha' ) );
+		$r['frase'] = 'Trabajamos con ' . $pa . ' partners y ' . $pr . ' proveedores con ficha.';
+		$r['nota'] = 'Fichas de la sección';
+		if ( function_exists( 'cfs_cf_puede' ) && cfs_cf_puede() && function_exists( 'cfs_cf_calc' ) ) {
+			$C = cfs_cf_calc(); $T = $C['teso'] ?? null; $mr = (int) ( $C['mes_real'] ?? 0 ); $ci = ! empty( $C['ci'] ); $K = cfs_cf_conf(); $iv = $ci ? 1 : 1 + $K['iva'] / 100;
+			if ( $T && $mr ) {
+				$tot = array(); foreach ( (array) $T['filas'] as $f0 ) { if ( 'Proveedores tecnológicos' !== $f0[0] ) { continue; } $s = 0; for ( $m = 1; $m <= $mr; $m++ ) { $s += (float) ( $f0[2][ $m ] ?? 0 ); } if ( $s > 0 ) { $kp = cfs_ps_prov( $f0[1] ); $tot[ $kp ] = ( $tot[ $kp ] ?? 0 ) + $s / $iv; } }
+				arsort( $tot ); $suma = array_sum( $tot );
+				if ( $tot ) {
+					$it = array(); $j = 0; $resto = 0; foreach ( $tot as $n => $v ) { if ( $j++ < 6 ) { $it[] = array( cfs_ps_prov( $n ), round( $v ) ); } else { $resto += $v; } } if ( $resto ) { $it[] = array( 'Otros', round( $resto ) ); }
+					$ivt = $ci ? 'con IVA' : 'sin IVA';
+					$r['kpis'][] = cfs_ps_kpi( 'Pagado a proveedores tecnológicos', cfs_ps_eur( $suma ), 'enero a ' . ( function_exists( 'cfs_cf_mes' ) ? cfs_cf_mes( $mr ) : $mr ) . ', ' . $ivt );
+					$r['graf'] = '<div class="cfs-ps-dos">' . cfs_graf_dona( 'A quién pagamos más', $it, '€', 'Proveedores tecnológicos, enero a ' . cfs_cf_mes( $mr ) . ', ' . $ivt . ' · solo Master y Administración' ) . '<div></div></div>';
+					$k0 = array_keys( $tot ); $r['frase'] .= ' En lo que va de año hemos pagado ' . cfs_ps_eur( $suma ) . ' ' . $ivt . ' a proveedores tecnológicos; el que más, ' . cfs_ps_prov( $k0[0] ) . '.';
+					$r['nota'] = 'Fichas de la sección y hoja de tesorería de Administración';
+				}
+			}
+		}
+	} elseif ( 57 === $tid && function_exists( 'cfs_cum_claves' ) ) { /* Certificaciones: cumplimiento de cada norma */
+		$res = array(); $cnt = array( 'si' => 0, 'medias' => 0, 'no' => 0 ); $suma = 0;
+		$r['normas'] = array(); foreach ( cfs_cum_claves() as $k ) { $d = cfs_cum_datos( $k ); if ( ! $d ) { continue; } list( $cn, $t, $pct ) = cfs_cum_pct( $d ); $res[] = array( cfs_ps_norma( (string) $d['norma'] ), (float) $pct ); foreach ( $cnt as $x => $v ) { $cnt[ $x ] += (int) ( $cn[ $x ] ?? 0 ); } $suma += $pct; $r['normas'][] = array( 'clave' => $k, 'tid' => cfs_ps_norma_term( (string) $d['norma'] ), 'nombre' => cfs_ps_norma( (string) $d['norma'] ), 'pct' => (float) $pct, 'cn' => $cn, 'fecha' => function_exists( 'cfs_cum_fecha' ) ? (string) cfs_cum_fecha( $d['fecha_auditoria'] ?? '' ) : '' ); }
+			usort( $r['normas'], function ( $a, $b ) { return $b['pct'] <=> $a['pct']; } );
+		if ( $res ) {
+			usort( $res, function ( $a, $b ) { return $b[1] <=> $a[1]; } ); $n = count( $res );
+			$r['kpis'] = array( cfs_ps_kpi( 'Normas evaluadas', (string) $n, '' ), cfs_ps_kpi( 'Cumplimiento medio', cfs_ps_pct( $suma / $n ), 'los puntos a medias cuentan la mitad' ), cfs_ps_kpi( 'Puntos por resolver', (string) ( $cnt['no'] + $cnt['medias'] ), $cnt['no'] . ' sin hacer y ' . $cnt['medias'] . ' a medias' ) );
+			$b = ''; foreach ( $res as $x ) { $b .= '<div class="cfs-ps-b"><span class="n">' . esc_html( $x[0] ) . '</span><span class="t"><i style="width:' . round( max( 1, min( 100, $x[1] ) ), 1 ) . '%"></i></span><span class="v">' . esc_html( cfs_ps_pct( $x[1] ) ) . '</span></div>'; }
+			$GLOBALS['cfs_graf_usado'] = true;
+			$r['graf'] = ''; /* Frankie, 22-10-2026: fuera el anillo de «Puntos por estado»; quedan las tarjetas de cada norma y las cifras. */
+			$r['frase'] = 'La norma más avanzada es ' . $res[0][0] . ', con un ' . cfs_ps_pct( $res[0][1] ) . '; la más atrasada, ' . $res[ $n - 1 ][0] . ', con un ' . cfs_ps_pct( $res[ $n - 1 ][1] ) . '. Quedan ' . ( $cnt['no'] + $cnt['medias'] ) . ' puntos por resolver.';
+			$r['nota'] = 'Evaluación de cumplimiento de cada norma';
+		}
+	} elseif ( 54 === $tid ) {
+		$cu = function ( $t ) { return count( array_filter( get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $t, 'include_children' => 49 === $t ) ) ) ), function ( $i ) { return false === strpos( get_post_field( 'post_name', $i ), 'introduccion' ); } ) ); }; /* Claude 05-11-2026: recuento real, sin introducciones */
+		$r['frase'] = $cu( 78 ) . ' instrucciones y procedimientos, ' . $cu( 64 ) . ' normas de Madre, ' . $cu( 55 ) . ' consultas, ' . $cu( 56 ) . ' modelos de valoración y ' . (int) get_term( 49, 'doc_category' )->count . ' términos del glosario, ordenados de lo que más manda a lo que menos.';
+	}
+	$r = apply_filters( 'cfs_ps_datos', $r, $tid ); /* Claude 05-11-2026: cifras y frase de las secciones dadas de alta desde su fragmento */
+	return $r;
+}
+/* Nombre corto de un proveedor de la hoja de tesorería («ALTIA 20 MES» → «Altia») y de una norma larga («Reglamento (UE) 910/2014 (eIDAS)…» → «eIDAS»). */
+function cfs_ps_prov( $n ) { $n = trim( preg_replace( '/\s+\d.*$/u', '', (string) $n ) ); return mb_convert_case( mb_strtolower( $n ), MB_CASE_TITLE ); }
+function cfs_ps_norma( $n ) { if ( mb_strlen( $n ) <= 40 ) { return $n; } if ( preg_match_all( '/\(([^()]{2,14})\)/u', $n, $m ) ) { foreach ( $m[1] as $x ) { if ( 'UE' !== trim( $x ) ) { return trim( $x ); } } } return mb_substr( $n, 0, 40 ) . '…'; }
+/* A qué subsección de Certificaciones corresponde cada norma evaluada. */
+function cfs_ps_norma_term( $n ) {
+	$x = cfs_cf_norm_ps( $n );
+	foreach ( array( '27001' => 59, '22301' => 62, '2555' => 63, 'nis2' => 63, 'esquema nacional' => 60, 'rgpd' => 58, 'proteccion de datos' => 58, 'eidas' => 61, '910/2014' => 61 ) as $k => $t ) { if ( false !== strpos( $x, $k ) ) { return $t; } }
+	return 0;
+}
+/* Tarjetas de cumplimiento de Certificaciones (Frankie, 22-10-2026: «en primera línea las tarjetas de las ISO y cumplimientos que nos afectan, con el % de cumplimiento»).
+ * Colores de estado de Madre: verde lo que está bien, lima lo que está en parte, naranja lo que va bajo y rojo solo si no hay nada. */
+function cfs_ps_normas_html( $normas ) {
+	$h = '';
+	foreach ( $normas as $n ) {
+		$t = $n['tid'] ? get_term( $n['tid'], 'doc_category' ) : null; $ok = $t && ! is_wp_error( $t );
+		$pct = max( 0, min( 100, (float) $n['pct'] ) ); $niv = $pct >= 80 ? 'ok' : ( $pct >= 50 ? 'parte' : ( $pct > 0 ? 'bajo' : 'nada' ) );
+		$ico = $ok ? (int) get_term_meta( $t->term_id, 'doc_category_image-id', true ) : 0; $cn = (array) $n['cn'];
+		$ev = ! empty( $n['clave'] ) && function_exists( 'cfs_cev_cifras' ) ? cfs_cev_cifras( $n['clave'] ) : '';
+		$h .= '<a class="cfs-ps-norma cfs-ps-n-' . $niv . '" href="' . esc_url( $ok ? get_term_link( $t ) : '#' ) . '"><span class="cfs-ps-norma-cab">' . ( $ico && function_exists( 'cfs_tarjeta_img' ) ? '<span class="cfs-ps-norma-ico">' . cfs_tarjeta_img( $ico ) . '</span>' : '' ) . '<span class="cfs-ps-norma-t">' . esc_html( $ok ? $t->name : $n['nombre'] ) . '</span></span>' . ( $ev ? $ev : '<strong>' . esc_html( cfs_ps_pct( $pct ) ) . '</strong>' ) /* Claude 05-11-2026 (Frankie: «aquí»): anterior en gris y actual, cada uno con su fecha, en el sitio de la cifra (fragmento 418) */ . '<span class="cfs-ps-norma-b"><i style="width:' . round( max( 1, $pct ), 1 ) . '%"></i></span><em>' . (int) ( $cn['si'] ?? 0 ) . ' cumplidos · ' . (int) ( $cn['medias'] ?? 0 ) . ' a medias · ' . (int) ( $cn['no'] ?? 0 ) . ' sin hacer</em>' . ( $n['fecha'] && ! $ev ? '<em>Evaluada: ' . esc_html( $n['fecha'] ) . '</em>' : '' ) . '<span class="cfs-ps-norma-m">Ver la ficha <span aria-hidden="true">→</span></span></a>';
+	}
+	return $h ? '<div class="cfs-ps-normas">' . $h . '</div>' : '';
+}
+function cfs_cf_norm_ps( $s ) { return preg_replace( '/\s+/', ' ', remove_accents( mb_strtolower( trim( (string) $s ) ) ) ); }
+
+function cfs_ps_intro( $tid, $t, $salvo = 0 ) {
+	$it = function_exists( 'cfs_intro_tag_id' ) ? (int) cfs_intro_tag_id() : 0; if ( ! $it ) { return ''; }
+	$adm = current_user_can( 'manage_options' );
+	$ids = get_objects_in_term( $it, 'doc_tag' ); if ( ! $ids || is_wp_error( $ids ) ) { return ''; }
+	$p = null; foreach ( array_map( 'intval', $ids ) as $i ) { if ( $i === $salvo || 'docs' !== get_post_type( $i ) ) { continue; } $st = get_post_status( $i ); if ( 'publish' !== $st && ! ( $adm && 'draft' === $st ) ) { continue; } if ( has_term( $tid, 'doc_category', $i ) ) { $p = get_post( $i ); break; } }
+	if ( ! $p ) { return ''; }
+	global $post; $antes = $post; $post = $p; setup_postdata( $p );
+	$c = apply_filters( 'the_content', $p->post_content );
+	$post = $antes; if ( $antes ) { setup_postdata( $antes ); } else { wp_reset_postdata(); }
+	if ( '' === trim( wp_strip_all_tags( $c ) ) ) { return ''; }
+	return '<h2 class="cfs-home-h">Sobre ' . esc_html( $t->name ) . '</h2><article class="cfs-ps-intro" id="introduccion">' . ( 'publish' !== $p->post_status ? '<p class="cfs-ps-borr">Borrador: esta introducción solo la ven los administradores hasta que se publique.</p>' : '' ) . '<h3>' . esc_html( get_the_title( $p ) ) . '</h3>' . $c . '</article>';
+}
+/* Tarjeta de una subsección que tiene a la vez fichas propias y subsecciones (Compañeros: el equipo actual y los antiguos):
+ * la tarjeta de siempre solo lista las subsecciones; aquí se añade arriba una línea con sus fichas propias (Frankie, 22-10-2026: «¿no hay compañeros ahora?»). */
+function cfs_ps_con_sueltas( $card, $x ) {
+	$hk = get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $x->term_id, 'hide_empty' => true, 'fields' => 'ids' ) ); if ( ! $hk || is_wp_error( $hk ) ) { return $card; }
+	$f = cfs_ps_fichas( $x->term_id, false ); if ( ! $f ) { return $card; }
+	$nat = function_exists( 'cfs_tarjeta_naturaleza' ) ? cfs_tarjeta_naturaleza( $x->term_id ) : 'logo'; $im = ''; $j = 0;
+	foreach ( $f as $p ) { $u = (string) get_the_post_thumbnail_url( $p, 'thumbnail' ); if ( $u && $j++ < 4 ) { $im .= '<img src="' . esc_url( $u ) . '" alt="" title="' . esc_attr( get_the_title( $p ) ) . '" loading="lazy">'; } }
+	$li = '<li><a href="' . esc_url( get_term_link( $x ) ) . '">' . esc_html( 32 === (int) $x->term_id ? 'Equipo actual' : 'Fichas de ' . $x->name ) . '</a>' . ( $im ? '<span class="cfs-sec-fotos cfs-nat-' . esc_attr( $nat ) . '" aria-hidden="true">' . $im . '</span>' : '' ) . '<span>' . count( $f ) . '</span></li>';
+	$k = strpos( $card, '<ul class="cfs-sec-l">' ); if ( false === $k ) { return $card; }
+	$k += strlen( '<ul class="cfs-sec-l">' );
+	return substr( $card, 0, $k ) . $li . substr( $card, $k );
+}
+/* ---------- La portada ---------- */
+function cfs_ps_html( $tid ) {
+	$t = get_term( $tid, 'doc_category' ); if ( ! $t || is_wp_error( $t ) ) { return ''; }
+	$D = cfs_ps_datos( $tid ); $C = function_exists( 'cfs_tarjeta_conf' ) ? cfs_tarjeta_conf() : array();
+	$u = wp_get_current_user(); $nom = trim( (string) ( $u->first_name ? $u->first_name : strtok( (string) $u->display_name, ' ' ) ) );
+	$GLOBALS['cfs_cf_fotos'] = function_exists( 'cfs_cf_fotos' ) ? cfs_cf_fotos() : array(); $GLOBALS['cfs_ps_tid'] = $tid;
+	$frase = $D['frase'] ? $D['frase'] : wp_strip_all_tags( (string) $t->description );
+	$bus = '<form class="cfs-cf-busca" role="search" autocomplete="off"><label class="screen-reader-text" for="cfs-cf-q">Buscar en ' . esc_attr( $t->name ) . '</label><svg viewBox="0 0 50 50" width="26" height="26" aria-hidden="true"><path d="M21 3C11.6 3 4 10.6 4 20s7.6 17 17 17c3.36 0 6.46-.98 9.09-2.66l12.29 12.29 4.25-4.25L34.5 30.28C36.68 27.42 38 23.88 38 20 38 10.6 30.4 3 21 3zm0 4c7.2 0 13 5.8 13 13s-5.8 13-13 13S8 27.2 8 20 13.8 7 21 7z"/></svg><input id="cfs-cf-q" type="search" placeholder="' . esc_attr( 'Busca en ' . $t->name . '…' ) . '"><div class="cfs-cf-res" hidden></div></form>';
+	$h = '<div class="cfs-sec-hero"><div class="cfs-sec-bg" aria-hidden="true"><span></span><span></span></div><div class="cfs-sec-in"><h1>' . esc_html( $t->name ) . '</h1><div class="cfs-saludo"><p class="cfs-saludo-h"><b>Hola' . ( $nom ? ', ' . esc_html( $nom ) : '' ) . '.</b> ' . esc_html( wp_strip_all_tags( (string) $t->description ) ) . '</p>' . ( $D['frase'] ? '<p class="cfs-saludo-x">' . esc_html( $D['frase'] ) . '</p>' : '' ) . '</div>' . $bus . '</div></div>';
+	$o = '';
+	/* Como en Inicio, la Carta de bienvenida va justo después de la cabecera (Frankie, 22-10-2026). */
+	if ( 8 === $tid && ! empty( $C['empieza'] ) && function_exists( 'cfs_tarjeta_html' ) ) { $o .= cfs_tarjeta_html( 'empieza', $C['empieza'] ); }
+	/* Entornos: como introducción, una tarjeta por entorno de Confirmsign, con la tarjeta de Inicio, en el orden del Dropbox (Frankie, 22-10-2026). */
+	if ( 12 === $tid && function_exists( 'cfs_tarjeta_html' ) ) { /* 22-10-2026, Frankie: «logos grandes, una fila con el entorno actualizado más reciente a doble columna y los siguientes a dos columnas». */
+		$ids = array( 246, 247, 248, 249, 912, 250, 251 ); $ps = array_values( array_filter( array_map( 'get_post', $ids ), function ( $p ) { return $p && 'publish' === $p->post_status; } ) );
+		if ( $ps ) { $ult = $ps[0]; foreach ( $ps as $p ) { if ( strtotime( $p->post_modified ) > strtotime( $ult->post_modified ) ) { $ult = $p; } }
+			$te = cfs_tarjeta_html( 'ficha-grande', array( 'post' => $ult->ID, 'destacada' => true ) );
+			foreach ( $ps as $p ) { if ( $p->ID !== $ult->ID ) { $te .= cfs_tarjeta_html( 'ficha-grande', array( 'post' => $p->ID ) ); } }
+			$o .= '<h2 class="cfs-home-h">Los entornos de Confirmsign</h2><div class="cfs-ent">' . $te . '</div>'; } }
+	$o .= (string) apply_filters( 'cfs_ps_bajo_cabecera', '', $tid ); /* Claude 05-11-2026: lo que una sección pone justo debajo de la cabecera (Pruebas, 425) */
+	if ( 57 === $tid && function_exists( 'cfs_cev_grafica' ) ) { $o .= cfs_cev_grafica(); } /* Claude 05-11-2026: gráfica de evolución de Certificaciones justo debajo de la cabecera (Frankie: «las gráficas van debajo del hero»; fragmento 418) */
+	if ( 54 === $tid && function_exists( 'cfs_arb_portada' ) ) { $o .= cfs_arb_portada(); } /* Claude 05-11-2026: árbol de las instrucciones debajo de la cabecera de Recursos (fragmento 422) */
+	if ( ! empty( $D['normas'] ) ) { $o .= cfs_ps_normas_html( $D['normas'] ); }
+	if ( 12 !== $tid && ( $D['kpis'] || $D['graf'] ) ) { /* Entornos sin caja de cifras (Frankie, 22-10-2026: «no aporta»); la frase de la cabecera sigue dando la actividad del día. */ $nk = count( $D['kpis'] ); $o .= '<div class="cfs-ps-k' . (int) $nk . '">' . cfs_graf_caja( 'En cifras', $D['nota'], $D['kpis'], $D['graf'] . ( $D['pie'] ? '<p class="cfs-act-pie">' . esc_html( $D['pie'] ) . '</p>' : '' ), 'portada' ) . '</div>'; }
+	if ( function_exists( 'cfs_tarjeta_html' ) ) {
+		$hijos = isset( $C['orden'][ $tid ] ) ? array_values( array_filter( array_map( function ( $i ) { $x = get_term( $i, 'doc_category' ); return ( $x && ! is_wp_error( $x ) ) ? $x : null; }, (array) $C['orden'][ $tid ] ) ) ) : get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $tid, 'hide_empty' => true ) );
+		if ( ! empty( $D['normas'] ) && $hijos && ! is_wp_error( $hijos ) ) { $ya = array_map( function ( $n ) { return (int) $n['tid']; }, $D['normas'] ); $hijos = array_values( array_filter( $hijos, function ( $x ) use ( $ya ) { return ! in_array( (int) $x->term_id, $ya, true ); } ) ); } /* las normas ya salen arriba en sus tarjetas */
+		if ( 12 === $tid && $hijos && ! is_wp_error( $hijos ) ) { $hijos = array_values( array_filter( $hijos, function ( $x ) { return 43 !== (int) $x->term_id; } ) ); } /* Entornos: Confirmsign ya sale arriba con sus tarjetas (Frankie, 22-10-2026: «está repetido») */
+		$sueltas = cfs_ps_fichas( $tid, false );
+		if ( 54 === $tid && function_exists( 'cfs_arb_portada' ) && get_option( 'cfs_arbol' ) ) { $hijos = array(); $sueltas = array(); } /* Recursos: el árbol de arriba ya lleva a cada subsección (Frankie, 05-11-2026: «ok» a quitar lo repetido) */
+		if ( ( $hijos && ! is_wp_error( $hijos ) ) || $sueltas ) {
+			$o .= '<h2 class="cfs-home-h">Dentro de ' . esc_html( $t->name ) . '</h2><div class="cfs-secs' . ( 12 === $tid ? ' cfs-secs-3' : '' ) . '">'; /* Entornos: tres columnas iguales (Frankie, 22-10-2026) */
+			if ( $sueltas ) {
+				$li = ''; foreach ( $sueltas as $p ) { $im = (string) get_the_post_thumbnail_url( $p, 'thumbnail' ); $li .= '<li><a href="' . esc_url( get_permalink( $p ) ) . '">' . ( $im ? '<span class="cfs-sec-fotos cfs-nat-logo" aria-hidden="true"><img src="' . esc_url( $im ) . '" alt="" loading="lazy"></span>' : '' ) . '<span class="cfs-sec-tit">' . esc_html( get_the_title( $p ) ) . '</span></a></li>'; }
+				$ico = (int) get_term_meta( $tid, 'doc_category_image-id', true );
+				$o .= ( function_exists( 'cfs_tarjeta_estilo' ) ? cfs_tarjeta_estilo() : '' ) . '<article class="cfs-sec"><div class="cfs-sec-head">' . ( $ico ? '<span class="cfs-sec-ico">' . cfs_tarjeta_img( $ico ) . '</span>' : '' ) . '<span class="cfs-sec-t"><h3>' . esc_html( $t->name ) . '</h3><span class="cfs-sec-n">' . count( $sueltas ) . ( 1 === count( $sueltas ) ? ' ficha' : ' fichas' ) . '</span></span></div><ul class="cfs-sec-l">' . $li . '</ul></article>';
+			}
+			if ( $hijos && ! is_wp_error( $hijos ) ) { foreach ( $hijos as $x ) { $o .= cfs_ps_con_sueltas( cfs_tarjeta_html( 'seccion-portada', array( 'tid' => $x->term_id, 'icono' => (int) get_term_meta( $x->term_id, 'doc_category_image-id', true ) ) ), $x ); } }
+			$o .= '</div>';
+		}
+		$ult = cfs_ps_fichas( $tid, true, 6, 'modified' );
+		if ( $ult ) { $o .= '<h2 class="cfs-home-h">Lo último actualizado</h2><ul class="cfs-recent">'; foreach ( $ult as $p ) { $o .= cfs_tarjeta_html( 'lo-ultimo', array( 'post' => $p ) ); } $o .= '</ul>'; }
+	}
+	/* La introducción de la sección (la ficha con la etiqueta «Introducción de sección») se lee aquí, al pie, como antes en la página de la sección;
+	 * en Bienvenida no, porque su introducción es la Carta de bienvenida, que se abre desde «Empieza aquí» (Frankie, 22-10-2026). */
+	$o .= cfs_ps_intro( $tid, $t, (int) ( $C['empieza']['ficha'] ?? 0 ) );
+	$pl = apply_filters( 'cfs_ps_pendientes', '', $tid );
+	if ( $pl && function_exists( 'cfs_pend_html' ) ) { $o .= '<div class="cfs-cf-pend">' . cfs_pend_html( $pl ) . '</div>'; }
+	return $h . '<div class="cfs-sec-home"><div class="cfs-home cfs-cf-casa">' . $o . '</div></div>';
+}
+add_filter( 'render_block', function ( $html, $b ) {
+	static $hecho = false;
+	if ( $hecho || 'core/template-part' !== ( $b['blockName'] ?? '' ) || false === strpos( (string) ( $b['attrs']['slug'] ?? '' ), 'header' ) ) { return $html; }
+	$tid = cfs_ps_tid(); if ( ! $tid ) { return $html; }
+	$hecho = true; $GLOBALS['cfs_ps_usado'] = true;
+	return $html . cfs_ps_html( $tid );
+}, 21, 2 );
+add_filter( 'body_class', function ( $c ) { if ( cfs_ps_tid() ) { $c[] = 'cfs-sec-es-home'; } return $c; } );
+add_filter( 'cfs_esp_pagina', function ( $si ) { return $si || cfs_ps_tid(); } );
+add_action( 'wp_footer', function () {
+	if ( empty( $GLOBALS['cfs_ps_usado'] ) ) { return; }
+	$css = function_exists( 'cfs_cf_home_css' ) ? cfs_cf_home_css() : '';
+	$css .= '.cfs-secs.cfs-secs-3{grid-template-columns:repeat(3,minmax(0,1fr))!important}.cfs-secs-3>.cfs-sec{grid-column:auto!important;grid-row:auto!important}@media (max-width:767px){.cfs-secs.cfs-secs-3{grid-template-columns:1fr!important}}';
+	$css .= '.cfs-ps-k4 .cfs-act-kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}.cfs-ps-k2 .cfs-act-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.cfs-ps-k3 .cfs-act-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}@media (max-width:767px){.cfs-ps-k4 .cfs-act-kpis,.cfs-ps-k3 .cfs-act-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}}';
+	$css .= '.cfs-ps-b{display:grid;grid-template-columns:minmax(120px,42%) 1fr auto;align-items:center;gap:10px;margin:8px 0;font-size:var(--cfs-letra-peque,14px)}.cfs-ps-b .t{position:relative;height:16px;background:#f9efe3;border-radius:8px;overflow:hidden}.cfs-ps-b .t i{position:absolute;left:0;top:0;bottom:0;background:#86af88;border-radius:8px}.cfs-ps-b .v{font-weight:var(--cfs-peso-negrita,700);font-variant-numeric:tabular-nums}';
+	$css .= '.cfs-ps-normas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--cfs-3col),100%),1fr));gap:20px;margin:0 0 40px}.cfs-ps-norma{display:flex;flex-direction:column;gap:8px;background:#fdfbf8;border:1px solid var(--cfs-line,#ccd0d3);border-top:5px solid var(--n,#5d9560);border-radius:12px;padding:20px 22px;color:var(--cfs-noir,#001524)!important;text-decoration:none!important;transition:box-shadow .15s ease,transform .15s ease}.cfs-ps-norma:hover{box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transform:translateY(-2px)}.cfs-ps-norma-cab{display:flex;align-items:center;gap:12px}.cfs-ps-norma-ico img{width:36px;height:36px;object-fit:contain;display:block}.cfs-ps-norma-t{font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);line-height:1.25}.cfs-ps-norma strong{font-size:var(--cfs-letra-enorme,40px);line-height:1;font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-noir,#001524)}.cfs-ps-norma-b{display:block;height:10px;background:#f9efe3;border-radius:8px;overflow:hidden}.cfs-ps-norma-b i{display:block;height:100%;background:var(--n,#5d9560);border-radius:8px}.cfs-ps-norma em{font-style:normal;font-size:var(--cfs-letra-peque,14px);color:var(--cfs-text,#66737c)}.cfs-ps-norma-m{margin-top:auto;padding-top:4px;font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);color:#e63539}.cfs-ps-n-ok{--n:#5d9560}.cfs-ps-n-parte{--n:#dbe64c}.cfs-ps-n-bajo{--n:#d27747}.cfs-ps-n-nada{--n:#ec686a}@media (max-width:767px){.cfs-ps-normas{grid-template-columns:1fr}.cfs-ps-norma strong{font-size:var(--cfs-letra-enorme,40px)}}';
+	$css .= '.cfs-ps-intro{background:#fdfbf8;border:1px solid var(--cfs-line,#ccd0d3);border-radius:12px;padding:28px 32px;margin:0 0 56px;max-width:none}.cfs-ps-intro h3{margin:0 0 12px!important;font-size:var(--cfs-letra-grande,20px)!important;color:var(--cfs-noir,#001524)!important}.cfs-ps-borr{background:#f9efe3;border:1px dashed #ec686a;border-radius:8px;padding:8px 12px;font-size:var(--cfs-letra-peque,14px);color:#e63539}@media (max-width:767px){.cfs-ps-intro{padding:20px}}';
+	$css .= '.cfs-sec-head{color:var(--cfs-noir,#001524)}.cfs-ps-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:24px 0 0}.cfs-ps-dos>*{min-width:0}@media (max-width:1023px){.cfs-ps-dos{grid-template-columns:1fr}}';
+	echo '<style id="cfs-ps-css">' . $css . ( function_exists( 'cfs_caja_css' ) ? cfs_caja_css( 'portada' ) . cfs_caja_css( 'portada-movil' ) : '' ) . '</style>';
+	if ( function_exists( 'cfs_cf_home_js' ) ) {
+		echo '<script>' . strtr( cfs_cf_home_js(), array( '__U__' => '[]', '__L__' => wp_json_encode( (array) ( $GLOBALS['cfs_cf_fotos'] ?? array() ) ), '__B__' => wp_json_encode( esc_url_raw( add_query_arg( 't', (int) ( $GLOBALS['cfs_ps_tid'] ?? 0 ), rest_url( 'cfs-ps/v1/busca' ) ) ) ), '__N__' => wp_json_encode( wp_create_nonce( 'wp_rest' ) ) ) ) . '</script>';
+	}
+}, 60 );
+/* Buscador de cada portada: solo las fichas de esa sección y sus subsecciones (con los permisos de quien busca). */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-ps/v1', '/busca', array( 'methods' => 'GET', 'permission_callback' => 'is_user_logged_in', 'callback' => function ( $r ) {
+		$tid = (int) $r['t']; $q = trim( sanitize_text_field( (string) $r['q'] ) );
+		if ( ! in_array( $tid, cfs_ps_secciones(), true ) || mb_strlen( $q ) < 2 ) { return array(); }
+		$out = array(); $vis = array();
+		$add = function ( $p ) use ( &$out, &$vis ) { if ( isset( $vis[ $p->ID ] ) || count( $out ) >= 10 ) { return; } $vis[ $p->ID ] = 1; $c = get_the_terms( $p, 'doc_category' ); $out[] = array( 't' => get_the_title( $p ), 'd' => ( $c && ! is_wp_error( $c ) ) ? $c[0]->name : '', 'u' => get_permalink( $p ) ); };
+		$tq = array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $tid, 'include_children' => true ) );
+		foreach ( get_posts( array( 'suppress_filters' => false, 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 10, 'post_parent' => 0, 's' => $q, 'tax_query' => $tq ) ) as $p ) { $add( $p ); }
+		return $out;
+	} ) );
+} );
+/* ---------- Pendientes de Certificaciones (Frankie, 22-10-2026: «y lo que falta, ¿está en puntos pendientes?»; «hazlo») ----------
+ * Un pendiente por cada punto de las normas que está a medias o sin hacer: su acción, a quién le toca (hoy, «Pendiente de asignar») y el artículo que lo pide.
+ * Se mantiene solo cada día con la evaluación de las normas: añade los puntos nuevos y cierra los que pasan a cumplidos o a «no aplica».
+ * Quien resuelve uno desde la página deja una aportación en «Aportaciones» para la revisión diaria de las auditorías, que decide si cambia el estado. */
+add_filter( 'cfs_pend_listas', function ( $l ) { $d = '/MKT_Drop/99_cfs.us/Certificaciones/Pendientes de Certificaciones (carpeta de Claude)'; $l['certificaciones'] = array( 'nombre' => 'Certificaciones', 'dir' => $d, 'docs' => $d, 'url' => '/docs-category/certificaciones/#pendientes', 'puede' => 'cfs_fact_puede' ); return $l; } );
+add_filter( 'cfs_ps_pendientes', function ( $pl, $tid ) { return 57 === (int) $tid ? 'certificaciones' : $pl; }, 10, 2 );
+function cfs_ps_cert_sync() {
+	if ( ! function_exists( 'cfs_cum_claves' ) || ! function_exists( 'cfs_pend_lee' ) || ! cfs_pend_lista( 'certificaciones' ) ) { return 'faltan piezas'; }
+	$filas = cfs_pend_lee( 'certificaciones', true );
+	if ( null === $filas ) { if ( get_option( 'cfs_ps_cert_creada' ) ) { return 'no se ha podido leer la lista de Dropbox'; } $filas = array(); }
+	$idx = array(); foreach ( $filas as $k => $f ) { $idx[ (string) ( $f['id'] ?? '' ) ] = $k; }
+	$orden = array(); foreach ( cfs_cum_claves() as $k ) { $d = cfs_cum_datos( $k ); if ( $d ) { list( $cn, $tt, $pct ) = cfs_cum_pct( $d ); $orden[ $k ] = array( $d, (float) $pct ); } }
+	uasort( $orden, function ( $a, $b ) { return $b[1] <=> $a[1]; } );
+	$hoy = current_time( 'Y-m-d' ); $cambios = 0; $n = 0;
+	foreach ( $orden as $clave => $x ) {
+		$d = $x[0]; $n++; $tid = cfs_ps_norma_term( (string) $d['norma'] ); $tt = $tid ? get_term( $tid, 'doc_category' ) : null; $okt = $tt && ! is_wp_error( $tt );
+		$nom = $okt ? $tt->name : cfs_ps_norma( (string) $d['norma'] ); $url = $okt ? wp_make_link_relative( get_term_link( $tt ) ) : '/docs-category/certificaciones/';
+		foreach ( (array) ( $d['obligaciones'] ?? array() ) as $ob ) {
+			$id = (string) ( $ob['id'] ?? '' ); if ( '' === $id ) { continue; } $id = $clave . '/' . $id; $est = (string) ( $ob['estado'] ?? '' );
+			$a = is_array( $ob['accion'] ?? null ) ? $ob['accion'] : array();
+			$que = trim( (string) ( $a['que'] ?? '' ) ); if ( '' === $que ) { $que = 'Reunir y subir la prueba de que se cumple: ' . mb_strtolower( (string) ( $ob['titulo'] ?? '' ) ) . '.'; }
+			$resp = trim( (string) ( $a['responsable'] ?? '' ) ); if ( '' === $resp ) { $resp = 'Pendiente de asignar'; }
+			$porq = $nom . ' · ' . ( $ob['titulo'] ?? '' ) . ' (' . ( $ob['articulos'] ?? '' ) . ') · ' . ( 'no' === $est ? 'no se hace' : 'a medias' ) . ( ! empty( $a['prioridad'] ) ? ' · prioridad ' . $a['prioridad'] : '' );
+			/* Claude 05-11-2026 (Frankie: «lo que el auditor encontraría, en pendientes»): también los puntos que se cumplen pero llevan una observación con acción (por ejemplo, de Atlassian), marcada con «observacion»: true en su acción. */
+			$obs = 'si' === $est && ! empty( $a['observacion'] ) && '' !== trim( (string) ( $a['que'] ?? '' ) );
+			if ( $obs ) { $porq = $nom . ' · ' . ( $ob['titulo'] ?? '' ) . ' (' . ( $ob['articulos'] ?? '' ) . ') · se cumple, con una observación' . ( ! empty( $a['prioridad'] ) ? ' · prioridad ' . $a['prioridad'] : '' ); }
+			if ( $obs || in_array( $est, array( 'medias', 'no' ), true ) ) {
+				if ( ! isset( $idx[ $id ] ) ) {
+					$filas[] = array( 'id' => $id, 'paso' => $n . ' · ' . $nom, 'tipo' => 'documento', 'pendiente' => $que, 'por qué' => $porq, 'responsable' => $resp, 'correo' => '', 'opciones' => '', 'enlace' => $url, 'aplicar' => 'clave:' . $clave, 'estado' => 'pendiente', 'respuesta' => '', 'documento' => '', 'resuelto por' => '', 'fecha' => '', 'creado' => $hoy );
+					$idx[ $id ] = count( $filas ) - 1; $cambios++;
+				} else {
+					$i = $idx[ $id ];
+					if ( 'pendiente' === ( $filas[ $i ]['estado'] ?? '' ) ) { foreach ( array( 'pendiente' => $que, 'por qué' => $porq ) as $kk => $vv ) { if ( ( $filas[ $i ][ $kk ] ?? '' ) !== $vv ) { $filas[ $i ][ $kk ] = $vv; $cambios++; } } }
+				}
+			} elseif ( isset( $idx[ $id ] ) && 'pendiente' === ( $filas[ $idx[ $id ] ]['estado'] ?? '' ) ) {
+				$i = $idx[ $id ];
+				$filas[ $i ] = array_merge( $filas[ $i ], array( 'estado' => 'resuelto', 'respuesta' => ( 'na' === $est ? 'No aplica' : 'Cumplido' ) . ' según la evaluación de la norma del ' . wp_date( 'd-m-Y', ( strtotime( (string) ( $d['fecha_auditoria'] ?? $hoy ) ) ?: time() ) ), 'resuelto por' => 'Madre (evaluación de la norma)', 'fecha' => $hoy ) );
+				$cambios++;
+			}
+		}
+	}
+	if ( ! $cambios ) { return 'sin cambios (' . count( $filas ) . ' pendientes en la lista)'; }
+	if ( ! cfs_pend_escribe( 'certificaciones', $filas ) ) { return 'no se ha podido guardar en Dropbox'; }
+	update_option( 'cfs_ps_cert_creada', 1, false );
+	return $cambios . ' cambios · ' . count( $filas ) . ' en la lista';
+}
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_ps_cert_diaria' ) ) { wp_schedule_event( strtotime( 'tomorrow 08:20' ), 'daily', 'cfs_ps_cert_diaria' ); } } );
+add_action( 'cfs_ps_cert_diaria', 'cfs_ps_cert_sync' );
+add_filter( 'cfs_pend_resuelto', function ( $msg, $l, $f ) {
+	if ( 'certificaciones' !== $l || ! function_exists( 'cfs_ed_dbx_sube' ) ) { return $msg; }
+	$clave = 0 === strpos( (string) ( $f['aplicar'] ?? '' ), 'clave:' ) ? substr( (string) $f['aplicar'], 6 ) : '';
+	$u = wp_get_current_user(); $id = preg_replace( '#^[^/]*/#', '', (string) ( $f['id'] ?? '' ) );
+	$a = array( 'fecha' => current_time( 'c' ), 'quien' => $u->user_login, 'correo' => $u->user_email, 'clave' => $clave, 'obligacion' => $id, 'tipo' => 'Pendiente resuelto en Madre', 'texto' => (string) ( $f['respuesta'] ?? '' ), 'enlace' => (string) ( $f['documento'] ?? '' ), 'estado' => 'pendiente' );
+	cfs_ed_dbx_sube( '/MKT_Drop/99_cfs.us/Certificaciones/Auditorías (datos para la web)/Aportaciones/' . current_time( 'Y-m-d His' ) . ' ' . $clave . ' ' . $id . ' ' . sanitize_file_name( $u->user_login ) . '.json', wp_json_encode( $a, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+	return trim( $msg . ' Queda anotado para la próxima revisión de la norma.' );
+}, 10, 3 );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-ps/v1', '/cert-sync', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { return array( 'resultado' => cfs_ps_cert_sync() ); } ) );
+} );
+/* Gestor web › Componentes › Tarjeta: la tarjeta de cada norma de la portada de Certificaciones (22-10-2026). */
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	if ( ! isset( $P['tarjeta']['v'] ) || ! is_array( $P['tarjeta']['v'] ) ) { return $P; }
+	$c = function ( $n, $prop, $sub = '', $ops = null ) { return array( 'n' => $n, 'prop' => $prop, 'sub' => $sub, 'ops' => $ops ); };
+	$P['tarjeta']['v']['norma'] = array( 'n' => 'Tarjeta de norma (portada de Certificaciones)', 'ver' => '.cfs-ps-normas', 'sel' => '.cfs-ps-norma', 'ej' => '/docs-category/certificaciones/', 'inv' => '',
+		'ctrl' => array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'borde' => $c( 'Color del borde', 'border-color' ), 'titulo' => $c( 'Color del nombre', 'color', ' .cfs-ps-norma-t' ) ),
+		'aviso' => 'Master, 22-10-2026: en primera línea de Certificaciones, una tarjeta por norma con su porcentaje de cumplimiento grande, una barra con los colores de estado (verde desde el 80 %, lima desde el 50 %, naranja por debajo y rojo solo si es 0), los puntos cumplidos, a medias y sin hacer, la fecha de evaluación y «Ver la ficha →». Fuente única: fragmento 289 (portada de sección, modelo M2).' );
+	return $P;
+}, 20 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['portada_seccion'] = array( 'nombre' => 'Portada de sección: cabecera con fotos, frase de Madre, buscador de la sección, cifras, subsecciones, lo último y pendientes', 'actual' => 'Fragmento «[M2 Portada de sección]» (Bienvenida, Entornos, Manuales, Partners y proveedores, Certificaciones y Recursos); Facturación, en el fragmento 278', 'destino' => 'Un solo molde para todas las secciones' );
+	return $f;
+}, 20 );

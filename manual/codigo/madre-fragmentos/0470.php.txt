@@ -1,0 +1,215 @@
+/* Reflejo en GitHub del fragmento 470 de Madre («[M0 Componentes] Claude - regla de cifras vivas: aviso cuando una cifra queda escrita (norma 36)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* ---------- Regla de cifras vivas (norma 36) ----------
+ * Comprueba que ninguna cifra de dinero quede escrita en una ficha sin decir de
+ * que ejercicio es, y que en los apartados que ya tienen pieza que las pinta no
+ * haya cifras puestas a mano.
+ * Avisa solo a Master, arriba de la ficha, igual que el aviso de enlaces que
+ * faltan de la norma 26 (fragmento 258).
+ * Se calcula al guardar cada ficha y, una vez al dia, en una tanda del repaso
+ * automatico, para que las fichas antiguas tambien queden revisadas.
+ */
+
+/* Fichas que quedan fuera del repaso. La norma 36 es transversal y vale para
+ * toda la web, incluidos Competidores y el Glosario, asi que hoy no queda
+ * ninguna fuera; las exclusiones del aviso de enlaces (norma 26) son suyas y no
+ * se heredan aqui. */
+function cfs_cif_fuera( $id ) {
+	return false;
+}
+
+/* Apartados donde una cifra de dinero escrita es siempre un error, porque la
+ * web ya sabe pintarla desde el libro de facturación y cambia cada mes.
+ * Análisis no entra: ahí las cifras son los supuestos y los componentes de una
+ * valoración hecha a una fecha fija, que no cambian; les basta con llevar su
+ * fecha, como pide la regla general. */
+function cfs_cif_con_pieza() {
+	return array( 'clientes', 'facturación', 'facturacion' );
+}
+
+/* Los apartados de una ficha, en minusculas. */
+function cfs_cif_cat( $id ) {
+	$t = wp_get_post_terms( $id, 'doc_category', array( 'fields' => 'names' ) );
+	if ( is_wp_error( $t ) ) { return array(); }
+	return array_map( 'mb_strtolower', (array) $t );
+}
+
+/* La clave con la que se recuerda que una cifra ya se ha marcado como cerrada. */
+function cfs_cif_clave( $cifra ) {
+	return substr( md5( preg_replace( '#\s+#', '', (string) $cifra ) ), 0, 12 );
+}
+
+/* Revisa una ficha y deja apuntado lo que haya encontrado. */
+function cfs_cif_revisa( $id ) {
+	$id = (int) $id;
+	if ( 'docs' !== get_post_type( $id ) || 'publish' !== get_post_status( $id ) || cfs_cif_fuera( $id ) ) {
+		delete_post_meta( $id, '_cfs_cif_suelta' );
+		return array();
+	}
+	$raw = (string) get_post_field( 'post_content', $id );
+	$ce  = get_post_meta( $id, '_cfs_cif_cerrada', true );
+	$ce  = is_array( $ce ) ? $ce : array();
+	$pie = (bool) array_intersect( cfs_cif_cat( $id ), cfs_cif_con_pieza() );
+	$hal = array();
+
+	/* Se trocea por parrafos, que es como lo lee una persona: una cifra hereda
+	 * el año de la frase en la que esta, no del documento entero. Las tablas no
+	 * se trocean, porque en ellas el año suele estar en la cabecera y no en cada
+	 * fila. */
+	$trozos = preg_split( '#<!-- wp:|</h[1-6]>|</p>|</li>#', $raw );
+	foreach ( (array) $trozos as $b ) {
+		$t = html_entity_decode( wp_strip_all_tags( preg_replace( '#\[[^\]]*\]#', ' ', $b ) ), ENT_QUOTES, 'UTF-8' );
+		$t = trim( preg_replace( '#\s+#', ' ', $t ) );
+		if ( '' === $t ) { continue; }
+		$ano = preg_match( '#\b(19|20)\d\d\b#', $t )
+			|| preg_match( '#sin ejercicio|sin decir de qu|no se ha podido|no consta|sin fecha#iu', $t );
+		if ( ! preg_match_all( '#\d{1,3}(?:\.\d{3})+(?:,\d+)?\s?(?:€|euros|EUR)#u', $t, $m ) ) { continue; }
+		foreach ( $m[0] as $cifra ) {
+			$k = cfs_cif_clave( $cifra );
+			if ( isset( $ce[ $k ] ) ) { continue; }
+			if ( $pie ) { $hal[ $k ] = array( 'c' => $cifra, 'q' => 'pieza' ); continue; }
+			if ( ! $ano ) { $hal[ $k ] = array( 'c' => $cifra, 'q' => 'ano' ); }
+		}
+	}
+	if ( $hal ) { update_post_meta( $id, '_cfs_cif_suelta', $hal ); }
+	else { delete_post_meta( $id, '_cfs_cif_suelta' ); }
+	return $hal;
+}
+
+/* Al guardar una ficha. */
+add_action( 'save_post_docs', function ( $id ) {
+	if ( wp_is_post_revision( $id ) || wp_is_post_autosave( $id ) ) { return; }
+	cfs_cif_revisa( (int) $id );
+}, 20 );
+
+/* Una tanda al dia, dando la vuelta a toda la web. */
+add_action( 'init', function () {
+	if ( ! wp_next_scheduled( 'cfs_cif_repaso' ) ) {
+		wp_schedule_event( time() + 600, 'daily', 'cfs_cif_repaso' );
+	}
+} );
+add_action( 'cfs_cif_repaso', function () {
+	$desde = (int) get_option( 'cfs_cif_vuelta', 0 );
+	$ids   = get_posts( array(
+		'post_type'        => 'docs',
+		'post_status'      => 'publish',
+		'posts_per_page'   => 60,
+		'offset'           => $desde,
+		'fields'           => 'ids',
+		'orderby'          => 'ID',
+		'order'            => 'ASC',
+		'suppress_filters' => true,
+	) );
+	if ( ! $ids ) { update_option( 'cfs_cif_vuelta', 0 ); return; }
+	foreach ( $ids as $x ) { cfs_cif_revisa( (int) $x ); }
+	update_option( 'cfs_cif_vuelta', $desde + count( $ids ) );
+} );
+
+/* El aviso: se arma una vez y vale para cualquier ficha, sea cual sea su modelo. */
+function cfs_cif_aviso_html( $id ) {
+	$s = get_post_meta( $id, '_cfs_cif_suelta', true );
+	if ( ! is_array( $s ) || ! $s ) { return ''; }
+	$pie = array(); $ano = array(); $b = '';
+	foreach ( $s as $k => $d ) {
+		$cif = isset( $d['c'] ) ? (string) $d['c'] : '';
+		if ( '' === $cif ) { continue; }
+		if ( 'pieza' === ( isset( $d['q'] ) ? $d['q'] : '' ) ) { $pie[] = $cif; } else { $ano[] = $cif; }
+		$b .= '<button type="button" class="cfs-esp-btn" data-cif="' . esc_attr( $k ) . '">«' . esc_html( $cif ) . '» es una cifra cerrada</button>';
+	}
+	if ( ! $pie && ! $ano ) { return ''; }
+	$p = '';
+	if ( $pie ) {
+		$pie = array_unique( $pie );
+		$p .= '<p><strong>Cifras escritas a mano (solo lo ve Master).</strong> En este apartado la web ya sabe pintar las cifras desde su fuente, así que estas no tendrían que estar escritas en el texto: '
+			. esc_html( implode( ', ', array_slice( $pie, 0, 12 ) ) )
+			. ( count( $pie ) > 12 ? ' y ' . ( count( $pie ) - 12 ) . ' más' : '' )
+			. '. Según la norma 36, se sustituyen por la pieza que les toque.</p>';
+	}
+	if ( $ano ) {
+		$ano = array_unique( $ano );
+		$p .= '<p><strong>Cifras sin año (solo lo ve Master).</strong> '
+			. ( 1 === count( $ano ) ? 'Esta cifra no dice' : 'Estas cifras no dicen' ) . ' de qué ejercicio '
+			. ( 1 === count( $ano ) ? 'es' : 'son' ) . ': '
+			. esc_html( implode( ', ', array_slice( $ano, 0, 12 ) ) )
+			. ( count( $ano ) > 12 ? ' y ' . ( count( $ano ) - 12 ) . ' más' : '' )
+			. '. Según la norma 36, una cifra cerrada se escribe siempre con su año al lado.</p>';
+	}
+	return '<div class="cfs-dev cfs-cif-aviso">' . $p
+		. '<p>Si alguna ya lleva su año o no es una cifra de la empresa, márcala y no vuelve a salir:</p>'
+		. '<p class="cfs-cif-b" style="display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8)">' . $b . '</p></div>';
+}
+
+/* ¿Toca enseñarlo? Solo a Master, en la ficha que se esta mirando. */
+function cfs_cif_toca() {
+	if ( ! is_singular( 'docs' ) || ! current_user_can( 'manage_options' ) ) { return 0; }
+	if ( function_exists( 'cfs_ver_como' ) && '' !== (string) cfs_ver_como() ) { return 0; }
+	return (int) get_queried_object_id();
+}
+
+/* Primero se intenta por el camino normal del contenido. */
+add_filter( 'the_content', function ( $c ) {
+	$id = cfs_cif_toca();
+	if ( ! $id || get_the_ID() !== $id || ! empty( $GLOBALS['cfs_cif_js'] ) ) { return $c; }
+	$h = cfs_cif_aviso_html( $id );
+	if ( '' === $h ) { return $c; }
+	$GLOBALS['cfs_cif_js'] = $id;
+	return $h . $c;
+}, 999 );
+
+/* Y si la ficha usa un modelo que se pinta por su cuenta, se coloca igualmente
+ * al principio del contenido, sin depender de la plantilla. */
+add_action( 'wp_footer', function () {
+	$id = cfs_cif_toca();
+	if ( ! $id ) { return; }
+	$h = cfs_cif_aviso_html( $id );
+	if ( '' === $h ) { return; }
+	/* La plantilla se deja siempre, y solo se coloca si el aviso no ha llegado a
+	 * pintarse por el camino del contenido (hay modelos que lo descartan). */
+	echo '<template id="cfs-cif-plantilla">' . $h . '</template>';
+	echo '<script>(function(){if(document.querySelector(".cfs-cif-aviso"))return;var t=document.getElementById("cfs-cif-plantilla");if(!t)return;var c=document.querySelector(".entry-content")||document.querySelector("article")||document.querySelector("main");if(!c){var w=document.querySelector(".wp-site-blocks");c=w&&w.children.length>1?w.children[1]:null;}if(!c)return;var n=t.content.cloneNode(true);var b=null,todos=c.querySelectorAll("a,button");for(var k=0;k<todos.length;k++){if(/Actualizar esta ficha/i.test(todos[k].textContent||"")){b=todos[k];break;}}if(b){var a=b;while(a&&a.parentElement!==c){a=a.parentElement;}if(a){c.insertBefore(n,a.nextSibling);return;}}c.insertBefore(n,c.firstChild);})();</script>';
+	echo '<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-cif]");if(!b)return;b.disabled=true;fetch('
+		. wp_json_encode( esc_url_raw( rest_url( 'cfs-cif/v1/cerrada' ) ) )
+		. ',{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":'
+		. wp_json_encode( wp_create_nonce( 'wp_rest' ) )
+		. ',"Content-Type":"application/json"},body:JSON.stringify({ficha:'
+		. $id
+		. ',clave:b.getAttribute("data-cif")})}).then(function(){location.reload();});});</script>';
+}, 99 );
+
+/* La puerta que recuerda que una cifra es cerrada. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-cif/v1', '/cerrada', array(
+		'methods'             => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback'            => function ( WP_REST_Request $p ) {
+			$id = (int) $p->get_param( 'ficha' );
+			$k  = sanitize_text_field( (string) $p->get_param( 'clave' ) );
+			if ( ! $id || '' === $k ) { return new WP_Error( 'faltan_datos', 'Faltan datos.', array( 'status' => 400 ) ); }
+			$ce = get_post_meta( $id, '_cfs_cif_cerrada', true );
+			$ce = is_array( $ce ) ? $ce : array();
+			$ce[ $k ] = 1;
+			update_post_meta( $id, '_cfs_cif_cerrada', $ce );
+			cfs_cif_revisa( $id );
+			return array( 'ok' => true );
+		},
+	) );
+} );
+
+/* Repasar toda la web de una vez (solo Master). Se usa cuando cambia la regla
+ * o cuando hace falta revisar todas las fichas sin esperar a la tanda diaria. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-cif/v1', '/repasa', array(
+		'methods'             => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback'            => function () {
+			$ids = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids', 'suppress_filters' => true ) );
+			$n = 0; $f = 0; $lista = array();
+			foreach ( (array) $ids as $x ) {
+				$h = cfs_cif_revisa( (int) $x );
+				if ( $h ) { $f++; $n += count( $h ); $lista[] = get_the_title( $x ) . ' (' . count( $h ) . ')'; }
+			}
+			update_option( 'cfs_cif_vuelta', 0 );
+			return array( 'fichas_miradas' => count( (array) $ids ), 'fichas_con_aviso' => $f, 'cifras' => $n, 'cuales' => $lista );
+		},
+	) );
+} );

@@ -1,0 +1,43 @@
+/* Reflejo en GitHub del fragmento 35 de Madre («[M1 Página] Claude - norma de diseño: estructura y anchos en toda la web»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Claude 15-10-2026 (pedido por Frankie): norma de diseño transversal de estructura y anchos, en toda la web.
+   Claude 25-11-2026 (Frankie: «ok» a la hoja global y «CAMBIALO» a los componentes): RETÍCULA ÚNICA DE MADRE.
+   Es la misma retícula que la lámina 1.1 del Sketch «Madre_26 V1.0 UX» (manual vivo de Madre): el Sketch y la web deben ser espejo.
+   Caja de 1200 centrada, 12 columnas de 78 con calles de 24. Cuatro tamaños: móvil (hasta 767, margen 16, 4 columnas),
+   tableta (768 a 1023, margen 32, 8 columnas), portátil (1024 a 1279, margen 40, 12 columnas) y escritorio (1280 o más, caja centrada).
+   Todo lo que pinta Madre (cabecera, menú, banda crema con sus dos filas, contenido, herramientas y pie) usa la misma caja; nadie trae
+   su propio margen. Las piezas miden columnas enteras: 12, 8+4, 6+6, 4+4+4, 3+3+3+3. El texto de las fichas va a 8 columnas centradas.
+   Variables: --cfs-caja, --cfs-calle, --cfs-margen (cambia por corte), --cfs-col (ancho de una columna) y --cfs-8col (ocho columnas).
+   --cfs-ancho se mantiene como nombre antiguo de la caja para lo que ya lo usa.
+   1. Contenedor general: la caja, en todas las páginas, también en la cabecera (filas superior y de secciones) y en la banda crema.
+   2. En fichas y secciones, la columna de contenido es una sola: en los listados ocupa la caja entera; en las fichas, 8 columnas centradas.
+   3. En la portada, los bloques centrados usan también la caja, no una propia más estrecha (la portada de cada sección, «cfs-home», deja los 1100).
+   Probado antes de guardar en 1440, 1024, 768 y 390 (portada, Aplicaciones, Certificaciones y una ficha) con la retícula pintada encima.
+   Copia de antes: zz_Componentes/«m1_pagina 35 antes de la retícula 2026-11-25 (Claude).php». Revertir: pegar esa copia o desactivar este fragmento. */
+/* 26-11-2026 (Frankie, CAMBIALO): retícula del manual de Confirmsign: caja 1360; margen y calle 16 en móvil, 24 en tableta (desde 600) y 40 y 32 en ordenador (desde 1025). Volver: copia 1107. */
+add_action( 'wp_head', function () {
+	echo '<style id="cfs-columna">'
+		. ':root{--cfs-caja:1360px;--cfs-calle:16px;--cfs-margen:16px;--cfs-col:calc((var(--cfs-caja) - 11 * var(--cfs-calle)) / 12);--cfs-2col:calc(2 * var(--cfs-col) + var(--cfs-calle));--cfs-3col:calc(3 * var(--cfs-col) + 2 * var(--cfs-calle));--cfs-4col:calc(4 * var(--cfs-col) + 3 * var(--cfs-calle));--cfs-5col:calc(5 * var(--cfs-col) + 4 * var(--cfs-calle));--cfs-6col:calc(6 * var(--cfs-col) + 5 * var(--cfs-calle));--cfs-7col:calc(7 * var(--cfs-col) + 6 * var(--cfs-calle));--cfs-8col:calc(8 * var(--cfs-col) + 7 * var(--cfs-calle));--cfs-9col:calc(9 * var(--cfs-col) + 8 * var(--cfs-calle));--cfs-10col:calc(10 * var(--cfs-col) + 9 * var(--cfs-calle));--cfs-11col:calc(11 * var(--cfs-col) + 10 * var(--cfs-calle));--cfs-ancho:var(--cfs-caja)}.cfs-caja-cab>*{min-width:0;max-width:100%}.cfs-caja-cab>:has(>table){flex-basis:100%;overflow-x:auto}body{--wp--style--root--padding-left:var(--cfs-margen) !important;--wp--style--root--padding-right:var(--cfs-margen) !important}'
+		. '@media (min-width:600px){:root{--cfs-margen:24px;--cfs-calle:24px}}'
+		. '@media (min-width:1025px){:root{--cfs-margen:40px;--cfs-calle:32px}}'
+		. '.cfs-home-wrap.alignfull{padding-left:var(--cfs-margen) !important;padding-right:var(--cfs-margen) !important}'
+		. '.cfs-caja,.cfs-header__top,.cfs-header__nav,.cfs-header__secondary-wrap > *,.cfs-help,.cfs-home.cfs-cf-casa,body.tax-doc_category .wp-block-columns.alignwide,body.single-docs .wp-block-columns.alignwide{box-sizing:border-box !important;width:100% !important;max-width:calc(var(--cfs-caja) + 2 * var(--cfs-margen)) !important;padding-left:var(--cfs-margen) !important;padding-right:var(--cfs-margen) !important;margin-left:auto !important;margin-right:auto !important}'
+		. '.cfs-header__secondary-wrap,.cfs-header .has-global-padding{padding-left:0 !important;padding-right:0 !important}'
+		. '.cfs-subnav-dos ul.cfs-subnav{max-width:none !important;width:100%}'
+		. 'body.tax-doc_category .wp-site-blocks > .wp-block-group > .wp-block-group.has-global-padding,body.single-docs .wp-site-blocks > .wp-block-group > .wp-block-group.has-global-padding{padding-left:0 !important;padding-right:0 !important}'
+		. 'body.home .cfs-hero{padding-left:var(--cfs-margen) !important;padding-right:var(--cfs-margen) !important;box-sizing:border-box}'
+		. 'body.home .cfs-hero > *{box-sizing:border-box !important;max-width:var(--cfs-caja) !important;margin-left:auto !important;margin-right:auto !important}'
+		. 'body.tax-doc_category .wp-block-columns.alignwide > .wp-block-column,body.single-docs .wp-block-columns.alignwide > .wp-block-column{max-width:100% !important;min-width:0 !important;padding-left:0 !important;padding-right:0 !important;flex-basis:100% !important}'
+		. 'body.tax-doc_category .wp-block-columns.alignwide > .wp-block-column:nth-child(2){padding-left:0 !important;padding-right:0 !important}'
+		. 'body.single-docs .wp-block-columns.alignwide > .wp-block-column.is-layout-flow:not(:first-child){max-width:min(var(--cfs-8col),100%) !important;margin-left:auto !important;margin-right:auto !important}'
+		. 'body.tax-doc_category .wp-block-columns.alignwide > .wp-block-column:first-child:has(.betterdocs-sidebar),body.single-docs .wp-block-columns.alignwide > .wp-block-column:first-child:has(.betterdocs-sidebar){display:none !important}'
+		. 'body.single-docs .betterdocs-content > *:not(style):not(script):not(dialog),body.tax-doc_category .betterdocs-content > *:not(style):not(script),body.tax-doc_category .cfs-intro > *{max-width:none !important;margin-left:0 !important;margin-right:0 !important;box-sizing:border-box}'
+		. 'body.single-docs .betterdocs-content p,body.single-docs .betterdocs-content li,body.tax-doc_category .betterdocs-content p,body.tax-doc_category .betterdocs-content li{max-width:none !important}'
+		. 'body .betterdocs-content figure.cfs-fig,body .betterdocs-content .cfs-indice,body .betterdocs-content .cfs-nota,body .betterdocs-content table.cfs-tabla{max-width:none !important}'
+		. 'body .betterdocs-content figure img{max-width:100%;height:auto}'
+		. 'body .betterdocs-content table{width:100%}'
+		. 'body.tax-doc_category .betterdocs-title-excerpt-lists{gap:var(--cfs-calle) !important}'
+		. '.cfs-help > *{max-width:var(--cfs-caja) !important}'
+		. 'section.cfs-fdreto{box-sizing:border-box !important;max-width:var(--cfs-caja) !important;margin-left:auto !important;margin-right:auto !important}'
+		. '</style>';
+}, 99 );

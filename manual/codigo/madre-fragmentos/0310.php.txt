@@ -1,0 +1,10 @@
+/* Reflejo en GitHub del fragmento 310 de Madre («[M1 Página] Claude - buscador: pide sus sugerencias al usarlo, no al cargar cada página»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M1 Página] Claude 22-10-2026 · El buscador pide sus sugerencias al usarlo, no al cargar cada página.
+ * Frankie: «hay una espera entre clic y carga». BetterDocs pedía al servidor, en cada página, la lista de secciones y las primeras sugerencias del
+ * buscador (2 o 3 consultas de 1 a 3 segundos cada una) aunque no se usara; eso hacía cola con el siguiente clic. Ahora esas peticiones esperan
+ * a que se toque el buscador (o a un atajo de teclado con Ctrl o Cmd). Buscar funciona igual. Revertir: desactivar este fragmento. */
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	echo '<script id="cfs-buscador-diferido">(function(){var listo=false,cola=[],of=window.fetch;if(!of)return;function esBD(u){u=String(u&&u.url||u);return /\/wp-json\/betterdocs\/v1\/(search\?(.*&)?initial=true|get-terms)/.test(u);}window.fetch=function(i,o){if(!listo&&esBD(i)){var self=this;return new Promise(function(res,rej){cola.push(function(){of.call(window,i,o).then(res,rej);});});}return of.apply(this,arguments);};function suelta(){if(listo)return;listo=true;cola.splice(0).forEach(function(f){f();});}["pointerdown","focusin"].forEach(function(ev){document.addEventListener(ev,function(e){var t=e.target;if(t&&t.closest&&t.closest("[class*=betterdocs-search],[id*=betterdocs-search],.betterdocs-searchform"))suelta();},true);});document.addEventListener("keydown",function(e){if(e.ctrlKey||e.metaKey)suelta();},true);window.cfsBuscadorSuelta=suelta;})();</script>' . "\n";
+}, 1 );

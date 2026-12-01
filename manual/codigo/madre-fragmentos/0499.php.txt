@@ -1,0 +1,831 @@
+/* Reflejo en GitHub del fragmento 499 de Madre («[M56 Desk] Claude - cuadro de mando de Confirmsign, pantalla propia»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* ---------- El desk: cuadro de mando integral de Confirmsign ----------
+ * Lo que se ve al entrar en En datos. Una pantalla propia, a todo el ancho, con
+ * las cuatro perspectivas del cuadro de mando integral, la cadena que las une,
+ * los objetivos y los retos.
+ * Sirve para tres cosas a la vez: que el equipo sepa dónde hacer foco, que de
+ * fuera se entienda la empresa en cinco minutos, y para dirigir.
+ * Todas las cifras salen de las piezas que ya existen: el libro de facturación,
+ * Rhino y las cuentas anuales. Aquí no se calcula ni se estima nada nuevo.
+ * El detalle, los diez puntos de siempre, está a un clic.
+ */
+
+function cfs_desk_es() {
+	if ( isset( $_GET['detalle'] ) ) { return false; }
+	/* Tanto por la portada de En datos como por su ficha: es la misma cosa. */
+	if ( is_tax( 'doc_category', 'en-datos' ) ) { return true; }
+	return false;
+}
+function cfs_desk_url( $args = array() ) {
+	$base = is_tax() ? get_term_link( get_queried_object() ) : get_permalink( get_queried_object_id() );
+	if ( is_wp_error( $base ) ) { $base = home_url( '/docs/envios-desde-2014/' ); }
+	return add_query_arg( $args, $base );
+}
+/* El enlace al detalle lleva siempre a la ficha de los diez puntos. */
+function cfs_desk_detalle() { return home_url( '/docs/envios-desde-2014/' ); }
+
+add_action( 'template_redirect', function () {
+	if ( ! cfs_desk_es() ) { return; }
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	if ( ! function_exists( 'cfs_mando_datos' ) ) { return; }
+	status_header( 200 ); nocache_headers();
+	cfs_desk_pinta(); exit;
+}, 1 );
+
+/* ---- Lo que mide cada cifra: valor, con qué se compara y cómo se juzga ---- */
+
+function cfs_desk_var( $a, $b ) { return ( null === $a || null === $b || 0 == $b ) ? null : ( $a / $b - 1 ) * 100; }
+function cfs_desk_pc( $n, $d = 1 ) { return null === $n ? null : ( ( $n > 0 ? '+' : '' ) . number_format_i18n( (float) $n, $d ) . ' %' ); }
+function cfs_desk_num( $n, $d = 0 ) { return null === $n ? null : number_format_i18n( (float) $n, $d ); }
+
+/* Juicio: arriba mejor, salvo que se diga lo contrario. */
+function cfs_desk_juicio( $v, $bien, $medias, $alreves = false ) {
+	if ( null === $v ) { return ''; }
+	if ( $alreves ) { return $v <= $bien ? 'bien' : ( $v <= $medias ? 'medias' : 'atender' ); }
+	return $v >= $bien ? 'bien' : ( $v >= $medias ? 'medias' : 'atender' );
+}
+
+/* Una tarjeta: cifra, con qué se compara y qué significa. */
+function cfs_desk_c( $et, $cifra, $comp = '', $pie = '', $estado = '', $grande = false ) {
+	$c = ( null === $cifra || '' === $cifra ) ? 'Pendiente' : $cifra;
+	return '<div class="dk-c' . ( $grande ? ' dk-c-g' : '' ) . '"' . ( $estado ? ' data-e="' . esc_attr( $estado ) . '"' : '' ) . '>'
+		. '<span>' . esc_html( $et ) . '</span>'
+		. '<strong>' . esc_html( $c ) . ( $comp ? ' <b class="dk-comp">' . esc_html( $comp ) . '</b>' : '' ) . '</strong>'
+		. ( $pie ? '<em>' . esc_html( $pie ) . '</em>' : '' ) . '</div>';
+}
+
+function cfs_desk_panel( $id, $titulo, $nota, $cuerpo, $clase = '' ) {
+	return '<section class="dk-p ' . esc_attr( $clase ) . '" id="' . esc_attr( $id ) . '"><header><h2>' . esc_html( $titulo ) . '</h2>'
+		. ( $nota ? '<p>' . esc_html( $nota ) . '</p>' : '' ) . '</header>' . $cuerpo . '</section>';
+}
+
+/* ---- Los datos de cada perspectiva, con su comparación ---- */
+
+/* Lo que falta para tener un dato: se lee de la lista de pendientes del cuadro
+ * financiero (componente «Lista de pendientes», lista «facturacion»), para que el
+ * desk no tenga su propia copia de nada. */
+function cfs_desk_pend_dato( $id ) {
+	static $P = null;
+	if ( null === $P ) { $P = function_exists( 'cfs_pend_lee' ) ? (array) cfs_pend_lee( 'facturacion' ) : array(); }
+	foreach ( $P as $r ) {
+		if ( isset( $r['id'] ) && strtoupper( trim( (string) $r['id'] ) ) === strtoupper( $id ) ) { return $r; }
+	}
+	return null;
+}
+
+/* Los pasos de un pendiente: las tareas que cuelgan de él en la lista (ED-07.1, ED-07.2…). */
+function cfs_desk_pend_pasos( $id ) {
+	static $T = null;
+	if ( null === $T ) { $T = function_exists( 'cfs_pend_lee' ) ? (array) cfs_pend_lee( 'facturacion' ) : array(); }
+	$o = array();
+	foreach ( $T as $r ) {
+		$k = strtoupper( trim( (string) ( isset( $r['id'] ) ? $r['id'] : '' ) ) );
+		if ( 0 === strpos( $k, strtoupper( $id ) . '.' ) ) { $o[ $k ] = (string) ( isset( $r['pendiente'] ) ? $r['pendiente'] : '' ); }
+	}
+	ksort( $o );
+	return array_filter( $o );
+}
+
+/* El desplegable «qué hace falta», con uno o varios pendientes dentro. */
+function cfs_desk_falta( $ids, $boton = 'Qué hace falta', $corto = false ) {
+	$ids = (array) $ids;
+	if ( ! $ids ) { return ''; }
+	$url = function_exists( 'home_url' ) ? home_url( '/pendientes/' ) : '/pendientes/';
+	$in  = '';
+	foreach ( $ids as $id ) {
+		$d = cfs_desk_pend_dato( $id );
+		if ( ! $d ) {
+			$in .= '<div class="dk-falta-it"><p>Está apuntado como ' . esc_html( $id ) . ' en la lista de pendientes.</p></div>';
+			continue;
+		}
+		$txt = trim( (string) ( isset( $d['pendiente'] ) ? $d['pendiente'] : '' ) );
+		$par = explode( '—', $txt );
+		$tit = trim( $par[0] );
+		$det = count( $par ) > 1 ? trim( implode( '—', array_slice( $par, 1 ) ) ) : '';
+		$pq  = trim( (string) ( isset( $d['por qué'] ) ? $d['por qué'] : '' ) );
+		$op  = trim( (string) ( isset( $d['opciones'] ) ? $d['opciones'] : '' ) );
+		$re  = trim( (string) ( isset( $d['responsable'] ) ? $d['responsable'] : '' ) );
+		$b   = '<div class="dk-falta-it">';
+		if ( $tit ) { $b .= '<p><b>' . esc_html( $tit ) . '</b></p>'; }
+		if ( $det && ! $corto ) { $b .= '<p>' . esc_html( $det ) . '</p>'; }
+		if ( $pq && ! $corto )  { $b .= '<p><b>Para qué:</b> ' . esc_html( $pq ) . '</p>'; }
+		if ( $op && ! $corto ) {
+			$b .= '<p><b>Cómo se resuelve:</b></p><ul>';
+			foreach ( explode( '|', $op ) as $o ) { if ( trim( $o ) ) { $b .= '<li>' . esc_html( trim( $o ) ) . '</li>'; } }
+			$b .= '</ul>';
+		}
+		$ps = cfs_desk_pend_pasos( $id );
+		if ( $ps && ! $corto ) {
+			$b .= '<p><b>Los pasos:</b></p><ol>';
+			foreach ( $ps as $x ) { $b .= '<li>' . esc_html( $x ) . '</li>'; }
+			$b .= '</ol>';
+		}
+		$b .= '<p class="dk-falta-q"><b>Quién:</b> ' . ( $re ? esc_html( $re ) : 'por adjudicar' )
+			. ' · <a href="' . esc_url( $url ) . '">' . esc_html( $id ) . ' en la lista de pendientes</a></p></div>';
+		$in .= $b;
+	}
+	return '<details class="dk-falta"><summary>' . esc_html( $boton ) . '</summary><div>' . $in . '</div></details>';
+}
+
+/* Una tarjeta pendiente, con el botón que dice qué hace falta para completarla. */
+function cfs_desk_pend( $et, $pie, $id, $tec = '' ) {
+	return '<div class="dk-c dk-c-pend"><span>' . esc_html( $et ) . ( $tec ? ' <i class="dk-tec">' . esc_html( $tec ) . '</i>' : '' ) . '</span><strong>Pendiente</strong>'
+		. ( $pie ? '<em>' . esc_html( $pie ) . '</em>' : '' )
+		. cfs_desk_falta( $id ) . '</div>';
+}
+
+/* Una tarjeta de «antes y ahora», como las fichas de Certificaciones: el año pasado
+ * a la misma altura en gris, este año en grande, la barra de cuánto llevamos de esa
+ * marca, y debajo el total del año pasado y la estimación al cierre de este
+ * (Frankie, 10-11-2026). Verde si vamos mejor, rojo si peor. */
+function cfs_desk_vs( $et, $ant, $act, $p_ant, $p_act, $fmt, $pie = '', $extra = array(), $alreves = false, $tec = '' ) {
+	if ( null === $act ) { return cfs_desk_c( $et, null, '', $pie ); }
+	$eti = esc_html( $et ) . ( $tec ? ' <i class="dk-tec">' . esc_html( $tec ) . '</i>' : '' );
+	$est = ''; $pc = 0;
+	if ( null !== $ant && 0 != $ant ) {
+		$r   = $act / $ant;
+		$est = $alreves ? ( $r <= 1 ? 'bien' : 'mal' ) : ( $r >= 1 ? 'bien' : 'mal' );
+		$pc  = max( 0, min( 100, $r * 100 ) );
+	}
+	$l2 = '';
+	foreach ( (array) $extra as $x ) {
+		if ( ! isset( $x[1] ) || null === $x[1] ) { continue; }
+		$cl  = isset( $x[2] ) && $x[2] ? ' class="' . esc_attr( $x[2] ) . '"' : '';
+		$l2 .= '<i>' . esc_html( $x[0] ) . ' <b' . $cl . '>' . esc_html( call_user_func( $fmt, $x[1] ) ) . '</b></i>';
+	}
+	return '<div class="dk-c dk-c-vs"' . ( $est ? ' data-e="' . esc_attr( $est ) . '"' : '' ) . '>'
+		. '<span>' . $eti . '</span>'
+		. '<strong>' . ( null === $ant ? '' : '<i>' . esc_html( call_user_func( $fmt, $ant ) ) . '</i> <b>/</b> ' )
+		. '<span class="dk-now">' . esc_html( call_user_func( $fmt, $act ) ) . '</span></strong>'
+		. ( null === $ant ? '' : '<span class="dk-fechas"><i>' . esc_html( $p_ant ) . '</i><i>' . esc_html( $p_act ) . '</i></span>'
+			. '<div class="dk-barra"><i style="width:' . round( $pc ) . '%"></i></div>' )
+		. ( $l2 ? '<span class="dk-cierre">' . $l2 . '</span>' : '' )
+		. ( $pie ? '<em>' . esc_html( $pie ) . '</em>' : '' )
+		. '</div>';
+}
+
+function cfs_desk_fin() {
+	$F    = function_exists( 'cfs_ed_filtro' ) ? cfs_ed_filtro( array() ) : array();
+	$cerr = isset( $F['cerr'] ) ? $F['cerr'] : '';
+	if ( ! $cerr ) { return ''; }
+	$y  = (int) substr( $cerr, 0, 4 ); $m = (int) substr( $cerr, 5, 2 ); $y0 = $y - 1;
+	$quedan = max( 0, 12 - $m );
+
+	$eur = function ( $n ) { return function_exists( 'cfs_mando_eur' ) ? cfs_mando_eur( $n ) : number_format_i18n( (float) $n ) . ' €'; };
+	$num = function ( $n ) { return number_format_i18n( round( (float) $n ) ); };
+	$e2  = function ( $n ) { return number_format_i18n( (float) $n, 2 ) . ' €'; };
+
+	/* Facturación, del libro: este año hasta el mes cerrado, el mismo periodo del año
+	 * pasado y el año pasado entero, que es la marca. */
+	$D   = function_exists( 'cfs_cart_datos' ) ? cfs_cart_datos() : array();
+	$mes = isset( $D['mes'] ) ? (array) $D['mes'] : array();
+	$sum = function ( $d, $h ) use ( $mes ) {
+		$t = null;
+		foreach ( $mes as $ym => $v ) { if ( $ym >= $d && $ym <= $h ) { $t = (float) $t + (float) $v; } }
+		return $t;
+	};
+	$fac   = $sum( $y * 100 + 1, $y * 100 + $m );
+	$fac_p = $sum( $y0 * 100 + 1, $y0 * 100 + $m );
+	$fac_m = $sum( $y0 * 100 + 1, $y0 * 100 + 12 );
+
+	/* Envíos certificados. */
+	$pro = null; $pro_p = null; $pro_m = null;
+	if ( function_exists( 'cfs_ed_indicador' ) ) {
+		$pro   = cfs_ed_indicador( 'procesos', $y . '-01', $cerr );
+		$pro_p = cfs_ed_indicador( 'procesos', $y0 . '-01', sprintf( '%04d-%02d', $y0, $m ) );
+		$pro_m = cfs_ed_indicador( 'procesos', $y0 . '-01', $y0 . '-12' );
+	}
+
+	/* Las cuentas cerradas del año pasado: aquí solo sirven de marca. */
+	$CU  = function_exists( 'cfs_ed_cuentas' ) ? cfs_ed_cuentas() : array();
+	$c0  = isset( $CU[ $y0 ] ) ? $CU[ $y0 ] : array();
+	$gv  = function ( $k ) use ( $c0 ) { return isset( $c0[ $k ] ) ? (float) $c0[ $k ] : null; };
+	$cn0 = $gv( 'cn' ); $ap0 = $gv( 'ap' ); $ef0 = $gv( 'ef' ); $pn0 = $gv( 'pn' ); $rn0 = $gv( 'rn' );
+	$deu0 = ( $gv( 'dl' ) ? $gv( 'dl' ) : 0 ) + ( $gv( 'dc' ) ? $gv( 'dc' ) : 0 );
+	$mar0 = function_exists( 'cfs_ed_indicador' ) ? cfs_ed_indicador( 'margen_ebitda', $y0 . '-01', $y0 . '-12' ) : null;
+	$ebi0 = ( null !== $mar0 && $cn0 ) ? $cn0 * $mar0 / 100 : null;
+	$mb0  = ( null !== $cn0 && null !== $ap0 ) ? $cn0 + $ap0 : null;
+	$gm0  = ( abs( (float) $gv( 'gp' ) ) + abs( (float) $gv( 'og' ) ) ) / 12;
+
+	/* Margen bruto y resultado operativo del año en curso: estimados con los pagos
+	 * de la hoja de tesorería, igual que en el cuadro financiero de Facturación. */
+	$mb = null; $ro = null; $mr = 0; $mbpc = null;
+	if ( function_exists( 'cfs_cf_calc' ) ) {
+		$C  = cfs_cf_calc();
+		$mr = (int) ( isset( $C['mes_real'] ) ? $C['mes_real'] : 0 );
+		if ( $mr >= 1 ) {
+			$ii = $sum( $y * 100 + 1, $y * 100 + $mr );
+			$dd = 0; $op = 0;
+			for ( $k = 1; $k <= $mr; $k++ ) {
+				$dd += (float) ( isset( $C['directo'][ $k ] ) ? $C['directo'][ $k ] : 0 );
+				$op += (float) ( isset( $C['pag_op'][ $k ] ) ? $C['pag_op'][ $k ] : 0 );
+			}
+			if ( null !== $ii ) {
+				$mb   = $ii - $dd;
+				$ro   = $ii - $op;
+				$mbpc = $ii > 0 ? $mb / $ii * 100 : null;
+			}
+		}
+	}
+
+	/* La caja de hoy, de la hoja de tesorería. */
+	$caja = null;
+	if ( function_exists( 'cfs_cf_datos' ) ) {
+		$X = cfs_cf_datos();
+		$T = isset( $X['teso'] ) ? $X['teso'] : null;
+		if ( $T && isset( $T['saldo'] ) && null !== $T['saldo'] ) { $caja = (float) $T['saldo']; }
+	}
+	$mcaja = ( $gm0 > 0 && null !== $caja ) ? $caja / $gm0 : null;
+
+	/* Ingreso por envío: un ratio, se compara con el del año pasado. */
+	$ipe   = ( $pro > 0 && null !== $fac ) ? $fac / $pro : null;
+	$ipe_m = ( $pro_m > 0 && null !== $fac_m ) ? $fac_m / $pro_m : null;
+
+	/* Lo que falta para batir el año pasado, y a cuánto hay que ir cada mes. */
+	$falta = ( null !== $fac_m && null !== $fac ) ? $fac_m - $fac : null;
+
+	$ab   = array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	$cmes = isset( $ab[ $m ] ) ? $ab[ $m ] : $m;
+	$pmes = 'ene-' . $cmes . ' ' . $y;
+	$pant = 'ene-' . $cmes . ' ' . $y0;
+	$ipe_p = ( $pro_p > 0 && null !== $fac_p ) ? $fac_p / $pro_p : null;
+	$prev  = ( null !== $fac && $m > 0 ) ? $fac / $m * 12 : null;
+	$prevp = ( null !== $pro && $m > 0 ) ? $pro / $m * 12 : null;
+	$est_mb = ( null !== $mb && $mr > 0 ) ? $mb / $mr * 12 : null;
+	$est_ro = ( null !== $ro && $mr > 0 ) ? $ro / $mr * 12 : null;
+	/* El color de la estimación: verde si acaba por encima del año pasado entero. */
+	$cl = function ( $a, $b ) { return ( null === $a || null === $b || 0 == $b ) ? '' : ( $a >= $b ? 'bien' : 'mal' ); };
+
+	$h  = cfs_desk_vs( 'Facturación', $fac_p, $fac, $pant, $pmes, $eur, '',
+		array( array( 'todo ' . $y0, $fac_m ), array( 'estimación ' . $y, $prev, $cl( $prev, $fac_m ) ) ) );
+	$h .= cfs_desk_vs( 'Envíos certificados', $pro_p, $pro, $pant, $pmes, $num, '',
+		array( array( 'todo ' . $y0, $pro_m ), array( 'estimación ' . $y, $prevp, $cl( $prevp, $pro_m ) ) ) );
+	$h .= cfs_desk_vs( 'Ingreso por envío', $ipe_p, $ipe, $pant, $pmes, $e2, 'lo que deja cada envío',
+		array( array( 'todo ' . $y0, $ipe_m ) ) );
+	$h .= cfs_desk_vs( 'Margen bruto', $mb0, $mb, 'todo ' . $y0, $pmes, $eur,
+		( null === $mbpc ? 'estimado con los pagos' : number_format_i18n( $mbpc, 0 ) . ' % de lo facturado, estimado con los pagos' ),
+		array( array( 'estimación ' . $y, $est_mb, $cl( $est_mb, $mb0 ) ) ) );
+	$h .= cfs_desk_vs( 'Resultado operativo', $ebi0, $ro, 'EBITDA ' . $y0, $pmes, $eur, 'estimado con los pagos de tesorería',
+		array( array( 'estimación ' . $y, $est_ro, $cl( $est_ro, $ebi0 ) ) ) );
+	$h .= cfs_desk_vs( 'Caja', $ef0, $caja, 'cerró ' . $y0, 'hoy', $eur,
+		( null === $mcaja ? 'hoja de tesorería' : number_format_i18n( $mcaja, 1 ) . ' meses de gastos cubiertos' ) );
+	$h .= cfs_desk_pend( 'Caja mes a mes', 'faltan los bancos', 'ED-07' );
+	$h .= cfs_desk_pend( 'Margen por producto', 'falta el coste de cada producto', 'ED-06' );
+
+	$cab = 'Cada cifra: el año pasado a la misma altura, lo que llevamos de ' . $y . ', el total de ' . $y0 . ' y dónde acabamos a este ritmo';
+	if ( null !== $falta && $falta <= 0 ) { $cab .= ' · ya hemos batido todo ' . $y0 . ' por ' . call_user_func( $eur, -$falta ) . ', y quedan ' . $quedan . ' meses'; }
+	elseif ( null !== $falta && $quedan > 0 ) { $cab .= ' · para batir todo ' . $y0 . ' faltan ' . call_user_func( $eur, $falta ) . ' en ' . $quedan . ' meses'; }
+
+	$pie = '<p class="dk-pie"><strong>Lo último auditado (' . $y0 . '):</strong> cifra de negocios ' . call_user_func( $eur, $cn0 )
+		. ( null === $mar0 ? '' : ' · margen EBITDA ' . number_format_i18n( $mar0, 1 ) . ' %' )
+		. ' · beneficio ' . call_user_func( $eur, $rn0 )
+		. ' · patrimonio neto ' . call_user_func( $eur, $pn0 )
+		. ' · deuda con bancos ' . call_user_func( $eur, $deu0 )
+		. '. El patrimonio, la deuda a fecha y el EBITDA real salen del balance: hasta cerrar el año no existen. El margen bruto y el resultado operativo de ' . $y . ' son estimaciones hechas con los pagos de la hoja de tesorería, mientras que sus marcas salen de las cuentas: la comparación orienta, no cuadra al céntimo.</p>';
+
+	return cfs_desk_panel( 'finanzas', 'Finanzas', $cab,
+		'<div class="dk-fila dk-3">' . $h . '</div>' . $pie );
+}
+
+/* La cartera entre dos meses (AAAAMM), sumada por cliente. */
+function cfs_desk_cartera( $D, $d, $h ) {
+	$o = array();
+	foreach ( (array) ( isset( $D['mescli'] ) ? $D['mescli'] : array() ) as $ym => $fila ) {
+		if ( $ym < $d || $ym > $h ) { continue; }
+		foreach ( (array) $fila as $k => $v ) { $o[ $k ] = ( isset( $o[ $k ] ) ? $o[ $k ] : 0 ) + (float) $v; }
+	}
+	arsort( $o );
+	return $o;
+}
+
+function cfs_desk_cli( $X ) {
+	$D = function_exists( 'cfs_cart_datos' ) ? cfs_cart_datos() : array();
+	$F = function_exists( 'cfs_ed_filtro' ) ? cfs_ed_filtro( array() ) : array();
+	$cerr = isset( $F['cerr'] ) ? $F['cerr'] : '';
+	if ( ! $cerr || empty( $D['mescli'] ) ) { return ''; }
+	$y = (int) substr( $cerr, 0, 4 ); $m = (int) substr( $cerr, 5, 2 ); $y0 = $y - 1;
+	$ab = array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	$cmes = isset( $ab[ $m ] ) ? $ab[ $m ] : $m;
+	$pmes = 'ene-' . $cmes . ' ' . $y; $pant = 'ene-' . $cmes . ' ' . $y0;
+
+	$A  = cfs_desk_cartera( $D, $y * 100 + 1, $y * 100 + $m );
+	$B  = cfs_desk_cartera( $D, $y0 * 100 + 1, $y0 * 100 + $m );
+	$CC = cfs_desk_cartera( $D, $y0 * 100 + 1, $y0 * 100 + 12 );
+	$tA = array_sum( $A ); $tB = array_sum( $B ); $tC = array_sum( $CC );
+	$nom = array_keys( $A ); $pri = $nom ? $nom[0] : '';
+	$q   = isset( $X['quien'] ) ? $X['quien'] : $pri;
+	$pA = ( '' !== $pri && isset( $A[ $pri ] ) ) ? $A[ $pri ] : 0;
+	$pB = ( '' !== $pri && isset( $B[ $pri ] ) ) ? $B[ $pri ] : 0;
+	$pC = ( '' !== $pri && isset( $CC[ $pri ] ) ) ? $CC[ $pri ] : 0;
+	$c5 = function ( $L ) { $s = 0; $i = 0; foreach ( $L as $v ) { if ( $i++ >= 5 ) { break; } $s += $v; } return $s; };
+	$wA = $tA > 0 ? 100 * $pA / $tA : null; $wB = $tB > 0 ? 100 * $pB / $tB : null; $wC = $tC > 0 ? 100 * $pC / $tC : null;
+	$fA = $tA > 0 ? 100 * $c5( $A ) / $tA : null; $fB = $tB > 0 ? 100 * $c5( $B ) / $tB : null; $fC = $tC > 0 ? 100 * $c5( $CC ) / $tC : null;
+	$sA = $tA - $pA; $sB = $tB - $pB; $sC = $tC - $pC;
+
+	$eur = function ( $n ) { return function_exists( 'cfs_mando_eur' ) ? cfs_mando_eur( $n ) : number_format_i18n( (float) $n ) . ' €'; };
+	$num = function ( $n ) { return number_format_i18n( round( (float) $n ) ); };
+	$pct = function ( $n ) { return number_format_i18n( (float) $n, 1 ) . ' %'; };
+	$cl  = function ( $a, $b, $al = false ) { if ( null === $a || null === $b || 0 == $b ) { return ''; } return $al ? ( $a <= $b ? 'bien' : 'mal' ) : ( $a >= $b ? 'bien' : 'mal' ); };
+	$es  = function ( $v ) use ( $m ) { return ( null === $v || $m < 1 ) ? null : $v / $m * 12; };
+
+	$nuevas = 0;
+	foreach ( $A as $k => $v ) { if ( isset( $D['primera'][ $k ] ) && $D['primera'][ $k ] >= $y * 100 + 1 ) { $nuevas++; } }
+	$red = 0;
+	foreach ( $B as $k => $v ) { $ah = isset( $A[ $k ] ) ? $A[ $k ] : 0; if ( $ah < $v ) { $red += $v - $ah; } }
+	$ret = $tB > 0 ? ( $tB - $red ) / $tB * 100 : null;
+	/* Claude 11-11-2026 (Frankie: las tarjetas simples quedaban fuera de estilo): la retención se compara con la del año anterior. */
+	$B2 = cfs_desk_cartera( $D, ( $y0 - 1 ) * 100 + 1, ( $y0 - 1 ) * 100 + $m ); $tB2 = array_sum( $B2 ); $red0 = 0;
+	foreach ( $B2 as $k => $v ) { $ah = isset( $B[ $k ] ) ? $B[ $k ] : 0; if ( $ah < $v ) { $red0 += $v - $ah; } }
+	$ret0 = $tB2 > 0 ? ( $tB2 - $red0 ) / $tB2 * 100 : null;
+
+	$h  = cfs_desk_vs( 'Sin el cliente principal', $sB, $sA, $pant, $pmes, $eur, 'la cartera que no depende de ' . $q,
+		array( array( 'todo ' . $y0, $sC ), array( 'estimación ' . $y, $es( $sA ), $cl( $es( $sA ), $sC ) ) ) );
+	$h .= cfs_desk_vs( 'El mayor cliente', $pB, $pA, $pant, $pmes, $eur, 'lo que factura ' . $q,
+		array( array( 'todo ' . $y0, $pC ), array( 'estimación ' . $y, $es( $pA ), $cl( $es( $pA ), $pC ) ) ) );
+	$h .= cfs_desk_vs( 'Concentración', $wB, $wA, $pant, $pmes, $pct, 'cuánto pesa ' . $q . ', lo primero que mira un comprador',
+		array( array( 'todo ' . $y0, $wC ) ), true );
+	$h .= cfs_desk_vs( 'Los cinco mayores', $fB, $fA, $pant, $pmes, $pct, 'de ' . count( $A ) . ' empresas que facturan',
+		array( array( 'todo ' . $y0, $fC ) ), true );
+	$h .= cfs_desk_vs( 'Empresas que facturan', count( $B ), count( $A ), $pant, $pmes, $num, $nuevas . ' facturan por primera vez este año',
+		array( array( 'todo ' . $y0, count( $CC ) ) ) );
+	$h .= cfs_desk_vs( 'Retención', $ret0, $ret, 'base ' . ( $y0 - 1 ) . ' en ' . $pant, 'base ' . $y0 . ' en ' . $pmes, $pct, 'de lo que facturó la base del año anterior a la misma altura, sin ampliaciones' );
+	$h .= cfs_desk_pend( 'Parte recurrente', 'falta el concepto de cada factura', 'ED-01' );
+	$h .= cfs_desk_pend( 'Contratos y vencimientos', 'falta reunirlos', 'ED-02' );
+
+	return cfs_desk_panel( 'clientes', 'Clientes', 'La cartera de ' . $y . ' frente a ' . $y0 . ' a la misma altura, con el total de ' . $y0 . ' y dónde acaba este año, sin IVA',
+		'<div class="dk-fila dk-3">' . $h . '</div>' );
+}
+
+function cfs_desk_pro( $X ) {
+	$F = function_exists( 'cfs_ed_filtro' ) ? cfs_ed_filtro( array() ) : array();
+	$cerr = isset( $F['cerr'] ) ? $F['cerr'] : '';
+	if ( ! $cerr || ! function_exists( 'cfs_ed_indicador' ) ) { return ''; }
+	$y = (int) substr( $cerr, 0, 4 ); $m = (int) substr( $cerr, 5, 2 ); $y0 = $y - 1;
+	$ab = array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	$cmes = isset( $ab[ $m ] ) ? $ab[ $m ] : $m;
+	$pmes = 'ene-' . $cmes . ' ' . $y; $pant = 'ene-' . $cmes . ' ' . $y0;
+	$v = function ( $k ) use ( $y, $y0, $m, $cerr ) {
+		return array(
+			cfs_ed_indicador( $k, $y . '-01', $cerr ),
+			cfs_ed_indicador( $k, $y0 . '-01', sprintf( '%04d-%02d', $y0, $m ) ),
+			cfs_ed_indicador( $k, $y0 . '-01', $y0 . '-12' ),
+		);
+	};
+	list( $pro, $pro0, $proT ) = $v( 'procesos' );
+	list( $env, $env0, $envT ) = $v( 'envios' );
+	list( $tic, $tic0, $ticT ) = $v( 'tickets' );
+	list( $te, $te0, $teT )    = $v( 'tickets_envio' );
+
+	$num = function ( $n ) { return number_format_i18n( round( (float) $n ) ); };
+	$d2  = function ( $n ) { return number_format_i18n( (float) $n, 2 ); };
+	$cl  = function ( $a, $b, $al = false ) { if ( null === $a || null === $b || 0 == $b ) { return ''; } return $al ? ( $a <= $b ? 'bien' : 'mal' ) : ( $a >= $b ? 'bien' : 'mal' ); };
+	$es  = function ( $x ) use ( $m ) { return ( null === $x || $m < 1 ) ? null : $x / $m * 12; };
+
+	$h  = cfs_desk_vs( 'Envíos útiles', $pro0, $pro, $pant, $pmes, $num, 'sin reiteraciones',
+		array( array( 'todo ' . $y0, $proT ), array( 'estimación ' . $y, $es( $pro ), $cl( $es( $pro ), $proT ) ) ) );
+	$h .= cfs_desk_vs( 'Envíos totales', $env0, $env, $pant, $pmes, $num, 'con las reiteraciones',
+		array( array( 'todo ' . $y0, $envT ), array( 'estimación ' . $y, $es( $env ), $cl( $es( $env ), $envT ) ) ) );
+	$h .= cfs_desk_vs( 'Tickets', $tic0, $tic, $pant, $pmes, $num, 'los eventos que generan los envíos',
+		array( array( 'todo ' . $y0, $ticT ), array( 'estimación ' . $y, $es( $tic ), $cl( $es( $tic ), $ticT ) ) ) );
+	$h .= cfs_desk_vs( 'Tickets por envío', $te0, $te, $pant, $pmes, $d2, 'cuánto consume cada envío: bajar es mejor, porque cada envío vale más',
+		array( array( 'todo ' . $y0, $teT ) ), true );
+	$h .= cfs_desk_pend( 'Disponibilidad', 'falta el registro de la plataforma', 'ED-09' );
+	$h .= cfs_desk_pend( 'Incidencias graves', 'falta el registro', 'ED-09' );
+
+	return cfs_desk_panel( 'procesos', 'Procesos', 'Lo que hace la plataforma en ' . $y . ' frente a ' . $y0 . ' a la misma altura, con el total de ' . $y0 . ' y dónde acaba este año',
+		'<div class="dk-fila dk-3">' . $h . '</div>' );
+}
+
+/* Retención y churn sobre lo facturado, entre un año y el anterior a la misma altura.
+ * No es ARR ni retención de contrato: el libro dice a quién se factura y cuánto, no
+ * qué se factura ni qué hay firmado (pendientes ED-01 y ED-02). */
+function cfs_desk_reten( $D, $y, $m ) {
+	if ( empty( $D['mescli'] ) ) { return null; }
+	$A = cfs_desk_cartera( $D, $y * 100 + 1, $y * 100 + $m );
+	$B = cfs_desk_cartera( $D, ( $y - 1 ) * 100 + 1, ( $y - 1 ) * 100 + $m );
+	$tB = array_sum( $B );
+	if ( $tB <= 0 || ! count( $B ) ) { return null; }
+	$baja = 0; $red = 0; $amp = 0; $nb = 0;
+	foreach ( $B as $k => $v ) {
+		$a = isset( $A[ $k ] ) ? $A[ $k ] : 0;
+		if ( $a <= 0 ) { $baja += $v; $nb++; continue; }
+		if ( $a < $v ) { $red += $v - $a; } elseif ( $a > $v ) { $amp += $a - $v; }
+	}
+	return array(
+		'grr'  => ( $tB - $baja - $red ) / $tB * 100,
+		'nrr'  => ( $tB - $baja - $red + $amp ) / $tB * 100,
+		'logo' => 100 * $nb / count( $B ),
+		'baja' => $baja, 'red' => $red, 'amp' => $amp, 'n' => $nb, 'de' => count( $B ),
+	);
+}
+
+/* Lo que pregunta un fondo o un comprador. */
+function cfs_desk_fondo() {
+	$F = function_exists( 'cfs_ed_filtro' ) ? cfs_ed_filtro( array() ) : array();
+	$cerr = isset( $F['cerr'] ) ? $F['cerr'] : '';
+	if ( ! $cerr ) { return ''; }
+	$y = (int) substr( $cerr, 0, 4 ); $m = (int) substr( $cerr, 5, 2 ); $y0 = $y - 1;
+	$ab = array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	$cmes = isset( $ab[ $m ] ) ? $ab[ $m ] : $m;
+	$pmes = 'ene-' . $cmes . ' ' . $y; $pant = 'ene-' . $cmes . ' ' . $y0;
+	$D = function_exists( 'cfs_cart_datos' ) ? cfs_cart_datos() : array();
+	$R  = cfs_desk_reten( $D, $y, $m );
+	$R0 = cfs_desk_reten( $D, $y0, $m );
+	$pct = function ( $n ) { return number_format_i18n( (float) $n, 1 ) . ' %'; };
+	$un  = function ( $n ) { return number_format_i18n( (float) $n, 1 ); };
+
+	/* Regla del 40, con el último año cerrado: crecimiento más margen EBITDA. */
+	$r40 = null; $r40_a = null; $yc = 0;
+	if ( function_exists( 'cfs_ed_cuentas' ) && function_exists( 'cfs_ed_indicador' ) ) {
+		$CU = cfs_ed_cuentas(); $an = array_keys( (array) $CU ); sort( $an );
+		$yc = $an ? (int) end( $an ) : 0;
+		if ( $yc ) {
+			$cn  = isset( $CU[ $yc ]['cn'] ) ? (float) $CU[ $yc ]['cn'] : null;
+			$cn1 = isset( $CU[ $yc - 1 ]['cn'] ) ? (float) $CU[ $yc - 1 ]['cn'] : null;
+			$cn2 = isset( $CU[ $yc - 2 ]['cn'] ) ? (float) $CU[ $yc - 2 ]['cn'] : null;
+			$mg  = cfs_ed_indicador( 'margen_ebitda', $yc . '-01', $yc . '-12' );
+			$mg1 = cfs_ed_indicador( 'margen_ebitda', ( $yc - 1 ) . '-01', ( $yc - 1 ) . '-12' );
+			if ( $cn && $cn1 && null !== $mg ) { $r40 = ( $cn / $cn1 - 1 ) * 100 + $mg; }
+			if ( $cn1 && $cn2 && null !== $mg1 ) { $r40_a = ( $cn1 / $cn2 - 1 ) * 100 + $mg1; }
+		}
+	}
+
+	$h = '';
+	if ( $R && $R0 ) {
+		$eur = function ( $n ) { return function_exists( 'cfs_mando_eur' ) ? cfs_mando_eur( $n ) : number_format_i18n( (float) $n ) . ' €'; };
+		$h .= cfs_desk_vs( 'Lo que conserva la base', $R0['grr'], $R['grr'], $pant, $pmes, $pct,
+			'de cada 100 € que facturaban los clientes de hace un año, lo que siguen facturando, sin contar lo que han crecido',
+			array(), false, 'GRR · retención bruta' );
+		$h .= cfs_desk_vs( 'Lo que conserva y amplía', $R0['nrr'], $R['nrr'], $pant, $pmes, $pct,
+			'lo mismo, contando lo que crecen los que siguen: por encima de 100 % la base crece sola, sin clientes nuevos',
+			array(), false, 'NRR · retención neta' );
+		$h .= cfs_desk_vs( 'Clientes que se van', $R0['logo'], $R['logo'], $pant, $pmes, $pct,
+			$R['n'] . ' de ' . $R['de'] . ' dejaron de facturar · no es una baja de contrato: eso lo dirá ED-02',
+			array(), true, 'customer churn · logo churn' );
+		$h .= cfs_desk_vs( 'Ingresos que se pierden', 100 - $R0['grr'], 100 - $R['grr'], $pant, $pmes, $pct,
+			'bajas ' . call_user_func( $eur, $R['baja'] ) . ' · recortes ' . call_user_func( $eur, $R['red'] ) . ' · frente a ' . call_user_func( $eur, $R['amp'] ) . ' de ampliaciones',
+			array(), true, 'gross revenue churn' );
+		$h .= cfs_desk_vs( 'Pérdida de ingresos, ya con las ampliaciones', 100 - $R0['nrr'], 100 - $R['nrr'], $pant, $pmes, $pct,
+			'en negativo quiere decir que lo que crecen los clientes de siempre supera lo que se pierde',
+			array(), true, 'net revenue churn' );
+	} else {
+		$h .= cfs_desk_c( 'Lo que conserva la base', null, '', 'no se ha podido calcular' );
+		$h .= cfs_desk_c( 'Lo que conserva y amplía', null, '', 'no se ha podido calcular' );
+		$h .= cfs_desk_c( 'Clientes que se van', null, '', 'no se ha podido calcular' );
+	}
+	if ( null !== $r40 ) {
+		$h .= cfs_desk_vs( 'Crecer y ganar a la vez', $r40_a, $r40, 'cuentas ' . ( $yc - 1 ), 'cuentas ' . $yc, $un,
+			'cuánto crece la facturación más cuánto margen EBITDA deja: por encima de 40 es bueno en software',
+			array(), false, 'regla del 40' );
+	} else {
+		$h .= cfs_desk_c( 'Crecer y ganar a la vez', null, '', 'faltan las cuentas de dos años seguidos' );
+	}
+	$h .= cfs_desk_pend( 'Ingreso que se repite cada año', 'sin el concepto de cada factura no hay ARR, solo facturación', 'ED-01', 'ARR · MRR' );
+	$h .= cfs_desk_pend( 'Lo que cuesta conseguir un cliente', 'y cuántos meses se tarda en recuperarlo', 'ED-05', 'CAC · CAC payback' );
+	$h .= cfs_desk_pend( 'Lo que deja un cliente en toda su vida', 'y su relación con lo que costó conseguirlo', 'ED-08', 'LTV · LTV/CAC' );
+	$h .= cfs_desk_pend( 'De dónde saldrán los ingresos del año que viene', 'oportunidades, conversión y renovaciones previstas', 'ED-13', 'motor comercial' );
+	$h .= cfs_desk_pend( 'Cuánto del beneficio acaba en dinero', 'beneficio sostenible y caja que queda libre', 'ED-07', 'EBITDA normalizado · caja libre' );
+	$h .= cfs_desk_pend( 'Si la plataforma aguanta crecer', 'seguridad, límites de capacidad y lo que costaría ponerla al día', 'ED-14', 'deuda técnica' );
+
+	return cfs_desk_panel( 'fondo', 'Lo que mira un comprador',
+		'Las métricas por las que pregunta un fondo. Todo lo de aquí sale del libro de facturación: es facturación, no ingreso recurrente contratado',
+		'<div class="dk-fila dk-3">' . $h . '</div>'
+		. '<p class="dk-pie">Un mes sin factura no es una baja de contrato, y facturar todos los meses no acredita un ARR. Para separar contrato, facturación y uso hacen falta ED-01, ED-02 y ED-08, que están en la lista de pendientes con su solicitud.</p>' );
+}
+
+function cfs_desk_equipo() {
+	$h = cfs_desk_pend( 'Cobertura de competencias', 'por definir', 'ED-11' )
+		. cfs_desk_pend( 'Conocimiento documentado', 'por definir', 'ED-11' )
+		. cfs_desk_pend( 'Dependencia de personas clave', 'sin documentar', 'ED-10' );
+	return cfs_desk_panel( 'equipo', 'Equipo y capacidades', 'La base de todo lo demás. Hoy no se mide nada de esto', '<div class="dk-fila dk-3">' . $h . '</div>'
+		. '<p class="dk-aviso">Esta perspectiva está vacía a propósito: las tarjetas salen para que se vea que faltan, no para rellenar. Lo que haga falta para medirlas está en la lista de pendientes.</p>' );
+}
+
+/* La cadena del cuadro de mando: cada eslabón empuja al siguiente. */
+function cfs_desk_cadena( $X ) {
+	$F = function_exists( 'cfs_ed_filtro' ) ? cfs_ed_filtro( array() ) : array();
+	$cerr = isset( $F['cerr'] ) ? $F['cerr'] : '';
+	$vf = null; $vs = null; $y = 0;
+	if ( $cerr && function_exists( 'cfs_cart_datos' ) ) {
+		$y = (int) substr( $cerr, 0, 4 ); $m = (int) substr( $cerr, 5, 2 ); $y0 = $y - 1;
+		$D = cfs_cart_datos();
+		if ( ! empty( $D['mescli'] ) ) {
+			$A = cfs_desk_cartera( $D, $y * 100 + 1, $y * 100 + $m );
+			$B = cfs_desk_cartera( $D, $y0 * 100 + 1, $y0 * 100 + $m );
+			$tA = array_sum( $A ); $tB = array_sum( $B );
+			$nom = array_keys( $A ); $pri = $nom ? $nom[0] : '';
+			$sA = $tA - ( isset( $A[ $pri ] ) ? $A[ $pri ] : 0 );
+			$sB = $tB - ( isset( $B[ $pri ] ) ? $B[ $pri ] : 0 );
+			$vf = $tB > 0 ? ( $tA / $tB - 1 ) * 100 : null;
+			$vs = $sB > 0 ? ( $sA / $sB - 1 ) * 100 : null;
+		}
+	}
+	$pv = isset( $X['pro_var'] ) ? $X['pro_var'] : null;
+	$sem = function ( $e ) {
+		if ( 'bien' === $e ) { return 'Va bien'; }
+		if ( 'medias' === $e ) { return 'Justo'; }
+		if ( 'atender' === $e ) { return 'Hay que mirarlo'; }
+		return 'Sin medir';
+	};
+	$pasos = array(
+		array( 'Equipo', 'equipo', 'Gente que sabe y que no depende de una sola persona.',
+			'—', 'no hay indicador acordado', '', array( 'ED-11', 'ED-10' ) ),
+		array( 'Procesos', 'procesos', 'Con buen equipo, la plataforma mueve más y aguanta.',
+			( null === $pv ? '—' : cfs_desk_pc( $pv ) ), 'más envíos que el año pasado', cfs_desk_juicio( $pv, 10, 0 ), array( 'ED-09' ) ),
+		array( 'Clientes', 'clientes', 'Si la plataforma responde, los clientes crecen y entran nuevos.',
+			( null === $vs ? '—' : cfs_desk_pc( $vs ) ), 'más facturación fuera del cliente principal', cfs_desk_juicio( $vs, 10, 0 ), array( 'ED-01', 'ED-02' ) ),
+		array( 'Finanzas', 'finanzas', 'Y eso acaba en la caja: la empresa vale más.',
+			( null === $vf ? '—' : cfs_desk_pc( $vf ) ), 'más facturación que el año pasado', cfs_desk_juicio( $vf, 10, 0 ), array( 'ED-07', 'ED-06' ) ),
+	);
+	$h = '<ol class="dk-cadena">';
+	$n = 0;
+	foreach ( $pasos as $p ) {
+		$n++;
+		$h .= '<li' . ( $p[5] ? ' data-e="' . esc_attr( $p[5] ) . '"' : '' ) . '>'
+			. '<span class="dk-n">' . $n . ' de 4</span>'
+			. '<a href="#' . esc_attr( $p[1] ) . '"><h3>' . esc_html( $p[0] ) . '</h3></a>'
+			. '<strong class="dk-cif">' . esc_html( $p[3] ) . '</strong>'
+			. '<span class="dk-un">' . esc_html( $p[4] ) . '</span>'
+			. '<span class="dk-sem">' . esc_html( call_user_func( $sem, $p[5] ) ) . '</span>'
+			. '<p>' . esc_html( $p[2] ) . '</p>'
+			. ( empty( $p[6] ) ? '' : cfs_desk_falta( $p[6], 'Qué falta en este eslabón', true ) ) . '</li>';
+	}
+
+	$h .= '</ol><p class="dk-aviso">No es una suma de cifras, es una cadena de causas: cada eslabón empuja al siguiente, y si falla el primero los demás acaban notándolo. Hoy el primero no se mide, así que la cadena está rota por el principio: no sabemos si lo que va bien aguantará.</p>';
+	return cfs_desk_panel( 'estrategia', 'Cómo se encadena', 'Se lee de izquierda a derecha: el equipo empuja a los procesos, los procesos a los clientes y los clientes a las finanzas', $h );
+}
+
+/* El reto del año: crecer al menos como la media de los dos últimos años cerrados.
+ * No hay metas puestas a mano: el listón sale de lo que la empresa hizo
+ * (Frankie, 11-11-2026: «la media de crecimiento de los dos años cerrados anteriores
+ * y no una flipada tuya»). */
+function cfs_desk_metas() {
+	$F = function_exists( 'cfs_ed_filtro' ) ? cfs_ed_filtro( array() ) : array();
+	$cerr = isset( $F['cerr'] ) ? $F['cerr'] : '';
+	if ( ! $cerr ) { return ''; }
+	$y = (int) substr( $cerr, 0, 4 ); $m = (int) substr( $cerr, 5, 2 );
+	$ab = array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	$cm = isset( $ab[ $m ] ) ? $ab[ $m ] : $m;
+
+	/* Facturación del libro, por tramos de meses. */
+	$D = function_exists( 'cfs_cart_datos' ) ? cfs_cart_datos() : array();
+	$mes = isset( $D['mes'] ) ? (array) $D['mes'] : array();
+	$fac = function ( $d, $h ) use ( $mes ) { $t = null; foreach ( $mes as $ym => $v ) { if ( $ym >= $d && $ym <= $h ) { $t = (float) $t + (float) $v; } } return $t; };
+	$ind = function ( $k, $d, $h ) { return function_exists( 'cfs_ed_indicador' ) ? cfs_ed_indicador( $k, $d, $h ) : null; };
+
+	$filas = array(
+		array( 'Facturación', function ( $yy ) use ( $fac ) { return $fac( $yy * 100 + 1, $yy * 100 + 12 ); },
+			function ( $yy, $mm ) use ( $fac ) { return $fac( $yy * 100 + 1, $yy * 100 + $mm ); } ),
+		array( 'Envíos certificados', function ( $yy ) use ( $ind ) { return $ind( 'procesos', $yy . '-01', $yy . '-12' ); },
+			function ( $yy, $mm ) use ( $ind ) { return $ind( 'procesos', $yy . '-01', sprintf( '%04d-%02d', $yy, $mm ) ); } ),
+		array( 'Tickets', function ( $yy ) use ( $ind ) { return $ind( 'tickets', $yy . '-01', $yy . '-12' ); },
+			function ( $yy, $mm ) use ( $ind ) { return $ind( 'tickets', $yy . '-01', sprintf( '%04d-%02d', $yy, $mm ) ); } ),
+	);
+
+	$h = '';
+	foreach ( $filas as $f ) {
+		/* El reto se mide a la misma altura del año: de enero al mes cerrado, nunca años enteros,
+		 * para que en enero ya se pueda ir por delante (Frankie, 11-11-2026). */
+		$a = call_user_func( $f[2], $y - 1, $m ); $b = call_user_func( $f[2], $y - 2, $m ); $c = call_user_func( $f[2], $y - 3, $m );
+		$g1 = ( $b > 0 && null !== $a ) ? ( $a / $b - 1 ) * 100 : null;   /* lo que creció el año pasado a estas alturas */
+		$g2 = ( $c > 0 && null !== $b ) ? ( $b / $c - 1 ) * 100 : null;   /* y el anterior, también a estas alturas */
+		$reto = ( null !== $g1 && null !== $g2 ) ? ( $g1 + $g2 ) / 2 : $g1;
+		$ah = call_user_func( $f[2], $y, $m ); $an = call_user_func( $f[2], $y - 1, $m );
+		$voy = ( $an > 0 && null !== $ah ) ? ( $ah / $an - 1 ) * 100 : null;
+		if ( null === $reto || null === $voy ) {
+			$h .= '<div class="dk-meta"><p><strong>' . esc_html( $f[0] ) . '</strong><span>—</span></p>'
+				. '<div class="dk-barra"><i style="width:0%"></i></div>'
+				. '<em>faltan años cerrados para calcular el reto</em></div>';
+			continue;
+		}
+		$dif = $voy - $reto;
+		/* Escala de la casa (Frankie, 11-11-2026: crecer un 33 % no puede salir en rojo):
+		   verde = por encima del listón; lima = crecemos, pero por debajo; rojo = solo si decrecemos. */
+		$e = $voy < 0 ? 'mal' : ( $dif >= 0 ? 'bien' : 'medias' );
+		$n = number_format_i18n( abs( $dif ), 1 );
+		$u = ( '1,0' === $n ) ? 'punto' : 'puntos';
+		$chip = 'mal' === $e ? 'en negativo: ' . cfs_desk_pc( $voy ) : ( 'bien' === $e ? '+' . $n . ' ' . $u . ' sobre el listón' : 'a ' . $n . ' ' . $u . ' del listón' );
+		$esc = max( $voy, $reto, 1 ) * 1.15;
+		$pv  = round( max( 0, $voy ) / $esc * 100, 1 );
+		$pr  = round( max( 0.6, max( 0, $reto ) / $esc * 100 ), 1 );
+		$h .= '<div class="dk-meta"><p><strong>' . esc_html( $f[0] ) . '</strong><span class="dk-dif-n" data-e="' . esc_attr( $e ) . '">' . esc_html( $chip ) . '</span></p>'
+			. '<div class="dk-bul"><b data-e="' . esc_attr( $e ) . '" style="width:' . $pv . '%"></b><s style="left:' . $pr . '%"></s></div>'
+			. '<p class="dk-bul-txt"><b data-e="' . esc_attr( $e ) . '">vamos ' . esc_html( cfs_desk_pc( $voy ) ) . ' frente al año pasado</b> · la raya es el listón: ' . esc_html( cfs_desk_pc( $reto ) ) . '</p></div>';
+	}
+	return $h;
+}
+
+function cfs_desk_grafica() {
+	if ( ! function_exists( 'cfs_graf' ) || ! function_exists( 'cfs_graf_anio' ) || ! function_exists( 'cfs_ed_suma' ) || ! function_exists( 'cfs_ed_filtro' ) ) { return ''; }
+	$F = cfs_ed_filtro( array() ); $cerr = $F['cerr'] ?? '';
+	if ( ! $cerr ) { return ''; }
+	/* El año entero y los últimos cinco años, como manda la norma 37. */
+	$G = cfs_graf_anio( function ( $y, $m ) {
+		$s = cfs_ed_suma( sprintf( '%04d-%02d', $y, $m ), sprintf( '%04d-%02d', $y, $m ) );
+		return (int) ( $s['pro'] ?? 0 );
+	}, $cerr );
+	return cfs_graf( array( 'titulo' => '', 'sub' => '', 'fuente' => '',
+		'ts' => $G['ts'], 'h' => $G['h'], 'series' => $G['series'], 'marcas' => $G['marcas'],
+		'apilado' => false, 'total' => false, 'unidad' => 'envíos', 'prep' => 'en', 'alto' => 300 ) );
+}
+
+function cfs_desk_retos( $X ) {
+	$q = $X['quien'] ?? 'el mayor cliente'; $r = '';
+	$eur = 'cfs_mando_eur';
+	if ( isset( $X['peso'] ) && $X['peso'] >= 60 ) {
+		$r .= '<li data-p="clientes"><h3>Depender menos de ' . esc_html( $q ) . '</h3><p>Es el ' . number_format_i18n( $X['peso'], 1 ) . ' % de lo que facturamos. Si se va, se va la empresa.</p><p class="dk-q">Vender a cuentas nuevas y hacer crecer las que ya tenemos.</p><footer>Clientes · por adjudicar</footer></li>';
+	}
+	if ( isset( $X['pri_var'] ) && $X['pri_var'] < 0 ) {
+		$r .= '<li data-p="clientes"><h3>Entender por qué cae ' . esc_html( $q ) . '</h3><p>En un mes normal factura ' . cfs_desk_pc( $X['pri_var'] ) . ': de ' . $eur( $X['pri_antes'] ) . ' a ' . $eur( $X['pri_ahora'] ) . '.</p><p class="dk-q">Mirar contrato y consumo real, y hablar con la cuenta.</p><footer>Clientes · esta semana</footer></li>';
+	}
+	if ( isset( $X['sin_var'] ) && $X['sin_var'] < 20 ) {
+		$r .= '<li data-p="clientes"><h3>Hacer crecer el resto de la cartera</h3><p>Sin ' . esc_html( $q ) . ' facturamos ' . $eur( $X['sin'] ) . ' y crecemos ' . cfs_desk_pc( $X['sin_var'] ) . '. A ese ritmo la dependencia no baja.</p><p class="dk-q">Fijar una meta sin el cliente principal y repartirla por cuentas.</p><footer>Clientes · por acordar</footer></li>';
+	}
+	$r .= '<li data-p="equipo"><h3>Empezar a medir el equipo</h3><p>La perspectiva de equipo está vacía: no sabemos quién sabe qué, qué está documentado ni de quién dependemos.</p><p class="dk-q">Acordar tres indicadores y de dónde salen.</p><footer>Equipo · por acordar</footer></li>';
+	if ( ! $r ) { return ''; }
+	return cfs_desk_panel( 'foco', 'Dónde hay que hacer foco', 'Sale de las cifras de arriba y cambia cuando cambian. Quién lo lleva lo deciden los Master en la lista de pendientes', '<ul class="dk-retos">' . $r . '</ul>' );
+}
+
+/* La pantalla entera. */
+function cfs_desk_pinta() {
+	$X = cfs_mando_datos();
+	$logo = 'https://tatanka-sandbox.confirmsign.com/cfs-logo.png';
+	$cuando = isset( $X['ultimo'] ) ? cfs_cart_mes_txt( $X['ultimo'] ) : '';
+	$pc = 'cfs_desk_pc';
+
+	$k1 = cfs_desk_c( 'Factura al año', cfs_mando_eur( $X['fact'] ?? null ), $pc( $X['fact_var'] ?? null ), $X['ventana'] ?? '', cfs_desk_juicio( $X['fact_var'] ?? null, 10, 0 ), true )
+		. cfs_desk_c( 'Gana', isset( $X['margen'] ) ? number_format_i18n( $X['margen'], 1 ) . ' %' : null, '', 'margen EBITDA de ' . ( $X['ano'] ?? '' ), cfs_desk_juicio( $X['margen'] ?? null, 20, 10 ), true )
+		. cfs_desk_c( 'Mueve', cfs_desk_num( $X['pro'] ?? null ), $pc( $X['pro_var'] ?? null ), 'envíos ' . ( $X['periodo'] ?? '' ), cfs_desk_juicio( $X['pro_var'] ?? null, 10, 0 ), true )
+		. cfs_desk_c( 'Depende', isset( $X['peso'] ) ? number_format_i18n( $X['peso'], 1 ) . ' %' : null, '', 'de ' . ( $X['quien'] ?? '' ), 'atender', true );
+
+	echo '<!doctype html><html ' . get_language_attributes() . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cuadro de mando · Confirmsign</title>';
+	wp_head();
+	echo '<style>' . cfs_desk_css() . '</style></head><body class="dk-body">';
+	/* La cabecera de Madre, la de verdad, con su menú y su marca. */
+	echo do_blocks( '<!-- wp:template-part {"slug":"header","tagName":"header"} /-->' );
+	/* Frankie 11-11-2026: fuera la barra azul y el menú lateral de anclas; el dato de hasta cuándo y el enlace al detalle van al pie. */
+	echo '<div class="dk-cuerpo"><main class="dk-main" id="resumen">';
+	echo '<div class="dk-fila dk-4">' . $k1 . '</div>';
+	echo '<p class="dk-frase">Confirmsign mueve <strong>' . cfs_desk_num( $X['pro'] ?? null ) . ' envíos certificados</strong> de ' . esc_html( $X['periodo'] ?? '' )
+		. ' para <strong>' . cfs_desk_num( $X['empresas'] ?? null ) . ' empresas</strong>, y gana dinero con ellos. De cada diez euros que factura, <strong>'
+		. ( isset( $X['peso'] ) ? number_format_i18n( $X['peso'] / 10, 1 ) : '—' ) . ' vienen de un solo cliente</strong>. Ese es el negocio y ese es el riesgo.</p>';
+	echo cfs_desk_panel( 'actividad', 'Actividad', 'Envíos por mes, los últimos cinco años. ' . ( isset( $X['periodo'] ) ? ucfirst( $X['periodo'] ) : '' ), cfs_desk_grafica() );
+	echo cfs_desk_panel( 'objetivos', 'El reto de este año', 'La barra es lo que llevamos este año frente al pasado; la raya, el listón: la media de lo que crecimos a estas mismas alturas en los dos años anteriores, no una meta puesta a mano. Verde, por encima del listón; lima, crecemos pero aún por debajo; rojo, solo si decrecemos.', cfs_desk_metas() );
+	echo cfs_desk_cadena( $X );
+	echo cfs_desk_fin();
+	echo cfs_desk_cli( $X );
+	echo cfs_desk_pro( $X );
+	echo function_exists( 'cfs_fd_desk' ) ? cfs_fd_desk() : ''; /* M51 Freshdesk (11-11-2026): soporte */
+	echo cfs_desk_fondo();
+	echo cfs_desk_equipo();
+	echo cfs_desk_retos( $X );
+	echo '<p class="dk-pie">Datos hasta ' . esc_html( $cuando ) . ' · <a href="' . esc_url( cfs_desk_detalle() ) . '">El detalle, punto por punto</a>. Las cifras se calculan al abrir la pantalla, desde el libro de facturación, Rhino y las cuentas anuales. Lo que dice «Pendiente» no se rellena con estimaciones: está en la lista de pendientes del cuadro financiero, con lo que hace falta para conseguirlo.</p>';
+	echo '</main></div>';
+	echo do_blocks( '<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->' );
+	wp_footer();
+	echo '</body></html>';
+}
+
+function cfs_desk_css() {
+	return '
+html:has(.dk-body){background:#f9efe3}
+.dk-body{margin:0;background:#f9efe3;color:#001524;font-family:Arial,Helvetica,sans-serif;min-height:100vh}
+.dk-body>header.wp-block-template-part,.dk-body>footer.wp-block-template-part{display:block;background:#fdfbf8}
+.dk-top{display:flex;align-items:center;gap:16px;padding:10px 26px;background:#001524;color:#fdfbf8}
+.dk-tit{font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700)}
+.dk-sub{font-size:var(--cfs-letra-peque,14px);opacity:.7}
+.dk-nav{margin-left:auto;display:flex;gap:18px}
+.dk-nav a{color:#fdfbf8;opacity:.85;text-decoration:none;font-size:var(--cfs-letra-peque,14px)}
+.dk-nav a:hover{opacity:1;text-decoration:underline}
+.dk-cuerpo{display:block;max-width:var(--cfs-caja);margin:0 auto}
+.dk-lat{position:sticky;top:50px;flex:0 0 184px;padding:22px 10px 22px 20px}
+.dk-lat nav{display:flex;flex-direction:column;gap:2px}
+.dk-lat a{padding:8px 12px;border-radius:8px;text-decoration:none;color:#334450;font-size:var(--cfs-letra-peque,14px)}
+.dk-lat a:hover{background:#fdfbf8;color:#001524}
+@media(max-width:1023px){.dk-cuerpo{display:block}.dk-lat{position:static;padding:10px 16px 0}.dk-lat nav{flex-direction:row;flex-wrap:wrap}}
+.dk-main{flex:1 1 auto;min-width:0;padding:22px 26px 60px}
+@media(min-width:1280px){.dk-main{padding-right:72px}}
+.dk-fila{display:grid;gap:13px}
+.dk-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dk-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1023px){.dk-4,.dk-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){.dk-4,.dk-3{grid-template-columns:1fr}}
+.dk-c{background:#fdfbf8;border:1px solid #ccd0d3;border-left:4px solid #ccd0d3;border-radius:12px;padding:13px 15px}
+.dk-c span{display:block;font-size:var(--cfs-letra-mini,12px);text-transform:uppercase;letter-spacing:.04em;color:#66737c}
+.dk-c strong{display:block;font-size:var(--cfs-letra-titulo,28px);line-height:1.1;margin:4px 0 2px;font-weight:var(--cfs-peso-negrita,700)}
+.dk-c-g strong{font-size:var(--cfs-letra-titulo,28px)}
+.dk-comp{font-size:var(--cfs-letra-peque,14px);font-weight:var(--cfs-peso-negrita,700);color:#357a38;margin-left:6px;vertical-align:middle}
+.dk-c em{display:block;font-style:normal;font-size:var(--cfs-letra-peque,14px);color:#66737c;line-height:1.35}
+.dk-c[data-e="bien"]{border-left-color:#357a38}
+.dk-c[data-e="medias"]{border-left-color:#dbe64c}
+.dk-c[data-e="atender"]{border-left-color:#d27747}
+.dk-c[data-e="atender"] strong{color:#d27747}
+.dk-c[data-e="atender"] .dk-comp{color:#d27747}
+.dk-c[data-e="mal"]{border-left-color:#e63539}
+.dk-c-vs strong{display:block;font-size:var(--cfs-letra-enorme,40px);line-height:1.06;letter-spacing:-.025em}
+.dk-c-vs strong i{white-space:nowrap}
+.dk-c-vs strong .dk-now{display:block;white-space:nowrap;font-size:inherit;line-height:inherit;letter-spacing:inherit;text-transform:none;color:inherit;font-weight:inherit}
+.dk-c-vs strong i{font-style:normal;font-size:var(--cfs-letra-titulo,28px);font-weight:var(--cfs-peso-negrita,700);color:#99a1a7}
+.dk-c-vs strong b{font-weight:var(--cfs-peso-normal,400);font-size:var(--cfs-letra-titulo,28px);color:#ccd0d3;margin:0 7px}
+.dk-c span .dk-tec{font-style:normal;display:inline-block;background:#f9efe3;color:#66737c;border-radius:8px;padding:1px 7px;margin-left:7px;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);letter-spacing:.01em;vertical-align:middle}
+.dk-c .dk-fechas{display:flex;gap:14px;font-size:var(--cfs-letra-mini,12px);color:#99a1a7;margin:3px 0 7px;line-height:1.2}
+.dk-c .dk-fechas i{font-style:normal;display:inline}
+.dk-c .dk-cierre{display:flex;gap:16px;flex-wrap:wrap;font-size:var(--cfs-letra-mini,12px);color:#99a1a7;margin:0 0 7px;line-height:1.3}
+.dk-c .dk-cierre i{font-style:normal;display:inline}
+.dk-c .dk-cierre b{font-weight:var(--cfs-peso-negrita,700);color:#334450}
+.dk-c .dk-cierre b.bien{color:#357a38}
+.dk-c .dk-cierre b.mal{color:#ec686a}
+.dk-falta{margin-top:9px}
+.dk-falta summary{cursor:pointer;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:#334450;list-style:none;display:inline-block;border:1px solid #ccd0d3;border-radius:999px;padding:4px 12px;background:#f9efe3}
+.dk-falta summary::-webkit-details-marker{display:none}
+.dk-falta summary:hover{background:#f9efe3}
+.dk-falta[open] summary{background:#001524;color:#fdfbf8;border-color:#001524}
+.dk-falta>div{margin-top:9px;font-size:var(--cfs-letra-peque,14px);color:#334450;line-height:1.45}
+.dk-falta p{margin:0 0 6px}
+.dk-falta ul{margin:0 0 6px;padding-left:17px}
+.dk-falta li{margin:0 0 3px}
+.dk-falta b{color:#001524}
+.dk-falta-it{padding:0 0 7px;margin:0 0 7px;border-bottom:1px solid #ccd0d3}
+.dk-falta-it:last-child{border:0;padding:0;margin:0}
+.dk-falta-q{color:#66737c}
+.dk-cadena .dk-falta{margin-top:10px}
+.dk-cadena .dk-falta summary{background:#fdfbf8}
+.dk-cadena .dk-falta[open] summary{background:#001524;color:#fdfbf8;border-color:#001524}
+.dk-cadena .dk-falta li,.dk-falta li{background:none;border:0;padding:0;border-radius:0;position:static;list-style:disc}
+.dk-c-pend strong{color:#66737c}
+.dk-barra{height:7px;border-radius:8px;background:#f9efe3;overflow:hidden;margin:0 0 8px}
+.dk-barra i{display:block;height:100%;border-radius:8px;background:#357a38}
+.dk-barra[data-e="mal"] i,.dk-barra[data-e="atender"] i{background:#e63539}
+.dk-bul{position:relative;height:16px;border-radius:8px;background:#f9efe3;margin:3px 0 5px}
+.dk-bul b{position:absolute;left:0;top:4px;bottom:4px;border-radius:8px;background:#357a38}
+.dk-bul b[data-e="mal"]{background:#e63539}
+.dk-bul b[data-e="medias"]{background:#dbe64c}
+.dk-bul s{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:8px;background:#334450;transform:translateX(-50%);text-decoration:none}
+.dk-bul-txt{font-size:var(--cfs-letra-mini,12px);color:#99a1a7;margin:0 0 4px}
+.dk-bul-txt b{font-weight:var(--cfs-peso-negrita,700)}
+.dk-bul-txt b[data-e="bien"]{color:#357a38}
+.dk-bul-txt b[data-e="mal"]{color:#e63539}
+.dk-bul-txt b[data-e="medias"]{color:#357a38}
+.dk-dif-n{font-weight:var(--cfs-peso-negrita,700)}
+.dk-dif-n[data-e="bien"]{color:#357a38}
+.dk-dif-n[data-e="mal"]{color:#e63539}
+.dk-dif-n[data-e="medias"]{color:#357a38}
+.dk-barra[data-e="medias"] i{background:#dbe64c}
+.dk-c[data-e="mal"] .dk-barra i{background:#e63539}
+.dk-frase{background:#001524;color:#fdfbf8;border-radius:12px;padding:15px 18px;margin:13px 0;font-size:1rem;line-height:1.55}
+.dk-frase strong{color:#dbe64c}
+.dk-grid{display:grid;grid-template-columns:1.7fr 1fr;gap:13px;margin:13px 0}
+@media(max-width:1023px){.dk-grid{grid-template-columns:1fr}}
+.dk-p{background:#fdfbf8;border:1px solid #ccd0d3;border-radius:12px;padding:17px 19px;margin:0 0 13px;scroll-margin-top:60px}
+.dk-grid>.dk-p{margin:0}
+.dk-p>header{margin:0 0 13px}
+.dk-p h2{margin:0;font-size:var(--cfs-letra-grande,20px);font-weight:var(--cfs-peso-negrita,700)}
+.dk-p>header p{margin:2px 0 0;font-size:var(--cfs-letra-peque,14px);color:#66737c}
+.dk-aviso{margin:12px 0 0;font-size:var(--cfs-letra-peque,14px);color:#66737c;line-height:1.5}
+.dk-meta{margin:0 0 15px}
+.dk-meta p{display:flex;justify-content:space-between;gap:10px;margin:0 0 6px;font-size:var(--cfs-letra-peque,14px)}
+.dk-barra{height:8px;border-radius:999px;background:#f9efe3;overflow:hidden}
+.dk-barra i{display:block;height:100%;background:#357a38}
+.dk-barra[data-e="medias"] i{background:#dbe64c}
+.dk-barra[data-e="atender"] i{background:#d27747}
+.dk-meta em{display:block;font-style:normal;font-size:var(--cfs-letra-peque,14px);color:#66737c;margin:6px 0 0}
+.dk-cadena{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+@media(max-width:1023px){.dk-cadena{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dk-cadena li{background:#f9efe3;border:1px solid #ccd0d3;border-top:3px solid #ccd0d3;border-radius:12px;padding:13px 15px;position:relative}
+.dk-cadena li[data-e="bien"]{border-top-color:#357a38}
+.dk-cadena li[data-e="medias"]{border-top-color:#dbe64c}
+.dk-cadena li[data-e="atender"]{border-top-color:#d27747}
+.dk-cadena a{text-decoration:none;color:inherit}
+.dk-cadena li+li::before{content:"→";position:absolute;left:-16px;top:50%;transform:translateY(-50%);color:#99a1a7;font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);line-height:1}
+@media(max-width:1023px){.dk-cadena li+li::before{display:none}}
+.dk-cadena .dk-n{display:inline-block;background:#001524;color:#fdfbf8;border-radius:999px;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);padding:2px 9px;margin:0 0 8px;letter-spacing:.02em}
+.dk-cadena strong.dk-cif{display:block;font-size:var(--cfs-letra-enorme,40px);line-height:1;margin:5px 0 0;letter-spacing:-.025em}
+.dk-cadena .dk-un{display:block;font-size:var(--cfs-letra-mini,12px);color:#66737c;margin:2px 0 9px;line-height:1.3}
+.dk-cadena .dk-sem{display:inline-block;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);border-radius:999px;padding:3px 11px;margin:0 0 9px;background:#f9efe3;color:#66737c}
+.dk-cadena li[data-e="bien"] .dk-sem{background:#d7e4d7;color:#357a38}
+.dk-cadena li[data-e="medias"] .dk-sem{background:#f8fadb;color:#357a38}
+.dk-cadena li[data-e="atender"] .dk-sem{background:#f9efe3;color:#d27747}
+.dk-cadena p{font-size:var(--cfs-letra-peque,14px);color:#334450;margin:0 0 4px}
+.dk-cadena h3{margin:0 0 7px;font-size:1rem}
+.dk-cadena p{margin:0 0 9px;font-size:var(--cfs-letra-peque,14px);line-height:1.45;color:#334450}
+.dk-cadena strong{font-size:var(--cfs-letra-peque,14px)}
+.dk-retos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+@media(max-width:1023px){.dk-retos{grid-template-columns:1fr}}
+.dk-retos li{background:#f9efe3;border:1px solid #ccd0d3;border-left:3px solid #d27747;border-radius:12px;padding:13px 15px}
+.dk-retos h3{margin:0 0 7px;font-size:var(--cfs-letra-normal,16px)}
+.dk-retos p{margin:0 0 7px;font-size:var(--cfs-letra-peque,14px);line-height:1.45}
+.dk-retos .dk-q{color:#334450;font-weight:var(--cfs-peso-negrita,700)}
+.dk-retos footer{font-size:var(--cfs-letra-mini,12px);color:#66737c;border-top:1px solid #ccd0d3;padding-top:7px}
+.dk-pie{font-size:var(--cfs-letra-peque,14px);color:#66737c;line-height:1.5;margin:4px 2px 0}
+';
+}
+
+
+/* La ficha del detalle no sale como pestaña de la sección: a En datos se entra por
+ * el cuadro de mando, y al detalle desde su enlace (Frankie, 10-11-2026). */
+add_filter( 'cfs_subnav_fuera', function ( $ids ) {
+	$q = get_posts( array( 'post_type' => 'docs', 'name' => 'envios-desde-2014', 'post_status' => 'any', 'numberposts' => 1, 'fields' => 'ids', 'suppress_filters' => true ) );
+	if ( $q ) { $ids[] = (int) $q[0]; }
+	return $ids;
+} );

@@ -1,0 +1,121 @@
+/* Reflejo en GitHub del fragmento 744 de Madre («[M45 Vigía] Claude - novedades del Dropbox: un solo lector de lo nuevo para las revisiones»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [M45 Vigía] Novedades del Dropbox: un solo lector de lo nuevo (Claude, 25-11-2026, con el «OK» de Frankie:
+ * «hay que reducir esto a lógica y utilidad»).
+ *
+ * Cada hora (reloj único del vigía, cfs_cum_hora) mira con un cursor propio qué documentos se han creado o
+ * cambiado en ADM_Drop y los apunta en «MKT_Drop/99_cfs.us/zz_Novedades del Dropbox/AAAA-MM-DD Novedades del
+ * Dropbox.json», cada uno con a quién le toca (Certificaciones, fichas de empresa, En datos). Qué carpeta va a
+ * quién no está aquí: lo dice «00 Qué se apunta y para quién.json» de esa misma carpeta. Las revisiones de la nube
+ * leen esta lista en vez de recorrer las carpetas; si la lista falta o tiene un hueco («seguido_desde»), recorren
+ * como antes. Salud de Madre avisa si la lista se para.
+ * Revertir: apagar este fragmento (las revisiones vuelven solas a recorrer las carpetas).
+ */
+if ( ! defined( 'ABSPATH' ) ) { return; }
+
+function cfs_nov_dir() { return '/MKT_Drop/99_cfs.us/zz_Novedades del Dropbox'; }
+
+/* Las reglas de reparto, desde Dropbox (se vuelven a leer si cambia el archivo, como mucho una vez por hora). */
+function cfs_nov_reglas() {
+	$c = get_option( 'cfs_nov_reglas', array() );
+	if ( ! empty( $c['leido'] ) && time() - (int) $c['leido'] < HOUR_IN_SECONDS && ! empty( $c['r'] ) ) { return $c['r']; }
+	$b = cfs_ed_dbx_baja( cfs_nov_dir() . '/00 Qué se apunta y para quién.json' );
+	if ( is_wp_error( $b ) ) { return ! empty( $c['r'] ) ? $c['r'] : $b; }
+	$j = json_decode( $b['cuerpo'], true );
+	if ( ! is_array( $j ) || empty( $j['raiz'] ) || empty( $j['destinos'] ) ) { return ! empty( $c['r'] ) ? $c['r'] : new WP_Error( 'cfs_nov', 'El archivo de reglas de las novedades no se entiende.' ); }
+	update_option( 'cfs_nov_reglas', array( 'leido' => time(), 'r' => $j ), false );
+	return $j;
+}
+
+function cfs_nov_para( $low, $r ) {
+	foreach ( (array) ( $r['excluir'] ?? array() ) as $x ) { if ( '' !== $x && false !== strpos( $low, mb_strtolower( $x ) ) ) { return array(); } }
+	$para = array();
+	foreach ( (array) $r['destinos'] as $quien => $carpetas ) {
+		foreach ( (array) $carpetas as $p ) { $p = rtrim( mb_strtolower( $p ), '/' ) . '/'; if ( 0 === strpos( $low, $p ) ) { $para[] = $quien; break; } }
+	}
+	return $para;
+}
+
+function cfs_nov_api( $que, $body ) {
+	$h = cfs_ed_dbx_cab( array( 'Content-Type' => 'application/json' ) );
+	if ( is_wp_error( $h ) ) { return $h; }
+	$r = wp_remote_post( 'https://api.dropboxapi.com/2/files/' . $que, array( 'timeout' => 60, 'headers' => $h, 'body' => wp_json_encode( $body ) ) );
+	if ( is_wp_error( $r ) ) { return $r; }
+	$j = json_decode( (string) wp_remote_retrieve_body( $r ), true );
+	$code = (int) wp_remote_retrieve_response_code( $r );
+	if ( 409 === $code && false !== strpos( (string) wp_remote_retrieve_body( $r ), 'reset' ) ) { return new WP_Error( 'cfs_nov_reset', 'Dropbox pide empezar de nuevo.' ); }
+	if ( 200 !== $code || ! is_array( $j ) ) { return new WP_Error( 'cfs_nov', 'Dropbox no respondió bien (' . $code . ').' ); }
+	return $j;
+}
+
+function cfs_nov_mira() {
+	if ( ! function_exists( 'cfs_ed_dbx_cab' ) ) { return new WP_Error( 'cfs_nov', 'Falta la conexión a Dropbox de la web.' ); }
+	if ( get_transient( 'cfs_nov_cerrojo' ) ) { return new WP_Error( 'cfs_nov', 'Ya se está mirando.' ); }
+	set_transient( 'cfs_nov_cerrojo', 1, 10 * MINUTE_IN_SECONDS );
+	$GLOBALS['cfs_cola_directo'] = true;
+	$est = get_option( 'cfs_nov_estado', array() );
+	$est['mirado'] = current_time( 'Y-m-d H:i' ); $est['error'] = '';
+	$r = cfs_nov_reglas();
+	if ( is_wp_error( $r ) ) { $est['error'] = $r->get_error_message(); update_option( 'cfs_nov_estado', $est, false ); delete_transient( 'cfs_nov_cerrojo' ); return $est; }
+	$cursor = get_option( 'cfs_nov_cursor', '' );
+	if ( '' === $cursor || ( $est['raiz'] ?? '' ) !== $r['raiz'] ) {
+		$j = cfs_nov_api( 'list_folder/get_latest_cursor', array( 'path' => $r['raiz'], 'recursive' => true, 'include_deleted' => false ) );
+		if ( is_wp_error( $j ) ) { $est['error'] = $j->get_error_message(); update_option( 'cfs_nov_estado', $est, false ); delete_transient( 'cfs_nov_cerrojo' ); return $est; }
+		update_option( 'cfs_nov_cursor', $j['cursor'], false );
+		$est['raiz'] = $r['raiz']; $est['seguido_desde'] = current_time( 'c' );
+		update_option( 'cfs_nov_estado', $est, false ); delete_transient( 'cfs_nov_cerrojo' );
+		return $est;
+	}
+	$nuevos = array(); $mas = true;
+	for ( $i = 0; $i < 20 && $mas; $i++ ) {
+		$j = cfs_nov_api( 'list_folder/continue', array( 'cursor' => $cursor ) );
+		if ( is_wp_error( $j ) ) {
+			if ( 'cfs_nov_reset' === $j->get_error_code() ) { delete_option( 'cfs_nov_cursor' ); $est['error'] = 'Dropbox pidió empezar de nuevo: hay un hueco desde ' . ( $est['seguido_desde'] ?? '' ) . '.'; }
+			else { $est['error'] = $j->get_error_message(); }
+			break;
+		}
+		foreach ( (array) ( $j['entries'] ?? array() ) as $e ) {
+			if ( 'file' !== ( $e['.tag'] ?? '' ) ) { continue; }
+			$para = cfs_nov_para( $e['path_lower'], $r );
+			if ( ! $para ) { continue; }
+			$nuevos[ $e['path_lower'] ] = array( 'ruta' => $e['path_display'], 'modificado' => $e['server_modified'] ?? '', 'visto' => current_time( 'c' ), 'tamano' => (int) ( $e['size'] ?? 0 ), 'para' => $para );
+		}
+		$cursor = $j['cursor']; $mas = ! empty( $j['has_more'] );
+		update_option( 'cfs_nov_cursor', $cursor, false );
+	}
+	$hoy = current_time( 'Y-m-d' );
+	$dia = get_option( 'cfs_nov_hoy', array() );
+	if ( ( $dia['fecha'] ?? '' ) !== $hoy ) { $dia = array( 'fecha' => $hoy, 'docs' => array() ); }
+	foreach ( $nuevos as $k => $v ) { $dia['docs'][ $k ] = $v; }
+	{ /* se sube en cada pasada: «generado» dice a las revisiones que la lista está viva */
+		$doc = array( 'formato' => 'cfs-novedades-1', 'fecha' => $hoy, 'generado' => current_time( 'c' ), 'seguido_desde' => $est['seguido_desde'] ?? '', 'quedan_mas' => $mas, 'documentos' => array_values( $dia['docs'] ) );
+		$ok = cfs_ed_dbx_sube( cfs_nov_dir() . '/' . $hoy . ' Novedades del Dropbox.json', wp_json_encode( $doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+		if ( is_wp_error( $ok ) ) { $est['error'] = 'No se pudo guardar la lista: ' . $ok->get_error_message(); }
+		else { $est['subido'] = $hoy; $est['generado'] = current_time( 'Y-m-d H:i' ); }
+	}
+	$est['hoy'] = count( $dia['docs'] ); $est['quedan_mas'] = $mas;
+	update_option( 'cfs_nov_hoy', $dia, false );
+	update_option( 'cfs_nov_estado', $est, false );
+	delete_transient( 'cfs_nov_cerrojo' );
+	return $est;
+}
+
+add_action( 'cfs_cum_hora', 'cfs_nov_mira', 1 );
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-nov/v1', '/mira', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $r = cfs_nov_mira(); return is_wp_error( $r ) ? $r : rest_ensure_response( $r ); } ) );
+} );
+
+/* Salud de Madre: que la lista no se pare. */
+add_filter( 'cfs_salud_piezas', function ( $L, $ahora ) {
+	$e = get_option( 'cfs_nov_estado', array() );
+	$t = ! empty( $e['mirado'] ) ? strtotime( $e['mirado'] . ' ' . wp_timezone_string() ) : 0;
+	if ( ! $t ) { $L['novedades'] = array( 'n' => 'Novedades del Dropbox', 'e' => 'aviso', 't' => 'La lista de documentos nuevos todavía no ha empezado.' ); return $L; }
+	if ( ! empty( $e['error'] ) || $ahora - $t > 3 * HOUR_IN_SECONDS ) {
+		$L['novedades'] = array( 'n' => 'Novedades del Dropbox', 'e' => 'fallo', 't' => 'La lista de documentos nuevos no está al día' . ( ! empty( $e['error'] ) ? ': ' . $e['error'] : ' (última vez ' . $e['mirado'] . ').' ) . ' Mientras tanto, las revisiones de la nube recorren las carpetas como antes.' );
+	} else {
+		$L['novedades'] = array( 'n' => 'Novedades del Dropbox', 'e' => 'ok', 't' => 'Lista de documentos nuevos al día (mirada ' . $e['mirado'] . '; hoy ' . (int) ( $e['hoy'] ?? 0 ) . ' documentos; seguida desde ' . substr( (string) ( $e['seguido_desde'] ?? '' ), 0, 16 ) . ').' );
+	}
+	return $L;
+}, 10, 2 );

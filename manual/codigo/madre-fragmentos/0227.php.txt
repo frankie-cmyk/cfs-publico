@@ -1,0 +1,116 @@
+/* Reflejo en GitHub del fragmento 227 de Madre («[M42 Correos] Claude - plantilla corporativa única de todos los correos de Madre»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M42 Correos] Claude 21-10-2026 · Plantilla corporativa única de todos los correos de Madre.
+ * Pedido por Frankie: «crear un estilo corporativo para que los correos de Madre sean corporativos y claros, y todos con la misma línea»;
+ * «unifica todos los correos que se envían ahora y los de futuro».
+ * Una sola pieza: cfs_mail_plantilla(), también con su nombre de siempre cfs_mail_html() (la plantilla que estrenaron los correos de Vacaciones el 16-10-2026, ahora fuente única aquí)
+ * y un filtro que viste con ella cualquier correo de Madre que salga en texto plano (Inventario, Pendientes, Permisos, Claves y los que vengan).
+ * El texto se convierte solo: el asunto (sin «#madre») es el título; las líneas que empiezan por «- » son listas; una línea corta sin punto
+ * seguida de una lista es un apartado; las líneas «Dato: valor» van en una tabla; la dirección de Madre del final se convierte en botón.
+ * Todos llevan cabecera oscura con el logo, raya lima y el mismo pie. Si el programa de correo no muestra diseño, se lee como texto normal.
+ * Se carga antes que los demás fragmentos (prioridad 5). Prueba: botón «Enviarme una prueba» (solo Master) por la ruta cfs-mail/v1/prueba.
+ * Revertir: desactivar este fragmento; Vacaciones vuelve a su copia de la plantilla y los demás salen en texto plano como antes.
+ */
+function cfs_mail_plantilla( $a ) {
+	$a = wp_parse_args( $a, array( 'pre' => '', 'titulo' => '', 'texto' => '', 'cuerpo' => '', 'filas' => array(), 'estado' => '', 'boton' => '', 'url' => '', 'nota' => '', 'pie' => '' ) );
+	$logo = 'https://www.m-cfs.us/wp-content/uploads/2026/10/cfs-logo-correo.png';
+	$c = array( 'pendiente' => array( 'var(--ttk-paleta-lima-00)', 'var(--ttk-paleta-naranja-600)', 'Pendiente' ), 'aprobada' => array( 'var(--ttk-paleta-verde-00)', 'var(--ttk-paleta-verde-800)', 'Aprobada' ), 'rechazada' => array( 'var(--ttk-paleta-naranja-00)', 'var(--ttk-paleta-rojo-400)', 'Rechazada' ), 'aviso' => array( 'var(--ttk-paleta-naranja-00)', 'var(--ttk-paleta-rojo-400)', 'Aviso' ), 'prueba' => array( 'var(--ttk-paleta-crema-600)', 'var(--ttk-paleta-noche-600)', 'Prueba' ) );
+	$f = '';
+	foreach ( $a['filas'] as $k => $v ) {
+		$f .= '<tr><td style="padding:var(--ttk-espacio-8) var(--ttk-espacio-12) var(--ttk-espacio-8) 0;border-bottom:var(--ttk-borde) solid var(--ttk-paleta-crema-600);color:var(--ttk-paleta-noche-400);font-size:var(--ttk-letra-pequena);width:var(--m227-etiqueta-ancho);vertical-align:top">' . esc_html( $k ) . '</td><td style="padding:var(--ttk-espacio-8) 0;border-bottom:var(--ttk-borde) solid var(--ttk-paleta-crema-600);color:var(--ttk-paleta-noche-800);font-size:var(--ttk-letra-campo);font-weight:var(--ttk-peso-negrita);vertical-align:top">' . $v . '</td></tr>';
+	}
+	$est = isset( $c[ $a['estado'] ] ) ? '<span style="display:inline-block;background:' . $c[ $a['estado'] ][0] . ';color:' . $c[ $a['estado'] ][1] . ';border-radius:8px;padding:3px 10px;font-size:var(--ttk-letra-pequena);font-weight:var(--ttk-peso-negrita)">' . $c[ $a['estado'] ][2] . '</span>' : '';
+	return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><style>:root{color-scheme:light only;supported-color-schemes:light only}</style><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . esc_html( $a['titulo'] ) . '</title></head>'
+		. '<body style="margin:0;padding:0;background:var(--ttk-paleta-crema-600);font-family:Arial,Helvetica,sans-serif">'
+		. '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' . esc_html( $a['pre'] ) . '</div>'
+		. '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:var(--ttk-paleta-crema-600)"><tr><td align="center" style="padding:var(--ttk-espacio-24) var(--ttk-espacio-12)">'
+		. '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:min(var(--ttk-ret-texto-ancho),100%);background:var(--ttk-paleta-crema-00);border-radius:var(--ttk-radio-grande);overflow:hidden">'
+		. '<tr><td style="background:var(--ttk-paleta-noche-800);padding:var(--ttk-espacio-24) var(--ttk-espacio-24)"><img src="' . esc_url( $logo ) . '" width="190" alt="Confirmsign" style="display:block;border:0;width:var(--m227-logo-ancho);height:auto"></td></tr>'
+		. '<tr><td style="height:var(--m227-raya-alto);line-height:var(--m227-raya-alto);font-size:0;background:var(--ttk-paleta-lima-800)">&nbsp;</td></tr>'
+		. '<tr><td style="padding:var(--ttk-espacio-24) var(--ttk-espacio-24) var(--ttk-espacio-8)">'
+		. ( $est ? '<div style="margin:0 0 var(--ttk-espacio-12)">' . $est . '</div>' : '' )
+		. '<h1 style="margin:0 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-h2);line-height:1.3;color:var(--ttk-paleta-noche-800)">' . esc_html( $a['titulo'] ) . '</h1>'
+		. ( '' !== $a['texto'] ? '<p style="margin:0 0 var(--ttk-espacio-16);font-size:var(--ttk-letra-campo);line-height:1.6;color:var(--ttk-paleta-noche-600)">' . $a['texto'] . '</p>' : '' )
+		. $a['cuerpo']
+		. ( $f ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:var(--ttk-borde) solid var(--ttk-paleta-crema-600);margin:0 0 var(--ttk-espacio-16)">' . $f . '</table>' : '' )
+		. ( $a['nota'] ? '<div style="background:var(--ttk-paleta-crema-600);border-left:var(--ttk-acento-fino) solid var(--ttk-paleta-lima-800);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);margin:0 0 var(--ttk-espacio-16);font-size:var(--ttk-letra-pequena);line-height:1.5;color:var(--ttk-paleta-noche-600)">' . $a['nota'] . '</div>' : '' )
+		. ( $a['boton'] ? '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-24)"><tr><td style="background:var(--ttk-paleta-noche-800);border-radius:var(--ttk-radio-grande)"><a href="' . esc_url( $a['url'] ) . '" style="display:inline-block;padding:var(--ttk-espacio-12) var(--ttk-espacio-24);color:var(--ttk-paleta-crema-00);text-decoration:none;font-size:var(--ttk-letra-campo);font-weight:var(--ttk-peso-negrita)">' . esc_html( $a['boton'] ) . '</a></td></tr></table>' : '' )
+		. '</td></tr>'
+		. '<tr><td style="padding:var(--ttk-espacio-16) var(--ttk-espacio-24) var(--ttk-espacio-24);border-top:var(--ttk-borde) solid var(--ttk-paleta-crema-600);font-size:var(--ttk-letra-minima);line-height:1.6;color:var(--ttk-paleta-noche-400)">' . ( $a['pie'] ? $a['pie'] . '<br>' : '' ) . 'Madre · la web interna de Confirmsign · <a href="' . esc_url( home_url( '/' ) ) . '" style="color:var(--ttk-paleta-noche-400)">m-cfs.us</a></td></tr>'
+		. '</table></td></tr></table></body></html>';
+}
+
+/* Nombre de siempre de la plantilla (lo usan los correos de Vacaciones). */
+if ( ! function_exists( 'cfs_mail_html' ) ) { function cfs_mail_html( $a ) { return cfs_mail_plantilla( $a ); } }
+
+/* Texto plano de Madre → la plantilla. */
+function cfs_mail_enlaces( $t ) { return preg_replace( '#(https?://[^\s<]+)#u', '<a href="$1" style="color:var(--ttk-paleta-noche-600)">$1</a>', $t ); }
+function cfs_mail_boton( $url ) {
+	$p = (string) wp_parse_url( $url, PHP_URL_PATH );
+	$m = array( '/inventario' => 'Abrir el inventario', '/vacaciones' => 'Abrir vacaciones', '/claves' => 'Abrir claves' );
+	foreach ( $m as $k => $v ) { if ( 0 === strpos( $p, $k ) ) { return false !== strpos( $url, '#pendientes' ) ? 'Resolver en Madre' : $v; } }
+	return 'Abrir en Madre';
+}
+function cfs_mail_desde_texto( $asunto, $texto ) {
+	$tit = trim( preg_replace( '/\s+/', ' ', str_ireplace( '#madre', '', (string) $asunto ) ) );
+	$prueba = 0 === stripos( $tit, '[Prueba]' ); if ( $prueba ) { $tit = trim( substr( $tit, 8 ) ); }
+	$tit = preg_replace( '/^(Inventario|Permiso|Claves?)\s*:\s*/u', '', $tit ); $tit = mb_strtoupper( mb_substr( $tit, 0, 1 ) ) . mb_substr( $tit, 1 );
+	$l = preg_split( '/\r\n|\r|\n/', trim( (string) $texto ) );
+	/* Fuera la firma «Madre» suelta y la dirección de Madre del final (se convierte en botón). */
+	while ( $l && in_array( trim( end( $l ) ), array( '', 'Madre', 'Gracias.' ), true ) ) { if ( 'Gracias.' === trim( end( $l ) ) ) { break; } array_pop( $l ); }
+	$url = ''; $home = preg_quote( home_url(), '#' );
+	for ( $i = count( $l ) - 1; $i >= 0; $i-- ) {
+		if ( preg_match( '#(' . $home . '[^\s]*)\s*$#u', $l[ $i ], $m ) ) { $url = $m[1]; $resto = trim( preg_replace( '#\s*' . preg_quote( $m[1], '#' ) . '\s*$#u', '', $l[ $i ] ) ); $l[ $i ] = preg_replace( '/[:\s]+$/u', '', $resto ); if ( '' !== $l[ $i ] && ! preg_match( '/[.!?]$/u', $l[ $i ] ) ) { $l[ $i ] .= '.'; } break; }
+	}
+	$h = ''; $filas = array(); $lista = array(); $par = array(); $pre = '';
+	$cierra_par = function () use ( &$par, &$h ) { if ( $par ) { $h .= '<p style="margin:0 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-campo);line-height:1.6;color:var(--ttk-paleta-noche-600)">' . implode( '<br>', $par ) . '</p>'; $par = array(); } };
+	$cierra_lista = function () use ( &$lista, &$h ) { if ( $lista ) { $h .= '<ul style="margin:0 0 var(--ttk-espacio-16);padding:0 0 0 var(--ttk-espacio-16);font-size:var(--ttk-letra-campo);line-height:1.55;color:var(--ttk-paleta-noche-800)">' . implode( '', array_map( function ( $x ) { return '<li style="margin:0 0 var(--ttk-espacio-4)">' . $x . '</li>'; }, $lista ) ) . '</ul>'; $lista = array(); } };
+	$n = count( $l );
+	for ( $i = 0; $i < $n; $i++ ) {
+		$t = trim( $l[ $i ] ); $sig = $i + 1 < $n ? trim( $l[ $i + 1 ] ) : '';
+		if ( '' === $t ) { $cierra_par(); $cierra_lista(); continue; }
+		if ( '' === $pre ) { $pre = $t; }
+		$e = cfs_mail_enlaces( esc_html( $t ) );
+		if ( preg_match( '/^[-•·]\s+(.*)$/u', $t, $m ) ) { $cierra_par(); $lista[] = cfs_mail_enlaces( esc_html( $m[1] ) ); continue; }
+		if ( mb_strlen( $t ) <= 70 && ! preg_match( '/[.!?:]$/u', $t ) && preg_match( '/^[-•·]\s/u', $sig ) ) { $cierra_par(); $cierra_lista(); $h .= '<p style="margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-8);font-size:var(--ttk-letra-pequena);letter-spacing:var(--ttk-espaciado-mayusculas);font-weight:var(--ttk-peso-negrita);color:var(--ttk-paleta-noche-800)">' . $e . '</p>'; continue; }
+		if ( preg_match( '/^([^:.!?]{2,32}):\s+(.{1,300})$/u', $t, $m ) && ! preg_match( '#^https?$#', $m[1] ) ) { $cierra_par(); $cierra_lista(); $filas[ $m[1] ] = cfs_mail_enlaces( esc_html( $m[2] ) ); continue; }
+		$cierra_lista(); $par[] = $e;
+	}
+	$cierra_par(); $cierra_lista();
+	return cfs_mail_plantilla( array( 'pre' => $pre, 'titulo' => $tit, 'cuerpo' => $h, 'filas' => $filas, 'estado' => $prueba ? 'prueba' : '', 'boton' => $url ? cfs_mail_boton( $url ) : '', 'url' => $url, 'pie' => 'Te llega porque eres parte del equipo de Confirmsign y esto te toca en Madre.' ) );
+}
+/* Todo correo de Madre en texto plano sale con la plantilla. Los que ya vienen con diseño (Vacaciones) se dejan como están. */
+add_filter( 'wp_mail', function ( $a ) {
+	$h = $a['headers'] ?? array(); $hs = is_array( $h ) ? implode( "\n", $h ) : (string) $h; $msg = (string) ( $a['message'] ?? '' );
+	if ( false !== stripos( $hs, 'text/html' ) || false !== stripos( $msg, '<html' ) ) { return $a; }
+	$a['message'] = cfs_mail_desde_texto( $a['subject'] ?? '', $msg );
+	$GLOBALS['cfs_mail_alt'] = $msg;
+	$h = is_array( $h ) ? $h : array_filter( array_map( 'trim', explode( "\n", (string) $h ) ) ); $h[] = 'Content-Type: text/html; charset=UTF-8';
+	if ( false === stripos( $hs, 'From:' ) ) { $h[] = 'From: Madre <madre@confirmsign.com>'; }
+	$a['headers'] = $h;
+	return $a;
+}, 100 );
+/* Versión en texto para quien no ve el diseño. */
+add_action( 'phpmailer_init', function ( $pm ) {
+	if ( 'text/html' !== $pm->ContentType || '' !== (string) $pm->AltBody ) { return; }
+	$pm->AltBody = ! empty( $GLOBALS['cfs_mail_alt'] ) ? (string) $GLOBALS['cfs_mail_alt'] : trim( html_entity_decode( wp_strip_all_tags( preg_replace( '#<(br|/p|/li|/tr|/h1)[^>]*>#i', "\n", (string) $pm->Body ) ) ) );
+	$GLOBALS['cfs_mail_alt'] = '';
+} );
+
+/* Prueba: manda a quien la pide (solo Master) una muestra de cada tipo de correo de Madre. */
+function cfs_mail_pruebas( $para ) {
+	$n = 0; $u = home_url( '/' );
+	if ( function_exists( 'cfs_pend_correo_semanal' ) ) { $n += (int) cfs_pend_correo_semanal( true, $para ); }
+	$n += (int) wp_mail( $para, '[Prueba] Solicitud de vacaciones: Nombre Apellido', cfs_mail_plantilla( array( 'pre' => 'Nombre Apellido pide 5 días de vacaciones.', 'titulo' => 'Nueva solicitud de vacaciones', 'texto' => '<strong>Nombre Apellido</strong> pide vacaciones. Ejemplo con datos inventados para ver el diseño.', 'filas' => array( 'Desde' => '3 de noviembre de 2026', 'Hasta' => '7 de noviembre de 2026', 'Días laborables' => '5' ), 'estado' => 'pendiente', 'boton' => 'Ver la solicitud', 'url' => $u . 'vacaciones/' ) ), array( 'Content-Type: text/html; charset=UTF-8', 'From: Madre <madre@confirmsign.com>' ) );
+	$n += (int) wp_mail( $para, '[Prueba] #madre Inventario: incidencia de Apple MacBook Pro 16"', "Nombre Apellido avisa de un problema (rotura) con Apple MacBook Pro 16\" (CFS-EQ-0000): ejemplo con datos inventados para ver el diseño.\n\n" . $u . 'inventario/', array( 'From: Madre <madre@confirmsign.com>' ) );
+	$n += (int) wp_mail( $para, '[Prueba] #madre Clave comprometida: Nombre Apellido (Servicio de ejemplo)', "Nombre Apellido avisa de que una clave puede estar comprometida.\nServicio o equipo: Servicio de ejemplo\nQué ha pasado: ejemplo con datos inventados para ver el diseño.\n\n" . $u . 'claves/', array( 'From: Madre <madre@confirmsign.com>' ) );
+	return $n;
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-mail/v1', '/muestra', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $h = cfs_mail_plantilla( array( 'pre' => 'Muestra', 'titulo' => 'Muestra de la plantilla de correos', 'texto' => 'Texto de ejemplo con los valores del manual.', 'filas' => array( 'Desde' => '3 de noviembre de 2026', 'Hasta' => '7 de noviembre de 2026' ), 'estado' => 'pendiente', 'nota' => 'Nota de ejemplo.', 'boton' => 'Abrir en Madre', 'url' => home_url( '/' ), 'pie' => 'Pie de ejemplo.' ) ); $r = function_exists( 'cfs_tk_resuelve' ) ? cfs_tk_resuelve( $h ) : $h; if ( function_exists( 'cfs_fund_html' ) ) { $r = cfs_fund_html( $r, true ); } return array( 'fuente' => $h, 'enviado' => $r ); } ) );
+	register_rest_route( 'cfs-mail/v1', '/prueba', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $u = wp_get_current_user(); return array( 'ok' => true, 'para' => $u->user_email, 'enviados' => cfs_mail_pruebas( $u->user_email ) ); } ) );
+} );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['correos'] = array( 'nombre' => 'Correos de Madre: plantilla corporativa única (cabecera, título, texto, tabla, nota, botón y pie)', 'actual' => 'Fragmento «[M42 Correos]»', 'destino' => 'Igual (fuente única desde el 21-10-2026). Viste todos los correos de Madre, los de ahora y los que vengan' );
+	return $f;
+}, 20 );

@@ -1,0 +1,193 @@
+/* Reflejo en GitHub del fragmento 502 de Madre («[M4 Ficha de empresa] Claude - plantilla única de las fichas de empresa: orden, botones, índice, nombres y cifras (cambia aquí y cambia en todas)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M4 Ficha de empresa] Claude 10-11-2026 · Plantilla única de las fichas de empresa (Aplicaciones, Partners, Proveedores, Competidores, Clientes).
+ * Pedido por Frankie: «prefiero que apliques a todas las empresas la misma y ya si cambiamos, cambien en todas».
+ * Qué hace, al mostrarse la ficha (no toca el texto guardado): pone la fila de botones de web y redes debajo de la primera descripción,
+ * da nombre de ancla a cada apartado, pone el índice antes del primer apartado si no lo tiene, llama al apartado de la relación como toca
+ * según el tipo y, en Clientes, añade sus cifras pintadas desde la facturación si la ficha no las tiene.
+ * El orden y los nombres viven aquí: cambiarlos aquí los cambia en todas. Plantilla escrita: MKT_Drop/99_cfs.us/zz_Plantillas/Plantilla Ficha de empresa.md.
+ * Revertir: desactivar este fragmento.
+ */
+function cfs_fe_tipos() {
+	return array(
+		'aplicaciones'        => array( 'rel' => 'Cómo la usamos', 'otros' => array( 'Cómo lo usamos', 'Cómo se usa' ) ),
+		'partners'            => array( 'rel' => 'Cómo trabajamos juntos', 'otros' => array() ),
+		'lista-de-proveedores'=> array( 'rel' => 'Cómo lo gestionamos', 'otros' => array( 'Cómo la gestionamos' ) ),
+		'competidores'        => array( 'rel' => 'Cómo compite con nosotros', 'otros' => array() ),
+		'clientes'            => array( 'rel' => 'Qué nos compra', 'otros' => array() ),
+	);
+}
+function cfs_fe_tipo( $id ) {
+	$t = cfs_fe_tipos();
+	$terms = get_the_terms( $id, 'doc_category' );
+	if ( ! $terms || is_wp_error( $terms ) ) { return ''; }
+	foreach ( $terms as $term ) {
+		$x = $term;
+		for ( $i = 0; $i < 4 && $x; $i++ ) {
+			if ( isset( $t[ $x->slug ] ) ) { return $x->slug; }
+			$x = $x->parent ? get_term( $x->parent, 'doc_category' ) : null;
+			if ( is_wp_error( $x ) ) { $x = null; }
+		}
+	}
+	return '';
+}
+function cfs_fe_ancla( $txt ) {
+	$s = sanitize_title( wp_strip_all_tags( $txt ) );
+	return $s ? $s : 'apartado';
+}
+function cfs_fe_aplica( $c, $tipo, $id ) {
+	$T = cfs_fe_tipos(); $def = $T[ $tipo ];
+	/* 1. Botones de web y redes: una sola fila, debajo de la primera descripción. */
+	if ( preg_match( '#<p class="app-links">.*?</p>\s*#s', $c, $m, PREG_OFFSET_CAPTURE ) ) {
+		$fila = trim( $m[0][0] );
+		$sin  = substr( $c, 0, $m[0][1] ) . substr( $c, $m[0][1] + strlen( $m[0][0] ) );
+		$tag  = strpos( $sin, 'class="app-tag"' );
+		$desde = false !== $tag ? strpos( $sin, '</p>', $tag ) + 4 : 0;
+		if ( preg_match( '#<p(?:\s[^>]*)?>.*?</p>#s', $sin, $p, PREG_OFFSET_CAPTURE, $desde ) && false === strpos( $p[0][0], 'class="' ) ) {
+			$fin = $p[0][1] + strlen( $p[0][0] );
+			$h2  = strpos( $sin, '<h2', $desde );
+			if ( false === $h2 || $fin <= $h2 ) { $c = substr( $sin, 0, $fin ) . "\n" . $fila . "\n" . substr( $sin, $fin ); }
+		}
+	}
+	/* 2. Nombre del apartado de la relación según el tipo. */
+	foreach ( $def['otros'] as $o ) {
+		$c = preg_replace( '#(<h2[^>]*>)\s*' . preg_quote( $o, '#' ) . '\s*(</h2>)#u', '$1' . $def['rel'] . '$2', $c );
+	}
+	/* 3. Ancla en cada apartado. */
+	$usadas = array();
+	$c = preg_replace_callback( '#<h2(\s[^>]*)?>(.*?)</h2>#s', function ( $h ) use ( &$usadas ) {
+		$at = isset( $h[1] ) ? $h[1] : '';
+		if ( preg_match( '#\bid="#', $at ) ) { return $h[0]; }
+		$a = cfs_fe_ancla( $h[2] ); $b = $a; $n = 2;
+		while ( isset( $usadas[ $b ] ) ) { $b = $a . '-' . $n++; }
+		$usadas[ $b ] = 1;
+		return '<h2' . $at . ' id="' . esc_attr( $b ) . '">' . $h[2] . '</h2>';
+	}, $c );
+	/* 4. Clientes: sus cifras pintadas desde la facturación, si no las tiene. */
+	if ( 'clientes' === $tipo && false === strpos( $c, 'parte="cliente"' ) && false === strpos( $c, 'id="cifras"' ) ) {
+		$nom = trim( preg_replace( '#\s+(como|\().*$#u', '', get_the_title( $id ) ) );
+		$cif = '<h2 class="wp-block-heading" id="cifras">Cifras</h2>' . "\n" . '[cfs_fact parte="cliente" cliente="' . esc_attr( $nom ) . '"]' . "\n";
+		$ant = strpos( $c, '<div class="cfs-vinc"' );
+		if ( false === $ant ) { $ant = strpos( $c, '[cfs_cuadro' ); }
+		$c = false === $ant ? $c . "\n" . $cif : substr( $c, 0, $ant ) . $cif . substr( $c, $ant );
+	}
+	/* 6. Componentes con datos propios (Frankie, 11-11-2026: «aplícala a todas las fichas»): si la ficha tiene contactos, noticias o hitos guardados y no los pinta, entran solos antes de Relacionadas. */
+	$ins = function ( $c, $bloque ) { $p = strpos( $c, '<div class="cfs-vinc"' ); if ( false === $p ) { $p = strpos( $c, '[cfs_cuadro' ); } return false === $p ? $c . "\n" . $bloque : substr( $c, 0, $p ) . $bloque . substr( $c, $p ); };
+	if ( false === strpos( $c, '[cfs_contactos' ) ) {
+		$dc = get_post_meta( $id, '_cfs_contactos', true );
+		if ( is_array( $dc ) && ( ! empty( $dc['suyos'] ) || ! empty( $dc['nuestros'] ) || ! empty( $dc['buzones'] ) ) ) { $c = $ins( $c, '<h2 class="wp-block-heading" id="con-quien-tratamos">Con quién tratamos</h2>' . "\n" . '[cfs_contactos]' . "\n" ); }
+	}
+	if ( false === strpos( $c, '[cfs_noticias' ) && false === strpos( $c, '[cfs_hitos' ) && function_exists( 'cfs_hec_lista' ) && ( cfs_hec_lista( $id, 'noticia' ) || cfs_hec_lista( $id, 'hito' ) ) ) {
+		$c = $ins( $c, '<h2 class="wp-block-heading" id="noticias-y-hitos">Noticias</h2>' . "\n" . '[cfs_noticias]' . "\n\n" . '[cfs_hitos]' . "\n" );
+	}
+	/* 5. Índice antes del primer apartado, si hay dos o más y no lo tiene. */
+	if ( false === strpos( $c, 'cfs-indice' ) && preg_match_all( '#<h2[\s>]#', $c ) >= 2 ) {
+		$p = strpos( $c, '<h2' );
+		$c = substr( $c, 0, $p ) . '<div class="cfs-indice" data-auto="titulos"></div>' . "\n" . substr( $c, $p );
+	}
+	return $c;
+}
+
+/* Bloques comunes que entran siempre (Frankie, 10-11-2026: «aún nos quedan bloques comunes que no están aplicados en todas las fichas: Relacionadas por ejemplo»). */
+function cfs_fe_relacion_txt( $tipo ) {
+	$m = array( 'aplicaciones' => 'Aplicación que usamos', 'partners' => 'Partner', 'lista-de-proveedores' => 'Proveedor', 'competidores' => 'Competidor', 'clientes' => 'Cliente' );
+	return isset( $m[ $tipo ] ) ? $m[ $tipo ] : '';
+}
+function cfs_fe_nombre( $id ) {
+	return trim( preg_replace( '#\s+(como|\().*$#u', '', html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' ) ) );
+}
+function cfs_fe_fichas_empresa() {
+	static $l = null; if ( null !== $l ) { return $l; }
+	$l = get_transient( 'cfs_fe_fichas2' );
+	if ( is_array( $l ) ) { return $l; }
+	$l = array(); $cats = array();
+	foreach ( array_keys( cfs_fe_tipos() ) as $s ) { $t = get_term_by( 'slug', $s, 'doc_category' ); if ( $t ) { $cats[] = $t->term_id; } }
+	if ( $cats ) {
+		foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => array( 'publish' ), 'numberposts' => 400, 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $cats, 'include_children' => true ) ) ) ) as $p ) {
+			$n = cfs_fe_nombre( $p->ID ); if ( mb_strlen( $n ) < 4 ) { continue; }
+			$f = preg_match( '#<p class="app-tag">(.*?)</p>#s', $p->post_content, $m ) ? wp_strip_all_tags( $m[1] ) : '';
+			$l[ $p->ID ] = array( 'n' => $n, 'f' => $f, 'c' => wp_strip_all_tags( $p->post_content ) );
+		}
+	}
+	set_transient( 'cfs_fe_fichas2', $l, 6 * HOUR_IN_SECONDS );
+	return $l;
+}
+function cfs_fe_relacionadas( $id, $c ) {
+	$todas = cfs_fe_fichas_empresa(); $yo = cfs_fe_nombre( $id ); $txt = wp_strip_all_tags( $c ); $sel = array();
+	foreach ( $todas as $pid => $x ) {
+		if ( (int) $pid === (int) $id ) { continue; }
+		$re = '#(?<![\p{L}\d])' . preg_quote( $x['n'], '#' ) . '(?![\p{L}\d])#iu';
+		$yo_re = '#(?<![\p{L}\d])' . preg_quote( $yo, '#' ) . '(?![\p{L}\d])#iu';
+		$p = 0;
+		if ( preg_match( $re, $txt ) ) { $p += 2; }
+		if ( mb_strlen( $yo ) >= 4 && preg_match( $yo_re, $x['c'] ) ) { $p += 1; }
+		if ( $p ) { $sel[ $pid ] = $p; }
+	}
+	arsort( $sel ); $sel = array_slice( $sel, 0, 6, true );
+	if ( ! $sel ) { return ''; }
+	$h = '<div class="cfs-vinc">';
+	foreach ( array_keys( $sel ) as $pid ) { $h .= '<a class="cfs-vinc-card" data-ficha="' . (int) $pid . '">' . esc_html( $todas[ $pid ]['f'] ? $todas[ $pid ]['f'] : $todas[ $pid ]['n'] ) . '</a>'; }
+	return $h . '</div>';
+}
+function cfs_fe_comunes( $c, $tipo, $id ) {
+	/* 6. Resumen, si la ficha no lo trae: lo que no consta, «Pendiente de confirmar». */
+	$h2 = strpos( $c, '<h2' ); $cab = false === $h2 ? $c : substr( $c, 0, $h2 );
+	if ( false === strpos( $cab, '<div class="app-card"><table>' ) ) {
+		$fr = preg_match( '#<p class="app-tag">(.*?)</p>#s', $c, $m ) ? wp_strip_all_tags( $m[1] ) : '';
+		$fil = array( array( 'Qué es', $fr ? $fr : 'Pendiente de confirmar' ), array( 'Relación con nosotros', cfs_fe_relacion_txt( $tipo ) ), array( 'Desde cuándo', 'Pendiente de confirmar' ), array( 'Contrato o condiciones', 'Pendiente de confirmar' ) );
+		$r = '<div class="app-card"><table><tbody>';
+		foreach ( $fil as $f ) { $r .= '<tr><td><span class="lbl">' . esc_html( $f[0] ) . '</span></td><td>' . esc_html( $f[1] ) . '</td></tr>'; }
+		$r .= '</tbody></table></div>' . "\n";
+		$c = false === $h2 ? $c . "\n" . $r : substr( $c, 0, $h2 ) . $r . substr( $c, $h2 );
+	}
+	/* 7. Relacionadas: si la ficha no trae tarjetas ni etiquetas, las fichas de empresa que nombra y las que la nombran. */
+	if ( false === strpos( $c, 'cfs-vinc' ) ) {
+		$tags = wp_get_post_terms( $id, 'doc_tag', array( 'fields' => 'ids' ) );
+		if ( empty( $tags ) || is_wp_error( $tags ) ) {
+			$v = cfs_fe_relacionadas( $id, $c );
+			if ( $v ) { $p = strpos( $c, '[cfs_cuadro' ); if ( preg_match( '#<h2[^>]*>\s*(Fuentes|Notas y actualizaci)#u', $c, $fm, PREG_OFFSET_CAPTURE ) && ( false === $p || $fm[0][1] < $p ) ) { $p = $fm[0][1]; } if ( false !== $p ) { $pre = substr( $c, 0, $p ); while ( substr_count( $pre, '<details' ) > substr_count( $pre, '</details>' ) ) { $p = strrpos( $pre, '<details' ); $pre = substr( $c, 0, $p ); } } $c = false === $p ? $c . "\n" . $v : substr( $c, 0, $p ) . $v . "\n" . substr( $c, $p ); }
+		}
+	}
+	/* 8. Cuadros de la empresa y de origen, al final. */
+	if ( false === strpos( $c, 'k="empresa"' ) ) { $c .= "\n" . '[cfs_cuadro k="empresa"]'; }
+	if ( false === strpos( $c, 'k="origen"' ) ) { $c .= "\n" . '[cfs_cuadro k="origen"]'; }
+	return $c;
+}
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || (int) get_the_ID() !== (int) get_queried_object_id() ) { return $c; }
+	if ( false === strpos( $c, 'app-tag' ) ) { return $c; }
+	$id = get_the_ID(); $tipo = cfs_fe_tipo( $id );
+	if ( '' === $tipo ) { return $c; }
+	return cfs_fe_aplica( cfs_fe_comunes( $c, $tipo, $id ), $tipo, $id );
+}, 0 ); /* antes que las tarjetas (fragmento 66, prioridad 1), para que pinten también las que pone la plantilla */
+
+/* Relacionadas nunca dentro del pie plegado de fuentes: si otro fragmento la mete ahí, se saca y se pone justo antes (Claude 10-11-2026). */
+function cfs_fe_saca_rel( $c ) {
+	$s = strpos( $c, '<div class="cfs-rel"' ); if ( false === $s ) { return $c; }
+	$pre = substr( $c, 0, $s ); $d = strrpos( $pre, '<details class="cfs-fuentes"' );
+	if ( false === $d || substr_count( substr( $pre, $d ), '<details' ) <= substr_count( substr( $pre, $d ), '</details>' ) ) { return $c; }
+	$i = $s; $prof = 0; $n = strlen( $c );
+	while ( $i < $n ) {
+		$a = strpos( $c, '<div', $i + 1 ); $b = strpos( $c, '</div>', $i + 1 );
+		if ( false === $b ) { return $c; }
+		if ( $i === $s ) { $prof = 1; }
+		if ( false !== $a && $a < $b ) { $prof++; $i = $a; continue; }
+		$prof--; $i = $b;
+		if ( 0 === $prof ) { break; }
+	}
+	$fin = $i + 6; $bloque = substr( $c, $s, $fin - $s );
+	$c = substr( $c, 0, $s ) . substr( $c, $fin );
+	return substr( $c, 0, $d ) . $bloque . substr( $c, $d );
+}
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || (int) get_the_ID() !== (int) get_queried_object_id() ) { return $c; }
+	if ( '' === cfs_fe_tipo( get_the_ID() ) ) { return $c; }
+	return cfs_fe_saca_rel( $c );
+}, 999 );
+/* La página entera, por si el pie de fuentes se monta después del contenido. */
+add_action( 'template_redirect', function () {
+	if ( is_admin() || ! is_singular( 'docs' ) ) { return; }
+	if ( '' === cfs_fe_tipo( get_queried_object_id() ) ) { return; }
+	ob_start( function ( $h ) { return is_string( $h ) ? cfs_fe_saca_rel( $h ) : $h; } );
+}, 20 );

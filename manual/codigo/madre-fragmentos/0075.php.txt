@@ -1,0 +1,327 @@
+/* Reflejo en GitHub del fragmento 75 de Madre («[M7 Manual] Claude - familia «Figura, nota, tabla y cuadro para desarrolladores»: aspecto en una sola fuente»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Claude 17-10-2026 · [M7 Manual] Familia «Figura, nota, tabla y cuadro para desarrolladores» (registro central, fragmento 64).
+   Antes, su aspecto estaba en tres sitios: el fragmento 31 (manuales), un bloque de la hoja global («figuras de manuales en blanco
+   y sin recuadro») y, el cuadro para desarrolladores, escrito a mano dentro de cada ficha. Ahora está solo aquí, con los mismos valores
+   que se veían. Los anchos los sigue marcando la norma de estructura (fragmento 35), que vale para todos los bloques de la columna.
+   Copias anteriores: fragmento 76 (del 31) y la revisión de la hoja global anotada en el registro de cambios.
+   Revertir: copiar en el 31 el código del 76, devolver el bloque a la hoja global, POST cfs-comp/v1/piezas/deshacer y desactivar este. */
+
+/* ---------- Aspecto (una sola fuente) ---------- */
+function cfs_piezas_css() {
+	return '/* Todas las fichas */
+figure.cfs-fig{background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;border-radius:0 !important}
+figure.cfs-fig img{border:0 !important;border-radius:0 !important;box-shadow:none !important}
+figure.cfs-fig figcaption{margin-top:10px}
+.cfs-dev{border:1px solid #001524 !important;border-left:6px solid #001524 !important;background:#f9efe3 !important;padding:14px 18px !important;margin:18px 0 !important;border-radius:8px !important}
+.cfs-dev > p:first-child{margin:0 0 8px !important}
+.cfs-dev > ul{margin:0 0 8px 18px !important}
+.cfs-dev > ul + p{margin:6px 0 0 !important;font-size:var(--cfs-letra-peque,14px) !important}
+.cfs-dev > details{margin-top:6px !important}
+.cfs-dev > details > summary{cursor:pointer !important}
+/* Manuales y En datos (fichas marcadas como manual por el fragmento 31) */
+.cfs-manual .betterdocs-content figure.cfs-fig{margin:22px 0 26px}
+.cfs-manual .betterdocs-content figure.cfs-fig a{display:block;cursor:zoom-in}
+.cfs-manual .betterdocs-content figure.cfs-fig img{display:block;width:100%;height:auto;background:#fdfbf8}
+.cfs-manual .betterdocs-content figure.cfs-fig figcaption{margin:10px 2px 2px;font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--cfs-text);text-align:left}
+.cfs-manual .betterdocs-content figure.cfs-fig figcaption b{color:var(--cfs-noir)}
+/* Desde el 10-11-2026 la nota vale en todas las fichas, no solo en Manuales (Frankie: «estas notas tienen que tener un estilo de notas y no texto como el resto del cuerpo»). */
+.betterdocs-content .cfs-nota{background:#f9efe3;border-left:3px solid var(--cfs-lime);border-radius:8px;padding:12px 16px;margin:16px 0}
+.betterdocs-content .cfs-nota p{margin:0;font-size:var(--cfs-letra-peque,14px) !important;line-height:1.55 !important;color:#334450 !important}
+.betterdocs-content .cfs-nota p+p{margin-top:6px}
+/* «Nota:» delante del texto, en la misma línea (Frankie: «creo que Nota: y el texto es más bonito»), para que no se lea como un párrafo más (Frankie, 10-11-2026: «sigue con cuerpo de p y debe ser más nota»). */
+.betterdocs-content .cfs-nota .cfs-nota-et{font-weight:var(--cfs-peso-negrita,700);color:#334450}
+.betterdocs-content .cfs-nota{padding:10px 14px !important}
+.cfs-manual .betterdocs-content table.cfs-tabla{width:100%;border-collapse:collapse;font-size:var(--cfs-letra-peque,14px);margin:6px 0}
+.cfs-manual .betterdocs-content table.cfs-tabla th{background:var(--cfs-noir);color:#fdfbf8;text-align:left;font-weight:var(--cfs-peso-negrita,700);padding:9px 12px}
+.cfs-manual .betterdocs-content table.cfs-tabla td{padding:8px 12px;border-bottom:1px solid #f9efe3;color:var(--cfs-text)}
+.cfs-manual .betterdocs-content table.cfs-tabla tr:nth-child(even) td{background:#f9efe3}
+/* Pie de fuentes (Frankie, 18-10-2026: «un pie de fuentes discreto»): al final de la ficha, plegado, letra pequeña y gris */
+.cfs-fuentes{margin:44px 0 0 !important;padding:12px 0 0 !important;border-top:1px solid #f9efe3;font-size:var(--cfs-letra-mini,12px);line-height:1.55;color:#66737c}
+.cfs-caja .cfs-fuentes{margin:16px 0 0 !important}
+.cfs-fuentes>summary{cursor:pointer;list-style:none;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-normal,400);color:#66737c}
+.cfs-fuentes>summary::-webkit-details-marker{display:none}
+.cfs-fuentes>summary:before{content:"\\25B8\\00a0"}
+.cfs-fuentes[open]>summary:before{content:"\\25BE\\00a0"}
+.cfs-fuentes p,.cfs-fuentes li{font-size:var(--cfs-letra-mini,12px) !important;line-height:1.55 !important;color:#66737c !important;margin:6px 0 !important}
+.cfs-fuentes ol,.cfs-fuentes ul{margin:6px 0 0 18px !important;padding:0 !important}
+.cfs-fuentes h3,.cfs-fuentes h4{font-size:var(--cfs-letra-mini,12px) !important;font-weight:var(--cfs-peso-negrita,700) !important;margin:12px 0 4px !important;color:#66737c !important}
+.cfs-fuentes a{color:#334450 !important;text-decoration:underline;text-decoration-color:#ccd0d3;word-break:break-word}
+.cfs-fuentes-grupo{margin:8px 0 0 2px !important;padding:0 !important;border:0 !important}
+.cfs-fuentes-grupo>summary{cursor:pointer;list-style:none;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:#334450;padding:3px 0}
+.cfs-fuentes-grupo>summary::-webkit-details-marker{display:none}
+.cfs-fuentes-grupo>summary:before{content:"\\25B8\\00a0";color:#99a1a7}
+.cfs-fuentes-grupo[open]>summary:before{content:"\\25BE\\00a0"}
+.cfs-fuentes-grupo>ol{margin:4px 0 6px 30px !important;list-style:decimal !important}
+.cfs-fuentes-grupo>ol>li{padding-left:2px}
+.cfs-fuentes-grupo>p{margin:6px 0 6px 14px !important}';
+}
+add_action( 'wp_head', function () {
+	if ( is_admin() ) { return; }
+	echo "<style id=\"cfs-piezas\">\n" . cfs_piezas_css() . "\n</style>\n";
+}, 99 );
+
+/* ---------- Comportamiento: las capturas de los manuales se amplían al pulsar (antes en el fragmento 31) ---------- */
+add_action( 'wp_footer', function () {
+	if ( ! get_option( 'cfs_piezas_activa' ) ) { return; } /* hasta el cambio, lo seguía poniendo el fragmento 31 */
+	if ( ! ( is_singular( 'docs' ) && has_term( 48, 'doc_category', get_queried_object_id() ) ) ) { return; }
+	?>
+<script id="cfs-manual-zoom">
+/* 01-12-2026 Claude (Frankie, CAMBIALO 13:18): las figuras de los manuales se abren en el visor de fotos del manual (el de Tatanka): título, figura y cuenta arriba, flechas a los lados, miniaturas abajo; Escape cierra y las flechas del teclado pasan. */
+(function () {
+  var figs = [], i = 0, v = null, antes = null;
+  function datos(f) {
+    var a = f.querySelector('a'), im = f.querySelector('img'), c = f.querySelector('figcaption');
+    var b = c ? c.querySelector('b,strong') : null, num = b ? b.textContent.trim().replace(/\.$/, '') : '';
+    var tit = c ? c.textContent.trim() : '';
+    if (b && tit.indexOf(b.textContent.trim()) === 0) { tit = tit.slice(b.textContent.trim().length).trim(); }
+    var alt = im ? (im.getAttribute('alt') || '') : '';
+    return { src: a ? a.getAttribute('href') : (im ? im.src : ''), min: im ? (im.currentSrc || im.src) : '', tit: tit || alt, alt: [num, alt].filter(Boolean).join(' · ') };
+  }
+  function crea() {
+    v = document.createElement('div');
+    v.className = 'visor-fotos'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Figura ampliada'); v.hidden = true;
+    v.innerHTML = '<div class="visor-fotos-cab"><div class="visor-fotos-txt"><p class="visor-fotos-titulo"></p><p class="visor-fotos-alt"></p></div><span class="visor-fotos-cuenta"></span><button type="button" class="visor-fotos-cerrar" aria-label="Cerrar"></button></div><div class="visor-fotos-cuerpo"><button type="button" class="visor-fotos-pestana visor-fotos-pestana-ant visor-fotos-pestana-visor" aria-label="Anterior"></button><img class="visor-fotos-img" alt=""><button type="button" class="visor-fotos-pestana visor-fotos-pestana-sig visor-fotos-pestana-visor" aria-label="Siguiente"></button></div><div class="visor-fotos-tira"></div>';
+    document.body.appendChild(v);
+    v.querySelector('.visor-fotos-cerrar').addEventListener('click', cierra);
+    v.querySelector('.visor-fotos-pestana-ant').addEventListener('click', function () { pon(i - 1); });
+    v.querySelector('.visor-fotos-pestana-sig').addEventListener('click', function () { pon(i + 1); });
+    v.querySelector('.visor-fotos-cuerpo').addEventListener('click', function (e) { if (e.target === this) { cierra(); } });
+  }
+  function pon(n) {
+    var t = figs.length; i = (n + t) % t; var d = datos(figs[i]);
+    var im = v.querySelector('.visor-fotos-img'); im.src = d.src; im.alt = d.alt;
+    v.querySelector('.visor-fotos-titulo').textContent = d.tit;
+    var al = v.querySelector('.visor-fotos-alt'); al.textContent = d.alt; al.hidden = !d.alt;
+    v.querySelector('.visor-fotos-cuenta').textContent = (i + 1) + ' / ' + t;
+    [].forEach.call(v.querySelectorAll('.visor-fotos-miniatura'), function (m, k) { m.classList.toggle('activa', k === i); if (k === i && m.scrollIntoView) { m.scrollIntoView({ block: 'nearest', inline: 'center' }); } });
+  }
+  function abre(f) {
+    figs = [].slice.call(document.querySelectorAll('.cfs-manual figure.cfs-fig')).filter(function (x) { return x.querySelector('img'); });
+    if (!v) { crea(); }
+    var tira = v.querySelector('.visor-fotos-tira'); tira.innerHTML = '';
+    var varias = figs.length > 1;
+    [].forEach.call(v.querySelectorAll('.visor-fotos-pestana'), function (p) { p.hidden = !varias; });
+    v.querySelector('.visor-fotos-cuenta').hidden = !varias; tira.hidden = !varias;
+    figs.forEach(function (x, k) { var b = document.createElement('button'); b.type = 'button'; b.className = 'visor-fotos-miniatura'; b.setAttribute('aria-label', 'Figura ' + (k + 1)); var m = document.createElement('img'); m.src = datos(x).min; m.alt = ''; m.loading = 'lazy'; b.appendChild(m); b.addEventListener('click', function () { pon(k); }); tira.appendChild(b); });
+    antes = document.activeElement; v.hidden = false; document.documentElement.style.overflow = 'hidden';
+    pon(Math.max(0, figs.indexOf(f)));
+    v.querySelector('.visor-fotos-cerrar').focus();
+  }
+  function cierra() { if (!v || v.hidden) { return; } v.hidden = true; document.documentElement.style.overflow = ''; if (antes && antes.focus) { antes.focus(); } }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('.cfs-manual figure.cfs-fig a');
+    if (a) { ev.preventDefault(); abre(a.closest('figure')); }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (!v || v.hidden) { return; }
+    if (ev.key === 'Escape') { cierra(); } else if (ev.key === 'ArrowLeft' && figs.length > 1) { pon(i - 1); } else if (ev.key === 'ArrowRight' && figs.length > 1) { pon(i + 1); }
+  });
+})();
+</script>
+	<?php
+}, 20 );
+
+/* ---------- Cuadro para desarrolladores: quitar el aspecto copiado dentro de cada ficha ---------- */
+function cfs_piezas_estilos_dev() {
+	return array(
+		'div'     => 'border:1px solid #001524;border-left:6px solid #001524;background:#f9efe3;padding:14px 18px;margin:18px 0;border-radius:8px',
+		'p'       => array( 'margin:0 0 8px', 'margin:6px 0 0;font-size:var(--cfs-letra-peque,14px)' ),
+		'ul'      => 'margin:0 0 8px 18px',
+		'details' => 'margin-top:6px',
+		'summary' => 'cursor:pointer',
+	);
+}
+function cfs_piezas_sin_estilos( $html, &$quitados = 0, &$raros = array() ) {
+	$e = cfs_piezas_estilos_dev();
+	return preg_replace_callback( '#<div class="cfs-dev"[^>]*>.*?</div>#s', function ( $m ) use ( $e, &$quitados, &$raros ) {
+		return preg_replace_callback( '#<(div|p|ul|details|summary)(\b[^>]*?) style="([^"]*)"#', function ( $t ) use ( $e, &$quitados, &$raros ) {
+			$ok = isset( $e[ $t[1] ] ) && in_array( $t[3], (array) $e[ $t[1] ], true );
+			if ( ! $ok ) { $raros[] = $t[0]; return $t[0]; }
+			$quitados++;
+			return '<' . $t[1] . $t[2];
+		}, $m[0] );
+	}, $html );
+}
+
+/* ---------- Familia: estado, panel y rutas ---------- */
+function cfs_piezas_cierre() {
+	$falta = array();
+	if ( ! get_option( 'cfs_piezas_compartido' ) ) { $falta[] = 'cambio compartido: cambiar un valor común y verlo en todas las fichas con figuras'; }
+	if ( ! get_option( 'cfs_piezas_tecnica' ) ) { $falta[] = 'comprobación técnica: figuras, notas, tablas y cuadros idénticos a antes'; }
+	if ( function_exists( 'cfs_be_cierre' ) ) { foreach ( cfs_be_cierre() as $x ) { if ( 0 === strpos( $x, 'prueba de permisos' ) ) { $falta[] = $x; } } }
+	return $falta;
+}
+add_filter( 'cfs_familias', function ( $f ) {
+	if ( isset( $f['manual-piezas'] ) ) {
+		$f['manual-piezas']['cierre'] = 'cfs_piezas_cierre';
+		$f['manual-piezas']['panel']  = true;
+		$f['manual-piezas']['destino'] = 'Mismo contenido; aspecto en una sola fuente (fragmento 75)';
+		$prev = $f['manual-piezas']['apariciones'];
+		/* Migrado: el aspecto ya no está en la ficha (el cuadro para desarrolladores, sin estilos escritos dentro). */
+		$f['manual-piezas']['apariciones'] = function ( $html, $p = null ) use ( $prev ) {
+			$o = call_user_func( $prev, $html, $p );
+			if ( ! get_option( 'cfs_piezas_activa' ) ) { return $o; }
+			$dev_copia = (bool) preg_match( '#<div class="cfs-dev" style="#', $html );
+			foreach ( $o as $k => $a ) { $o[ $k ]['estado'] = ( 'para desarrolladores' === $a['variante'] && $dev_copia ) ? 'pendiente' : 'migrado'; }
+			return $o;
+		};
+	}
+	return $f;
+}, 20 );
+add_action( 'rest_api_init', function () {
+	$master = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-comp/v1', '/piezas/migrar', array( 'methods' => 'POST', 'permission_callback' => $master, 'callback' => function ( $q ) {
+		global $wpdb; $r = array();
+		foreach ( (array) $q['ids'] as $id ) {
+			$p = get_post( (int) $id ); if ( ! $p || 'docs' !== $p->post_type ) { continue; }
+			$n = 0; $raros = array(); $nuevo = cfs_piezas_sin_estilos( $p->post_content, $n, $raros );
+			if ( $raros ) { $r[ $p->ID ] = array( 'hecho' => false, 'raros' => $raros ); continue; }
+			if ( ! $n ) { $r[ $p->ID ] = array( 'hecho' => false, 'quitados' => 0 ); continue; }
+			if ( empty( $q['prueba'] ) ) {
+				if ( '' === (string) get_post_meta( $p->ID, '_cfs_mp_antes', true ) ) { update_post_meta( $p->ID, '_cfs_mp_antes', wp_slash( $p->post_content ) ); }
+				$wpdb->update( $wpdb->posts, array( 'post_content' => $nuevo ), array( 'ID' => $p->ID ) );
+				clean_post_cache( $p->ID );
+			}
+			$r[ $p->ID ] = array( 'hecho' => empty( $q['prueba'] ), 'quitados' => $n );
+		}
+		return $r;
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/piezas/deshacer', array( 'methods' => 'POST', 'permission_callback' => $master, 'callback' => function ( $q ) {
+		global $wpdb; $r = array();
+		foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_cfs_mp_antes' ) ) as $p ) {
+			$a = get_post_meta( $p->ID, '_cfs_mp_antes', true ); if ( '' === (string) $a ) { continue; }
+			$wpdb->update( $wpdb->posts, array( 'post_content' => $a ), array( 'ID' => $p->ID ) ); clean_post_cache( $p->ID ); delete_post_meta( $p->ID, '_cfs_mp_antes' ); $r[] = $p->ID;
+		}
+		return array( 'devueltas' => $r );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/piezas/comprobar', array( 'methods' => 'POST', 'permission_callback' => $master, 'callback' => function ( $q ) {
+		/* La comprobación técnica queda apuntada en cada ficha con piezas; si la ficha cambia después, vuelve a «migrado» hasta comprobarla otra vez. */
+		if ( ! empty( $q['tecnica'] ) ) {
+			$ok = get_option( 'cfs_comp_comprobado', array() ); if ( ! is_array( $ok ) ) { $ok = array(); }
+			foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => array( 'publish', 'draft', 'private', 'pending' ), 'numberposts' => -1 ) ) as $p ) {
+				if ( preg_match( '#<[a-z]+\b[^<>]*\sclass="cfs-(fig|nota|tabla|dev)[ "]#', $p->post_content ) ) { $ok['manual-piezas'][ $p->ID ] = array( 'h' => md5( $p->post_content ), 't' => current_time( 'Y-m-d H:i' ) ); }
+			}
+			update_option( 'cfs_comp_comprobado', $ok, false );
+		}
+		foreach ( array( 'tecnica', 'compartido', 'activa' ) as $k ) { if ( ! empty( $q[ $k ] ) ) { update_option( 'cfs_piezas_' . $k, sanitize_text_field( (string) $q[ $k ] ), false ); } }
+		return array( 'tecnica' => get_option( 'cfs_piezas_tecnica' ), 'compartido' => get_option( 'cfs_piezas_compartido' ), 'activa' => get_option( 'cfs_piezas_activa' ) );
+	} ) );
+} );
+add_action( 'cfs_componentes_panel_manual-piezas', function () {
+	$fal = cfs_piezas_cierre();
+	echo '<div class="notice ' . ( $fal ? 'notice-warning' : 'notice-success' ) . ' inline"><p>' . ( $fal ? esc_html( 'Estado: para pasar a comprobado falta: ' . implode( '; ', $fal ) . '.' ) : 'Estado: comprobado.' ) . '</p></div>';
+	echo '<h2>Figura, nota, tabla y cuadro para desarrolladores</h2><p>Las piezas de los manuales y de las fichas largas. El contenido de cada una está en su ficha; su aspecto, solo en el fragmento 75 (solo Master). Los anchos los marca la norma de estructura (fragmento 35).</p>';
+	echo '<h3>Cómo se usan en una ficha nueva</h3><ul style="list-style:disc;padding-left:var(--ttk-espacio-16)">'
+		. '<li><strong>Figura:</strong> <code>&lt;figure class="cfs-fig"&gt;&lt;a href="captura.jpg"&gt;&lt;img src="captura.jpg" alt="…"&gt;&lt;/a&gt;&lt;figcaption&gt;&lt;b&gt;Figura 1.&lt;/b&gt; …&lt;/figcaption&gt;&lt;/figure&gt;</code></li>'
+		. '<li><strong>Nota:</strong> <code>&lt;div class="cfs-nota"&gt;&lt;p&gt;…&lt;/p&gt;&lt;/div&gt;</code></li>'
+		. '<li><strong>Tabla:</strong> <code>&lt;table class="cfs-tabla"&gt;…&lt;/table&gt;</code></li>'
+		. '<li><strong>Cuadro para desarrolladores:</strong> <code>&lt;div class="cfs-dev"&gt;&lt;p&gt;&lt;strong&gt;Para desarrolladores · …&lt;/strong&gt;&lt;/p&gt;&lt;ul&gt;…&lt;/ul&gt;&lt;/div&gt;</code>, sin estilos escritos.</li></ul>';
+	echo '<p>En las fichas de Manuales y En datos, figuras, notas y tablas llevan además el marco del manual. Las fichas de Flujos no están marcadas como manual y hoy se ven sin ese marco.</p>';
+	echo '<p>Comprobación técnica: ' . esc_html( (string) get_option( 'cfs_piezas_tecnica', '—' ) ) . '<br>Cambio compartido: ' . esc_html( (string) get_option( 'cfs_piezas_compartido', '—' ) ) . '</p>';
+} );
+
+/* ---------- Pie de fuentes (Claude, 18-10-2026) ----------
+ * Uso: echo cfs_pie_fuentes( lista o texto en HTML, título, número de fuentes ); sale plegado al final de la ficha o de una caja.
+ * Lo usan las fichas de Competidores («De dónde sale todo esto») y las cajas de gráficas (fragmento 113). Copia anterior: fragmento 114. */
+if ( ! function_exists( 'cfs_pie_fuentes' ) ) { function cfs_pie_fuentes( $cuerpo, $titulo = 'Fuentes', $n = 0 ) {
+	return '<details class="cfs-fuentes"><summary>' . esc_html( $titulo ) . ( $n ? ' (' . (int) $n . ')' : '' ) . '</summary>' . $cuerpo . '</details>';
+} }
+
+/* ---------- Pie de fuentes ordenado, como un librero (Claude, 18-10-2026; Frankie: «lo ordenas por fuentes y en una estructura desplegable») ----------
+ * cfs_pie_fuentes_ordenado( HTML del apartado de fuentes, marca de la empresa, título ) toma la lista de fuentes (en lista o numerada dentro
+ * de un párrafo), conserva el número de cada una (para que los [n] del texto sigan valiendo) y las reparte en grupos desplegables por tipo:
+ * registros y documentos oficiales; cuentas e informes; web y comunicados de la empresa; directorios de empresas; prensa, estudios y otras;
+ * documentos internos. Los párrafos sueltos van a «Diferencias entre fuentes», «Lo que falta por confirmar» o «Notas y actualización». */
+if ( ! function_exists( 'cfs_pf_tipo' ) ) { function cfs_pf_tipo( $html, $marca ) {
+	$t = function_exists( 'mb_strtolower' ) ? mb_strtolower( wp_strip_all_tags( $html ) ) : strtolower( wp_strip_all_tags( $html ) );
+	$dom = ''; if ( preg_match( '#href="https?://(?:www\.)?([^/"]+)#i', $html, $m ) ) { $dom = strtolower( $m[1] ); }
+	$todo = $t . ' ' . $dom;
+	if ( preg_match( '/dropbox|documento interno|otra sesión|adm_drop|\/frankie|\(investigación\)|copia en \/|guardad[oa] por frankie/u', $todo ) ) { return 'internos'; }
+	if ( preg_match( '/einforma|infonif|economia3|datoscif|axesor|infocif|empresia|libreborme|northdata|north data|pappers|societe\.com|allabolag|bolagsfakta|proff\.|risika|bizraport|aleo\.|listafirme|termene|finstat|emis\.|dnb\.com|kompass|crunchbase|pitchbook|opencorporates|zoominfo|ttrecord|infobel|rocketreach|cylex|firmy\.cz|kurzy\.cz|ceginformacio|bisnode|creditreform|unternehmen24|firmenwissen|dun & bradstreet|akurateco/u', $todo ) ) { return 'directorios'; }
+	if ( preg_match( '/boe\.es|borme|registro mercantil|registr[oy] (oficial|de empresas|mercantil)|\.gob\.|gob\.es|europa\.eu|eidas|cnmc|sepi\.es|poderjudicial|tribunal|juzgado|sentencia|ministerio|bundesanzeiger|unternehmensregister|handelsregister|firmenbuch|justice\.cz|orsr\.|registeruz|e-cegjegyzek|e-beszamolo|ajpes|sudreg|mfinante|gemi|brreg|bolagsverket|virk\.dk|cvr\.|kvk\.|kbo|nbb\.be|lbr\.lu|cro\.ie|ekrs|lursoft|ariregister|infogreffe|bodacc|journal officiel|lista de confianza|trusted list|tsl\.|diario oficial|gazzetta|boletín oficial|official journal|lsti|certificado de conformidad|organismo de evaluación|sede electrónica/u', $todo ) ) { return 'oficiales'; }
+	if ( preg_match( '/informe anual|annual report|cuentas anuales|cuentas depositadas|cuentas consolidadas|balance y cuenta|resultados|results|rapport annuel|rapport financier|bilancio|årsredovisning|årsrapport|vuosikertomus|jahresabschluss|geschäftsbericht|sec\.gov|10-k|20-f|investor|inversores|hecho relevante|otra información relevante|cnmv|bme growth|euronext|nasdaq|semestral|trimestral|half-year|quarterly/u', $todo ) ) { return 'informes'; }
+	$k = preg_replace( '/[^a-z0-9]/', '', strtolower( remove_accents( (string) $marca ) ) );
+	$k1 = preg_replace( '/[^a-z0-9]/', '', strtolower( remove_accents( strtok( (string) $marca, ' (.-' ) ) ) );
+	$d0 = preg_replace( '/[^a-z0-9]/', '', $dom );
+	if ( $dom && ( ( strlen( $k1 ) >= 4 && false !== strpos( $d0, $k1 ) ) || ( strlen( $k ) >= 4 && false !== strpos( $d0, $k ) ) ) ) { return 'empresa'; }
+	if ( preg_match( '/aviso legal|sala de prensa|nota de prensa|web de la empresa|condiciones generales|política de|declaración de prácticas|tarifas|precios/u', $t ) ) { return 'empresa'; }
+	return 'prensa';
+} }
+if ( ! function_exists( 'cfs_pie_fuentes_ordenado' ) ) { function cfs_pie_fuentes_ordenado( $html, $marca = '', $titulo = 'Fuentes' ) {
+	$items = array(); $notas = array( 'intro' => array(), 'dif' => array(), 'falta' => array(), 'otras' => array() ); $sig = 1;
+	preg_match_all( '#<(p|ul|ol|h3|h4|table|div)\b[^>]*>.*?</\1>#s', $html, $bl );
+	foreach ( $bl[0] as $i => $b ) {
+		$tag = $bl[1][ $i ];
+		if ( 'ul' === $tag || 'ol' === $tag ) {
+			preg_match_all( '#<li\b[^>]*>(.*?)</li>#s', $b, $li );
+			foreach ( $li[1] as $x ) {
+				$n = $sig; if ( preg_match( '/^\s*(\d{1,3})\.\s+/', wp_strip_all_tags( $x ), $mm ) ) { $n = (int) $mm[1]; $x = preg_replace( '/^\s*\d{1,3}\.\s+/', '', $x, 1 ); }
+				$items[] = array( $n, trim( $x ) ); $sig = $n + 1;
+			}
+			continue;
+		}
+		$in = preg_replace( '#^<' . $tag . '\b[^>]*>|</' . $tag . '>$#s', '', $b );
+		if ( 'p' === $tag && preg_match( '/^\s*(\d{1,3})\.\s/', wp_strip_all_tags( $in ), $m0 ) ) {
+			/* lista numerada escrita de corrido: se corta donde aparece el número siguiente */
+			$esp = (int) $m0[1]; $cortes = array();
+			if ( preg_match_all( '/(?:^|\s)(\d{1,3})\.\s+(?=\S)/', $in, $mm, PREG_OFFSET_CAPTURE ) ) {
+				foreach ( $mm[1] as $q ) { if ( (int) $q[0] === $esp ) { $cortes[] = array( $esp, $q[1] ); $esp++; } }
+			}
+			$tags_dentro = function ( $s, $pos ) { $a = substr( $s, 0, $pos ); return substr_count( $a, '<a ' ) > substr_count( $a, '</a>' ); };
+			$c2 = array(); foreach ( $cortes as $c ) { if ( ! $tags_dentro( $in, $c[1] ) ) { $c2[] = $c; } }
+			foreach ( $c2 as $j => $c ) {
+				$ini = $c[1]; $fin = isset( $c2[ $j + 1 ] ) ? $c2[ $j + 1 ][1] : strlen( $in );
+				$x = trim( substr( $in, $ini, $fin - $ini ) ); $x = preg_replace( '/^\d{1,3}\.\s+/', '', $x, 1 );
+				$items[] = array( $c[0], $x ); $sig = $c[0] + 1;
+			}
+			if ( $c2 ) { continue; }
+		}
+		$tx = function_exists( 'mb_strtolower' ) ? mb_strtolower( wp_strip_all_tags( $in ) ) : strtolower( wp_strip_all_tags( $in ) );
+		if ( '' === trim( $tx ) ) { continue; }
+		if ( preg_match( '/no coincid|contradic|diferencias|se resolvi|al unir|discrepanc|no cuadra/u', $tx ) ) { $notas['dif'][] = $b; }
+		elseif ( preg_match( '/queda por confirmar|falta|pendiente|no disponible|no se ha podido|no se pudo|conviene seguir|seguir investigando/u', $tx ) && ! preg_match( '/^(todas|fuentes consultadas)/u', $tx ) ) { $notas['falta'][] = $b; }
+		elseif ( ! $items && preg_match( '/consult|entre corchetes|identificador/u', $tx ) ) { $notas['intro'][] = $b; }
+		else { $notas['otras'][] = $b; }
+	}
+	if ( ! $items ) { return function_exists( 'cfs_pie_fuentes' ) ? cfs_pie_fuentes( $html, $titulo ) : $html; }
+	$grupos = array( 'oficiales' => 'Registros y documentos oficiales', 'informes' => 'Cuentas e informes', 'empresa' => 'Web y comunicados de la empresa', 'directorios' => 'Directorios de empresas', 'prensa' => 'Prensa, estudios y otras fuentes', 'internos' => 'Documentos internos y copias guardadas' );
+	$por = array(); foreach ( $items as $it ) { $por[ cfs_pf_tipo( $it[1], $marca ) ][] = $it; }
+	$o = '';
+	foreach ( $notas['intro'] as $p ) { $o .= $p; }
+	foreach ( $grupos as $g => $nom ) {
+		if ( empty( $por[ $g ] ) ) { continue; }
+		usort( $por[ $g ], function ( $a, $b ) { return $a[0] - $b[0]; } );
+		$li = ''; foreach ( $por[ $g ] as $it ) { $li .= '<li value="' . (int) $it[0] . '">' . $it[1] . '</li>'; }
+		$o .= '<details class="cfs-fuentes-grupo"><summary>' . esc_html( $nom ) . ' (' . count( $por[ $g ] ) . ')</summary><ol>' . $li . '</ol></details>';
+	}
+	foreach ( array( 'dif' => 'Diferencias entre fuentes y cómo se resolvieron', 'falta' => 'Lo que falta por confirmar', 'otras' => 'Notas y actualización' ) as $k => $nom ) {
+		if ( $notas[ $k ] ) { $o .= '<details class="cfs-fuentes-grupo"><summary>' . esc_html( $nom ) . '</summary>' . implode( '', $notas[ $k ] ) . '</details>'; }
+	}
+	return function_exists( 'cfs_pie_fuentes' ) ? cfs_pie_fuentes( $o, $titulo, count( $items ) ) : $o;
+} }
+
+/* [M7 Nota] Claude 10-11-2026 · Componente «Nota» para toda la web (Frankie: «¿no crees que debe ser un componente?»; «hazlo»).
+ * Uso: [cfs_nota]texto[/cfs_nota]. Con ve="clave de un componente" (por ejemplo facturacion_cifras), la nota la ve solo quien ve ese componente.
+ * Con titulo="Importante" la etiqueta es esa; si no, «Nota:». Las notas antiguas (div class="cfs-nota") se pintan igual y reciben «Nota:» si no traen su propia etiqueta en negrita. */
+add_shortcode( 'cfs_nota', function ( $at, $c = '' ) {
+	$a  = shortcode_atts( array( 've' => '', 'titulo' => '' ), $at );
+	$ve = sanitize_key( $a['ve'] );
+	if ( '' !== $ve && function_exists( 'cfs_ve_componente' ) && ! cfs_ve_componente( $ve ) ) { return ''; }
+	$c = trim( (string) $c );
+	$c = trim( preg_replace( '#^(?:\s*</p>)+|(?:<p>\s*)+$#', '', $c ) );
+	if ( '' === $c ) { return ''; }
+	if ( false === stripos( $c, '<p' ) ) { $c = '<p>' . $c . '</p>'; }
+	$c = do_shortcode( $c );
+	$t = trim( (string) $a['titulo'] );
+	if ( '' !== $t ) { $c = preg_replace( '#^<p([^>]*)>#', '<p$1><strong class="cfs-nota-et">' . esc_html( rtrim( $t, ': ' ) ) . ':</strong> ', $c, 1 ); }
+	return '<div class="cfs-nota">' . $c . '</div><!--/cfs-nota-->';
+} );
+add_filter( 'the_content', function ( $h ) {
+	if ( ! is_string( $h ) || false === strpos( $h, 'cfs-nota' ) ) { return $h; }
+	$h = preg_replace( '#<p>\s*(<div class="cfs-nota">)#', '$1', $h );
+	$h = preg_replace( '#(?:<br\s*/?>\s*)+(<div class="cfs-nota">)#', '$1', $h );
+	$h = preg_replace( '#(</div><!--/cfs-nota-->)\s*</p>#', '$1', $h );
+	$h = preg_replace( '#(<div class="cfs-nota">\s*<p[^>]*>)\s*(?!<strong)#', '$1<strong class="cfs-nota-et">Nota:</strong> ', $h );
+	return $h;
+}, 12 );

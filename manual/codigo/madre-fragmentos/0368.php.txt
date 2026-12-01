@@ -1,0 +1,38 @@
+/* Reflejo en GitHub del fragmento 368 de Madre («[M0 Componentes] Claude - lo que tiene fecha, de lo más reciente a lo más antiguo (años y «Lo último»)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Claude 22-10-2026 (Frankie: «lo más reciente es lo importante»; eligió «lo que tiene fecha»).
+ * Lo que tiene fecha va de lo más reciente a lo más antiguo; lo que tiene nombre sigue en orden alfabético (fragmento 13, criterio del 14-10-2026).
+ * 1) Subsecciones que son años (2026, 2025…): en la banda beige, en el menú lateral y en cualquier lista de subsecciones, el año más reciente primero.
+ *    Vale para cualquier sección con años que se cree en el futuro.
+ * 2) Las listas que piden expresamente fecha (como «Lo último actualizado» de cada portada) salen por fecha, la más reciente primero.
+ *    Antes el orden alfabético general (fragmento 13) las pisaba y salían por orden alfabético.
+ * Los meses de Facturación se ordenan en su propio fragmento (262), también de lo más reciente a lo más antiguo.
+ * Revertir: desactivar este fragmento. */
+function cfs_es_ano( $s ) { return (bool) preg_match( '/^(19|20)\d\d$/', trim( (string) $s ) ); }
+add_filter( 'get_terms', function ( $terms, $taxonomies ) {
+	if ( is_admin() || ! is_array( $terms ) || count( $terms ) < 2 || ! in_array( 'doc_category', (array) $taxonomies, true ) ) { return $terms; }
+	$grupos = array();
+	foreach ( $terms as $i => $t ) { if ( $t instanceof WP_Term ) { $grupos[ (int) $t->parent ][] = $i; } }
+	foreach ( $grupos as $idx ) {
+		if ( count( $idx ) < 2 ) { continue; }
+		$anos = array(); foreach ( $idx as $i ) { if ( cfs_es_ano( $terms[ $i ]->name ) ) { $anos[] = $i; } }
+		if ( count( $anos ) < 2 ) { continue; }
+		$h = array(); foreach ( $anos as $i ) { $h[] = $terms[ $i ]; }
+		usort( $h, function ( $a, $b ) { return strcmp( trim( $b->name ), trim( $a->name ) ); } );
+		foreach ( $anos as $k => $i ) { $terms[ $i ] = $h[ $k ]; }
+	}
+	return $terms;
+}, 25, 2 );
+/* El orden por fecha que pide una lista se guarda antes de que el orden alfabético general lo cambie, y se le devuelve después. */
+add_action( 'pre_get_posts', function ( $q ) {
+	$o = $q->get( 'orderby' );
+	if ( is_string( $o ) && in_array( strtolower( $o ), array( 'modified', 'date', 'post_modified', 'post_date' ), true ) ) {
+		$q->set( 'cfs_orden_fecha', array( strtolower( str_replace( 'post_', '', $o ) ), 'ASC' === strtoupper( (string) $q->get( 'order' ) ) ? 'ASC' : 'DESC' ) );
+	}
+}, 1 );
+add_action( 'pre_get_posts', function ( $q ) {
+	$f = $q->get( 'cfs_orden_fecha' );
+	if ( ! is_array( $f ) || 2 !== count( $f ) ) { return; }
+	$q->set( 'orderby', array( $f[0] => $f[1], 'name' => $f[1] ) );
+	$q->set( 'order', $f[1] );
+}, 101 );

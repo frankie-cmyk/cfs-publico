@@ -1,0 +1,85 @@
+/* Reflejo en GitHub del fragmento 557 de Madre («[M47 Panic a fondo al momento] Claude - la búsqueda a fondo de Panic se intenta al instante en la web; la nube queda de respaldo»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M47 Panic a fondo al momento] Claude 11-11-2026 (Frankie: «Panic y Chat tiene que ser inmediato»; «SI»):
+ * cuando alguien pulsa «Solicitar búsqueda a fondo» en Panic, la web misma intenta la búsqueda en ese momento, con las
+ * herramientas y la instrucción de MADRE del fragmento 223: si localiza el documento en su ubicación definitiva, deja la
+ * respuesta en zz_Panic/Respuestas y mueve la pregunta a Atendidas; si no lo localiza, no escribe nada y la pregunta queda
+ * para el repaso a fondo de la nube de cada hora, que sigue igual de respaldo. El 223 avisa con do_action cfs_panic_a_fondo.
+ * Revertir: desactivar este fragmento (todo vuelve a esperar al repaso de la hora). */
+
+add_action( 'cfs_panic_a_fondo', function ( $id ) {
+	wp_schedule_single_event( time() - 1, 'cfs_pf_evento', array( (string) $id ) );
+	spawn_cron(); /* despierta el reloj de WordPress ya mismo; si está ocupado, el servidor lo despierta igualmente en menos de 5 minutos */
+} );
+add_action( 'cfs_pf_evento', function ( $id ) { if ( function_exists( 'cfs_pf_corre' ) ) { cfs_pf_corre( (string) $id ); } } );
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-pf/v1', '/corre', array( 'methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => function ( $req ) {
+		if ( ! hash_equals( wp_hash( 'cfs_panic_fondo' ), (string) $req->get_header( 'x-cfs-panic' ) ) ) { return new WP_Error( 'no', 'no', array( 'status' => 403 ) ); }
+		if ( function_exists( 'cfs_pf_corre' ) ) { return cfs_pf_corre( (string) $req['id'] ); }
+		return array( 'ok' => false );
+	} ) );
+} );
+
+if ( ! function_exists( 'cfs_pf_corre' ) ) { function cfs_pf_corre( $id ) {
+	$id = basename( $id );
+	if ( '' === $id ) { return array( 'ok' => false ); }
+	if ( ! defined( 'CFS_PANIC_DIR' ) || ! function_exists( 'cfs_panic_buscar' ) || ! function_exists( 'cfs_ed_dbx_sube' ) ) { return array( 'ok' => false ); }
+	if ( get_transient( 'cfs_pf_' . md5( $id ) ) ) { return array( 'ok' => 'en marcha' ); }
+	set_transient( 'cfs_pf_' . md5( $id ), 1, 10 * MINUTE_IN_SECONDS );
+	@set_time_limit( 600 ); ignore_user_abort( true );
+	$t = cfs_comp_descarga( CFS_PANIC_DIR . '/Preguntas/' . $id . '.json' );
+	$d = $t ? json_decode( $t, true ) : null;
+	if ( ! is_array( $d ) || empty( $d['pregunta'] ) ) { return array( 'ok' => false ); }
+	$u = get_user_by( 'login', (string) ( $d['usuario'] ?? '' ) );
+	if ( $u ) { wp_set_current_user( $u->ID ); } /* busca con los permisos de quien preguntó */
+	$o = cfs_panic_opt(); $key = (string) ( $o['key'] ?? '' ); if ( '' === $key ) { return array( 'ok' => false ); }
+	$modelo = ! empty( $o['modelo'] ) ? (string) $o['modelo'] : 'claude-sonnet-5-5';
+	$sistema = cfs_panic_sistema() . "\n\nBÚSQUEDA A FONDO. Esta vez no hay prisa: haz todas las búsquedas y listados que necesites, consulta el mapa de mudanzas y agota los sinónimos (nombre de la empresa, año, tipo de documento) antes de rendirte. Reglas que no se rompen: solo se ofrece un documento en su UBICACIÓN DEFINITIVA, nunca una copia apartada (carpetas zz_, _Para revisar, versiones anteriores, descartes); como mucho tres documentos; nada fuera de lo permitido a quien pregunta. Cuando termines, responde SOLO con la herramienta entregar: si lo has localizado, encontrado=true, un texto en la voz de MADRE (sereno, escueto, con el nombre de quien pregunta) que diga de dónde viene y dónde está ahora cada documento, con su ruta completa entre dobles corchetes [[/ADM_Drop/…]], y la lista archivos con esas mismas rutas; si no lo localizas con seguridad, encontrado=false y en el texto qué has mirado.";
+	$conv = '';
+	foreach ( (array) ( $d['conversacion'] ?? array() ) as $cx ) { if ( is_array( $cx ) ) { $conv .= "\n- " . ( $cx['de'] ?? '' ) . ': ' . mb_substr( (string) ( $cx['texto'] ?? ( $cx['t'] ?? '' ) ), 0, 300 ); } }
+	$msgs = array( array( 'role' => 'user', 'content' => 'Pregunta de ' . ( $d['nombre'] ?? $d['usuario'] ) . ': «' . $d['pregunta'] . '»' . ( $conv ? "\nConversación previa:" . $conv : '' ) ) );
+	$tools = array(
+		array( 'name' => 'buscar', 'description' => 'Busca en el Dropbox por nombre y contenido. Devuelve definitivos y copias apartadas.', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'consulta' => array( 'type' => 'string' ), 'carpeta' => array( 'type' => 'string' ) ), 'required' => array( 'consulta' ) ) ),
+		array( 'name' => 'listar', 'description' => 'Lista una carpeta del Dropbox por su ruta completa.', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'ruta' => array( 'type' => 'string' ) ), 'required' => array( 'ruta' ) ) ),
+		array( 'name' => 'consultar_mapa', 'description' => 'Busca en el plano de carpetas y en el mapa de mudanzas las líneas que casan con un texto.', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'texto' => array( 'type' => 'string' ) ), 'required' => array( 'texto' ) ) ),
+		array( 'name' => 'entregar', 'description' => 'Entrega el resultado final de la búsqueda a fondo.', 'input_schema' => array( 'type' => 'object', 'properties' => array( 'encontrado' => array( 'type' => 'boolean' ), 'respuesta' => array( 'type' => 'string' ), 'archivos' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ) ), 'required' => array( 'encontrado', 'respuesta' ) ) ),
+	);
+	$fin = null;
+	for ( $i = 0; $i < 18 && null === $fin; $i++ ) {
+		if ( 14 === $i ) { $msgs[] = array( 'role' => 'user', 'content' => 'Entrega ya el resultado con la herramienta entregar, con lo que tengas.' ); }
+		$r = wp_remote_post( 'https://api.anthropic.com/v1/messages', array( 'timeout' => 120, 'headers' => array( 'x-api-key' => $key, 'anthropic-version' => '2023-06-01', 'content-type' => 'application/json' ), 'body' => wp_json_encode( array( 'model' => $modelo, 'max_tokens' => 2500, 'system' => $sistema, 'tools' => $tools, 'messages' => $msgs ) ) ) );
+		$j = is_wp_error( $r ) ? null : json_decode( wp_remote_retrieve_body( $r ), true );
+		if ( ! is_array( $j ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { update_option( 'cfs_pf_error', current_time( 'Y-m-d H:i' ) . ' · ' . $id . ' · ' . ( is_wp_error( $r ) ? $r->get_error_message() : substr( (string) wp_remote_retrieve_body( $r ), 0, 300 ) ), false ); return array( 'ok' => false ); }
+		$msgs[] = array( 'role' => 'assistant', 'content' => $j['content'] );
+		if ( 'tool_use' !== ( $j['stop_reason'] ?? '' ) ) { $msgs[] = array( 'role' => 'user', 'content' => 'Responde solo con la herramienta entregar.' ); continue; }
+		$res = array();
+		foreach ( (array) $j['content'] as $b ) {
+			if ( 'tool_use' !== ( $b['type'] ?? '' ) ) { continue; }
+			$in = (array) ( $b['input'] ?? array() );
+			if ( 'entregar' === $b['name'] ) { $fin = $in; $res[] = array( 'type' => 'tool_result', 'tool_use_id' => $b['id'], 'content' => 'recibido' ); continue; }
+			if ( 'consultar_mapa' === $b['name'] ) { $res[] = array( 'type' => 'tool_result', 'tool_use_id' => $b['id'], 'content' => wp_json_encode( cfs_panic_mapa( $in['texto'] ?? '' ), JSON_UNESCAPED_UNICODE ) ); continue; }
+			$out = 'buscar' === $b['name'] ? cfs_panic_buscar( $in['consulta'] ?? '', $in['carpeta'] ?? '' ) : cfs_panic_listar( $in['ruta'] ?? '' );
+			$res[] = array( 'type' => 'tool_result', 'tool_use_id' => $b['id'], 'content' => wp_json_encode( cfs_panic_para_claude( $out ), JSON_UNESCAPED_UNICODE ) );
+		}
+		$msgs[] = array( 'role' => 'user', 'content' => $res );
+	}
+	if ( ! is_array( $fin ) || empty( $fin['encontrado'] ) ) { if ( function_exists( 'cfs_cdm_apunta' ) ) { cfs_cdm_apunta( 'Panic: una búsqueda a fondo no se resolvió al momento; queda para el repaso de la hora' ); } return array( 'ok' => true, 'resuelta' => false ); }
+	$buenos = array();
+	foreach ( array_slice( (array) ( $fin['archivos'] ?? array() ), 0, 3 ) as $ruta ) {
+		$ruta = (string) $ruta;
+		if ( '' === $ruta || cfs_panic_es_copia( $ruta ) || ! cfs_panic_permitida( $ruta ) ) { continue; }
+		$md = cfs_comp_api( 'files/get_metadata', array( 'path' => $ruta ) );
+		if ( empty( $md['data']['name'] ) ) { continue; }
+		$buenos[] = $ruta;
+	}
+	if ( ! $buenos ) { if ( function_exists( 'cfs_cdm_apunta' ) ) { cfs_cdm_apunta( 'Panic: una búsqueda a fondo no dio rutas válidas; queda para el repaso de la hora' ); } return array( 'ok' => true, 'resuelta' => false ); }
+	$texto = (string) $fin['respuesta'];
+	foreach ( $buenos as $ruta ) { if ( false === strpos( $texto, '[[' . $ruta . ']]' ) ) { $texto .= "\n\n[[" . $ruta . ']]'; } }
+	$resp = array( 'id' => $id, 'usuario' => (string) ( $d['usuario'] ?? '' ), 'pregunta' => (string) $d['pregunta'], 'fecha' => current_time( 'c' ), 'respuesta' => $texto, 'archivos' => $buenos );
+	$w = cfs_ed_dbx_sube( CFS_PANIC_DIR . '/Respuestas/' . $id . '.json', wp_json_encode( $resp, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+	if ( is_wp_error( $w ) ) { return array( 'ok' => false ); }
+	cfs_comp_api( 'files/move_v2', array( 'from_path' => CFS_PANIC_DIR . '/Preguntas/' . $id . '.json', 'to_path' => CFS_PANIC_DIR . '/Preguntas/Atendidas/' . $id . '.json', 'autorename' => true ) );
+	if ( function_exists( 'cfs_cdm_apunta' ) ) { cfs_cdm_apunta( 'Panic: búsqueda a fondo contestada al momento (' . count( $buenos ) . ( 1 === count( $buenos ) ? ' documento' : ' documentos' ) . ')' ); }
+	return array( 'ok' => true, 'resuelta' => true, 'archivos' => count( $buenos ) );
+} }

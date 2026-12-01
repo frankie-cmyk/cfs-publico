@@ -1,0 +1,217 @@
+/* Reflejo en GitHub del fragmento 638 de Madre («[M60 Equipo y clientes en cifras] Claude - recuentos vivos»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M49 Equipo y clientes en cifras] Claude 11-11-2026 (Frankie: «te doy OK y debe ser así en todo»).
+ * Los recuentos del equipo y el peso de cada cliente ya no se escriben en las fichas: se leen de su fuente.
+ * · Equipo: la plantilla del personal (ADM_Drop › 50_RRHH › 00 Plantilla del personal.xlsx). La web guarda solo número,
+ *   nombre, estado, tipo y categoría; nunca DNI, tallas ni expedientes. Se relee cada día y en cuanto cambia el archivo en el Dropbox.
+ * · Clientes: el libro de facturación que ya lee la web (fragmento 262).
+ * [cfs_equipo que="..."]: total, empleados, socios, practicas, activos, capas (con letra="1" en palabras), activos_por_capa, hoy (lista),
+ *   hoy_sin_numero, socios_capa / n_socios (capa="1"), empleados_capa (capa="3"), sin_numero, huecos, asteriscos, fecha.
+ * [cfs_peso_cliente cliente="Abanca" anio="actual" que="pct|num|decenas|mas_de"] y [cfs_fact_anio anio="actual" que="anio|clientes|facturas|vs_anterior"].
+ * Revertir: desactivar este fragmento y volver a la revisión anterior de las fichas que lo usan. */
+if ( ! defined( 'CFS_PLANT_RUTA' ) ) { define( 'CFS_PLANT_RUTA', '/ADM_Drop/50_RRHH/00 Plantilla del personal.xlsx' ); }
+if ( ! function_exists( 'cfs_plant_lee' ) ) {
+function cfs_plant_lee() {
+	if ( ! function_exists( 'cfs_comp_descarga' ) || ! function_exists( 'cfs_fact_xlsx' ) ) { return false; }
+	$bin = cfs_comp_descarga( CFS_PLANT_RUTA ); if ( ! $bin ) { update_option( 'cfs_plant_estado', array( 'ok' => false, 't' => time(), 'msg' => 'no se ha podido descargar la plantilla' ), false ); return false; }
+	$filas = cfs_fact_xlsx( $bin ); if ( isset( $filas['error'] ) ) { update_option( 'cfs_plant_estado', array( 'ok' => false, 't' => time(), 'msg' => $filas['error'] ), false ); return false; }
+	$cab = null; $out = array();
+	foreach ( $filas as $f ) {
+		if ( null === $cab ) { $l = array_map( function ( $v ) { return mb_strtolower( trim( (string) $v ) ); }, $f ); if ( in_array( 'nombre', $l, true ) && in_array( 'estado', $l, true ) ) { $cab = array_flip( $l ); } continue; }
+		$g = function ( $k ) use ( $f, $cab ) { return isset( $cab[ $k ], $f[ $cab[ $k ] ] ) ? trim( (string) $f[ $cab[ $k ] ] ) : ''; };
+		$nom = $g( 'nombre' ); if ( '' === $nom ) { continue; }
+		$num = $g( 'nº' ); if ( '' === $num ) { $num = $g( 'n°' ); }
+		$out[] = array( 'num' => $num, 'nombre' => $nom, 'estado' => $g( 'estado' ), 'tipo' => $g( 'tipo' ), 'cat' => $g( 'categoría' ) );
+	}
+	if ( ! $out ) { update_option( 'cfs_plant_estado', array( 'ok' => false, 't' => time(), 'msg' => 'la plantilla no tiene filas que se entiendan' ), false ); return false; }
+	update_option( 'cfs_plant_datos', array( 'leido' => time(), 'filas' => $out ), false );
+	update_option( 'cfs_plant_estado', array( 'ok' => true, 't' => time(), 'msg' => count( $out ) . ' filas' ), false );
+	return true;
+}
+function cfs_plant() { $d = get_option( 'cfs_plant_datos' ); if ( ! is_array( $d ) || empty( $d['filas'] ) ) { if ( ! get_transient( 'cfs_plant_intento' ) ) { set_transient( 'cfs_plant_intento', 1, HOUR_IN_SECONDS ); cfs_plant_lee(); $d = get_option( 'cfs_plant_datos' ); } } return is_array( $d ) && ! empty( $d['filas'] ) ? $d : array( 'leido' => 0, 'filas' => array() ); }
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_plant_diario' ) ) { wp_schedule_event( strtotime( 'tomorrow 05:20' ), 'daily', 'cfs_plant_diario' ); } } );
+add_action( 'cfs_plant_diario', 'cfs_plant_lee' );
+add_action( 'cfs_vigia_cambios', function ( $rutas ) { foreach ( (array) $rutas as $r ) { if ( false !== strpos( mb_strtolower( (string) $r ), '50_rrhh/00 plantilla del personal' ) ) { cfs_plant_lee(); return; } } } );
+function cfs_plant_capa( $num ) { $n = str_replace( '*', '', (string) $num ); return preg_match( '/^(\d+)\.(\d+)$/', $n, $m ) ? array( (int) $m[1], (int) $m[2] ) : null; }
+function cfs_lista_y( $l ) { $l = array_values( $l ); $n = count( $l ); return $n < 2 ? (string) ( $l[0] ?? '' ) : implode( ', ', array_slice( $l, 0, -1 ) ) . ' y ' . $l[ $n - 1 ]; }
+function cfs_plant_es( $x, $que ) {
+	$t = mb_strtolower( $x['tipo'] ); $e = mb_strtolower( $x['estado'] );
+	if ( 'socio' === $que ) { return false !== strpos( $t, 'socio' ); }
+	if ( 'practicas' === $que ) { return false !== strpos( $t, 'práctica' ) || false !== strpos( $t, 'practica' ); }
+	if ( 'empleado' === $que ) { return false !== strpos( $t, 'empleado' ); }
+	if ( 'activo' === $que ) { return 0 === strpos( $e, 'operativo' ); }
+	return false;
+}
+function cfs_equipo_html( $a ) {
+	$a = shortcode_atts( array( 'que' => 'total', 'letra' => '', 'capa' => '' ), $a );
+	$d = cfs_plant(); $F = array_values( array_filter( (array) $d['filas'], function ( $x ) { return false === strpos( mb_strtolower( (string) $x['tipo'] . ' ' . (string) $x['estado'] ), 'extern' ); } ) ); /* norma 40: los colaboradores externos no son plantilla */ if ( ! $F ) { return '<span class="cfs-vivo">sin datos de la plantilla</span>'; }
+	$L = function ( $n ) use ( $a ) { return '' !== $a['letra'] && function_exists( 'cfs_num_letra' ) ? cfs_num_letra( $n ) : number_format_i18n( $n ); };
+	$cuenta = function ( $que ) use ( $F ) { $n = 0; foreach ( $F as $x ) { if ( cfs_plant_es( $x, $que ) ) { $n++; } } return $n; };
+	$o = '';
+	switch ( $a['que'] ) {
+		case 'total': $o = $L( count( $F ) ); break;
+		case 'empleados': $o = $L( $cuenta( 'empleado' ) ); break;
+		case 'socios': $o = $L( $cuenta( 'socio' ) ); break;
+		case 'practicas': $o = $L( $cuenta( 'practicas' ) ); break;
+		case 'activos': $o = $L( $cuenta( 'activo' ) ); break;
+		case 'capas': $c = array(); foreach ( $F as $x ) { $p = cfs_plant_capa( $x['num'] ); if ( $p ) { $c[ $p[0] ] = 1; } } $o = $L( count( $c ) ); break;
+		case 'activos_por_capa':
+			$c = array(); foreach ( $F as $x ) { $p = cfs_plant_capa( $x['num'] ); if ( $p && cfs_plant_es( $x, 'activo' ) ) { $c[ $p[0] ] = ( $c[ $p[0] ] ?? 0 ) + 1; } } ksort( $c );
+			$t = array(); $i = 0; foreach ( $c as $k => $n ) { $w = function_exists( 'cfs_num_letra' ) ? cfs_num_letra( $n ) : $n; $t[] = 0 === $i ? $w . ( 1 === $n ? ' persona es' : ' personas son' ) . ' de la capa ' . $k : $w . ' de la ' . $k; $i++; }
+			$o = cfs_lista_y( $t ); break;
+		case 'hoy':
+			$h = array(); foreach ( $F as $x ) { $p = cfs_plant_capa( $x['num'] ); if ( $p && cfs_plant_es( $x, 'activo' ) ) { $h[] = array( $p, $x ); } }
+			usort( $h, function ( $u, $v ) { return $u[0][0] <=> $v[0][0] ?: $u[0][1] <=> $v[0][1]; } );
+			$li = ''; foreach ( $h as $y ) { $li .= '<li>' . esc_html( str_replace( '*', '', $y[1]['num'] ) . ' · ' . $y[1]['nombre'] . ( 0 === $y[0][1] && '' !== $y[1]['cat'] ? ', ' . mb_strtolower( $y[1]['cat'] ) : '' ) ) . '</li>'; }
+			return '<ul class="cfs-vivo-lista">' . $li . '</ul>';
+		case 'hoy_sin_numero':
+			$s = array(); foreach ( $F as $x ) { if ( ! cfs_plant_capa( $x['num'] ) && cfs_plant_es( $x, 'activo' ) ) { $s[] = $x['nombre']; } }
+			if ( ! $s ) { return ''; } $o = cfs_lista_y( $s ) . ( count( $s ) > 1 ? ' figuran' : ' figura' ) . ' como operativ' . ( count( $s ) > 1 ? 'os' : 'o' ) . ' pero todavía no ' . ( count( $s ) > 1 ? 'tienen' : 'tiene' ) . ' número asignado.'; break;
+		case 'socios_capa': case 'n_socios':
+			$s = array(); foreach ( $F as $x ) { $p = cfs_plant_capa( $x['num'] ); if ( $p && $p[0] === (int) $a['capa'] && 0 === $p[1] ) { $s[] = $x['nombre']; } }
+			$o = 'n_socios' === $a['que'] ? $L( count( $s ) ) : cfs_lista_y( $s ); break;
+		case 'empleados_capa':
+			$g = array(); foreach ( $F as $x ) { $p = cfs_plant_capa( $x['num'] ); if ( $p && $p[0] === (int) $a['capa'] && $p[1] > 0 && ! cfs_plant_es( $x, 'practicas' ) ) { $g[ $p[1] ][] = $x['nombre']; } }
+			ksort( $g ); $t = array(); foreach ( $g as $k => $ns ) { $t[] = (int) $a['capa'] . '.' . $k . ' ' . cfs_lista_y( $ns ); } $o = implode( ' · ', $t ); break;
+		case 'sin_numero':
+			$s = array(); foreach ( $F as $x ) { if ( ! cfs_plant_capa( $x['num'] ) && ! cfs_plant_es( $x, 'practicas' ) ) { $s[] = $x['nombre']; } } $o = cfs_lista_y( $s ); break;
+		case 'huecos':
+			$g = array(); foreach ( $F as $x ) { $p = cfs_plant_capa( $x['num'] ); if ( $p && $p[1] > 0 ) { $g[ $p[0] ][ $p[1] ] = 1; } }
+			ksort( $g ); $t = array(); foreach ( $g as $c => $ks ) { for ( $i = 1; $i <= max( array_keys( $ks ) ); $i++ ) { if ( empty( $ks[ $i ] ) ) { $t[] = 'el ' . $c . '.' . $i; } } }
+			$o = $t ? cfs_lista_y( $t ) : 'ninguno'; break;
+		case 'asteriscos':
+			$s = array(); foreach ( $F as $x ) { if ( false !== strpos( $x['num'], '*' ) ) { $s[] = $x['nombre'] . ' (' . str_replace( '*', '', $x['num'] ) . ')'; } } $o = $s ? cfs_lista_y( $s ) : 'nadie'; break;
+		case 'fecha': $o = $d['leido'] ? wp_date( 'j/n/Y, G:i', (int) $d['leido'] ) : ''; break;
+	}
+	return '<span class="cfs-vivo">' . esc_html( $o ) . '</span>';
+}
+add_shortcode( 'cfs_equipo', 'cfs_equipo_html' );
+function cfs_fact_anio_sel( $anio ) { if ( 'actual' === $anio || '' === $anio ) { $u = function_exists( 'cfs_fact_ultimo_mes' ) ? cfs_fact_ultimo_mes() : array( (int) wp_date( 'Y' ) ); return (int) $u[0]; } return (int) $anio; }
+add_shortcode( 'cfs_peso_cliente', function ( $a ) {
+	$a = shortcode_atts( array( 'cliente' => '', 'anio' => 'actual', 'que' => 'pct' ), $a );
+	if ( ! function_exists( 'cfs_fact_por_ano_cliente' ) ) { return ''; }
+	$y = cfs_fact_anio_sel( $a['anio'] ); static $memo = array(); $mk = mb_strtolower( (string) $a['cliente'] ); if ( ! isset( $memo['t'] ) ) { $memo['t'] = cfs_fact_por_ano(); } if ( ! isset( $memo[ $mk ] ) ) { $memo[ $mk ] = cfs_fact_por_ano_cliente( $a['cliente'] ); } $c = $memo[ $mk ]; $t = $memo['t']; /* una sola pasada por el libro por página */
+	if ( empty( $t[ $y ] ) ) { return '<span class="cfs-vivo">sin datos de ' . esc_html( $y ) . '</span>'; }
+	$p = 100 * (float) ( $c['anos'][ $y ] ?? 0 ) / (float) $t[ $y ];
+	switch ( $a['que'] ) {
+		case 'num': $o = number_format_i18n( $p, 1 ); break;
+		case 'decenas': $o = ( function_exists( 'cfs_num_letra' ) ? cfs_num_letra( (int) round( $p / 10 ) ) : round( $p / 10 ) ) . ' de cada diez'; break;
+		case 'mas_de': $o = 'más del ' . ( (int) floor( $p / 10 ) * 10 ) . ' %'; break;
+		default: $o = number_format_i18n( $p, 1 ) . ' %';
+	}
+	return '<span class="cfs-vivo">' . esc_html( $o ) . '</span>';
+} );
+add_shortcode( 'cfs_fact_anio', function ( $a ) {
+	$a = shortcode_atts( array( 'anio' => 'actual', 'que' => 'anio' ), $a );
+	if ( ! function_exists( 'cfs_fact_datos' ) ) { return ''; }
+	$y = cfs_fact_anio_sel( $a['anio'] );
+	if ( 'anio' === $a['que'] ) { return '<span class="cfs-vivo">' . esc_html( $y ) . '</span>'; }
+	static $porano = null; if ( null === $porano ) { $porano = array(); foreach ( (array) cfs_fact_datos()['filas'] as $f ) { $yy = (int) $f[0]; if ( ! isset( $porano[ $yy ] ) ) { $porano[ $yy ] = array( 0, array() ); } $porano[ $yy ][0]++; $k = function_exists( 'cfs_fact_cliente_clave' ) ? cfs_fact_cliente_clave( (string) $f[4] ) : (string) $f[4]; if ( '' !== $k ) { $porano[ $yy ][1][ $k ] = 1; } } } $fs = $porano[ $y ][0] ?? 0; $cl = $porano[ $y ][1] ?? array();
+	if ( 'facturas' === $a['que'] ) { return '<span class="cfs-vivo">' . esc_html( number_format_i18n( $fs ) ) . '</span>'; }
+	if ( 'clientes' === $a['que'] ) { return '<span class="cfs-vivo">' . esc_html( number_format_i18n( count( $cl ) ) ) . '</span>'; }
+	if ( 'vs_anterior' === $a['que'] ) { $t = cfs_fact_por_ano(); $ya = (float) ( $t[ $y ] ?? 0 ); $an = (float) ( $t[ $y - 1 ] ?? 0 ); if ( ! $an ) { return ''; } return '<span class="cfs-vivo">' . esc_html( $ya > $an ? 'más que todo el año anterior' : 'el ' . number_format_i18n( 100 * $ya / $an, 0 ) . ' % de todo el año anterior' ) . '</span>'; }
+	return '';
+} );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['equipo_cifras'] = array( 'nombre' => 'Equipo y clientes en cifras: recuentos de la plantilla del personal y peso de cada cliente en la facturación, leídos de su fuente', 'actual' => 'Fragmento «[M49 Equipo y clientes en cifras]»', 'destino' => 'Una sola pieza', 'global' => true, 'funcion' => true );
+	return $f;
+}, 100 );
+add_action( 'rest_api_init', function () { register_rest_route( 'cfs-plant/v1', '/releer', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+	$ok = cfs_plant_lee(); $r = array( 'ok' => $ok, 'estado' => get_option( 'cfs_plant_estado' ) );
+	foreach ( array( 'total', 'empleados', 'socios', 'practicas', 'activos', 'capas', 'activos_por_capa', 'hoy_sin_numero', 'huecos', 'asteriscos', 'sin_numero' ) as $q ) { $r[ $q ] = wp_strip_all_tags( cfs_equipo_html( array( 'que' => $q ) ) ); }
+	$r['emp3'] = wp_strip_all_tags( cfs_equipo_html( array( 'que' => 'empleados_capa', 'capa' => '1' ) ) );
+	$r['abanca'] = wp_strip_all_tags( do_shortcode( '[cfs_peso_cliente cliente="Abanca"] · [cfs_peso_cliente cliente="Abanca" que="decenas"] · [cfs_fact_anio que="clientes"] clientes · [cfs_fact_anio que="facturas"] facturas · [cfs_fact_anio que="vs_anterior"]' ) );
+	return $r; } ) ); } );
+
+/* [cfs_fichas cat="79" excluir="4195" que="n|lista" letra="1"]: cuántas fichas publicadas tiene una sección o cuáles son, al momento. */
+add_shortcode( 'cfs_fichas', function ( $a ) {
+	$a = shortcode_atts( array( 'cat' => '', 'excluir' => '', 'que' => 'n', 'letra' => '' ), $a );
+	$ids = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids', 'orderby' => 'title', 'order' => 'ASC', 'post__not_in' => array_filter( array_map( 'intval', explode( ',', (string) $a['excluir'] ) ) ), 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => (int) $a['cat'], 'include_children' => false ) ) ) );
+	if ( 'lista' === $a['que'] ) { $t = array(); foreach ( $ids as $id ) { $x = get_the_title( $id ); $t[] = '<a href="' . esc_url( get_permalink( $id ) ) . '">' . esc_html( mb_strtolower( mb_substr( $x, 0, 1 ) ) . mb_substr( $x, 1 ) ) . '</a>'; } return function_exists( 'cfs_lista_y' ) ? cfs_lista_y( $t ) : implode( ', ', $t ); }
+	$n = count( $ids ); return '<span class="cfs-vivo">' . esc_html( '' !== $a['letra'] && function_exists( 'cfs_num_letra' ) ? cfs_num_letra( $n ) : $n ) . '</span>';
+} );
+
+/* [cfs_carpeta_ultimo ruta="/ADM_Drop/20_Clientes/…"]: mes y año del documento más reciente de esa carpeta del Dropbox (contando subcarpetas,
+ * sin las «zz_»). Se guarda un día y se renueva en cuanto el vigía ve un cambio dentro de esa carpeta. */
+function cfs_carpeta_ultimo( $ruta ) {
+	$ruta = untrailingslashit( (string) $ruta ); if ( '' === $ruta || ! function_exists( 'cfs_comp_api' ) ) { return 0; }
+	$k = 'cfs_cu2_' . md5( mb_strtolower( $ruta ) ); $v = get_transient( $k ); if ( false !== $v ) { return (int) $v; }
+	$max = 0; $sin = 0; $r = cfs_comp_api( 'files/list_folder', array( 'path' => $ruta, 'recursive' => true, 'limit' => 2000 ) ); $n = 0;
+	while ( ! empty( $r['ok'] ) && $n++ < 10 ) {
+		foreach ( (array) ( $r['data']['entries'] ?? array() ) as $e ) {
+			if ( 'file' !== ( $e['.tag'] ?? '' ) || false !== stripos( (string) ( $e['path_lower'] ?? '' ), '/zz_' ) ) { continue; }
+			/* La fecha del documento es la de su nombre («2023-07-27 Contrato…»): la de modificación cambia al mover la carpeta. Sin fecha en el nombre, la de modificación, solo si ningún documento la lleva. */
+			if ( preg_match( '/^(\d{4})-(\d{2})(?:-(\d{2}))?/', (string) ( $e['name'] ?? '' ), $mm ) ) { $t = mktime( 12, 0, 0, (int) $mm[2], $mm[3] ? (int) $mm[3] : 1, (int) $mm[1] ); if ( $t > $max ) { $max = $t; } }
+			else { $t = strtotime( (string) ( $e['client_modified'] ?? $e['server_modified'] ?? '' ) ); if ( $t > $sin ) { $sin = $t; } }
+		}
+		if ( empty( $r['data']['has_more'] ) ) { break; }
+		$r = cfs_comp_api( 'files/list_folder/continue', array( 'cursor' => $r['data']['cursor'] ) );
+	}
+	if ( ! $max ) { $max = $sin; } set_transient( $k, $max, DAY_IN_SECONDS ); return $max;
+}
+add_action( 'cfs_vigia_cambios', function ( $rutas ) { foreach ( (array) $rutas as $r ) { $p = explode( '/', trim( mb_strtolower( (string) $r ), '/' ) ); for ( $i = 2; $i <= min( 4, count( $p ) ); $i++ ) { delete_transient( 'cfs_cu2_' . md5( '/' . implode( '/', array_slice( $p, 0, $i ) ) ) ); } } } );
+add_shortcode( 'cfs_carpeta_ultimo', function ( $a ) {
+	$a = shortcode_atts( array( 'ruta' => '' ), $a ); $t = cfs_carpeta_ultimo( html_entity_decode( (string) $a['ruta'], ENT_QUOTES, 'UTF-8' ) );
+	return '<span class="cfs-vivo">' . esc_html( $t ? wp_date( 'F \d\e Y', $t ) : 'sin documentos que se puedan leer' ) . '</span>';
+} );
+
+}
+
+/* ---------- Contraste de la plantilla con la nómina (norma 40) ----------
+ * Claude 12-11-2026, a petición de Frankie («hazlo y crea una norma para que no vuelva a pasar»): la plantilla decía 14 en activo y la nómina de octubre, 11.
+ * 1. Cuando entra una nómina nueva en Nóminas y Seguros Sociales, Madre despierta a la tarea En datos para que la lea y la compare con la plantilla.
+ * 2. La tarea deja el resultado en «Contraste plantilla y nómina (Madre).json», en esa misma carpeta.
+ * 3. Si no cuadra, Madre avisa a los Master por correo y Slack, y el recuento de personas en activo enseña el aviso hasta que se corrija.
+ * Revertir: copiar el código de la copia previa («zz copia 638 … antes del contraste con la nómina»). */
+if ( ! defined( 'CFS_PLANT_CONTRASTE' ) ) { define( 'CFS_PLANT_CONTRASTE', '/ADM_Drop/50_RRHH/50.3_Nóminas y Seguros Sociales/Contraste plantilla y nómina (Madre).json' ); }
+add_action( 'cfs_vigia_cambios', function ( $rutas ) {
+	foreach ( (array) $rutas as $r ) {
+		$m = mb_strtolower( (string) $r );
+		if ( false !== strpos( $m, '50_rrhh/50.3_nóminas' ) && '.pdf' === substr( $m, -4 ) && preg_match( '/n[oó]mina/u', basename( $m ) ) ) {
+			if ( function_exists( 'cfs_timbre_espera' ) ) { cfs_timbre_espera( 'en_datos', 'nómina nueva en el Dropbox: contrasta la plantilla del personal con ella (norma 40) y deja el resultado en el archivo de contraste: ' . $r ); }
+			return;
+		}
+	}
+} );
+add_action( 'cfs_vigia_cambios', function ( $rutas ) {
+	foreach ( (array) $rutas as $r ) {
+		if ( false === strpos( mb_strtolower( (string) $r ), 'contraste plantilla y nómina' ) ) { continue; }
+		$j = function_exists( 'cfs_comp_descarga' ) ? json_decode( (string) cfs_comp_descarga( CFS_PLANT_CONTRASTE ), true ) : null;
+		if ( ! is_array( $j ) ) { return; }
+		$j['leido'] = time();
+		update_option( 'cfs_plant_contraste', $j, false );
+		if ( empty( $j['cuadra'] ) ) {
+			$sobra = implode( ', ', (array) ( $j['operativos_sin_nomina'] ?? array() ) );
+			$falta = implode( ', ', (array) ( $j['en_nomina_sin_operativo'] ?? array() ) );
+			$asunto = 'Madre · la plantilla del personal no cuadra con la nómina de ' . ( $j['mes'] ?? '' );
+			$texto = 'En la plantilla y no en la nómina: ' . ( $sobra ? $sobra : 'nadie' ) . '.' . "\n" . 'En la nómina y no en la plantilla como «Operativo»: ' . ( $falta ? $falta : 'nadie' ) . '.' . "\n" . 'Hay que corregir la plantilla (norma 40). Mientras tanto, el recuento de personas en activo lo dice en la web.';
+			foreach ( ( function_exists( 'cfs_alertas_destinos' ) ? cfs_alertas_destinos() : array( get_option( 'admin_email' ) ) ) as $d ) {
+				wp_mail( $d, $asunto, $texto );
+				if ( function_exists( 'cfs_slack_dm' ) ) { cfs_slack_dm( $d, '*' . $asunto . '*' . "\n" . $texto ); }
+			}
+		}
+		return;
+	}
+} );
+/* El recuento de personas en activo avisa si la última comparación no cuadró y la plantilla no ha cambiado desde entonces. */
+add_filter( 'do_shortcode_tag', function ( $out, $tag, $a ) {
+	if ( 'cfs_equipo' !== $tag || ! is_array( $a ) || 'activos' !== ( $a['que'] ?? '' ) ) { return $out; }
+	$j = get_option( 'cfs_plant_contraste' ); $d = get_option( 'cfs_plant_datos' );
+	if ( ! is_array( $j ) || ! empty( $j['cuadra'] ) || ( is_array( $d ) && (int) ( $d['leido'] ?? 0 ) > (int) ( $j['leido'] ?? 0 ) ) ) { return $out; }
+	return $out . ' <span class="cfs-vivo">(la plantilla no cuadra con la nómina de ' . esc_html( $j['mes'] ?? '' ) . ')</span>';
+}, 10, 3 );
+
+/* La lista del equipo de Vacaciones (Usuarios › Equipo y vacaciones, fragmento 183) tiene que tener a las mismas personas en activo que la plantilla (norma 40).
+ * Cada vez que se lee la plantilla se comparan las dos cuentas; si no coinciden, aviso a los Master una vez por día. Claude 12-11-2026. */
+add_action( 'updated_option', function ( $opt ) {
+	if ( 'cfs_plant_datos' !== $opt || ! function_exists( 'cfs_eq' ) || get_transient( 'cfs_plant_eq_aviso' ) ) { return; }
+	$d = get_option( 'cfs_plant_datos' ); $act = 0;
+	foreach ( (array) ( $d['filas'] ?? array() ) as $x ) { if ( function_exists( 'cfs_plant_es' ) && cfs_plant_es( $x, 'activo' ) && false === strpos( mb_strtolower( (string) $x['tipo'] ), 'extern' ) ) { $act++; } }
+	$vac = 0; foreach ( cfs_eq() as $p ) { if ( empty( $p['fuera'] ) && empty( $p['baja'] ) ) { $vac++; } }
+	if ( $act && $act !== $vac ) {
+		set_transient( 'cfs_plant_eq_aviso', 1, DAY_IN_SECONDS );
+		$asunto = 'Madre · la lista del equipo de Vacaciones no cuadra con la plantilla';
+		$texto = 'La plantilla del personal tiene ' . $act . ' personas en activo y la lista del equipo de Vacaciones, ' . $vac . '. Hay que corregir la que esté mal (norma 40): ' . admin_url();
+		foreach ( ( function_exists( 'cfs_alertas_destinos' ) ? cfs_alertas_destinos() : array( get_option( 'admin_email' ) ) ) as $m ) { wp_mail( $m, $asunto, $texto ); if ( function_exists( 'cfs_slack_dm' ) ) { cfs_slack_dm( $m, '*' . $asunto . '*' . "\n" . $texto ); } }
+	}
+} );

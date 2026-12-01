@@ -1,0 +1,19 @@
+/* Reflejo en GitHub del fragmento 13 de Madre («[M2 Portada de sección] Claude - orden alfabetico por defecto (secciones y entradas)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+// Criterio de Frankie (14-10-2026): por defecto, todo en orden alfabetico.
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( is_admin() || $q->is_singular() ) { return; }
+	$pt = $q->get( 'post_type' );
+	$es_docs = ( 'docs' === $pt ) || ( is_array( $pt ) && in_array( 'docs', $pt, true ) ) || $q->is_tax( 'doc_category' );
+	if ( ! $es_docs || $q->get( 's' ) ) { return; }
+	$q->set( 'orderby', 'title' );
+	$q->set( 'order', 'ASC' );
+	$q->set( 'meta_key', '' );
+}, 99 );
+add_filter( 'get_terms_args', function ( $args, $taxonomies ) {
+	if ( is_admin() || ! in_array( 'doc_category', (array) $taxonomies, true ) ) { return $args; }
+	$args['orderby']  = 'name';
+	$args['order']    = 'ASC';
+	$args['meta_key'] = '';
+	return $args;
+}, 99, 2 );

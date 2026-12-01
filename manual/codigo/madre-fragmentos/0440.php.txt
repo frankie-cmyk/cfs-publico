@@ -1,0 +1,14 @@
+/* Reflejo en GitHub del fragmento 440 de Madre («[M1 Página] Claude - árbol de secciones calculado de la base de datos (10-11-2026)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M1 Página] Claude, 10-11-2026 · Árbol de secciones calculado siempre de la base de datos.
+ * Frankie: «pero en Madre ahora no se ven, ¿qué ha pasado?»; «pues la tercera».
+ * WordPress guarda en la opción «doc_category_children» qué subsección cuelga de cada sección, y la rehace con la vista de quien esté mirando en ese
+ * momento. Si la rehace alguien con permisos recortados (PublishPress esconde secciones), queda guardada recortada para todos y desaparecen las
+ * subsecciones de la banda, la barra lateral y las portadas. Aquí el árbol sale siempre entero de la base de datos. No cambia quién ve qué: los
+ * permisos siguen filtrando después lo que se enseña a cada persona. Revertir: desactivar este fragmento. */
+add_filter( 'pre_option_doc_category_children', function () {
+	static $h = null; if ( null !== $h ) { return $h; }
+	global $wpdb; $h = array();
+	foreach ( (array) $wpdb->get_results( "SELECT term_id, parent FROM {$wpdb->term_taxonomy} WHERE taxonomy = 'doc_category' AND parent > 0 ORDER BY term_id" ) as $r ) { $h[ (int) $r->parent ][] = (int) $r->term_id; }
+	return $h;
+} );

@@ -1,0 +1,91 @@
+/* Reflejo en GitHub del fragmento 654 de Madre («[M63 Logos de las fichas] Claude - las fichas cogen su logo de una lista en Dropbox (zz_Logos (de Claude).json en cada carpeta de fichas)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [M52 Logos de las fichas] Claude - las fichas de Clientes, Proveedores y Partners cogen su logo de una lista en Dropbox.
+ *
+ * Frankie, 11-11-2026: «esta noche vas a hacer las fichas todas estas» (los logos de los clientes que piden soporte).
+ * Cómo funciona: en cada carpeta de fichas de Dropbox (zz_Fichas de empresa (de Claude)/Clientes, Proveedores, Partners) puede haber un archivo
+ * «zz_Logos (de Claude).json» con una lista de { "ficha": "Nombre", "url": "https://…/logo.png", "fuente": "de dónde sale" }.
+ * Cada hora Madre lee esas listas, busca la ficha por su nombre, descarga la imagen, la guarda en la biblioteca como «logo-nombre.png»
+ * y la pone como imagen destacada de la ficha. Las fichas que ya tienen imagen no se tocan (salvo que la entrada lleve "reemplazar": true).
+ * Lo hecho y los fallos quedan en «zz_Logos resultado (de Claude).md» en la misma carpeta y en Ajustes › Fichas de empresa no hace falta nada.
+ * Revertir: desactivar este fragmento; las imágenes ya puestas se quitan desde la ficha.
+ */
+
+define( 'CFS_FEDL_ARCHIVO', 'zz_Logos (de Claude).json' );
+
+function cfs_fedl_listo() { return defined( 'CFS_FED_RAIZ' ) && function_exists( 'cfs_fed_tipos' ) && function_exists( 'cfs_fed_cat' ) && function_exists( 'cfs_fed_fichas_de' ) && function_exists( 'cfs_fed_norm' ) && function_exists( 'cfs_comp_descarga' ) && function_exists( 'cfs_comp_lista' ); }
+
+/* Descarga una imagen y la deja en la biblioteca como logo de la ficha. Devuelve el id del adjunto o un texto con el fallo. */
+function cfs_fedl_pon_logo( $post_id, $url, $nombre ) {
+	require_once ABSPATH . 'wp-admin/includes/file.php'; require_once ABSPATH . 'wp-admin/includes/media.php'; require_once ABSPATH . 'wp-admin/includes/image.php';
+	$url = esc_url_raw( trim( (string) $url ) ); if ( '' === $url || 0 !== strpos( $url, 'http' ) ) { return 'dirección no válida'; }
+	$tmp = download_url( $url, 40 ); if ( is_wp_error( $tmp ) ) { return 'no se pudo descargar: ' . $tmp->get_error_message(); }
+	$info = @getimagesize( $tmp );
+	if ( ! $info || empty( $info['mime'] ) || ! in_array( $info['mime'], array( 'image/png', 'image/jpeg', 'image/gif', 'image/webp' ), true ) ) { @unlink( $tmp ); return 'no es una imagen png, jpg, gif o webp'; }
+	if ( $info[0] < 120 ) { @unlink( $tmp ); return 'imagen demasiado pequeña (' . $info[0] . ' px de ancho)'; }
+	$ext = array( 'image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp' );
+	$slug = sanitize_title( $nombre ); if ( '' === $slug ) { $slug = 'empresa-' . $post_id; }
+	$id = media_handle_sideload( array( 'name' => 'logo-' . $slug . '.' . $ext[ $info['mime'] ], 'tmp_name' => $tmp ), $post_id, 'Logo de ' . $nombre );
+	if ( is_wp_error( $id ) ) { @unlink( $tmp ); return 'no se pudo guardar: ' . $id->get_error_message(); }
+	update_post_meta( $id, '_wp_attachment_image_alt', 'Logo de ' . $nombre );
+	set_post_thumbnail( $post_id, $id );
+	return (int) $id;
+}
+
+/* La pasada: lee las listas de cada carpeta y pone los logos que falten. */
+function cfs_fedl_pasada() {
+	if ( ! cfs_fedl_listo() ) { return array( 'error' => 'faltan las piezas de las fichas (fragmento M45) o de Dropbox' ); }
+	$hechos = get_option( 'cfs_fedl_hechos' ); if ( ! is_array( $hechos ) ) { $hechos = array(); }
+	$r = array( 'fecha' => current_time( 'Y-m-d H:i' ), 'puestos' => array(), 'saltados' => array(), 'fallos' => array(), 'sin_ficha' => array() );
+	foreach ( cfs_fed_tipos() as $carpeta => $t ) {
+		/* Valen todos los archivos «zz_Logos*.json» de la carpeta (así se pueden añadir listas sin tocar las anteriores). */
+		$archivos = cfs_comp_lista( CFS_FED_RAIZ . '/' . $carpeta ); if ( false === $archivos ) { continue; }
+		$lista = array();
+		foreach ( $archivos as $x ) {
+			if ( 'file' !== ( $x['.tag'] ?? '' ) || ! preg_match( '/^zz_Logos.*\.json$/i', $x['name'] ) ) { continue; }
+			$txt = cfs_comp_descarga( $x['path_display'] ); if ( false === $txt || '' === trim( (string) $txt ) ) { continue; }
+			$l = json_decode( $txt, true ); if ( ! is_array( $l ) ) { $r['fallos'][] = $carpeta . ': ' . $x['name'] . ' no se puede leer (JSON mal formado)'; continue; }
+			$lista = array_merge( $lista, $l );
+		}
+		if ( ! $lista ) { continue; }
+		$cat = cfs_fed_cat( $t['cat'] ); if ( ! $cat ) { $r['fallos'][] = 'falta la sección ' . $carpeta; continue; }
+		$fichas = array(); foreach ( (array) cfs_fed_fichas_de( $cat ) as $d ) { $fichas[ cfs_fed_norm( $d->post_title ) ] = $d; }
+		$cambios = false;
+		foreach ( $lista as $e ) {
+			if ( ! is_array( $e ) || empty( $e['ficha'] ) || empty( $e['url'] ) ) { continue; }
+			$n = cfs_fed_norm( $e['ficha'] ); $doc = $fichas[ $n ] ?? null;
+			if ( ! $doc ) { foreach ( $fichas as $k => $d ) { if ( '' !== $n && ( 0 === strpos( $k, $n . ' ' ) || 0 === strpos( $n, $k . ' ' ) ) ) { $doc = $d; break; } } }
+			if ( ! $doc ) { $r['sin_ficha'][] = $carpeta . ': ' . $e['ficha']; continue; }
+			$clave = md5( $e['url'] ); $ya = $hechos[ $doc->ID ] ?? '';
+			if ( $ya === $clave ) { continue; } /* esta misma dirección ya se puso */
+			if ( has_post_thumbnail( $doc->ID ) && empty( $e['reemplazar'] ) && '' === $ya ) { $r['saltados'][] = $doc->post_title . ' (ya tiene imagen puesta a mano)'; continue; }
+			$res = cfs_fedl_pon_logo( $doc->ID, $e['url'], trim( preg_replace( '#\s+(como|\().*$#u', '', $doc->post_title ) ) );
+			if ( is_int( $res ) ) { $hechos[ $doc->ID ] = $clave; $cambios = true; $r['puestos'][] = $doc->post_title . ' ← ' . $e['url'] . ( empty( $e['fuente'] ) ? '' : ' (' . $e['fuente'] . ')' ); }
+			else { $r['fallos'][] = $doc->post_title . ': ' . $res . ' (' . $e['url'] . ')'; }
+		}
+		if ( ( $r['puestos'] || $r['fallos'] || $r['sin_ficha'] ) && function_exists( 'cfs_ed_dbx_sube' ) ) {
+			$md = "# Logos de las fichas · " . $carpeta . " · " . $r['fecha'] . "\n\n";
+			$md .= "Lo que Madre ha hecho con la lista «" . CFS_FEDL_ARCHIVO . "» de esta carpeta.\n\n";
+			$md .= "## Puestos\n" . ( $r['puestos'] ? '- ' . implode( "\n- ", $r['puestos'] ) : '(ninguno)' ) . "\n\n";
+			$md .= "## Sin ficha con ese nombre\n" . ( $r['sin_ficha'] ? '- ' . implode( "\n- ", $r['sin_ficha'] ) : '(ninguno)' ) . "\n\n";
+			$md .= "## Fallos\n" . ( $r['fallos'] ? '- ' . implode( "\n- ", $r['fallos'] ) : '(ninguno)' ) . "\n\n";
+			$md .= "## Saltados\n" . ( $r['saltados'] ? '- ' . implode( "\n- ", $r['saltados'] ) : '(ninguno)' ) . "\n";
+			cfs_ed_dbx_sube( CFS_FED_RAIZ . '/' . $carpeta . '/zz_Logos resultado (de Claude).md', $md );
+		}
+	}
+	update_option( 'cfs_fedl_hechos', $hechos, false );
+	update_option( 'cfs_fedl_ultimo', $r, false );
+	return $r;
+}
+
+add_action( 'cfs_fedl_hora', 'cfs_fedl_pasada' );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_fedl_hora' ) ) { wp_schedule_event( time() + 600, 'hourly', 'cfs_fedl_hora' ); } } );
+
+/* Para lanzarla a mano y ver el resultado (solo administradores): /wp-json/cfs-fichas/v1/logos */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-fichas/v1', '/logos', array( 'methods' => array( 'GET', 'POST' ), 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $req ) {
+		if ( 'POST' === $req->get_method() ) { return rest_ensure_response( cfs_fedl_pasada() ); }
+		return rest_ensure_response( array( 'ultimo' => get_option( 'cfs_fedl_ultimo' ), 'hechos' => get_option( 'cfs_fedl_hechos' ) ) );
+	} ) );
+} );

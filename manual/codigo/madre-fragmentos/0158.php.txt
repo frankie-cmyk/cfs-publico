@@ -1,0 +1,71 @@
+/* Reflejo en GitHub del fragmento 158 de Madre («[M15 Modelo de valoración] Claude - ficha de cada modelo de valoración, armada desde el propio modelo»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M15 Modelo de valoración] Claude 20-10-2026 · Ficha de cada modelo de valoración, armada desde el propio modelo (pedido por Frankie el 20-10-2026:
+ * «crear esta ficha dentro de Recursos; posiblemente creemos más modelos; debe actualizarse si cambiamos el modelo»).
+ * - Cada modelo se da de alta con el filtro cfs_modelos_valoracion (nombre, qué es, estado, versión vigente, versiones con su fecha y sus cambios,
+ *   ejes, criterios con sus pesos, reglas, notas, datos, consulta de la que salen sus datos y, si los tiene, resultados de prueba).
+ *   El de competidores lo da de alta su propio fragmento (Valoración de competidores · metodología), con la misma lista de criterios que usa para calcular.
+ * - [cfs_modelo_valoracion modelo="…" parte="cabecera|ejes|reglas|versiones|pruebas|sustituye"] pinta cada parte en la ficha. Nada de eso se escribe a mano.
+ * - Las fichas viven en Recursos › Modelos de valoración. Plantilla: MKT_Drop/99_cfs.us/zz_Plantillas/Plantilla Modelos de valoración.md.
+ * Revertir: desactivar este fragmento (la ficha se queda sin esas partes).
+ */
+function cfs_modelos_valoracion() { return (array) apply_filters( 'cfs_modelos_valoracion', array() ); }
+function cfs_modelo_fecha( $t ) { return $t ? esc_html( wp_date( 'j \d\e F \d\e Y, H:i', (int) $t ) ) : '<span class="cfs-consulta-no">No registrado</span>'; }
+function cfs_modelo_version( $m ) {
+	foreach ( (array) $m['versiones'] as $v ) { if ( (string) $v[0] === (string) $m['version'] ) { return $v; } }
+	return array( $m['version'], '', '' );
+}
+add_shortcode( 'cfs_modelo_valoracion', function ( $a ) {
+	$a = shortcode_atts( array( 'modelo' => '', 'parte' => 'cabecera' ), $a );
+	$M = cfs_modelos_valoracion(); $m = $M[ $a['modelo'] ] ?? null;
+	if ( ! $m ) { return '<p class="cfs-consulta-no">Este modelo no está dado de alta.</p>'; }
+	$v = cfs_modelo_version( $m );
+	$pend = '<span class="cfs-consulta-no">Cambios de esta versión pendientes de describir</span>';
+	switch ( $a['parte'] ) {
+		case 'cabecera':
+			$u = ( ! empty( $m['consulta'] ) && function_exists( 'cfs_consulta_url' ) ) ? cfs_consulta_url( $m['consulta'] ) : '';
+			$ev = is_callable( $m['evaluada'] ?? null ) ? call_user_func( $m['evaluada'] ) : 0;
+			$f = array(
+				'Qué es'                     => esc_html( $m['que'] ),
+				'Versión vigente'            => esc_html( $m['version'] ) . ( $v[1] ? ' · ' . esc_html( $v[1] ) : '' ),
+				'Estado'                     => esc_html( $m['estado'] ),
+				'Qué cambió en esta versión' => $v[2] ? esc_html( $v[2] ) : $pend,
+				'Datos'                      => esc_html( $m['datos'] ),
+				'Cómo se obtienen los datos' => $u ? '<a href="' . esc_url( $u ) . '">Ficha de la consulta</a>' : '<span class="cfs-consulta-no">Pendiente de confirmar</span>',
+				'Última evaluación'          => cfs_modelo_fecha( $ev ),
+			);
+			$o = '<div class="app-card"><table><tbody>';
+			foreach ( $f as $k => $x ) { $o .= '<tr><td><span class="lbl">' . esc_html( $k ) . '</span></td><td>' . $x . '</td></tr>'; }
+			return $o . '</tbody></table></div>';
+		case 'ejes':
+			$o = '<p>' . esc_html( $m['ejes_texto'] ?? 'Dos ejes de 0 a 100. Cada uno es la media de sus criterios según su peso:' ) . '</p><ul>'; /* 20-10-2026: cada modelo puede explicar sus ejes con ejes_texto */
+			foreach ( (array) $m['ejes'] as $e => $n ) {
+				$c = array_filter( (array) $m['criterios'], function ( $x ) use ( $e ) { return $x['eje'] === $e; } );
+				usort( $c, function ( $p, $q ) { return $q['peso'] <=> $p['peso']; } );
+				$o .= '<li><strong>' . esc_html( $n ) . '</strong>: ' . esc_html( implode( '; ', array_map( function ( $x ) { return mb_strtolower( mb_substr( $x['n'], 0, 1 ) ) . mb_substr( $x['n'], 1 ) . ', ' . (int) $x['peso'] . ' %'; }, $c ) ) ) . '.</li>';
+			}
+			$o .= '</ul>';
+			foreach ( (array) ( $m['notas'] ?? array() ) as $x ) { $o .= '<p>' . esc_html( $x ) . '</p>'; }
+			return $o;
+		case 'reglas':
+			return '<ol class="wp-block-list">' . implode( '', array_map( function ( $x ) { return '<li>' . esc_html( $x ) . '</li>'; }, (array) $m['reglas'] ) ) . '</ol>';
+		case 'versiones':
+			$vs = array_reverse( (array) $m['versiones'] ); $o = '';
+			if ( (string) $v[0] === (string) $m['version'] && '' === $v[1] ) { $o .= '<p>La versión vigente, la ' . esc_html( $m['version'] ) . ', todavía no tiene su fecha ni sus cambios descritos.</p>'; }
+			$o .= '<ul class="wp-block-list">';
+			foreach ( $vs as $x ) { $o .= '<li><strong>Versión ' . esc_html( $x[0] ) . ( (string) $x[0] === (string) $m['version'] ? ' (vigente)' : '' ) . '</strong>' . ( $x[1] ? ' · ' . esc_html( $x[1] ) : '' ) . ': ' . esc_html( $x[2] ) . '</li>'; }
+			return $o . '</ul>';
+		case 'pruebas':
+			$p = is_callable( $m['pruebas'] ?? null ) ? call_user_func( $m['pruebas'] ) : array();
+			if ( ! $p ) { return '<p class="cfs-consulta-no">No registrado</p>'; }
+			return '<ul>' . implode( '', array_map( function ( $x ) { return '<li><strong>' . esc_html( $x['n'] ) . '</strong>: ' . esc_html( $x['r'] ) . ( $x['alerta'] ? ', con borde rojo de salud financiera débil' : '' ) . '.</li>'; }, $p ) ) . '</ul>';
+		case 'sustituye':
+			return '<p>Se sustituirá por la metodología ' . esc_html( $m['version'] ) . ' cuando un Master la apruebe.</p>';
+	}
+	return '';
+} );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['modelo-valoracion'] = array( 'nombre' => 'Ficha de modelo de valoración (M15)', 'actual' => 'Texto escrito a mano en la página del método, que se quedaba atrás al cambiar la versión', 'destino' => 'Ficha en Recursos › Modelos de valoración armada desde el propio modelo: versión, cambios, ejes, criterios, reglas y resultados de prueba (fragmento M15)' );
+	return $f;
+}, 20 );

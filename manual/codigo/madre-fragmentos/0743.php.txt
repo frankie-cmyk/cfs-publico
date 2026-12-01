@@ -1,0 +1,220 @@
+/* Reflejo en GitHub del fragmento 743 de Madre («[M7 Cumplimiento] Claude - aplica los cambios que deja el barrido (Barridos/Cambios por aplicar)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [M7 Cumplimiento] Aplica los cambios que deja el barrido (Claude, 25-11-2026, con el «ok» de Frankie).
+ *
+ * La revisión en la nube no puede reescribir las auditorías grandes (ISO 27001, ENS). Cuando no puede
+ * guardar, deja sus cambios en «Barridos/AAAA-MM-DD Cambios por aplicar (….json» con el formato
+ * «cfs-cambios-1» (procedimiento del barrido, paso 6). Esta pieza los aplica sola cada hora (reloj
+ * único del vigía, cfs_cum_hora) o al pulsar POST cfs-cum/v1/aplica: guarda antes la versión anterior
+ * en «zz_Versiones anteriores», aplica sin repetir nada, sube la versión, comprueba que el archivo sigue
+ * entero, mueve el archivo de cambios a «Barridos/Aplicados» y vuelve a leer la auditoría.
+ * Salud de Madre enseña si quedan cambios sin aplicar (filtro cfs_salud_piezas).
+ * Desde el 25-11-2026 (tarde) también admite declarado_añadir y auditado, y deja «Resumen para el barrido.json»
+ * (lo justo de cada norma) para que el barrido no tenga que leer las auditorías enteras.
+ * Revertir: apagar este fragmento; las versiones anteriores están en «zz_Versiones anteriores».
+ */
+if ( ! defined( 'ABSPATH' ) ) { return; }
+
+function cfs_cumc_dir() { return defined( 'CFS_CUM_DIR' ) ? CFS_CUM_DIR : '/MKT_Drop/99_cfs.us/Certificaciones/Auditorías (datos para la web)'; }
+
+function cfs_cumc_json( $d ) {
+	$s = wp_json_encode( $d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+	return preg_replace_callback( '/^( +)/m', function ( $m ) { return str_repeat( ' ', (int) ( strlen( $m[1] ) / 2 ) ); }, $s );
+}
+
+function cfs_cumc_mueve( $de, $a ) {
+	$h = cfs_ed_dbx_cab( array( 'Content-Type' => 'application/json' ) );
+	if ( is_wp_error( $h ) ) { return $h; }
+	$r = wp_remote_post( 'https://api.dropboxapi.com/2/files/move_v2', array( 'timeout' => 60, 'headers' => $h, 'body' => wp_json_encode( array( 'from_path' => $de, 'to_path' => $a, 'autorename' => true ) ) ) );
+	if ( is_wp_error( $r ) ) { return $r; }
+	if ( 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return new WP_Error( 'cfs_cumc', 'Dropbox no dejó mover ' . basename( $de ) . ': ' . substr( wp_strip_all_tags( wp_remote_retrieve_body( $r ) ), 0, 160 ) ); }
+	return true;
+}
+
+/* Los archivos de cambios que esperan en «Barridos» (sin entrar en subcarpetas). */
+function cfs_cumc_pendientes() {
+	$dir = cfs_cumc_dir() . '/Barridos';
+	$l = cfs_ed_dbx_lista( $dir );
+	if ( is_wp_error( $l ) ) { return $l; }
+	$out = array(); $base = strtolower( $dir ) . '/';
+	foreach ( $l as $low => $e ) {
+		if ( 0 !== strpos( $low, $base ) ) { continue; }
+		$resto = substr( $low, strlen( $base ) );
+		if ( false !== strpos( $resto, '/' ) ) { continue; }
+		if ( ! preg_match( '/cambios por aplicar.*\.json$/u', $resto ) ) { continue; }
+		$out[ $e['p'] ] = $e['m'];
+	}
+	ksort( $out );
+	return $out;
+}
+
+function cfs_cumc_aplica_norma( &$a, $c, $fecha ) {
+	$n = 0; $idx = array();
+	foreach ( (array) ( $a['obligaciones'] ?? array() ) as $i => $o ) { if ( ! empty( $o['id'] ) ) { $idx[ $o['id'] ] = $i; } }
+	$validos = array( 'si', 'medias', 'no', 'na' );
+	foreach ( (array) ( $c['rutas'] ?? array() ) as $vieja => $nueva ) {
+		foreach ( $a['obligaciones'] as $i => $o ) { foreach ( (array) ( $o['evidencias'] ?? array() ) as $j => $e ) {
+			if ( is_array( $e ) && ( $e['ruta'] ?? '' ) === $vieja ) { $a['obligaciones'][ $i ]['evidencias'][ $j ]['ruta'] = $nueva; $n++; }
+		} }
+	}
+	foreach ( (array) ( $c['obligaciones'] ?? array() ) as $id => $x ) {
+		if ( ! isset( $idx[ $id ] ) ) { return new WP_Error( 'cfs_cumc', 'La obligación ' . $id . ' no existe.' ); }
+		$o = &$a['obligaciones'][ $idx[ $id ] ];
+		$tiene = array(); foreach ( (array) ( $o['evidencias'] ?? array() ) as $e ) { if ( is_array( $e ) ) { $tiene[ $e['ruta'] ?? '' ] = 1; } }
+		foreach ( (array) ( $x['evidencias_añadir'] ?? array() ) as $e ) {
+			if ( ! is_array( $e ) || empty( $e['ruta'] ) || isset( $tiene[ $e['ruta'] ] ) ) { continue; }
+			$o['evidencias'][] = $e; $tiene[ $e['ruta'] ] = 1; $n++;
+		}
+		$h = trim( (string) ( $x['hallazgo_añadir'] ?? '' ) );
+		if ( '' !== $h && false === mb_strpos( (string) ( $o['hallazgo'] ?? '' ), $h ) ) { $o['hallazgo'] = trim( ( $o['hallazgo'] ?? '' ) . ' ' . $h ); $n++; }
+		$q = trim( (string) ( $x['accion_que_añadir'] ?? '' ) );
+		if ( empty( $o['accion'] ) && ! empty( $x['accion_si_no_tiene'] ) && is_array( $x['accion_si_no_tiene'] ) ) { $o['accion'] = $x['accion_si_no_tiene']; $n++; }
+		elseif ( '' !== $q ) {
+			if ( empty( $o['accion'] ) ) { $o['accion'] = array( 'que' => $q, 'responsable' => 'Pendiente de asignar', 'plazo' => '', 'prioridad' => 'media', 'observacion' => true ); $n++; }
+			elseif ( false === mb_strpos( (string) ( $o['accion']['que'] ?? '' ), $q ) ) { $o['accion']['que'] = trim( ( $o['accion']['que'] ?? '' ) . ' ' . $q ); $n++; }
+		}
+		foreach ( (array) ( $x['declarado_añadir'] ?? array() ) as $dd ) { if ( is_array( $dd ) && ! in_array( $dd, (array) ( $o['declarado'] ?? array() ), true ) ) { $o['declarado'][] = $dd; $n++; } }
+		if ( isset( $x['auditado'] ) && is_array( $x['auditado'] ) && $x['auditado'] !== ( $o['auditado'] ?? null ) ) { $o['auditado'] = $x['auditado']; $n++; }
+		foreach ( (array) ( $x['historial_añadir'] ?? array() ) as $hh ) { if ( is_array( $hh ) && ! in_array( $hh, (array) ( $o['historial'] ?? array() ), true ) ) { $o['historial'][] = $hh; $n++; } }
+		if ( isset( $x['estado'] ) && $x['estado'] !== ( $o['estado'] ?? '' ) ) {
+			if ( ! in_array( $x['estado'], $validos, true ) ) { return new WP_Error( 'cfs_cumc', 'Estado no válido en ' . $id . '.' ); }
+			if ( empty( $x['historial_añadir'] ) ) { return new WP_Error( 'cfs_cumc', 'Cambio de estado sin historial en ' . $id . '.' ); }
+			$o['estado'] = $x['estado']; $a['fecha_auditoria'] = $fecha; $n++;
+		}
+		$v = (string) ( $x['verificado'] ?? $fecha );
+		if ( $v > (string) ( $o['verificado'] ?? '' ) ) { $o['verificado'] = $v; $n++; }
+		unset( $o );
+	}
+	$nov = &$a['barrido']['novedades']; if ( ! is_array( $nov ) ) { $nov = array(); }
+	foreach ( (array) ( $c['novedades_añadir'] ?? array() ) as $x ) {
+		if ( ! is_array( $x ) ) { continue; } $ya = false;
+		foreach ( $nov as $y ) { if ( is_array( $y ) && ( $y['fecha'] ?? '' ) === ( $x['fecha'] ?? '' ) && ( $y['ruta'] ?? '' ) === ( $x['ruta'] ?? '' ) && ( $y['titulo'] ?? '' ) === ( $x['titulo'] ?? '' ) ) { $ya = true; break; } }
+		if ( ! $ya ) { $nov[] = $x; $n++; }
+	}
+	unset( $nov );
+	$apo = &$a['aportaciones']; if ( ! is_array( $apo ) ) { $apo = array(); }
+	foreach ( (array) ( $c['aportaciones_añadir'] ?? array() ) as $x ) {
+		if ( ! is_array( $x ) ) { continue; } $ya = false;
+		foreach ( $apo as $y ) { if ( is_array( $y ) && ( $y['archivo'] ?? '' ) === ( $x['archivo'] ?? '' ) ) { $ya = true; break; } }
+		if ( ! $ya ) { $apo[] = $x; $n++; }
+	}
+	unset( $apo );
+	return $n;
+}
+
+function cfs_cumc_aplica() {
+	if ( ! function_exists( 'cfs_ed_dbx_lista' ) ) { return new WP_Error( 'cfs_cumc', 'Falta la conexión a Dropbox de la web.' ); }
+	if ( get_transient( 'cfs_cumc_cerrojo' ) ) { return new WP_Error( 'cfs_cumc', 'Ya se están aplicando cambios.' ); }
+	set_transient( 'cfs_cumc_cerrojo', 1, 15 * MINUTE_IN_SECONDS );
+	$GLOBALS['cfs_cola_directo'] = true;
+	$est = array( 'mirado' => current_time( 'Y-m-d H:i' ), 'aplicados' => array(), 'esperan' => array(), 'error' => '' );
+	$pend = cfs_cumc_pendientes();
+	if ( is_wp_error( $pend ) ) { $est['error'] = $pend->get_error_message(); }
+	else {
+		foreach ( $pend as $ruta => $mod ) {
+			$b = cfs_ed_dbx_baja( $ruta );
+			if ( is_wp_error( $b ) ) { $est['error'] = $b->get_error_message(); break; }
+			$c = json_decode( $b['cuerpo'], true );
+			if ( ! is_array( $c ) || 'cfs-cambios-1' !== ( $c['formato'] ?? '' ) ) { $est['esperan'][] = array( 'archivo' => basename( $ruta ), 'desde' => $mod, 'motivo' => 'no tiene el formato cfs-cambios-1' ); continue; }
+			$fecha = preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) ( $c['generado'] ?? '' ) ) ? $c['generado'] : substr( current_time( 'Y-m-d' ), 0, 10 );
+			$fallo = '';
+			foreach ( (array) ( $c['normas'] ?? array() ) as $clave => $cn ) {
+				if ( ! preg_match( '/^[a-z0-9-]+$/', $clave ) ) { $fallo = 'clave no válida'; break; }
+				$dest = cfs_cumc_dir() . '/' . $clave . '.json';
+				$v = cfs_ed_dbx_baja( $dest );
+				if ( is_wp_error( $v ) ) { $fallo = $v->get_error_message(); break; }
+				$a = json_decode( $v['cuerpo'], true );
+				if ( ! is_array( $a ) || empty( $a['obligaciones'] ) ) { $fallo = 'la auditoría ' . $clave . ' no se pudo leer'; break; }
+				$antes = count( $a['obligaciones'] );
+				$n = cfs_cumc_aplica_norma( $a, (array) $cn, $fecha );
+				if ( is_wp_error( $n ) ) { $fallo = $clave . ': ' . $n->get_error_message(); break; }
+				if ( ! empty( $c['barrido_ultimo'] ) && $c['barrido_ultimo'] > (string) ( $a['barrido']['ultimo'] ?? '' ) ) { $a['barrido']['ultimo'] = $c['barrido_ultimo']; $n++; }
+				if ( ! $n ) { continue; }
+				if ( count( $a['obligaciones'] ) !== $antes ) { $fallo = $clave . ': cambia el número de obligaciones'; break; }
+				if ( preg_match( '/^(\d+)\.(\d+)$/', (string) ( $a['version'] ?? '' ), $m ) ) { $a['version'] = $m[1] . '.' . ( (int) $m[2] + 1 ); }
+				$copia = cfs_ed_dbx_sube( cfs_cumc_dir() . '/zz_Versiones anteriores/' . current_time( 'Y-m-d Hi' ) . ' ' . $clave . '.json', $v['cuerpo'] );
+				if ( is_wp_error( $copia ) ) { $fallo = 'no se pudo guardar la versión anterior de ' . $clave; break; }
+				$s = cfs_cumc_json( $a );
+				$ok = cfs_ed_dbx_sube( $dest, $s );
+				if ( is_wp_error( $ok ) ) { $fallo = 'no se pudo guardar ' . $clave . ': ' . $ok->get_error_message(); break; }
+				$re = cfs_ed_dbx_baja( $dest ); $rj = is_wp_error( $re ) ? null : json_decode( $re['cuerpo'], true );
+				if ( ! is_array( $rj ) || count( (array) ( $rj['obligaciones'] ?? array() ) ) !== $antes ) { $fallo = 'la auditoría ' . $clave . ' no quedó entera'; break; }
+				if ( function_exists( 'cfs_cum_releer' ) ) { cfs_cum_releer( $clave ); }
+			}
+			if ( '' !== $fallo ) { $est['error'] = basename( $ruta ) . ': ' . $fallo; $est['esperan'][] = array( 'archivo' => basename( $ruta ), 'desde' => $mod, 'motivo' => $fallo ); break; }
+			$mv = cfs_cumc_mueve( $ruta, cfs_cumc_dir() . '/Barridos/Aplicados/' . basename( $ruta ) );
+			if ( is_wp_error( $mv ) ) { $est['error'] = $mv->get_error_message(); break; }
+			$est['aplicados'][] = basename( $ruta );
+			if ( function_exists( 'cfs_cdm_apunta' ) ) { cfs_cdm_apunta( 'Certificaciones: aplicados los cambios del barrido «' . basename( $ruta ) . '».' ); }
+		}
+	}
+	$prev = get_option( 'cfs_cumc_estado', array() );
+	if ( empty( $est['aplicados'] ) && ! empty( $prev['ultimo_aplicado'] ) ) { $est['ultimo_aplicado'] = $prev['ultimo_aplicado']; }
+	if ( ! empty( $est['aplicados'] ) ) { $est['ultimo_aplicado'] = current_time( 'Y-m-d H:i' ); }
+	update_option( 'cfs_cumc_estado', $est, false );
+	delete_transient( 'cfs_cumc_cerrojo' );
+	return $est;
+}
+
+add_action( 'cfs_cum_hora', 'cfs_cumc_aplica', 5 );
+
+/* Resumen para el barrido (25-11-2026, con el «ok» de Frankie al ahorro): lo justo de cada norma para que el barrido
+   sepa si hay trabajo y dónde, sin leer las auditorías enteras. Se sube solo cuando cambia. */
+function cfs_cumc_resumen() {
+	if ( ! function_exists( 'cfs_cum_claves' ) || ! function_exists( 'cfs_cum_datos' ) ) { return false; }
+	$hoy = current_time( 'Y-m-d' ); $out = array();
+	foreach ( cfs_cum_claves() as $clave ) {
+		$d = cfs_cum_datos( $clave );
+		if ( ! is_array( $d ) || empty( $d['obligaciones'] ) ) { continue; }
+		$ob = array(); $cad_min = ''; $plazos = array(); $atl = ''; $sgsi = '';
+		foreach ( (array) ( $d['barrido']['novedades'] ?? array() ) as $nv ) {
+			if ( ! is_array( $nv ) ) { continue; }
+			$r = (string) ( $nv['ruta'] ?? '' );
+			if ( false !== strpos( $r, '/Fuentes/Atlassian/Cambios/' ) && basename( $r ) > $atl ) { $atl = basename( $r ); }
+			if ( false !== stripos( (string) ( $nv['titulo'] ?? '' ) . $r, 'SGSI desde Jira' ) && (string) ( $nv['fecha'] ?? '' ) > $sgsi ) { $sgsi = (string) $nv['fecha']; }
+		}
+		foreach ( $d['obligaciones'] as $o ) {
+			$cad = '';
+			foreach ( (array) ( $o['evidencias'] ?? array() ) as $e ) {
+				if ( ! is_array( $e ) ) { continue; }
+				$v = ! empty( $e['vence'] ) ? (string) $e['vence'] : ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) ( $e['fecha'] ?? '' ) ) ? gmdate( 'Y-m-d', strtotime( $e['fecha'] . ' +12 months' ) ) : '' );
+				if ( $v > $cad ) { $cad = $v; }
+			}
+			if ( 'si' === ( $o['estado'] ?? '' ) && '' !== $cad && ( '' === $cad_min || $cad < $cad_min ) ) { $cad_min = $cad; }
+			$pl = is_array( $o['accion'] ?? null ) ? (string) ( $o['accion']['plazo'] ?? '' ) : '';
+			if ( '' !== $pl ) { $plazos[] = array( 'id' => $o['id'] ?? '', 'plazo' => $pl ); }
+			$ob[] = array( 'id' => $o['id'] ?? '', 'titulo' => $o['titulo'] ?? '', 'estado' => $o['estado'] ?? '', 'terminos' => $o['terminos'] ?? array(), 'verificado' => $o['verificado'] ?? '', 'pruebas' => count( (array) ( $o['evidencias'] ?? array() ) ), 'pruebas_al_dia_hasta' => $cad, 'plazo' => $pl, 'auditado' => is_array( $o['auditado'] ?? null ) ? (string) ( $o['auditado']['estado'] ?? '' ) : '' );
+		}
+		$out[ $clave ] = array( 'norma' => $d['norma'] ?? $clave, 'version' => $d['version'] ?? '', 'fecha_auditoria' => $d['fecha_auditoria'] ?? '', 'barrido_ultimo' => $d['barrido']['ultimo'] ?? '', 'carpetas' => $d['barrido']['carpetas'] ?? array(), 'atlassian_ultimo' => $atl, 'sgsi_ultimo' => $sgsi, 'proxima_caducidad' => $cad_min, 'plazos' => $plazos, 'obligaciones' => $ob );
+	}
+	if ( ! $out ) { return false; }
+	ksort( $out );
+	$md5 = md5( wp_json_encode( $out ) );
+	if ( get_option( 'cfs_cumc_resumen_md5', '' ) === $md5 ) { return true; }
+	$doc = array( 'formato' => 'cfs-resumen-barrido-1', 'generado' => current_time( 'c' ), 'nota' => 'Lo escribe la web Madre (fragmento 743) cada vez que cambia una auditoría. Es lo justo para que el barrido sepa si hay trabajo y dónde; la auditoría entera sigue en <clave>.json.', 'normas' => $out );
+	$GLOBALS['cfs_cola_directo'] = true;
+	$ok = cfs_ed_dbx_sube( cfs_cumc_dir() . '/Resumen para el barrido.json', cfs_cumc_json( $doc ) );
+	if ( is_wp_error( $ok ) ) { return $ok; }
+	update_option( 'cfs_cumc_resumen_md5', $md5, false );
+	return true;
+}
+add_action( 'cfs_cum_hora', 'cfs_cumc_resumen', 6 );
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-cum/v1', '/resumen', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { delete_option( 'cfs_cumc_resumen_md5' ); $r = cfs_cumc_resumen(); return is_wp_error( $r ) ? $r : rest_ensure_response( array( 'ok' => $r ) ); } ) );
+	register_rest_route( 'cfs-cum/v1', '/aplica', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $r = cfs_cumc_aplica(); return is_wp_error( $r ) ? $r : rest_ensure_response( $r ); } ) );
+} );
+
+/* Salud de Madre: cambios del barrido que esperan. */
+add_filter( 'cfs_salud_piezas', function ( $L, $ahora ) {
+	$e = get_option( 'cfs_cumc_estado', array() );
+	if ( empty( $e['mirado'] ) ) { $L['cum_cambios'] = array( 'n' => 'Cambios del barrido', 'e' => 'aviso', 't' => 'Todavía no se ha mirado si quedan cambios del barrido de Certificaciones por aplicar.' ); return $L; }
+	$viejos = 0; foreach ( (array) ( $e['esperan'] ?? array() ) as $x ) { $t = strtotime( (string) ( $x['desde'] ?? '' ) ); if ( $t && $ahora - $t > DAY_IN_SECONDS ) { $viejos++; } }
+	if ( ! empty( $e['error'] ) || $viejos ) {
+		$L['cum_cambios'] = array( 'n' => 'Cambios del barrido', 'e' => 'fallo', 't' => 'Certificaciones tiene ' . count( (array) ( $e['esperan'] ?? array() ) ) . ' archivo(s) de cambios del barrido sin aplicar' . ( $e['error'] ? ': ' . $e['error'] : '.' ) . ' Mientras tanto, lo que enseña Certificaciones no tiene lo último.' );
+	} else {
+		$L['cum_cambios'] = array( 'n' => 'Cambios del barrido', 'e' => 'ok', 't' => 'No quedan cambios del barrido sin aplicar (mirado ' . $e['mirado'] . ( ! empty( $e['ultimo_aplicado'] ) ? '; último aplicado ' . $e['ultimo_aplicado'] : '' ) . ').' );
+	}
+	return $L;
+}, 10, 2 );

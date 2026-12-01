@@ -1,0 +1,87 @@
+/* Reflejo en GitHub del fragmento 441 de Madre («[M1 Página · Menú móvil] Claude - menu lateral para el telefono (secciones y apartados)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M1 Página · Menú móvil] Claude 10-11-2026 · Menú para el teléfono.
+ * Pedido por Frankie: «creo que eso debe tener un menu burger lateral, el clasico de moviles».
+ * 01-12-2026 Claude (Frankie, CAMBIALO 13:18): ahora es el menú del móvil del manual, el de Tatanka
+ * (manual: «Menú del móvil»). Debajo de la cabecera, la barra lima «MENÚ» con tres rayas que se vuelven
+ * aspa; al pulsarla se abre el panel lima claro con las secciones (la actual marcada) y, con la flecha,
+ * los apartados de la sección. Deja de ser el panel oscuro que salía de lado.
+ * Funciona por debajo de 1024 píxeles de ancho; en el ordenador no cambia nada.
+ * No copia los enlaces a mano: los toma de los menús que ya hay, así que si se añade una sección sale sola.
+ * Copia de antes: fragmento 1255. Revertir: copiar su código aquí.
+ */
+add_action( 'wp_footer', function () {
+	if ( is_admin() ) { return; }
+	?>
+<style>:root{--m441-header__logo-alto:40px}
+.cfs-menu-movil{display:none;position:relative!important;z-index:99991!important}
+.cfs-menu-movil .menu-movil-panel{position:absolute;top:100%;left:0;right:0;z-index:99980;max-height:calc(100vh - 120px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:1023px){
+ .cfs-menu-movil{display:block}
+ .cfs-header__top{gap:0}
+ .cfs-header__logo{flex:1 1 auto;min-width:0}
+ .cfs-header__logo img{height:var(--m441-header__logo-alto);width:auto;max-width:100%}
+ .cfs-header{padding-top:var(--ttk-espacio-8);padding-bottom:0}
+ .cfs-header__logo{margin-top:0}
+ .cfs-header__user{margin-top:0}
+ .cfs-header__nav,.cfs-header__secondary-wrap{display:none!important}
+}
+</style>
+<div class="menu-movil cfs-menu-movil"><button type="button" class="menu-movil-boton" aria-expanded="false" aria-controls="cfs-menu-movil-panel">MENÚ<span class="menu-movil-rayas" aria-hidden="true"><span></span><span></span><span></span></span></button><nav class="menu-movil-panel" id="cfs-menu-movil-panel" aria-label="Menú de Madre" hidden><ul></ul></nav></div>
+<script>
+(function(){
+ var caja = document.querySelector('.cfs-menu-movil');
+ if (!caja) { return; }
+ var btn = caja.querySelector('.menu-movil-boton'), pan = caja.querySelector('.menu-movil-panel'), lista = pan.querySelector('ul');
+ /* La barra va justo debajo de la cabecera. */
+ var cab = document.querySelector('.cfs-header');
+ cab = cab ? (cab.closest('header') || cab) : null;
+ if (cab && cab.parentNode) { cab.parentNode.insertBefore(caja, cab.nextSibling); }
+ var aqui = location.pathname.replace(/\/+$/,'');
+ function ruta(h){ try { return new URL(h, location.origin).pathname.replace(/\/+$/,''); } catch(e) { return ''; } }
+ function esActual(a){
+  var li = a.closest ? a.closest('li') : null, h = a.getAttribute('href') || '';
+  return ruta(h) === aqui || (li && /current-cat|current-menu-item|current_page_item|current-cat-ancestor|current-cat-parent/.test(li.className)) || /(^|\s)current/.test(a.className) || (a.classList.contains('cfs-header__home') && (document.body.classList.contains('home') || document.body.classList.contains('cfs-en-inicio')));
+ }
+ function enlace(a){ var n = document.createElement('a'); n.href = a.getAttribute('href') || '#'; n.textContent = (a.textContent || '').trim(); if (esActual(a)) { n.setAttribute('aria-current','page'); } return n; }
+ function monta(){
+  lista.innerHTML = '';
+  var secc = document.querySelector('.cfs-header__nav');
+  if (!secc) { return; }
+  var subs = [];
+  document.querySelectorAll('.cfs-subnav a').forEach(function(a){ if ((a.textContent || '').trim()) { subs.push(a); } });
+  var puesta = false;
+  secc.querySelectorAll('a').forEach(function(a){
+   if (!(a.textContent || '').trim()) { return; }
+   var li = document.createElement('li'); li.className = 'menu-movil-fila';
+   var n = enlace(a); li.appendChild(n); lista.appendChild(li);
+   if (n.hasAttribute('aria-current') && !puesta) {
+    puesta = true; li.classList.add('menu-movil-activa');
+    if (subs.length) {
+     var ab = document.createElement('button'); ab.type = 'button'; ab.className = 'menu-movil-abre'; ab.setAttribute('aria-expanded','true'); ab.setAttribute('aria-label','Cerrar los apartados de ' + n.textContent);
+     ab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
+     li.appendChild(ab);
+     var hueco = document.createElement('li'), sub = document.createElement('ul'); sub.className = 'menu-movil-sub';
+     subs.forEach(function(s){ var l = document.createElement('li'); l.appendChild(enlace(s)); sub.appendChild(l); });
+     hueco.appendChild(sub); lista.appendChild(hueco);
+     ab.addEventListener('click', function(){
+      var abierto = ab.getAttribute('aria-expanded') === 'true';
+      ab.setAttribute('aria-expanded', abierto ? 'false' : 'true');
+      ab.setAttribute('aria-label', (abierto ? 'Abrir' : 'Cerrar') + ' los apartados de ' + n.textContent);
+      ab.querySelector('path').setAttribute('d', abierto ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6');
+      hueco.hidden = abierto;
+     });
+    }
+   }
+  });
+ }
+ function abre(){ monta(); pan.hidden = false; btn.setAttribute('aria-expanded','true'); }
+ function cierra(){ pan.hidden = true; btn.setAttribute('aria-expanded','false'); }
+ btn.addEventListener('click', function(){ if (pan.hidden) { abre(); } else { cierra(); } });
+ document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !pan.hidden) { cierra(); btn.focus(); } });
+ document.addEventListener('click', function(e){ if (!pan.hidden && !caja.contains(e.target)) { cierra(); } });
+ window.addEventListener('resize', function(){ if (window.innerWidth > 1023 && !pan.hidden) { cierra(); } });
+})();
+</script>
+	<?php
+}, 99 );

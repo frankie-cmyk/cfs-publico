@@ -1,0 +1,12 @@
+/* Reflejo en GitHub del fragmento 730 de Madre («[M00 Manual de diseño] Madre - las mediciones del manual no cuentan como visitas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M00 Manual de diseño] Madre - las mediciones del manual no cuentan como visitas.
+ * Cuando Master abre una página con ?cfs_medir=1 (lo hacen las mediciones de «En uso hoy» y las auditorías de diseño), el contador de visitas
+ * (Matomo) queda a la espera de un permiso que nunca llega: no se manda ninguna visita y no se guarda nada en el navegador.
+ * Pedido por Frankie el 12-11-2026 («evalúa el 100 %»). Revertir: desactivar este fragmento.
+ */
+add_action( 'wp_head', function () {
+	if ( empty( $_GET['cfs_medir'] ) || ! current_user_can( 'manage_options' ) ) { return; }
+	echo '<script>window._paq=window._paq||[];window._paq.push(["requireConsent"]);</script>';
+}, 0 );

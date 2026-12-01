@@ -1,0 +1,174 @@
+/* Reflejo en GitHub del fragmento 543 de Madre («[M45 Vigía] Claude - vigía del Dropbox: los cambios se reflejan en la web en minutos»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M45 Vigía] Claude 11-11-2026 (Frankie: «toda nueva incorporación a DROP o desde cualquier fuente debe tener un reflejo inmediato»):
+   vigila los cambios del Dropbox con un cursor y refresca solo lo afectado, en minutos, sin esperar a las memorias de una hora
+   ni a los repasos nocturnos. Se dispara tras servir las páginas (sin frenar a nadie, como mucho cada 4 minutos) y con una
+   tarea de respaldo cada 5. Volver atrás: desactivar este fragmento (no toca datos: borra memorias y llama a repasos existentes). */
+
+function cfs_vigia_api( $url, $body ) {
+	$h = function_exists( 'cfs_ed_dbx_cab' ) ? cfs_ed_dbx_cab( array( 'Content-Type' => 'application/json' ) ) : new WP_Error( 'cfs_vigia', 'Falta la conexión a Dropbox (fragmento 57).' );
+	if ( is_wp_error( $h ) ) { return $h; }
+	$r = wp_remote_post( $url, array( 'timeout' => 30, 'headers' => $h, 'body' => wp_json_encode( $body ) ) );
+	if ( is_wp_error( $r ) ) { return $r; }
+	$j = json_decode( (string) wp_remote_retrieve_body( $r ), true );
+	if ( 200 !== (int) wp_remote_retrieve_response_code( $r ) || ! is_array( $j ) ) {
+		return new WP_Error( 'cfs_vigia', substr( wp_strip_all_tags( (string) wp_remote_retrieve_body( $r ) ), 0, 160 ) );
+	}
+	return $j;
+}
+
+function cfs_vigia_mira() {
+	if ( get_transient( 'cfs_vigia_lock' ) ) { return array( 'ya' => 'en marcha' ); }
+	set_transient( 'cfs_vigia_lock', 1, 180 );
+	$cur = (string) get_option( 'cfs_vigia_cursor' );
+	if ( '' === $cur ) {
+		$j = cfs_vigia_api( 'https://api.dropboxapi.com/2/files/list_folder/get_latest_cursor', array( 'path' => '', 'recursive' => true, 'include_deleted' => true ) );
+		delete_transient( 'cfs_vigia_lock' );
+		if ( is_wp_error( $j ) ) { return array( 'error' => $j->get_error_message() ); }
+		update_option( 'cfs_vigia_cursor', (string) ( $j['cursor'] ?? '' ), false );
+		return array( 'listo' => 'punto de partida guardado', 'cambios' => 0 );
+	}
+	$rutas = array();
+	for ( $i = 0; $i < 4; $i++ ) {
+		$j = cfs_vigia_api( 'https://api.dropboxapi.com/2/files/list_folder/continue', array( 'cursor' => $cur ) );
+		if ( is_wp_error( $j ) ) {
+			delete_transient( 'cfs_vigia_lock' );
+			if ( false !== strpos( $j->get_error_message(), 'reset' ) ) { delete_option( 'cfs_vigia_cursor' ); }
+			return array( 'error' => $j->get_error_message() );
+		}
+		foreach ( (array) ( $j['entries'] ?? array() ) as $e ) {
+			$rutas[] = strtolower( (string) ( $e['path_display'] ?? ( $e['path_lower'] ?? '' ) ) );
+		}
+		$cur = (string) ( $j['cursor'] ?? $cur );
+		if ( empty( $j['has_more'] ) ) { break; }
+	}
+	update_option( 'cfs_vigia_cursor', $cur, false );
+	$hecho = $rutas ? cfs_vigia_aplica( $rutas ) : array();
+	/* Reloj único (Frankie, 11-11-2026): el repaso horario de las auditorías y el apunte diario de la evolución los dispara el vigía; esos fragmentos ya no llevan reloj propio. */
+	if ( cfs_vigia_puedo( 'repaso-horario', 3600 ) ) { @set_time_limit( 180 ); do_action( 'cfs_cum_hora' ); do_action( 'cfs_cev_cron' ); $hecho[] = 'repaso horario (auditorías y evolución)'; }
+	if ( function_exists( 'cfs_cdm_apunta' ) && ( $rutas || $hecho ) ) { cfs_cdm_apunta( 'Vigía' . ( ( get_transient( 'cfs_vigia_por_aviso' ) && delete_transient( 'cfs_vigia_por_aviso' ) ) ? ' (aviso de Dropbox)' : '' ) . ': ' . count( $rutas ) . ( 1 === count( $rutas ) ? ' cambio' : ' cambios' ) . ' en el Dropbox' . ( $hecho ? ' · ' . implode( ' · ', $hecho ) : '' ) ); } /* actividad del centro de mando (M46) */
+	if ( $rutas ) { do_action( 'cfs_vigia_cambios', $rutas ); } /* aviso para los timbres de la nube (11-11-2026) */ update_option( 'cfs_vigia_ult', array( 't' => current_time( 'Y-m-d H:i:s' ), 'cambios' => count( $rutas ), 'hecho' => $hecho ), false );
+	delete_transient( 'cfs_vigia_lock' );
+	return array( 'cambios' => count( $rutas ), 'hecho' => $hecho );
+}
+
+function cfs_vigia_toca( $rutas, $aguja ) {
+	foreach ( $rutas as $r ) { if ( false !== strpos( $r, $aguja ) ) { return true; } }
+	return false;
+}
+/* Trabajos pesados: como mucho una vez cada tantos segundos, aunque lleguen muchos cambios seguidos. */
+function cfs_vigia_puedo( $clave, $cada ) {
+	$m = get_option( 'cfs_vigia_marcas', array() ); if ( ! is_array( $m ) ) { $m = array(); }
+	if ( isset( $m[ $clave ] ) && time() - (int) $m[ $clave ] < $cada ) { return false; }
+	$m[ $clave ] = time();
+	update_option( 'cfs_vigia_marcas', $m, false );
+	return true;
+}
+function cfs_vigia_aplica( $rutas ) {
+	$h = array();
+	@set_time_limit( 120 );
+	if ( cfs_vigia_toca( $rutas, '/00_instrucciones' ) ) {
+		delete_transient( 'cfs_normas2' );
+		if ( function_exists( 'cfs_normas_sincroniza' ) ) { cfs_normas_sincroniza(); }
+		if ( function_exists( 'cfs_instr_sincroniza' ) ) { cfs_instr_sincroniza(); }
+		if ( function_exists( 'cfs_arb_revisa' ) && cfs_vigia_puedo( 'arbol', 1800 ) ) { cfs_arb_revisa(); if ( function_exists( 'cfs_arb_espejo' ) ) { cfs_arb_espejo( true ); } }
+		$h[] = 'instrucciones y normas';
+	}
+	if ( cfs_vigia_toca( $rutas, 'datos_valoracion.json' ) ) { delete_transient( 'cfs_ana_vivos' ); $h[] = 'análisis'; }
+	if ( function_exists( 'cfs_cum_releer' ) && defined( 'CFS_CUM_DIR' ) ) {
+		$dir = strtolower( CFS_CUM_DIR );
+		foreach ( $rutas as $r ) {
+			if ( 0 === strpos( $r, $dir ) && '.json' === substr( $r, -5 ) ) {
+				cfs_cum_releer( sanitize_key( pathinfo( $r, PATHINFO_FILENAME ) ) );
+				$h[] = 'cumplimiento ' . pathinfo( $r, PATHINFO_FILENAME );
+			}
+		}
+	}
+	if ( cfs_vigia_toca( $rutas, '40_financiero' ) && cfs_vigia_puedo( 'fact', 600 ) ) {
+		if ( function_exists( 'cfs_fact_lee' ) ) { cfs_fact_lee(); }
+		if ( function_exists( 'cfs_cf_lee' ) ) { cfs_cf_lee(); }
+		delete_transient( 'cfs_ed_relee_hoy' );
+		$h[] = 'facturación';
+	}
+	if ( cfs_vigia_toca( $rutas, '91_competidores' ) && cfs_vigia_puedo( 'comp', 1800 ) ) {
+		if ( function_exists( 'cfs_comp_actualiza' ) ) { cfs_comp_actualiza(); }
+		if ( function_exists( 'cfs_compfin_actualiza' ) ) { cfs_compfin_actualiza(); }
+		$h[] = 'competidores';
+	}
+	if ( cfs_vigia_toca( $rutas, '/en datos/' ) ) { delete_transient( 'cfs_ed_relee_hoy' ); $h[] = 'en datos'; }
+	if ( cfs_vigia_toca( $rutas, '99_cfs.us' ) ) { delete_transient( 'cfs_foto_datos' ); delete_transient( 'cfs_show_lista' ); }
+	return array_values( array_unique( $h ) );
+}
+
+/* Disparo: tras servir cada página, un aviso interno que corre aparte (la página no espera); respaldo cada 5 minutos. */
+add_action( 'shutdown', function () {
+	if ( is_admin() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) { return; }
+	if ( get_transient( 'cfs_vigia_pausa' ) ) { return; }
+	set_transient( 'cfs_vigia_pausa', 1, 240 );
+	wp_remote_post( rest_url( 'cfs-vigia/v1/tick' ), array( 'blocking' => false, 'timeout' => 2, 'headers' => array( 'X-CFS-Vigia' => wp_hash( 'cfs_vigia' ) ) ) );
+}, 99 );
+add_filter( 'cron_schedules', function ( $s ) { $s['cfs_5min'] = array( 'interval' => 900, 'display' => 'Cada quince minutos (vigía; desde el 11-11-2026 Dropbox avisa al momento y esto es la red de seguridad)' ); return $s; } );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_vigia_cron' ) ) { wp_schedule_event( time() + 300, 'cfs_5min', 'cfs_vigia_cron' ); } } );
+add_action( 'cfs_vigia_cron', function () { delete_transient( 'cfs_vigia_pausa' ); cfs_vigia_mira(); } );
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-vigia/v1', '/tick', array(
+		'methods' => 'POST',
+		'permission_callback' => '__return_true',
+		'callback' => function ( $r ) {
+			if ( ! hash_equals( wp_hash( 'cfs_vigia' ), (string) $r->get_header( 'x_cfs_vigia' ) ) ) { return new WP_Error( 'cfs_vigia', 'No.', array( 'status' => 403 ) ); }
+			return cfs_vigia_mira();
+		},
+	) );
+	register_rest_route( 'cfs-vigia/v1', '/mira', array(
+		'methods' => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function () { delete_transient( 'cfs_vigia_pausa' ); return cfs_vigia_mira(); },
+	) );
+} );
+
+/* El botón Actualizar de Master pasa también por el vigía, como segundo paso. */
+add_filter( 'cfs_act_pasos', function ( $p ) {
+	array_splice( $p, 1, 0, array( array( 't' => 'Vigía del Dropbox', 'r' => array( array( 'ruta' => 'cfs-vigia/v1/mira' ) ), 'det' => array( 'campo' => 'cambios', 'suf' => ' cambios vistos' ) ) ) );
+	return $p;
+} );
+
+/* Aviso de Dropbox (11-11-2026, Frankie: «ok, hazlo»): Dropbox avisa a Madre en cuanto cambia algo y el vigía mira al momento, sin esperar a su vuelta de cinco minutos.
+ * Dirección que se da de alta en la aplicación de Dropbox de la web: https://www.m-cfs.us/wp-json/cfs/v1/dropbox-aviso
+ * Solo se fía de los avisos firmados con el App secret de esa aplicación. Revertir: quitar este bloque y borrar la dirección en la aplicación de Dropbox. */
+function cfs_vigia_aviso_mira() {
+	if ( get_transient( 'cfs_vigia_lock' ) ) { if ( ! wp_next_scheduled( 'cfs_vigia_aviso_luego' ) ) { wp_schedule_single_event( time() + 60, 'cfs_vigia_aviso_luego' ); } return; }
+	delete_transient( 'cfs_vigia_pausa' ); set_transient( 'cfs_vigia_pausa', 1, 240 ); set_transient( 'cfs_vigia_por_aviso', 1, 120 );
+	wp_remote_post( rest_url( 'cfs-vigia/v1/tick' ), array( 'blocking' => false, 'timeout' => 2, 'headers' => array( 'X-CFS-Vigia' => wp_hash( 'cfs_vigia' ) ) ) );
+}
+add_action( 'cfs_vigia_aviso_luego', 'cfs_vigia_aviso_mira' );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs/v1', '/dropbox-aviso', array(
+		array( 'methods' => 'GET', 'permission_callback' => '__return_true', 'callback' => function ( $r ) {
+			$c = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $r->get_param( 'challenge' ) );
+			header( 'Content-Type: text/plain; charset=utf-8' ); header( 'X-Content-Type-Options: nosniff' ); echo $c; exit;
+		} ),
+		array( 'methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => function ( $r ) {
+			$o = function_exists( 'cfs_dbx99_opt' ) ? cfs_dbx99_opt() : array();
+			$sec = (string) ( $o['secret'] ?? '' ); $sig = (string) $r->get_header( 'x_dropbox_signature' );
+			if ( '' === $sec || '' === $sig || ! hash_equals( hash_hmac( 'sha256', $r->get_body(), $sec ), $sig ) ) { return new WP_REST_Response( array( 'ok' => false ), 403 ); }
+			update_option( 'cfs_vigia_dbx_aviso', time(), false );
+			if ( cfs_vigia_puedo( 'dbx_aviso', 20 ) ) { cfs_vigia_aviso_mira(); }
+			elseif ( ! wp_next_scheduled( 'cfs_vigia_aviso_luego' ) ) { wp_schedule_single_event( time() + 30, 'cfs_vigia_aviso_luego' ); }
+			return new WP_REST_Response( array( 'ok' => true ), 200 );
+		} ),
+	) );
+} );
+
+/* Frankie, 11-11-2026: «sí, ábrelas». La web solo deja usar su API a usuarios identificados; estas dos rutas se abren porque cada una lleva su propia comprobación: el aviso de Dropbox, la firma con el App secret; el vistazo del vigía, su contraseña interna. */
+add_filter( 'rest_authentication_errors', function ( $res ) {
+	if ( is_wp_error( $res ) && ! is_user_logged_in() ) {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
+		$rr  = isset( $_GET['rest_route'] ) ? (string) $_GET['rest_route'] : '';
+		foreach ( array( '/cfs/v1/dropbox-aviso', '/cfs-vigia/v1/tick' ) as $ruta ) { if ( false !== strpos( $uri, $ruta ) || 0 === strpos( $rr, $ruta ) ) { return null; } }
+	}
+	return $res;
+}, 1000 );
+
+/* Para la salud de la web: cuándo vio el vigía cambios por última vez (si los ve sin aviso de Dropbox, el aviso ha dejado de funcionar). */
+add_action( 'cfs_vigia_cambios', function ( $rutas ) { if ( $rutas ) { update_option( 'cfs_vigia_ult_cambio', time(), false ); } } );

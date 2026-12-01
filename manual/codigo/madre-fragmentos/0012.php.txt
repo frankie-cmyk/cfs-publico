@@ -1,0 +1,62 @@
+/* Reflejo en GitHub del fragmento 12 de Madre («[M2 Portada de sección] Claude - tarjetas de subsecciones en la pagina de la seccion»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M2 Portada de sección] Subsecciones y ficha única de una sección. La tarjeta de subsección (datos y forma) sale de la familia «Tarjeta» (fragmento 68). Copia anterior: fragmento 70. */
+add_action( 'wp_footer', function () {
+	if ( ! is_tax( 'doc_category' ) ) { return; }
+	$term  = get_queried_object();
+	$hijos = get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $term->term_id, 'hide_empty' => false, 'orderby' => 'name' ) );
+	if ( is_wp_error( $hijos ) ) { $hijos = array(); }
+	$propios = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 2,
+		'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $term->term_id, 'include_children' => false ) ) ) );
+	$unica = null;
+	if ( 1 === count( $propios ) ) {
+		$u = $propios[0];
+		$unica = array( 't' => get_the_title( $u ), 'u' => get_permalink( $u ), 'html' => apply_filters( 'the_content', $u->post_content ) );
+	}
+	if ( empty( $hijos ) && ! $unica ) { return; }
+	$subs = array();
+	foreach ( $hijos as $h ) { $subs[] = cfs_tarjeta_datos_subseccion( $h ); } /* datos de la tarjeta de subsección: familia «Tarjeta» (fragmento 68) */
+	?>
+<script>
+(function(){
+  var S = <?php echo wp_json_encode( $subs ); ?>;
+  var U = <?php echo wp_json_encode( $unica ); ?>;
+  function el(t, c, x){ var e = document.createElement(t); if (c) { e.className = c; } if (x) { e.textContent = x; } return e; }
+  function pon(){
+    var lista = document.querySelector('.betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-lists');
+    var ancla = lista || document.querySelector('.betterdocs-archive-list-shqtgue');
+    if (!ancla || document.querySelector('.cfs-subs') || document.querySelector('.cfs-unica')) { return; }
+    if (U && lista) {
+      var art = el('article', 'cfs-unica');
+      var tt = el('h2', 'cfs-unica-t'); var ta = el('a', '', U.t); ta.href = U.u; tt.appendChild(ta); art.appendChild(tt);
+      var cuerpo = el('div', 'cfs-unica-cuerpo betterdocs-content'); /* betterdocs-content: la ficha única se ve con los mismos modelos que en su propia página (índice, apartados, notas); 17-10-2026 */ cuerpo.innerHTML = U.html; art.appendChild(cuerpo);
+      /* cfs-reejecuta (Claude 17-10-2026): los scripts que trae la ficha (gráficas de wpDataTables) no se ejecutan al meterlos así; se vuelven a crear para que sí. */
+      Array.prototype.forEach.call(cuerpo.querySelectorAll('script'), function(o){ var s = document.createElement('script'); if (o.src) { s.src = o.src; } else { s.text = o.textContent; } o.parentNode.replaceChild(s, o); });
+      lista.parentNode.insertBefore(art, lista); lista.style.display = 'none'; lista = art;
+    }
+    if (!S.length) { return; }
+    var caja = el('div', 'cfs-subs'), g = el('div', 'cfs-subs-grid');
+    caja.appendChild(el('p', 'cfs-subs-t', 'Subsecciones'));
+    S.forEach(function(s){ g.appendChild(window.cfsTarjeta.subseccion(s)); }); /* forma de la tarjeta de subsección: familia «Tarjeta» (fragmento 68) */
+    caja.appendChild(g);
+    if (lista) { lista.parentNode.insertBefore(caja, lista.nextSibling); } else { ancla.appendChild(caja); }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pon); } else { pon(); }
+})();
+</script>
+<?php }, 5 );
+
+/* [M2 Portada de sección] Contador bajo el título de la sección, en castellano (Frankie, 20-10-2026: «traduce»). BetterDocs lo escribía en inglés
+ * («1 Sub Category | 0 Documentación»); ahora dice «N subsecciones | N fichas», con la misma cuenta de fichas que la portada (familia «Tarjeta», fragmento 68). */
+add_action( 'wp_footer', function () {
+	if ( ! is_tax( 'doc_category' ) ) { return; }
+	$t  = get_queried_object();
+	$ns = count( (array) get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $t->term_id, 'hide_empty' => false, 'fields' => 'ids' ) ) );
+	$nf = function_exists( 'cfs_tarjeta_cuenta' ) ? cfs_tarjeta_cuenta( $t->term_id ) : (int) $t->count;
+	$glo = get_term_by( 'slug', 'glosario', 'doc_category' ); /* el Glosario cuenta sus términos, como su barra lateral; también dentro de Recursos */
+	if ( $glo && function_exists( 'cfs_glo_terminos' ) && function_exists( 'cfs_tarjeta_cuenta' ) && ( (int) $glo->term_id === (int) $t->term_id || term_is_ancestor_of( $t, $glo, 'doc_category' ) ) ) { $nf = $nf - cfs_tarjeta_cuenta( $glo->term_id ) + count( cfs_glo_terminos() ); }
+	$h = ( $ns ? '<span>' . $ns . ' ' . ( 1 === $ns ? 'subsección' : 'subsecciones' ) . '</span> <span>|</span> ' : '' ) . '<span>' . $nf . ' ' . ( 1 === $nf ? 'ficha' : 'fichas' ) . '</span>';
+	?>
+<script>document.querySelectorAll('.betterdocs-sub-category-items-counts').forEach(function(e){ e.innerHTML = <?php echo wp_json_encode( $h ); ?>; });</script>
+	<?php
+}, 30 );

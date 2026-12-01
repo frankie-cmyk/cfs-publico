@@ -1,0 +1,18 @@
+/* Reflejo en GitHub del fragmento 280 de Madre («[M1 Página] Claude - una sola dirección: m-cfs.us pasa a www.m-cfs.us (una sola sesión)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Claude 21-10-2026 (Frankie: «en Brave no entro… tiene que funcionar siempre»).
+ * La web respondía en dos direcciones, m-cfs.us y www.m-cfs.us, y cada una guarda su propia sesión: quien entraba por m-cfs.us
+ * y pulsaba un enlace del menú (que lleva a www) llegaba a la otra dirección sin su sesión y acababa en Inicio.
+ * Ahora toda visita a m-cfs.us pasa a la misma página en www.m-cfs.us, para que todo el mundo use una sola dirección y una sola sesión.
+ * No toca envíos de formularios, llamadas internas (wp-json, admin-ajax) ni tareas programadas.
+ * Revertir: desactivar este fragmento. */
+add_action( 'init', function () {
+	if ( ( defined( 'WP_CLI' ) && WP_CLI ) || wp_doing_cron() || wp_doing_ajax() ) { return; }
+	$host = strtolower( (string) ( $_SERVER['HTTP_HOST'] ?? '' ) );
+	if ( 'm-cfs.us' !== $host ) { return; }
+	$m = strtoupper( (string) ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) );
+	if ( 'GET' !== $m && 'HEAD' !== $m ) { return; }
+	$uri = (string) ( $_SERVER['REQUEST_URI'] ?? '/' );
+	if ( 0 === strpos( $uri, '/wp-json' ) || false !== strpos( $uri, 'rest_route=' ) ) { return; }
+	wp_redirect( 'https://www.m-cfs.us' . $uri, 302, 'Madre' ); exit;
+}, 0 );

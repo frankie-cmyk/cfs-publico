@@ -1,0 +1,26 @@
+/* Reflejo en GitHub del fragmento 225 de Madre («[M7 Aplicaciones] Claude - normas de uso de las aplicaciones: lista de pendientes»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M7 Aplicaciones] Claude 21-10-2026 · Pendientes de las normas de uso de las aplicaciones (componente «[M17 Pendientes]»).
+   Pedido por Frankie (21-10-2026): cada aplicación con un manual breve y cómo debe usarse según la normativa; lo que falta por decidir va a esta lista.
+   Se muestra con [cfs_pendientes lista="aplicaciones"] al final de las fichas que tienen «Primeros pasos» y «Normas de uso».
+   Datos: ADM_Drop › 50_RRHH › 50.6_Normativa y políticas › Normas de uso de las aplicaciones (carpeta de Claude) › Pendientes.csv.
+   La gestionan Master y Administración (la misma comprobación que Claves). Revertir: desactivar este fragmento. */
+/* Una lista por aplicación (Frankie, 21-10-2026: cada ficha solo con sus pendientes). Para añadir una: una línea más aquí
+   ('clave' => array( 'Nombre', 'slug de la ficha' )) y su carpeta con su Pendientes.csv dentro de la carpeta de Claude; en la ficha, [cfs_pendientes lista="app-clave"]. */
+function cfs_apps_pend() {
+	return array( '1password' => array( '1Password', '1password' ), 'chatgpt' => array( 'ChatGPT', 'chatgpt' ), 'dropbox' => array( 'Dropbox', 'dropbox' ), 'gmail' => array( 'Gmail', 'gmail' ) );
+}
+add_filter( 'cfs_pend_listas', function ( $l ) {
+	$base = '/ADM_Drop/50_RRHH/50.6_Normativa y políticas/Normas de uso de las aplicaciones (carpeta de Claude)';
+	$puede = function_exists( 'cfs_claves_puede' ) ? 'cfs_claves_puede' : function () { return current_user_can( 'manage_options' ); };
+	foreach ( cfs_apps_pend() as $k => $a ) {
+		$d = $base . '/' . $a[0];
+		$l[ 'app-' . $k ] = array( 'nombre' => 'Normas de uso de ' . $a[0], 'dir' => $d, 'docs' => $d . '/Pendientes', 'url' => '/docs/' . $a[1] . '/#pendientes', 'puede' => $puede );
+	}
+	return $l;
+} );
+/* El aspecto de la lista (y de los componentes de espacio que usa) se imprime también en las fichas que la llevan. */
+add_filter( 'cfs_esp_pagina', function ( $si ) {
+	if ( $si || ! is_singular( 'docs' ) ) { return $si; }
+	return false !== strpos( (string) get_post_field( 'post_content', get_queried_object_id() ), '[cfs_pendientes' );
+} );

@@ -1,0 +1,12 @@
+/* Reflejo en GitHub del fragmento 20 de Madre («[M6 Persona] Claude - plantilla de equipo (fichas de persona y orden interno / colaboradores)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+add_filter('body_class',function($c){if(is_singular('docs')&&has_term(32,'doc_category',get_queried_object_id()))$c[]='cfs-equipo-ficha';if(is_singular('docs')&&has_term([33,35],'doc_category',get_queried_object_id()))$c[]='cfs-antiguo-ficha';if(is_singular('docs')&&has_term(array_merge([12],(array)get_term_children(12,'doc_category')),'doc_category',get_queried_object_id()))$c[]='cfs-entorno-ficha';/* Claude 15-10-2026: subsecciones de Entornos con el mismo aspecto que Entornos */if(is_tax('doc_category')&&(int)get_queried_object()->parent===12)$c[]='term-entornos';return $c;});
+add_action('wp_head',function(){
+  $ids=get_posts(['post_type'=>'docs','post_status'=>'publish','numberposts'=>-1,'fields'=>'ids','tax_query'=>[['taxonomy'=>'doc_tag','field'=>'slug','terms'=>'colaborador-externo']]]);
+  if(!$ids) return;
+  $li=[];$card=[];
+  foreach($ids as $id){$u=esc_url(get_permalink($id));$li[]='.betterdocs-articles-list>li:has(>a[href="'.$u.'"])';$card[]='.term-equipo .betterdocs-title-excerpt-lists>.betterdocs-title-excerpt-list:has(a[href="'.$u.'"])';}
+  $uls=[];foreach($ids as $id){$uls[]='.betterdocs-articles-list:has(>li>a[href="'.esc_url(get_permalink($id)).'"])';}$sel=function($suf)use($uls){return implode(',',array_map(function($s)use($suf){return $s.$suf;},$uls));};
+  $lab='font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);letter-spacing:.08em;text-transform:uppercase;color:#99a1a7;';
+  echo '<style id="cfs-colaboradores">'.$sel('::before').'{content:"Equipo interno";order:0;'.$lab.'padding:var(--ttk-espacio-4) 0 var(--ttk-espacio-4)}'.$sel('>li').'{order:1}'.$sel('::after').'{content:"Colaboradores externos";order:2;'.$lab.'padding:var(--ttk-espacio-12) 0 var(--ttk-espacio-4)}'.implode(',',$li).'{order:3 !important}'.implode(',',$card).'{order:3}</style>';
+});

@@ -1,0 +1,126 @@
+/* Reflejo en GitHub del fragmento 1239 de Madre («[M1 Página] Claude - modo noche por papel: cada color se traduce según sea fondo, texto o línea (30-11-2026)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M1 Página] Claude - modo noche por papel (30-11-2026, Frankie: «hazlo bien en estilos y resuélvelo de forma transversal a toda la web»).
+   Qué hace: al pintar la web, cada color de fondo, de texto o de línea escrito en el CSS pasa a llevar el nombre de su papel
+   (--cfs-c-fondo, --cfs-c-crema, --cfs-c-texto, --cfs-c-texto2, --cfs-c-borde, --cfs-c-bordeclaro) con el color del manual detrás.
+   De día no cambia nada: esos nombres solo existen en modo noche (fragmento 753), y si no están se usa el color del manual.
+   De noche (paleta aprobada del 753: página #001524, tarjetas y cajas #334450), las cajas claras pasan al azul de tarjeta y sus letras a claras a la vez, en toda la web.
+   Lo que va sobre un color de acción (lima, verde, rojo, naranja o azul noche) conserva sus letras, para que se sigan leyendo.
+   Lo usan cfs_gw_tokeniza (fragmento 94) y el filtro de estilos del fragmento 444. Para volver atrás: desactivar este fragmento. */
+if ( ! function_exists( 'cfs_noche_roles' ) ) {
+	function cfs_noche_roles( $css ) {
+		if ( ! is_string( $css ) || '' === $css ) {
+			return $css;
+		}
+		$hex = array( 'fdfbf8' => 'crema-00', 'f9efe3' => 'crema-600', 'ccd0d3' => 'noche-00', '001524' => 'noche-800', '334450' => 'noche-600', '66737c' => 'noche-400', 'e63539' => 'rojo-600', 'e00307' => 'rojo-800', '357a38' => 'verde-800' );
+		$map = array(
+			'background' => array( 'crema-00' => 'crema', 'crema-200' => 'crema', 'crema-400' => 'crema', 'crema-600' => 'crema', 'crema-800' => 'crema', 'noche-00' => 'borde' ),
+			'color'      => array( 'noche-800' => 'texto', 'noche-600' => 'texto', 'noche-400' => 'texto2', 'rojo-600' => 'rojotexto', 'rojo-800' => 'rojotexto', 'verde-800' => 'verdetexto', 'verde-600' => 'verdetexto' ),
+			'border'     => array( 'noche-00' => 'borde', 'crema-00' => 'bordeclaro', 'crema-200' => 'bordeclaro', 'crema-400' => 'borde', 'crema-600' => 'borde', 'crema-800' => 'borde' ),
+		);
+		$acento = '/background(?:-color)?\s*:[^;}]*?(?:--ttk-paleta-(?:lima|verde|rojo|naranja)-\d+|--ttk-paleta-noche-(?:800|600|400|200)\)|--cfs-(?:noir|marino|navy|tinta|lima)\b|--cfs-c-(?:marino|azul|lima|rojo|noche800|noche600|noche400|verde\d+|naranja\d+|lima\d+|rojo\d+)\b|#(?:001524|334450|dbe64c|357a38|e63539|e00307|d27747|c75519|5d9560)(?![0-9a-f]))/i';
+		$prop = '/(?<![-\w])(background(?:-color)?|color|border(?:-(?:top|bottom|left|right))?(?:-color)?)(\s*:\s*)([^;{}:]*?)(?:#(fdfbf8|f9efe3|ccd0d3|001524|334450|66737c|e63539|e00307|357a38)(?![0-9a-f])|var\(--ttk-paleta-([a-z]+-\d+)\))/i';
+		$out = preg_replace_callback(
+			'/\{([^{}]*)\}/',
+			function ( $b ) use ( $hex, $map, $acento, $prop ) {
+				$oscuro = (bool) preg_match( $acento, $b[1] );
+				$in     = preg_replace_callback(
+					$prop,
+					function ( $m ) use ( $hex, $map, $oscuro ) {
+						if ( preg_match( '/var\([^)]*$|,\s*$/', $m[3] ) ) {
+							return $m[0];
+						}
+						$tipo = ( 0 === stripos( $m[1], 'background' ) ) ? 'background' : ( ( 0 === stripos( $m[1], 'border' ) ) ? 'border' : 'color' );
+						if ( 'background' !== $tipo && $oscuro ) {
+							return $m[0];
+						}
+						$tok = ( isset( $m[5] ) && '' !== $m[5] ) ? strtolower( $m[5] ) : ( isset( $hex[ strtolower( $m[4] ) ] ) ? $hex[ strtolower( $m[4] ) ] : '' );
+						if ( '' === $tok || empty( $map[ $tipo ][ $tok ] ) ) {
+							return $m[0];
+						}
+						return $m[1] . $m[2] . $m[3] . 'var(--cfs-c-' . $map[ $tipo ][ $tok ] . ',var(--ttk-paleta-' . $tok . '))';
+					},
+					$b[1]
+				);
+				if ( null === $in ) {
+					$in = $b[1];
+				}
+				/* Nombres propios de cada pieza (por ejemplo --cfs-esp-gris-suave o --cfs-esp-fondo-pendiente): su papel sale del nombre
+				   (fondo, texto/gris/tinta o borde/línea). Los nombres de la casa (--cfs-color-…, --cfs-c-…) y los del manual no se tocan. */
+				$in5 = preg_replace_callback(
+					'/(?<![-\w])(--(?!cfs-c-|cfs-n-|cfs-color-|ttk-)[a-z0-9-]+)(\s*:\s*)(?:#(fdfbf8|f9efe3|ccd0d3|001524|334450|66737c)(?![0-9a-f])|var\(--ttk-paleta-([a-z]+-\d+)\))\s*(?=[;}]|$)/i',
+					function ( $c ) use ( $hex, $map ) {
+						$nombre = strtolower( $c[1] );
+						if ( preg_match( '/fondo|bg|fill|papel|caja|tarjeta/', $nombre ) ) {
+							$tipo = 'background';
+						} elseif ( preg_match( '/borde|linea|line|border|filete/', $nombre ) ) {
+							$tipo = 'border';
+						} elseif ( preg_match( '/texto|tinta|gris|color|letra|ink|text/', $nombre ) ) {
+							$tipo = 'color';
+						} else {
+							return $c[0];
+						}
+						$tok = ( isset( $c[4] ) && '' !== $c[4] ) ? strtolower( $c[4] ) : ( isset( $hex[ strtolower( $c[3] ) ] ) ? $hex[ strtolower( $c[3] ) ] : '' );
+						if ( '' === $tok || empty( $map[ $tipo ][ $tok ] ) ) {
+							return $c[0];
+						}
+						return $c[1] . $c[2] . 'var(--cfs-c-' . $map[ $tipo ][ $tok ] . ',var(--ttk-paleta-' . $tok . '))';
+					},
+					$in
+				);
+				if ( null !== $in5 ) {
+					$in = $in5;
+				}
+				/* Letras oscuras ya nombradas con su color (--cfs-c-azul, --cfs-c-marino, --cfs-c-noche800…), fuera de un fondo de acción: reciben su papel de texto. */
+				if ( ! $oscuro ) {
+					$in4 = preg_replace_callback(
+						'/(?<![-\w])(color\s*:\s*)(var\(--cfs-c-(azul|marino|noche800|noche600|noche400|rojo|rojo600|rojo800|verde800|verde600)\s*,(?:[^()]|\([^()]*\))*\))/i',
+						function ( $c ) {
+							$k = strtolower( $c[3] ); $papel = ( 'noche400' === $k ) ? 'texto2' : ( ( 0 === strpos( $k, 'rojo' ) ) ? 'rojotexto' : ( ( 0 === strpos( $k, 'verde' ) ) ? 'verdetexto' : 'texto' ) ); return $c[1] . 'var(--cfs-c-' . $papel . ',' . $c[2] . ')';
+						},
+						$in
+					);
+					if ( null !== $in4 ) {
+						$in = $in4;
+					}
+				}
+				/* Fondos claros escritos con un nombre antiguo de la casa (--cfs-cream, --cfs-papel…): también reciben su papel. */
+				$in3 = preg_replace_callback(
+					'/(?<![-\w])(background(?:-color)?\s*:\s*)(var\(--cfs-(cream|crema|papel|blanco|white|paper)\b(?:[^()]|\([^()]*\))*\))/i',
+					function ( $c ) {
+						$papel = in_array( strtolower( $c[3] ), array( 'cream', 'crema' ), true ) ? 'crema' : 'crema';
+						return $c[1] . 'var(--cfs-c-' . $papel . ',' . $c[2] . ')';
+					},
+					$in
+				);
+				if ( null !== $in3 ) {
+					$in = $in3;
+				}
+				/* Si la caja ha pasado a tener fondo de papel (claro de día, oscuro de noche), sus letras escritas con otro nombre
+				   (por ejemplo --cfs-noir) también pasan a «texto», salvo las de color de acción (lima, verde, rojo, naranja). */
+				if ( preg_match( '/background(?:-color)?\s*:\s*var\(--cfs-c-(?:fondo|crema),/i', $in ) ) {
+					$in2 = preg_replace_callback(
+						'/(?<![-\w])(color\s*:\s*)(var\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))/i',
+						function ( $c ) {
+							if ( preg_match( '/--cfs-c-|--cfs-color-|lima|verde|rojo|naranja|crema|papel|blanco|accion|acento|estado|precio/i', $c[2] ) ) {
+								return $c[0];
+							}
+							return $c[1] . 'var(--cfs-c-texto,' . $c[2] . ')';
+						},
+						$in
+					);
+					if ( null !== $in2 ) {
+						$in = $in2;
+					}
+				}
+				/* Lámina del 30-11-2026: dentro de una tarjeta, el texto secundario de noche sube un tono (solo de noche; de día el nombre no existe y se usa el de siempre). */
+				if ( preg_match( '/background(?:-color)?\s*:\s*var\(--cfs-c-crema,/i', $in ) && false === stripos( $in, '--cfs-c-texto2:' ) ) {
+					$in = rtrim( $in, " \t\n;" ) . ';--cfs-c-texto2:var(--cfs-n-texto2-caja)';
+				}
+				return '{' . $in . '}';
+			},
+			$css
+		);
+		return null === $out ? $css : $out;
+	}
+}

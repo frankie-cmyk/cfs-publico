@@ -1,0 +1,448 @@
+/* Reflejo en GitHub del fragmento 100 de Madre («[M11 Competidores] Claude - sección Competidores: portada con cuadrante y fichas escritas desde Dropbox (91_Competidores)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M11 Competidores] Claude 18-10-2026 · Sección Competidores de Bienvenida (pedido por Frankie: «una sección competidores, con una previa que los muestre
+ * en una intro de qué es la página con un cuadrante mágico, incluido Confirmsign, y luego una ficha para cada uno»).
+ * Se monta con las piezas de Madre, no con piezas propias:
+ *   - Portada: la introducción de sección (fragmento 24) con la caja de cifras común y dos gráficas del patrón M10 (cuadrante, fragmento 52).
+ *   - Listado: las tarjetas de siempre de la sección (fragmento 68), una por ficha.
+ *   - Fichas: frase de entrada, texto, índice (77), tabla (75) y cuadro de datos «Ficha» (87), como las fichas de empresa de Partners o Socios.
+ * De dónde salen los datos: de Dropbox, «ADM_Drop/91_Competidores», con la conexión de la web (fragmento 55), una vez al día y con «Actualizar ahora»:
+ *   la tabla Empresas de la base vigente, el cuadrante más reciente de «00_Informes» y la ficha de investigación más reciente de cada carpeta
+ *   (Confirmsign: «00_Confirmsign»). Las fichas de la web se reescriben solas cuando cambian en Dropbox: se corrigen allí, no aquí.
+ * Revertir: desactivar este fragmento (las fichas se quedan como estén; Dropbox no se toca).
+ */
+
+if ( ! defined( 'CFS_COMP_RAIZ' ) ) { define( 'CFS_COMP_RAIZ', '/ADM_Drop/91_Competidores' ); }
+
+/* ---------- Lectura de Dropbox ---------- */
+function cfs_comp_api( $fn, $args ) {
+	if ( ! function_exists( 'cfs_dbx99_token' ) ) { return array( 'ok' => false, 'error' => 'falta la conexión de Dropbox de la web (fragmento 55)' ); }
+	$tok = cfs_dbx99_token(); if ( ! $tok ) { return array( 'ok' => false, 'error' => 'la conexión de Dropbox de la web no está autorizada' ); }
+	return cfs_dbx99_api( $fn, $args, $tok );
+}
+function cfs_comp_descarga( $ruta ) {
+	if ( empty( $GLOBALS['cfs_cola_directo'] ) && function_exists( 'cfs_cola_lee' ) ) { $q = cfs_cola_lee( $ruta ); if ( null !== $q ) { return $q; } } /* M0 Dropbox (21-10-2026): lo que espera en la cola es lo más reciente */
+	$copia = function () use ( $ruta ) { return empty( $GLOBALS['cfs_cola_directo'] ) && function_exists( 'cfs_cola_copia_lee' ) ? cfs_cola_copia_lee( $ruta ) : false; };
+	if ( ! function_exists( 'cfs_dbx99_token' ) ) { return $copia(); }
+	$tok = cfs_dbx99_token(); if ( ! $tok ) { return $copia(); }
+	$o = function_exists( 'cfs_dbx99_opt' ) ? cfs_dbx99_opt() : array();
+	$h = array( 'Authorization' => 'Bearer ' . $tok, 'Dropbox-API-Arg' => wp_json_encode( array( 'path' => $ruta ) ) );
+	if ( ! empty( $o['ns'] ) ) { $h['Dropbox-API-Path-Root'] = wp_json_encode( array( '.tag' => 'root', 'root' => (string) $o['ns'] ) ); }
+	for ( $i = 0; $i < 3; $i++ ) {
+		$r = wp_remote_post( 'https://content.dropboxapi.com/2/files/download', array( 'timeout' => 40, 'headers' => $h, 'body' => '' ) );
+		if ( is_wp_error( $r ) ) { continue; }
+		$c = (int) wp_remote_retrieve_response_code( $r );
+		if ( 200 === $c ) { $b = wp_remote_retrieve_body( $r ); if ( function_exists( 'cfs_cola_copia' ) ) { cfs_cola_copia( $ruta, $b ); } return $b; }
+		if ( 409 === $c ) { return false; } /* el archivo no existe */
+		if ( ! in_array( $c, array( 429, 500, 502, 503, 504 ), true ) ) { break; }
+		sleep( 1 + $i );
+	}
+	return $copia(); /* Dropbox no responde: la última copia que leyó la web */
+}
+function cfs_comp_lista( $ruta ) {
+	$r = cfs_comp_api( 'files/list_folder', array( 'path' => $ruta, 'recursive' => false, 'limit' => 2000 ) );
+	if ( empty( $r['ok'] ) ) { return false; }
+	$e = $r['data']['entries'] ?? array();
+	$cur = $r['data']['cursor'] ?? ''; $mas = ! empty( $r['data']['has_more'] ); $n = 0;
+	while ( $mas && $cur && $n++ < 10 ) {
+		$s = cfs_comp_api( 'files/list_folder/continue', array( 'cursor' => $cur ) );
+		if ( empty( $s['ok'] ) ) { break; }
+		$e = array_merge( $e, $s['data']['entries'] ?? array() ); $cur = $s['data']['cursor'] ?? ''; $mas = ! empty( $s['data']['has_more'] );
+	}
+	return $e;
+}
+function cfs_comp_csv( $txt ) {
+	$txt = preg_replace( '/^\xEF\xBB\xBF/', '', (string) $txt );
+	$f = fopen( 'php://temp', 'r+' ); fwrite( $f, $txt ); rewind( $f );
+	$cab = null; $filas = array();
+	while ( false !== ( $l = fgetcsv( $f, 0, ';', '"', '' ) ) ) {
+		if ( null === $cab ) { $cab = array_map( 'trim', $l ); continue; }
+		if ( 1 === count( $l ) && '' === trim( (string) $l[0] ) ) { continue; }
+		$fila = array(); foreach ( $cab as $i => $k ) { $fila[ $k ] = isset( $l[ $i ] ) ? trim( $l[ $i ] ) : ''; }
+		$filas[] = $fila;
+	}
+	fclose( $f );
+	return $filas;
+}
+/* El más reciente de una lista por su nombre (empiezan por fecha). */
+function cfs_comp_ultimo( $entradas, $tipo, $re, $por_tamano = true ) {
+	$m = array();
+	foreach ( (array) $entradas as $x ) {
+		$t = $x['.tag'] ?? ( $x['object_type'] ?? '' );
+		if ( $t === $tipo && preg_match( $re, $x['name'] ) ) { $m[] = $x; }
+	}
+	/* Por la fecha del nombre y, el mismo día, la más completa (la de más tamaño; a igual tamaño, la que se guardó la última).
+	 * Así una ficha más pobre guardada después el mismo día no sustituye a otra más rica. Claude 18-10-2026. */
+	usort( $m, function ( $a, $b ) { $c = strcmp( substr( $b['name'], 0, 10 ), substr( $a['name'], 0, 10 ) ); if ( $c ) { return $c; } $t = $por_tamano ? (int) ( $b['size'] ?? 0 ) - (int) ( $a['size'] ?? 0 ) : 0; return $t ? $t : strcmp( (string) ( $b['server_modified'] ?? '' ), (string) ( $a['server_modified'] ?? '' ) ); } );
+	return $m ? $m[0] : null;
+}
+
+
+/* La base cambió de columnas con la instrucción 2 (marca comercial, denominación social, matriz, estado de seguimiento…; la oferta y los
+ * reconocimientos van en sus tablas). Aquí se dejan con los nombres de siempre para que las fichas valgan con cualquiera de las dos. */
+function cfs_comp_norm( $e, $of, $rc, $carps ) {
+	foreach ( array( 'nombre comercial' => 'marca comercial', 'entidad jurídica' => 'denominación social completa', 'país de origen' => 'país de constitución', 'grupo propietario' => 'matriz', 'coincidencia' => 'grado de coincidencia con Confirmsign', 'mercados' => 'mercados y países donde opera', 'clientes objetivo' => 'clientes y sectores' ) as $v => $n ) { if ( ! isset( $e[ $v ] ) && isset( $e[ $n ] ) ) { $e[ $v ] = $e[ $n ]; } }
+	if ( isset( $e['estado de seguimiento'] ) ) { $e['situación'] = $e['estado'] ?? ''; $e['estado'] = $e['estado de seguimiento']; }
+	$id = $e['identificador'] ?? '';
+	if ( empty( $e['servicios'] ) && ! empty( $of[ $id ] ) ) {
+		$s = array(); foreach ( $of[ $id ] as $o ) { if ( 0 === strpos( (string) $o['nombre'], 'Oferta general' ) ) { array_unshift( $s, $o['qué problema resuelve'] ); } elseif ( cfs_comp_vale( $o['nombre'] ) ) { $s[] = $o['nombre']; } }
+		$e['servicios'] = implode( '; ', array_filter( $s, 'cfs_comp_vale' ) );
+	}
+	if ( empty( $e['reconocimientos oficiales'] ) && ! empty( $rc[ $id ] ) ) {
+		$s = array(); foreach ( $rc[ $id ] as $o ) { $x = trim( ( $o['servicio reconocido'] ?? '' ) . ( cfs_comp_vale( $o['organismo que lo reconoce'] ?? '' ) ? ' (' . $o['organismo que lo reconoce'] . ')' : '' ) ); if ( cfs_comp_vale( $x ) ) { $s[] = $x; } }
+		$e['reconocimientos oficiales'] = implode( '; ', $s );
+	}
+	if ( empty( $e['web'] ) && preg_match( '/\b([a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,})\b/i', (string) ( $e['webs, dominios y marcas'] ?? '' ), $m ) ) { $e['web'] = strtolower( $m[1] ); }
+	if ( empty( $e['carpeta'] ) && ! empty( $e['nombre comercial'] ) ) { foreach ( (array) $carps as $c ) { if ( $c === $e['nombre comercial'] || 0 === strpos( $c, $e['nombre comercial'] . ' (' ) ) { $e['carpeta'] = $c; break; } } }
+	/* Claude 18-10-2026: la base puede traer el nombre con una aclaración entre paréntesis («Logalty (Grupo Logalty)»). Se busca la carpeta
+	 * por el nombre sin la aclaración y, si casa así, la web usa ese nombre corto como título. */
+	if ( empty( $e['carpeta'] ) && ! empty( $e['nombre comercial'] ) ) {
+		$corto = trim( preg_replace( '/\s*[(（].*$/u', '', (string) $e['nombre comercial'] ) );
+		if ( '' !== $corto && $corto !== $e['nombre comercial'] ) { foreach ( (array) $carps as $c ) { if ( $c === $corto || 0 === strpos( $c, $corto . ' (' ) ) { $e['carpeta'] = $c; $e['nombre comercial'] = $corto; break; } } }
+	}
+	return $e;
+}
+
+/* ---------- Actualización (una vez al día y a petición de Master) ---------- */
+function cfs_comp_datos() { $d = get_option( 'cfs_comp_datos', array() ); return is_array( $d ) ? $d : array(); }
+function cfs_comp_actualiza() {
+	$ant = cfs_comp_datos(); $d = $ant; $err = array();
+	$bases = cfs_comp_lista( CFS_COMP_RAIZ . '/00_Base' );
+	$b = null;
+	if ( false === $bases ) { $err[] = 'no se pudo leer la carpeta 00_Base'; }
+	else {
+		/* La más reciente que tenga ya su tabla Empresas (una revisión puede estar escribiendo la última). */
+		$fs = array(); foreach ( $bases as $x ) { if ( 'folder' === ( $x['.tag'] ?? '' ) && preg_match( '/^\d{4}-\d{2}-\d{2} \d{4}$/', $x['name'] ) ) { $fs[] = $x; } }
+		usort( $fs, function ( $p, $q ) { return strcmp( $q['name'], $p['name'] ); } );
+		foreach ( array_slice( $fs, 0, 3 ) as $x ) { $t = cfs_comp_descarga( $x['path_display'] . '/Empresas.csv' ); if ( $t ) { $d['empresas'] = cfs_comp_csv( $t ); $d['base'] = $x['name']; $b = $x; break; } }
+		if ( ! $b ) { $err[] = 'no se pudo leer la tabla Empresas de las últimas versiones de la base'; }
+	}
+	if ( ! empty( $d['empresas'] ) && $b ) {
+		$of = array(); $rc = array();
+		$t = cfs_comp_descarga( $b['path_display'] . '/Oferta.csv' ); if ( $t ) { foreach ( cfs_comp_csv( $t ) as $o ) { $of[ $o['empresa'] ?? '' ][] = $o; } }
+		$t = cfs_comp_descarga( $b['path_display'] . '/Reconocimientos.csv' ); if ( $t ) { foreach ( cfs_comp_csv( $t ) as $o ) { $rc[ $o['empresa'] ?? '' ][] = $o; } }
+		$carps = array(); foreach ( (array) cfs_comp_lista( CFS_COMP_RAIZ ) as $x ) { if ( 'folder' === ( $x['.tag'] ?? '' ) ) { $carps[] = $x['name']; } }
+		$d['empresas'] = array_map( function ( $e ) use ( $of, $rc, $carps ) { return cfs_comp_norm( $e, $of, $rc, $carps ); }, $d['empresas'] );
+	}
+	$inf = cfs_comp_lista( CFS_COMP_RAIZ . '/00_Informes' );
+	$c = false === $inf ? null : cfs_comp_ultimo( $inf, 'file', '/^\d{4}-\d{2}-\d{2} Cuadrante competitivo( \(.+\))?\.csv$/u', false );
+	if ( $c ) {
+		$t = cfs_comp_descarga( $c['path_display'] );
+		if ( false !== $t && '' !== $t ) { $d['cuadrante'] = cfs_comp_csv( $t ); $d['cuadrante_archivo'] = $c['name']; } else { $err[] = 'no se pudo leer ' . $c['name']; }
+	} else { $err[] = 'no hay cuadrante en 00_Informes'; }
+	$t = cfs_comp_descarga( CFS_COMP_VALORA );
+	if ( false !== $t && '' !== $t ) { $d['valora'] = cfs_comp_valora_lee( $t ); $fx = ''; foreach ( (array) ( $d['valora']['emp'] ?? array() ) as $x ) { if ( $x['fecha'] > $fx ) { $fx = $x['fecha']; } } $d['valora_fecha'] = preg_match( '/^(\d{4})-(\d{2})-(\d{2})/', $fx, $m ) ? $m[3] . '-' . $m[2] . '-' . $m[1] : ''; } else { $err[] = 'no se pudo leer la tabla de valoraciones'; }
+	/* Fichas: Confirmsign y cada empresa con carpeta. Solo se descargan las que cambian. */
+	$carpetas = array( 'CFS' => '00_Confirmsign' );
+	foreach ( (array) ( $d['empresas'] ?? array() ) as $e ) { if ( ! empty( $e['identificador'] ) && ! empty( $e['carpeta'] ) ) { $carpetas[ $e['identificador'] ] = $e['carpeta']; } }
+	$fichas = (array) ( $ant['fichas'] ?? array() ); $n_fallos = 0;
+	foreach ( $carpetas as $id => $carp ) {
+		$l = cfs_comp_lista( CFS_COMP_RAIZ . '/' . $carp );
+		if ( false === $l ) { $n_fallos++; continue; }
+		$f = cfs_comp_ultimo( $l, 'file', '/^\d{4}-\d{2}-\d{2} Ficha de .+\.md$/' );
+		if ( ! $f ) { unset( $fichas[ $id ] ); continue; }
+		if ( isset( $fichas[ $id ] ) && $fichas[ $id ]['archivo'] === $f['name'] && ( $fichas[ $id ]['rev'] ?? '' ) === ( $f['rev'] ?? '' ) ) { continue; }
+		$t = cfs_comp_descarga( $f['path_display'] );
+		if ( false === $t ) { $n_fallos++; continue; }
+		$fichas[ $id ] = array( 'archivo' => $f['name'], 'ruta' => $f['path_display'], 'rev' => $f['rev'] ?? '', 'md' => $t );
+	}
+	if ( $n_fallos ) { $err[] = $n_fallos . ' carpetas o fichas no se pudieron leer (se muestra la última lectura buena)'; }
+	$d['fichas'] = $fichas; $d['ts'] = time(); $d['errores'] = $err;
+	update_option( 'cfs_comp_datos', $d, false );
+	$d['sincronizacion'] = cfs_comp_sincroniza( $d );
+	return $d;
+}
+add_action( 'cfs_comp_diario', 'cfs_comp_actualiza' );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_comp_diario' ) ) { wp_schedule_event( time() + 300, 'daily', 'cfs_comp_diario' ); } } );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-competidores/v1', '/actualizar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		$d = cfs_comp_actualiza();
+		return array( 'base' => $d['base'] ?? '', 'empresas' => count( (array) ( $d['empresas'] ?? array() ) ), 'cuadrante' => $d['cuadrante_archivo'] ?? '', 'filas_cuadrante' => count( (array) ( $d['cuadrante'] ?? array() ) ), 'fichas' => array_map( function ( $f ) { return $f['archivo']; }, (array) $d['fichas'] ), 'errores' => $d['errores'], 'fichas_web' => $d['sincronizacion'] );
+	} ) );
+} );
+
+/* ---------- Fichas de la sección: se escriben desde Dropbox con las piezas de siempre ----------
+ * Cada empresa en seguimiento (y Confirmsign) tiene su ficha en la sección Competidores, como cualquier otra ficha de empresa:
+ * frase de entrada, texto, índice, cuadro de datos «Ficha» al final. El texto sale de su ficha de investigación de Dropbox
+ * o, mientras no la tenga, de lo que consta en la base. Si cambia en Dropbox, la ficha se reescribe en la siguiente lectura.
+ * Las empresas excluidas o retiradas no tienen ficha (si la tenían, pasa a privada; nunca se borra). */
+function cfs_comp_cat() { $t = get_term_by( 'slug', 'competidores', 'doc_category' ); return $t ? (int) $t->term_id : 0; }
+function cfs_comp_lista_y( $txt ) {
+	$p = array_values( array_filter( array_map( 'trim', preg_split( '/;/', (string) $txt ) ) ) );
+	if ( count( $p ) < 2 ) { return $p ? $p[0] : ''; }
+	$u = array_pop( $p ); return implode( ', ', $p ) . ' y ' . $u;
+}
+function cfs_comp_vale( $v ) { $v = trim( (string) $v ); return '' !== $v && false === stripos( $v, 'pendiente de confirmar' ) && 'no disponible' !== mb_strtolower( $v ); }
+function cfs_comp_minus( $t ) { return mb_strtolower( mb_substr( $t, 0, 1 ) ) . mb_substr( $t, 1 ); }
+function cfs_comp_punto( $t ) { $t = rtrim( trim( (string) $t ), '.' ); return '' === $t ? '' : $t . '.'; }
+function cfs_comp_dbx_url( $ruta ) {
+	$dir = dirname( $ruta ); $arc = basename( $ruta );
+	return 'https://www.dropbox.com/work' . implode( '/', array_map( 'rawurlencode', explode( '/', $dir ) ) ) . '?preview=' . rawurlencode( $arc );
+}
+/* Texto de una ficha de investigación (Markdown de Dropbox) con el marcado de las fichas: párrafos, títulos con ancla, listas y tablas de M10. */
+function cfs_comp_md( $md ) {
+	$md = str_replace( array( "\r\n", "\r" ), "\n", (string) $md );
+	$o = ''; $par = array(); $lista = false; $tabla = array(); $usados = array();
+	$inl = function ( $t ) {
+		$t = esc_html( $t );
+		$t = preg_replace( '/\*\*(.+?)\*\*/', '<strong>$1</strong>', $t );
+		$t = preg_replace_callback( '/\[([^\]]+)\]\((https?:[^)\s]+)\)/', function ( $m ) { return '<a href="' . esc_url( html_entity_decode( $m[2] ) ) . '" target="_blank" rel="noopener">' . $m[1] . '</a>'; }, $t );
+		$t = preg_replace_callback( '#(?<!href=")(https?://[^\s<]+[^\s<.,;:)])#', function ( $m ) { $u = html_entity_decode( $m[1] ); $h = preg_replace( '#^https?://(www\.)?#', '', $u ); return '<a href="' . esc_url( $u ) . '" target="_blank" rel="noopener">' . esc_html( mb_strlen( $h ) > 48 ? mb_substr( $h, 0, 45 ) . '…' : $h ) . '</a>'; }, $t );
+		return $t;
+	};
+	$cierra = function () use ( &$o, &$par, &$lista, &$tabla, $inl ) {
+		if ( $par ) { $o .= '<p>' . $inl( implode( ' ', $par ) ) . "</p>\n"; $par = array(); }
+		if ( $lista ) { $o .= "</ul>\n"; $lista = false; }
+		if ( $tabla ) {
+			$o .= '<table class="cfs-tabla"><thead><tr>';
+			foreach ( $tabla[0] as $c ) { $o .= '<th>' . $inl( $c ) . '</th>'; }
+			$o .= '</tr></thead><tbody>';
+			foreach ( array_slice( $tabla, 1 ) as $f ) { $o .= '<tr>'; foreach ( $f as $c ) { $o .= '<td>' . $inl( $c ) . '</td>'; } $o .= '</tr>'; }
+			$o .= "</tbody></table>\n"; $tabla = array();
+		}
+	};
+	foreach ( explode( "\n", $md ) as $l ) {
+		$t = rtrim( $l );
+		if ( '' === trim( $t ) ) { $cierra(); continue; }
+		if ( preg_match( '/^#\s/', $t ) ) { $cierra(); continue; }
+		if ( preg_match( '/^(#{2,4})\s+(.*)$/', $t, $m ) ) {
+			$cierra(); $n = strlen( $m[1] ); $tx = preg_replace( '/^\d+\.\s+/', '', $m[2] ); $id = sanitize_title( $tx ); $b = $id; $k = 2; while ( isset( $usados[ $id ] ) ) { $id = $b . '-' . $k++; } $usados[ $id ] = 1;
+			$o .= '<h' . $n . ' class="wp-block-heading" id="' . esc_attr( $id ) . '">' . $inl( $tx ) . '</h' . $n . ">\n"; continue;
+		}
+		if ( preg_match( '/^\|(.*)\|$/', trim( $t ), $m ) ) {
+			if ( $par || $lista ) { $c = $tabla; $tabla = array(); $cierra(); $tabla = $c; }
+			if ( preg_match( '/^[\s|:-]+$/', $t ) ) { continue; }
+			$tabla[] = array_map( 'trim', explode( '|', $m[1] ) ); continue;
+		}
+		if ( preg_match( '/^\s*[-*]\s+(.*)$/', $t, $m ) ) {
+			if ( $par || $tabla ) { $cierra(); }
+			if ( ! $lista ) { $o .= "<ul class=\"wp-block-list\">\n"; $lista = true; }
+			$o .= '<li>' . $inl( $m[1] ) . "</li>\n"; continue;
+		}
+		if ( $lista || $tabla ) { $cierra(); }
+		$par[] = trim( $t );
+	}
+	$cierra();
+	return $o;
+}
+/* Lo que la web no enseña de una ficha de Dropbox: la nota de quién la generó, las líneas que solo dicen «no disponible» y los títulos que se quedan vacíos.
+ * Lo que falta sigue en la ficha de Dropbox (enlazada en el cuadro «Ficha») y en las conclusiones. */
+function cfs_comp_limpia_md( $md ) {
+	$md = str_replace( array( "\r\n", "\r" ), "\n", (string) $md );
+	$md = preg_replace( '/^\s*Ficha (de investigación )?(generada|creada) por Claude[^\n]*\n/mi', '', $md );
+	return preg_replace( '/^\s*[-*]\s+[^:\n]{1,90}:\s*(no disponible|pendiente de confirmar|no analizadas? todavía|no disponible por separado)\.?[ \t]*(\n|$)/mi', '', $md );
+}
+function cfs_comp_sin_vacios( $html ) {
+	do { $antes = $html; $html = preg_replace( '#<h2[^>]*>[^<]*</h2>\n(?=<h2|$)#', '', $html ); } while ( $html !== $antes );
+	return $html;
+}
+/* Frase de entrada: qué tipo de competidor es y qué hace. */
+function cfs_comp_frase( $e ) {
+	if ( ! $e ) { return 'Nuestra empresa, vista desde fuera con la misma vara que los competidores.'; }
+	$s = cfs_comp_vale( $e['servicios'] ?? '' ) ? cfs_comp_minus( cfs_comp_lista_y( $e['servicios'] ) ) : '';
+	return cfs_comp_punto( ( $e['clasificación'] ?: 'Competidor' ) . ( $s ? ': ' . $s : '' ) );
+}
+/* Ficha sin investigación a fondo todavía: lo que consta en la base, contado en frases. */
+function cfs_comp_texto_base( $e ) {
+	$n = esc_html( $e['nombre comercial'] ); $o = '';
+	$ent = cfs_comp_vale( $e['entidad jurídica'] ?? '' ) ? ' (' . esc_html( $e['entidad jurídica'] ) . ')' : '';
+	$pais = cfs_comp_vale( $e['país de origen'] ?? '' ) ? ' de ' . esc_html( $e['país de origen'] ) : '';
+	$gr = cfs_comp_vale( $e['grupo propietario'] ?? '' ) ? '; pertenece a ' . esc_html( $e['grupo propietario'] ) : '';
+	$o .= '<p>' . $n . $ent . ' es una empresa' . $pais . $gr . '. ' . ( cfs_comp_vale( $e['motivo de inclusión'] ?? '' ) ? esc_html( cfs_comp_punto( $e['motivo de inclusión'] ) ) : '' ) . "</p>\n";
+	$f = array();
+	if ( cfs_comp_vale( $e['servicios'] ?? '' ) ) { $f[] = 'Ofrece ' . esc_html( cfs_comp_minus( cfs_comp_lista_y( $e['servicios'] ) ) ) . '.'; }
+	if ( cfs_comp_vale( $e['mercados'] ?? '' ) ) { $f[] = 'Trabaja en ' . esc_html( cfs_comp_lista_y( $e['mercados'] ) ) . '.'; }
+	if ( cfs_comp_vale( $e['clientes objetivo'] ?? '' ) ) { $f[] = 'Sus clientes: ' . esc_html( cfs_comp_minus( cfs_comp_lista_y( $e['clientes objetivo'] ) ) ) . '.'; }
+	if ( cfs_comp_vale( $e['canales de venta'] ?? '' ) ) { $f[] = 'Vende ' . esc_html( cfs_comp_minus( cfs_comp_lista_y( $e['canales de venta'] ) ) ) . '.'; }
+	if ( $f ) { $o .= '<p>' . implode( ' ', $f ) . "</p>\n"; }
+	if ( cfs_comp_vale( $e['reconocimientos oficiales'] ?? '' ) ) { $o .= '<p>Reconocimientos oficiales: ' . esc_html( cfs_comp_minus( cfs_comp_punto( $e['reconocimientos oficiales'] ) ) ) . "</p>\n"; }
+	if ( cfs_comp_vale( $e['cifras públicas'] ?? '' ) ) { $o .= '<p>Cifras públicas: ' . esc_html( cfs_comp_minus( cfs_comp_punto( $e['cifras públicas'] ) ) ) . "</p>\n"; }
+	$o .= '<p>La investigación a fondo de esta empresa (quién la controla, sus cuentas de cinco años, su posición frente a nosotros y las conclusiones) se hace por orden de prioridad en las revisiones semanales. Cuando esté, esta ficha la recoge sola.' . "</p>\n";
+	return $o;
+}
+/* Filas del cuadro «Ficha». */
+function cfs_comp_filas( $id, $e, $cu, $fi, $base ) {
+	$f = array();
+	if ( $e ) {
+		$f[] = array( 'Tipo', esc_html( $e['clasificación'] ) );
+		if ( cfs_comp_vale( $e['país de origen'] ?? '' ) ) { $f[] = array( 'País', esc_html( $e['país de origen'] ) ); }
+		if ( cfs_comp_vale( $e['entidad jurídica'] ?? '' ) ) { $f[] = array( 'Empresa', esc_html( $e['entidad jurídica'] ) ); }
+		if ( cfs_comp_vale( $e['situación'] ?? '' ) && 'activa' !== mb_strtolower( trim( $e['situación'] ) ) ) { $f[] = array( 'Situación', esc_html( $e['situación'] ) ); }
+
+		if ( cfs_comp_vale( $e['grupo propietario'] ?? '' ) ) { $f[] = array( 'Grupo', esc_html( $e['grupo propietario'] ) ); }
+		if ( cfs_comp_vale( $e['coincidencia'] ?? '' ) ) { $f[] = array( 'Coincidencia con Confirmsign', esc_html( $e['coincidencia'] ) ); }
+	} else { $f[] = array( 'Tipo', 'Nuestra empresa' ); $f[] = array( 'País', 'España' ); }
+	if ( $cu ) { $f[] = array( 'Cuadrante', esc_html( $cu['cuadrante'] . ' (visión ' . cfs_comp_nota( $cu, 'visión' ) . ' y ejecución ' . cfs_comp_nota( $cu, 'ejecución' ) . ' sobre 100, frente a todas las empresas' . ( false !== stripos( (string) ( $cu['estado'] ?? '' ), 'provisional' ) ? ', provisional' : '' ) . ')' ) ); }
+	$cierre = $e ? trim( (string) ( $e['fecha de cierre de la investigación'] ?? '' ) ) : '';
+	$f[] = array( 'Investigación', preg_match( '/^\d{4}-\d{2}-\d{2}$/', $cierre ) ? 'Cerrada el ' . esc_html( $cierre ) : 'En curso' );
+	if ( $fi ) { $f[] = array( 'Fuente', '<a href="' . esc_url( cfs_comp_dbx_url( $fi['ruta'] ) ) . '" target="_blank" rel="noopener">' . esc_html( $fi['archivo'] ) . '</a>' ); }
+	elseif ( $base ) { $f[] = array( 'Fuente', '<a href="' . esc_url( 'https://www.dropbox.com/work/ADM_Drop/91_Competidores/00_Base/' . rawurlencode( $base ) ) . '" target="_blank" rel="noopener">Base del ' . esc_html( $base ) . '</a>' ); }
+	return $f;
+}
+function cfs_comp_sincroniza( $d ) {
+	$cat = cfs_comp_cat(); if ( ! $cat ) { return array( 'error' => 'falta la sección Competidores' ); }
+	$cu = array(); foreach ( (array) ( $d['cuadrante'] ?? array() ) as $f ) { $cu[ $f['identificador'] ] = $f; }
+	if ( ! empty( $d['valora']['emp'] ) ) { $vemp = cfs_comp_valora_emp( $d ); $rel = cfs_comp_relativo( $d['valora']['crit'], $vemp ); $cu = array(); foreach ( $vemp as $x ) { $cu[ $x['id'] ] = array( 'identificador' => $x['id'], 'nombre' => $x['n'], 'zona' => $x['zona'], 'cuadrante' => $rel[ $x['id'] ]['q'], 'visión (1-100)' => $rel[ $x['id'] ]['v'], 'ejecución (1-100)' => $rel[ $x['id'] ]['e'], 'estado' => '' ); } }
+	$quien = array( 'CFS' => null );
+	foreach ( (array) ( $d['empresas'] ?? array() ) as $e ) { if ( 'en seguimiento' === mb_strtolower( trim( $e['estado'] ?? '' ) ) && isset( $cu[ $e['identificador'] ] ) ) { $quien[ $e['identificador'] ] = $e; } }
+	$hay = array();
+	foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => array( 'publish', 'private' ), 'numberposts' => -1, 'meta_key' => '_cfs_comp_id' ) ) as $p ) { $hay[ get_post_meta( $p->ID, '_cfs_comp_id', true ) ] = $p; }
+	$r = array( 'creadas' => 0, 'cambiadas' => 0, 'privadas' => 0 );
+	foreach ( $quien as $id => $e ) {
+		$fi = $d['fichas'][ $id ] ?? null;
+		$titulo = $e ? $e['nombre comercial'] : 'Confirmsign';
+		$c = '<p class="app-tag">' . esc_html( cfs_comp_frase( $e ) ) . "</p>\n";
+		if ( $fi ) {
+			$cuerpo = cfs_comp_sin_vacios( cfs_comp_md( cfs_comp_limpia_md( $fi['md'] ) ) );
+			$c .= preg_replace( '/(<h2 )/', '<div class="cfs-indice" data-auto="titulos"></div>' . "\n$1", $cuerpo, 1 );
+		} else { $c .= cfs_comp_texto_base( $e ); }
+		$web = $e ? ( $e['web'] ?? '' ) : 'confirmsign.com';
+		if ( $web ) { $c .= '<p class="app-links"><a class="app-chip" data-icono="web" href="' . esc_url( 'https://' . $web ) . '" target="_blank" rel="noopener">' . esc_html( $web ) . "</a></p>\n"; }
+		$c .= '[cfs_cuadro k="ficha"]';
+		$cuadros = array( array( 'k' => 'ficha', 't' => 'Ficha', 'filas' => cfs_comp_filas( $id, $e, $cu[ $id ] ?? null, $fi, $d['base'] ?? '' ) ) );
+		$p = $hay[ $id ] ?? null;
+		if ( ! $p ) {
+			$nid = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => $titulo, 'post_name' => 'competidor-' . sanitize_title( $titulo ), 'post_content' => $c, 'post_excerpt' => cfs_comp_frase( $e ) ), true );
+			if ( is_wp_error( $nid ) ) { continue; }
+			wp_set_object_terms( $nid, array( $cat ), 'doc_category' ); update_post_meta( $nid, '_cfs_comp_id', $id ); update_post_meta( $nid, '_cfs_cuadros', $cuadros ); $r['creadas']++;
+		} else {
+			if ( $p->post_content !== $c || $p->post_title !== $titulo || $p->post_excerpt !== cfs_comp_frase( $e ) || 'publish' !== $p->post_status ) { wp_update_post( array( 'ID' => $p->ID, 'post_content' => $c, 'post_title' => $titulo, 'post_excerpt' => cfs_comp_frase( $e ), 'post_status' => 'publish' ) ); $r['cambiadas']++; }
+			if ( get_post_meta( $p->ID, '_cfs_cuadros', true ) !== $cuadros ) { update_post_meta( $p->ID, '_cfs_cuadros', $cuadros ); }
+		}
+	}
+	foreach ( $hay as $id => $p ) { if ( ! array_key_exists( $id, $quien ) && 'publish' === $p->post_status ) { wp_update_post( array( 'ID' => $p->ID, 'post_status' => 'private' ) ); $r['privadas']++; } }
+	return $r;
+}
+
+/* Nota de un eje sobre 100. Desde el 18-10-2026 el cuadrante se puntúa de 0 a 100 (Frankie); un cuadrante antiguo de 1 a 10 se multiplica por 10. */
+function cfs_comp_nota( $f, $eje ) {
+	if ( isset( $f[ $eje . ' (1-100)' ] ) && '' !== $f[ $eje . ' (1-100)' ] ) { return round( (float) str_replace( ',', '.', $f[ $eje . ' (1-100)' ] ), 1 ); }
+	return round( 10 * (float) str_replace( ',', '.', $f[ $eje . ' (1-10)' ] ?? 0 ), 1 );
+}
+
+/* ---------- Cuadrante (portada de la sección): caja de cifras común con dos gráficas del patrón M10 ---------- */
+function cfs_comp_enlaces() {
+	$m = array();
+	foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'meta_key' => '_cfs_comp_id' ) ) as $p ) { $m[ get_post_meta( $p->ID, '_cfs_comp_id', true ) ] = get_permalink( $p ); }
+	return $m;
+}
+/* ---------- Tabla de valoraciones (Frankie, 18-10-2026: «una lógica que, cuando se incorporen datos nuevos, tenga una ponderación»; vive en Madre) ----------
+ * Archivo: Bienvenida/Competidores/Datos para la web/Valoraciones.csv en la carpeta de la web. Una fila por empresa y una columna por criterio (0 a 100);
+ * la fila EJE dice a qué eje suma cada criterio (visión o ejecución) y la fila PESO cuánto pesa dentro de su eje. Añadir un criterio es añadir una columna
+ * con su eje y su peso: no hay que tocar la web. */
+if ( ! defined( 'CFS_COMP_VALORA' ) ) { define( 'CFS_COMP_VALORA', '/MKT_Drop/99_cfs.us/Bienvenida/Competidores/Datos para la web/Valoraciones.csv' ); }
+function cfs_comp_valora_lee( $t ) {
+	$filas = cfs_comp_csv( $t ); if ( ! $filas ) { return array(); }
+	$fijas = array( 'identificador', 'nombre', 'zona', 'motivo', 'fuentes', 'fecha' );
+	$eje = array(); $peso = array(); $emp = array(); $crit = array();
+	foreach ( $filas as $f ) { $k = $f['identificador'] ?? ''; if ( 'EJE' === $k ) { $eje = $f; } elseif ( 'PESO' === $k ) { $peso = $f; } elseif ( '' !== $k ) { $emp[] = $f; } }
+	foreach ( array_keys( $filas[0] ) as $k ) {
+		if ( in_array( $k, $fijas, true ) ) { continue; }
+		$ej = mb_strtolower( trim( (string) ( $eje[ $k ] ?? '' ) ) );
+		if ( 'visión' !== $ej && 'ejecución' !== $ej ) { continue; }
+		$w = (float) str_replace( ',', '.', (string) ( $peso[ $k ] ?? '1' ) );
+		$crit[] = array( 'n' => $k, 'eje' => 'visión' === $ej ? 'v' : 'e', 'w' => $w > 0 ? $w : 1 );
+	}
+	$out = array();
+	foreach ( $emp as $f ) { $k = array(); foreach ( $crit as $c ) { $k[] = max( 0, min( 100, (float) str_replace( ',', '.', (string) ( $f[ $c['n'] ] ?? '0' ) ) ) ); } $out[] = array( 'id' => $f['identificador'], 'n' => $f['nombre'] ?? '', 'zona' => $f['zona'] ?? '', 'k' => $k, 'motivo' => $f['motivo'] ?? '', 'fecha' => $f['fecha'] ?? '' ); }
+	return array( 'crit' => $crit, 'emp' => $out );
+}
+/* Posición dentro de un campo (ver la función siguiente). */
+/* Solo las empresas que la base tiene «en seguimiento» (y Confirmsign): una que se descarta sale del cuadrante y deja de mover a las demás. */
+function cfs_comp_valora_emp( $d ) {
+	$emp = (array) ( $d['valora']['emp'] ?? array() ); if ( empty( $d['empresas'] ) ) { return $emp; }
+	$seg = array( 'CFS' => true ); foreach ( (array) $d['empresas'] as $e ) { if ( 'en seguimiento' === mb_strtolower( trim( (string) ( $e['estado'] ?? '' ) ) ) ) { $seg[ $e['identificador'] ?? '' ] = true; } }
+	return array_values( array_filter( $emp, function ( $x ) use ( $seg ) { return ! empty( $seg[ $x['id'] ] ); } ) );
+}
+function cfs_comp_relativo( $crit, $emp ) {
+	/* Igual que el navegador: nota de cada eje = media ponderada de sus criterios (no depende del campo, así el orden no cambia); dentro del campo
+	 * solo se estira la escala, la más baja a 10 y la más alta a 90 (Frankie, 18-10-2026). */
+	$abs = array(); $m = array( 'v' => array( INF, -INF ), 'e' => array( INF, -INF ) ); $r = array();
+	foreach ( $emp as $x ) {
+		$s = array( 'v' => 0, 'e' => 0 ); $w = array( 'v' => 0, 'e' => 0 );
+		foreach ( $crit as $j => $c ) { $s[ $c['eje'] ] += $x['k'][ $j ] * $c['w']; $w[ $c['eje'] ] += $c['w']; }
+		$abs[ $x['id'] ] = array( 'v' => $w['v'] ? $s['v'] / $w['v'] : 50, 'e' => $w['e'] ? $s['e'] / $w['e'] : 50 );
+		foreach ( array( 'v', 'e' ) as $k ) { $m[ $k ][0] = min( $m[ $k ][0], $abs[ $x['id'] ][ $k ] ); $m[ $k ][1] = max( $m[ $k ][1], $abs[ $x['id'] ][ $k ] ); }
+	}
+	foreach ( $abs as $id => $a ) {
+		$v = $m['v'][1] > $m['v'][0] ? round( 10 + 80 * ( $a['v'] - $m['v'][0] ) / ( $m['v'][1] - $m['v'][0] ), 1 ) : 50;
+		$e = $m['e'][1] > $m['e'][0] ? round( 10 + 80 * ( $a['e'] - $m['e'][0] ) / ( $m['e'][1] - $m['e'][0] ), 1 ) : 50;
+		$r[ $id ] = array( 'v' => $v, 'e' => $e, 'q' => $v > 50 && $e > 50 ? 'Líderes' : ( $e > 50 ? 'Aspirantes' : ( $v > 50 ? 'Visionarios' : 'Especialistas' ) ) );
+	}
+	return $r;
+}
+
+add_shortcode( 'cfs_comp_cuadrante', function () {
+	/* Un solo cuadrante, cuadrado, con filtro de zona de lo más amplio a lo más cercano: Global (todas), Europa (sin las mundiales), España y Galicia
+	 * (por el domicilio o las sedes que da la base) (Frankie, 18-10-2026). Más filtros: añadirlos a $filtros y a cada punto.
+	 * Posiciones: salen de la tabla de valoraciones (Bienvenida/Competidores en la carpeta de la web). Cada criterio se compara solo entre las
+	 * empresas que están en el campo, así que al cambiar de filtro todas se recolocan (Frankie: «no puede ser que con menos actores todos ocupen
+	 * los mismos lugares»). Sin tabla, se usa el último cuadrante de 00_Informes. */
+	$d = cfs_comp_datos(); $val = $d['valora'] ?? array(); $usa = ! empty( $val['emp'] );
+	if ( ( ! $usa && empty( $d['cuadrante'] ) ) || ! function_exists( 'cfs_graf_cuadrante' ) ) { return ''; }
+	$enl = cfs_comp_enlaces(); $cla = array(); $gal = array(); foreach ( (array) ( $d['empresas'] ?? array() ) as $e ) { $cla[ $e['identificador'] ?? '' ] = $e['clasificación'] ?? ''; $gal[ $e['identificador'] ?? '' ] = (bool) preg_match( '/coru(ñ|n)a|pontevedra|lugo|ourense|orense|vigo|santiago de compostela|nigr(á|a)n|ferrol|oleiros|arteixo|galicia/iu', ( $e['domicilio social'] ?? '' ) . ' ' . ( $e['sedes operativas'] ?? '' ) ); }
+	$gal['CFS'] = true;
+	$filas = array();
+	if ( $usa ) { $filas = cfs_comp_valora_emp( $d ); $rel = cfs_comp_relativo( $val['crit'], $filas ); }
+	else { foreach ( $d['cuadrante'] as $f ) { $filas[] = array( 'id' => $f['identificador'], 'n' => $f['nombre'], 'zona' => $f['zona'] ); $rel[ $f['identificador'] ] = array( 'v' => cfs_comp_nota( $f, 'visión' ), 'e' => cfs_comp_nota( $f, 'ejecución' ), 'q' => $f['cuadrante'] ); } }
+	$pts = array(); $cfs = null; $cuenta = array( 'España' => 0, 'Europa' => 0, 'Global' => 0 );
+	foreach ( $filas as $f ) {
+		$id = $f['id']; $z = 'Actor global' === ( $cla[ $id ] ?? '' ) ? 'Global' : ( 'Europa' === $f['zona'] ? 'Europa' : 'España' );
+		if ( 'CFS' === $id ) { $cfs = $rel[ $id ]; } else { $cuenta[ $z ]++; }
+		$p = array( 'n' => $f['n'], 'v' => $rel[ $id ]['v'], 'e' => $rel[ $id ]['e'], 'u' => $enl[ $id ] ?? '', 'd' => 'CFS' === $id, 'f' => array( 'zona' => 'Global' === $z ? array( 'Global' ) : ( 'Europa' === $z ? array( 'Europa', 'Global' ) : ( ! empty( $gal[ $id ] ) ? array( 'Galicia', 'España', 'Europa', 'Global' ) : array( 'España', 'Europa', 'Global' ) ) ) ) );
+		if ( $usa ) { $p['k'] = $f['k']; }
+		$pts[] = $p;
+	}
+	$fecha = $usa ? ( $d['valora_fecha'] ?? '' ) : ( preg_match( '/^(\d{4})-(\d{2})-(\d{2})/', (string) ( $d['cuadrante_archivo'] ?? '' ), $m ) ? $m[3] . '-' . $m[2] . '-' . $m[1] : '' );
+	$kp = array( array( 'En España', (string) $cuenta['España'], 'competidores' ), array( 'En Europa', (string) $cuenta['Europa'], 'referentes por país' ), array( 'Globales', (string) $cuenta['Global'], 'plataformas mundiales' ) );
+	if ( $cfs ) { $kp[] = array( 'Confirmsign', $cfs['q'], 'visión ' . round( $cfs['v'] ) . ' · ejecución ' . round( $cfs['e'] ) . ' frente a todas' ); }
+	$g = cfs_graf_cuadrante( array(
+		'titulo' => 'Cuadrante competitivo',
+		'sub' => 'A lo ancho, la visión y amplitud de la oferta; a lo alto, la capacidad de ejecución. Elige el campo: cada empresa se compara solo con las que juegan en él, así que todas se recolocan. Confirmsign sale siempre. Toca un punto para abrir su ficha.',
+		'fuente' => $usa ? 'Fuente: tabla de valoraciones de Madre (Dropbox, 99_cfs.us/Bienvenida/Competidores), con los criterios y pesos que explica «Cómo valoramos a los competidores».' : 'Fuente: ' . ( $d['cuadrante_archivo'] ?? '' ) . ' (Dropbox, 91_Competidores/00_Informes).',
+		'puntos' => $pts,
+		'escala' => 100,
+		'criterios' => $usa ? $val['crit'] : array(),
+		'filtros' => array( array( 'k' => 'zona', 'n' => 'Zona', 'o' => array( 'Global', 'Europa', 'España', 'Galicia' ), 'v' => 'Global' ) ),
+	) );
+	return cfs_graf_caja( 'Dónde está cada uno', $fecha ? ( $usa ? 'Valoraciones del ' : 'Cuadrante del ' ) . $fecha : '', $kp, $g );
+} );
+
+/* Tabla de criterios para la página «Cómo valoramos a los competidores»: sale de la propia tabla de valoraciones, así que si cambian los pesos cambia sola. */
+add_shortcode( 'cfs_comp_metodo', function () {
+	$d = cfs_comp_datos(); $crit = $d['valora']['crit'] ?? array(); if ( ! $crit ) { return ''; }
+	$que = array(
+		'comunicación certificada' => 'Envío certificado electrónico propio: correo, SMS, entrega certificada o notificaciones con prueba.',
+		'servicios cualificados' => 'Servicios de confianza cualificados en la lista oficial europea (entrega, firma, sello, sello de tiempo, conservación).',
+		'firma e identidad' => 'Firma electrónica, identificación de personas y gestión de contratos.',
+		'papel y burofax' => 'Burofax, carta certificada y paso del digital al papel.',
+		'alcance geográfico' => 'En cuántos países vende y opera de verdad.',
+		'producto e innovación' => 'Plataforma propia, conexiones con otros programas y líneas nuevas.',
+		'tamaño' => 'Facturación y plantilla.',
+		'rentabilidad' => 'Si gana dinero con su actividad y cuánto.',
+		'solidez financiera' => 'Caja, deuda y patrimonio propios.',
+		'clientes y cuota' => 'Clientes conocidos, volumen y peso en su mercado.',
+		'acreditaciones' => 'Certificaciones y auditorías vigentes (eIDAS, ISO y similares).',
+		'respaldo' => 'Quién está detrás: grupo, fondo, bancos o Estado.',
+	);
+	$tot = array( 'v' => 0, 'e' => 0 ); foreach ( $crit as $k ) { $tot[ $k['eje'] ] += $k['w']; }
+	$h = '<table class="cfs-tabla"><thead><tr><th>Criterio</th><th>Eje</th><th>Peso en su eje</th><th>Qué mide</th></tr></thead><tbody>';
+	foreach ( $crit as $k ) { $h .= '<tr><td>' . esc_html( mb_strtoupper( mb_substr( $k['n'], 0, 1 ) ) . mb_substr( $k['n'], 1 ) ) . '</td><td>' . ( 'v' === $k['eje'] ? 'Visión' : 'Ejecución' ) . '</td><td>' . esc_html( round( 100 * $k['w'] / max( 1, $tot[ $k['eje'] ] ) ) . ' %' ) . '</td><td>' . esc_html( $que[ $k['n'] ] ?? '' ) . '</td></tr>'; }
+	return $h . '</tbody></table>';
+} );
+
+/* ---------- Lectura a petición de Master, al pie de la portada de la sección ---------- */
+add_shortcode( 'cfs_comp_estado', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { return ''; }
+	$d = cfs_comp_datos();
+	$t = empty( $d['ts'] ) ? 'todavía no se ha leído' : 'última lectura de Dropbox: ' . wp_date( 'd-m-Y H:i', $d['ts'] );
+	$av = empty( $d['errores'] ) ? '' : ' · avisos: ' . implode( '; ', $d['errores'] );
+	return '<p class="cfs-graf-fuente">Solo Master · ' . esc_html( $t . $av ) . ' · <a href="#" onclick="var a=this;a.textContent=\'Leyendo Dropbox…\';fetch(\'' . esc_url( rest_url( 'cfs-competidores/v1/actualizar' ) ) . '\',{method:\'POST\',headers:{\'X-WP-Nonce\':\'' . wp_create_nonce( 'wp_rest' ) . '\'}}).then(function(){location.reload();});return false;">Actualizar ahora</a></p>';
+} );
+
+/* Registro central: el cuadrante es una gráfica de la familia M10 (fragmento 52); aquí solo se registra dónde aparece. */
+add_filter( 'cfs_familias', function ( $f ) {
+	if ( isset( $f['graficas'] ) && is_array( $f['graficas'] ) ) { $f['graficas']['actual'] = ( $f['graficas']['actual'] ?? '' ) . ' · incluye el cuadrante de Competidores'; }
+	return $f;
+}, 30 );

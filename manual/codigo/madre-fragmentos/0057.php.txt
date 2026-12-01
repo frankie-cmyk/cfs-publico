@@ -1,0 +1,268 @@
+/* Reflejo en GitHub del fragmento 57 de Madre («[M10 Gráficas] Claude - En datos: motor de datos (fuentes, comprobación, actualización y registro)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* =============================================================================================
+ * [M10 Gráficas] En datos: motor de datos (Claude, 17-10-2026, pedido por Frankie: «el informe debe funcionar como un sistema dinámico»).
+ * Instrucción: 00_Instrucciones/00_instruccion_web_en-datos.md.
+ * Flujo: fuentes → validación y consolidación → cálculo (fragmento 53) → gráficas, tablas y objetivos.
+ * Fuentes:
+ *   uso       Rhino, clase Hilos. Mes en curso con cada actualización de la portada (fragmentos 50 y 53); relectura diaria
+ *             de un año entero para recoger correcciones del histórico.
+ *   tickets   Rhino, clase Tickets. Igual que uso.
+ *   cuentas   Archivo «Cuentas anuales.json» de 99_cfs.us (Bienvenida/En datos/Datos para la web), leído con la conexión
+ *             a Dropbox de la web (fragmento 55) cada día y con «Actualizar datos». Lo mantiene la revisión semanal de Claude.
+ *   documentos Carpetas de cuentas y balances de ADM_Drop: cada lunes la web apunta los documentos nuevos o cambiados y deja
+ *             la lista en «Documentos pendientes de revisar.json» (misma carpeta) para la revisión semanal de Claude.
+ * Si una fuente falla, se apunta el fallo y se conserva el último dato válido. Todo se ve en Ajustes › En datos.
+ * Las cifras de la página se calculan cada vez desde los datos guardados: lo que entra o se corrige se recalcula solo.
+ * ============================================================================================= */
+
+if ( ! defined( 'CFS_ED_DATOS' ) ) { define( 'CFS_ED_DATOS', '/MKT_Drop/99_cfs.us/Bienvenida/En datos/Datos para la web' ); }
+
+function cfs_ed_fuentes_def() {
+	return array(
+		'uso'        => array( 'Uso (procesos y envíos)', 'Rhino, «Pantallas estadísticas», clase Hilos', 'El mes en curso, con cada actualización de la portada (como mucho cada hora); cada día se vuelve a leer un año entero para recoger correcciones.' ),
+		'tickets'    => array( 'Tickets', 'Rhino, «Pantallas estadísticas», clase Tickets', 'Igual que el uso.' ),
+		'cuentas'    => array( 'Cuentas anuales', '99_cfs.us › Bienvenida › En datos › Datos para la web › Cuentas anuales.json', 'Cada día y con «Actualizar datos». Lo mantiene Madre: cuando entra un documento financiero en el Dropbox lo incorpora al momento, y repasa lo que haya quedado (' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( 'en_datos', '' ) : '' ) . ').' ),
+		'documentos' => array( 'Documentación financiera', 'ADM_Drop › 40_Financiero y bancos (cuentas anuales, balances y PyG)', 'Al momento, cuando entra o cambia un documento en esas carpetas; además, cada lunes y con «Actualizar datos»: apunta los documentos nuevos o cambiados para revisarlos.' ),
+	);
+}
+/* Estado de cada fuente: último intento, si salió bien y la última vez que salió bien. */
+function cfs_ed_estado_fuente( $f, $ok, $msg, $n = null ) {
+	$e = get_option( 'cfs_ed_estado', array() ); if ( ! is_array( $e ) ) { $e = array(); }
+	$x = isset( $e[ $f ] ) && is_array( $e[ $f ] ) ? $e[ $f ] : array();
+	$x['int'] = time(); $x['ok'] = (bool) $ok; $x['msg'] = (string) $msg;
+	if ( $ok ) { $x['bien'] = time(); if ( null !== $n ) { $x['n'] = $n; } }
+	$e[ $f ] = $x; update_option( 'cfs_ed_estado', $e, false );
+}
+/* Registro de cambios en los datos (altas, correcciones del histórico, fallos): los últimos 300. */
+function cfs_ed_registra( $f, $txt ) {
+	$r = get_option( 'cfs_ed_registro', array() ); if ( ! is_array( $r ) ) { $r = array(); }
+	array_unshift( $r, array( 't' => time(), 'f' => $f, 'x' => (string) $txt ) );
+	update_option( 'cfs_ed_registro', array_slice( $r, 0, 300 ), false );
+}
+
+/* ---------- Dropbox (con la conexión de la web, fragmento 55) ---------- */
+function cfs_ed_dbx_cab( $extra = array() ) {
+	if ( ! function_exists( 'cfs_dbx99_token' ) ) { return new WP_Error( 'cfs_ed', 'Falta la conexión a Dropbox de la web (fragmento 55).' ); }
+	$tok = cfs_dbx99_token(); if ( ! $tok ) { return new WP_Error( 'cfs_ed', 'Dropbox no está conectado (Ajustes › Dropbox 99_cfs.us).' ); }
+	$h = array_merge( array( 'Authorization' => 'Bearer ' . $tok ), $extra );
+	$o = cfs_dbx99_opt(); if ( ! empty( $o['ns'] ) ) { $h['Dropbox-API-Path-Root'] = wp_json_encode( array( '.tag' => 'root', 'root' => (string) $o['ns'] ) ); }
+	return $h;
+}
+function cfs_ed_dbx_baja( $ruta ) {
+	$h = cfs_ed_dbx_cab( array( 'Dropbox-API-Arg' => wp_json_encode( array( 'path' => $ruta ) ), 'Content-Type' => 'text/plain; charset=dropbox-cors-hack' ) );
+	if ( is_wp_error( $h ) ) { return $h; }
+	$r = wp_remote_post( 'https://content.dropboxapi.com/2/files/download', array( 'timeout' => 60, 'headers' => $h, 'body' => '' ) );
+	if ( is_wp_error( $r ) ) { return $r; }
+	$c = (int) wp_remote_retrieve_response_code( $r );
+	if ( 200 !== $c ) { return new WP_Error( 'cfs_ed', 'Dropbox respondió ' . $c . ': ' . substr( wp_strip_all_tags( wp_remote_retrieve_body( $r ) ), 0, 160 ) ); }
+	return array( 'cuerpo' => (string) wp_remote_retrieve_body( $r ), 'meta' => json_decode( (string) wp_remote_retrieve_header( $r, 'dropbox-api-result' ), true ) );
+}
+function cfs_ed_dbx_sube( $ruta, $contenido ) {
+	if ( empty( $GLOBALS['cfs_cola_directo'] ) && function_exists( 'cfs_cola_sube' ) ) { return cfs_cola_sube( $ruta, $contenido ); } /* si Dropbox no responde, a la cola (M0 Dropbox, 21-10-2026) */
+	$h = cfs_ed_dbx_cab( array( 'Dropbox-API-Arg' => wp_json_encode( array( 'path' => $ruta, 'mode' => 'overwrite', 'mute' => true ) ), 'Content-Type' => 'application/octet-stream' ) );
+	if ( is_wp_error( $h ) ) { return $h; }
+	$r = wp_remote_post( 'https://content.dropboxapi.com/2/files/upload', array( 'timeout' => 60, 'headers' => $h, 'body' => $contenido ) );
+	if ( is_wp_error( $r ) ) { return $r; }
+	if ( 200 === (int) wp_remote_retrieve_response_code( $r ) ) { do_action( 'cfs_dbx_subido', $ruta ); return true; } /* aviso para los timbres de la nube (11-11-2026) */ return new WP_Error( 'cfs_ed', 'Dropbox no guardó el archivo: ' . substr( wp_strip_all_tags( wp_remote_retrieve_body( $r ) ), 0, 160 ) );
+}
+function cfs_ed_dbx_lista( $ruta ) {
+	$h = cfs_ed_dbx_cab( array( 'Content-Type' => 'application/json' ) );
+	if ( is_wp_error( $h ) ) { return $h; }
+	$out = array(); $url = 'https://api.dropboxapi.com/2/files/list_folder'; $body = array( 'path' => $ruta, 'recursive' => true, 'limit' => 2000 );
+	for ( $i = 0; $i < 20; $i++ ) {
+		$r = wp_remote_post( $url, array( 'timeout' => 60, 'headers' => $h, 'body' => wp_json_encode( $body ) ) );
+		if ( is_wp_error( $r ) ) { return $r; }
+		$j = json_decode( (string) wp_remote_retrieve_body( $r ), true );
+		if ( 200 !== (int) wp_remote_retrieve_response_code( $r ) || ! is_array( $j ) ) { return new WP_Error( 'cfs_ed', 'Dropbox no dejó leer la carpeta ' . $ruta . ': ' . substr( wp_strip_all_tags( wp_remote_retrieve_body( $r ) ), 0, 160 ) ); }
+		foreach ( (array) ( $j['entries'] ?? array() ) as $e ) { if ( 'file' === ( $e['.tag'] ?? '' ) ) { $out[ $e['path_lower'] ] = array( 'p' => $e['path_display'], 'rev' => $e['rev'] ?? '', 'm' => $e['server_modified'] ?? '' ); } }
+		if ( empty( $j['has_more'] ) ) { break; }
+		$url = 'https://api.dropboxapi.com/2/files/list_folder/continue'; $body = array( 'cursor' => $j['cursor'] );
+	}
+	return $out;
+}
+
+/* ---------- Fuente «cuentas»: lee, comprueba y guarda; si algo falla, se queda lo que había ---------- */
+function cfs_ed_cuentas_cargar() {
+	$a = cfs_ed_dbx_baja( CFS_ED_DATOS . '/Cuentas anuales.json' );
+	if ( is_wp_error( $a ) ) { cfs_ed_estado_fuente( 'cuentas', false, $a->get_error_message() . ' Se mantienen las cifras anteriores.' ); return false; }
+	$j = json_decode( $a['cuerpo'], true );
+	if ( ! is_array( $j ) || empty( $j['anios'] ) || ! is_array( $j['anios'] ) ) { cfs_ed_estado_fuente( 'cuentas', false, 'El archivo no se puede leer. Se mantienen las cifras anteriores.' ); return false; }
+	$claves = array( 'cn', 'ap', 'oi', 'gp', 'og', 'am', 're', 'rf', 'rn', 'ef', 'ta', 'pn', 'dl', 'dc', 'pnc', 'pc' );
+	$ok = array(); $mal = array();
+	foreach ( $j['anios'] as $y => $c ) {
+		$y = (int) $y; $fila = array(); $bien = $y >= 2009 && $y <= (int) wp_date( 'Y' );
+		foreach ( $claves as $k ) { if ( ! isset( $c[ $k ] ) || ! is_numeric( $c[ $k ] ) ) { $bien = false; break; } $fila[ $k ] = (float) $c[ $k ]; }
+		if ( $bien && abs( $fila['ta'] - ( $fila['pn'] + $fila['pnc'] + $fila['pc'] ) ) > 1 ) { $bien = false; }
+		if ( $bien ) { if ( isset( $c['fp'] ) && is_numeric( $c['fp'] ) ) { $fila['fp'] = (float) $c['fp']; } $fila['fuente'] = (string) ( $c['fuente'] ?? '' ); $ok[ $y ] = $fila; } else { $mal[] = $y; }
+	}
+	if ( $mal ) { cfs_ed_estado_fuente( 'cuentas', false, 'No cuadran o les faltan cifras: ' . implode( ', ', $mal ) . '. No se carga nada nuevo; se mantienen las cifras anteriores.' ); return false; }
+	ksort( $ok );
+	$antes = get_option( 'cfs_ed_cuentas_datos', array() ); $prev = is_array( $antes ) && ! empty( $antes['anios'] ) ? $antes['anios'] : array();
+	$cambios = array();
+	foreach ( $ok as $y => $f ) {
+		if ( ! isset( $prev[ $y ] ) ) { $cambios[] = $y . ' nuevo'; continue; }
+		$d = array(); foreach ( $claves as $k ) { if ( abs( $f[ $k ] - ( $prev[ $y ][ $k ] ?? 0 ) ) > 0.005 ) { $d[] = $k; } }
+		if ( $d ) { $cambios[] = $y . ' corregido (' . implode( ', ', $d ) . ')'; }
+	}
+	update_option( 'cfs_ed_cuentas_datos', array( 'anios' => $ok, 'version' => $j['version'] ?? '', 'generado' => $j['generado'] ?? '', 'rev' => $a['meta']['rev'] ?? '', 't' => time() ), false );
+	if ( $cambios && $prev ) { cfs_ed_registra( 'cuentas', 'Cuentas anuales: ' . implode( '; ', $cambios ) . '. Recalculado todo lo que depende de ellas.' ); }
+	if ( ! $prev ) { cfs_ed_registra( 'cuentas', 'Cuentas anuales cargadas por primera vez desde Dropbox: ' . min( array_keys( $ok ) ) . ' a ' . max( array_keys( $ok ) ) . '.' ); }
+	/* Documentos ya revisados por Claude: salen de la lista de pendientes. */
+	if ( ! empty( $j['revisados'] ) && is_array( $j['revisados'] ) ) {
+		$p = get_option( 'cfs_ed_docs_pend', array() ); $rv = array_map( 'strtolower', $j['revisados'] );
+		$p = array_values( array_filter( (array) $p, function ( $x ) use ( $rv ) { return ! in_array( strtolower( $x['p'] ), $rv, true ); } ) );
+		update_option( 'cfs_ed_docs_pend', $p, false );
+	}
+	cfs_ed_estado_fuente( 'cuentas', true, 'Cargadas ' . count( $ok ) . ' cuentas anuales (' . min( array_keys( $ok ) ) . ' a ' . max( array_keys( $ok ) ) . ')' . ( $cambios && $prev ? '; cambios: ' . implode( '; ', $cambios ) : '' ) . '.', count( $ok ) );
+	return true;
+}
+
+/* ---------- Fuente «documentos»: qué hay nuevo o cambiado en las carpetas financieras ---------- */
+function cfs_ed_docs_carpetas() { return array( '/ADM_Drop/40_Financiero y bancos/40.4_Cuentas anuales', '/ADM_Drop/40_Financiero y bancos/40.1_Balances y PyG' ); }
+function cfs_ed_docs_revisar() {
+	$todo = array(); $fallo = array();
+	foreach ( cfs_ed_docs_carpetas() as $c ) { $l = cfs_ed_dbx_lista( $c ); if ( is_wp_error( $l ) ) { $fallo[] = $l->get_error_message(); continue; } $todo += $l; }
+	if ( $fallo && ! $todo ) { cfs_ed_estado_fuente( 'documentos', false, implode( ' ', $fallo ) ); return false; }
+	$visto = get_option( 'cfs_ed_docs_visto', array() ); $primera = ! is_array( $visto ) || ! $visto;
+	$pend = get_option( 'cfs_ed_docs_pend', array() ); if ( ! is_array( $pend ) ) { $pend = array(); }
+	$ya = array(); foreach ( $pend as $x ) { $ya[ strtolower( $x['p'] ) ] = 1; }
+	$nuevos = array();
+	if ( ! $primera ) {
+		foreach ( $todo as $k => $f ) {
+			if ( ! preg_match( '/\.(pdf|xlsx?|xls|csv|docx?)$/i', $k ) ) { continue; }
+			$tipo = ! isset( $visto[ $k ] ) ? 'nuevo' : ( $visto[ $k ] !== $f['rev'] ? 'cambiado' : '' );
+			if ( $tipo && ! isset( $ya[ $k ] ) ) { $nuevos[] = array( 'p' => $f['p'], 'tipo' => $tipo, 'm' => $f['m'], 't' => time() ); }
+		}
+	}
+	$v = array(); foreach ( $todo as $k => $f ) { $v[ $k ] = $f['rev']; }
+	update_option( 'cfs_ed_docs_visto', $v, false );
+	if ( $nuevos ) { $pend = array_merge( $pend, $nuevos ); update_option( 'cfs_ed_docs_pend', $pend, false ); cfs_ed_registra( 'documentos', count( $nuevos ) . ' documento(s) financiero(s) nuevo(s) o cambiado(s) para revisar: ' . implode( ', ', array_map( function ( $x ) { return basename( $x['p'] ); }, $nuevos ) ) . '.' ); }
+	/* La lista de pendientes se deja en Dropbox para la revisión semanal de Claude. */
+	$s = cfs_ed_dbx_sube( CFS_ED_DATOS . '/Documentos pendientes de revisar.json', wp_json_encode( array( 'que_es' => 'Documentos financieros nuevos o cambiados que la web m-cfs.us ha encontrado y que Madre debe leer e incorporar a «Cuentas anuales.json». Lo escribe la web; no editar.', 'actualizado' => wp_date( 'c' ), 'pendientes' => $pend ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+	$msg = ( $primera ? 'Primera revisión: ' . count( $todo ) . ' documentos registrados como punto de partida.' : count( $todo ) . ' documentos revisados; ' . count( $nuevos ) . ' nuevos o cambiados.' ) . ' Pendientes de incorporar: ' . count( $pend ) . '.' . ( is_wp_error( $s ) ? ' Ojo: ' . $s->get_error_message() : '' ) . ( $fallo ? ' Ojo: ' . implode( ' ', $fallo ) : '' );
+	cfs_ed_estado_fuente( 'documentos', true, $msg, count( $todo ) );
+	return true;
+}
+
+/* ---------- Fuentes «uso» y «tickets»: relectura diaria de un año para recoger correcciones del histórico ---------- */
+function cfs_ed_relee_anio( $B, $jar, $y ) {
+	if ( ! function_exists( 'cfs_hist_ops' ) || ! function_exists( 'cfs_rh_ir' ) ) { return; }
+	$campos = array( 'hilos_totales', 'hilos_directos', 'hilos_ftp_t', 'hilos_webservice_t', 'hilos_reiteraciones_t' );
+	$hasta = (int) wp_date( 'Y' ) === $y ? ( 1 === (int) wp_date( 'n' ) ? '0000-00' : sprintf( '%04d-%02d', $y, (int) wp_date( 'n' ) - 1 ) ) : $y . '-12';
+	$meses = array(); for ( $m = 1; $m <= 12; $m++ ) { $k = sprintf( '%04d-%02d', $y, $m ); if ( $k <= $hasta ) { $meses[] = $k; } }
+	if ( ! $meses ) { return; }
+	$h = get_option( 'cfs_rhino_historico', array() ); $prev = is_array( $h ) && isset( $h['d'] ) ? $h['d'] : array();
+	$filas = array(); $fallos = array(); $corr = array();
+	foreach ( cfs_hist_ops() as $cod => $nom ) {
+		$body = array( 'id_informe' => '', 'nombre' => 'm-cfs.us', 'id_usuario_propietario' => '', 'email_propietario' => '', 'operadorcod' => $cod, 'consulta' => 'consulta_fechas', 'periodo' => 'anual', 'destinatario_email' => '', 'tipo_grafica' => 'Hilos', 'filtro_grafica' => implode( ',', $campos ), 'id_usuario' => '', 'email_usuario' => '', 'clientecod' => '', 'clienteemail' => '', 'fecha_inicio' => $y . '-01-01 00:00:00', 'fecha_fin' => $y . '-12-31 23:59:59', 'proyeccion' => 0, 'objetivo' => 0, 'incluir_otros' => 0 );
+		$r = cfs_rh_ir( $B . '/rh1no/stats/obtenerDatosGraficaIdInforme/json', array( 'method' => 'POST', 'timeout' => 60, 'body' => $body, 'headers' => array( 'X-Requested-With' => 'XMLHttpRequest', 'Referer' => $B . '/rh1no/screen_stats/' ) ), $jar );
+		$j = is_wp_error( $r ) ? null : json_decode( (string) wp_remote_retrieve_body( $r ), true );
+		if ( empty( $j['success'] ) || ! isset( $j['data']['values'] ) || ! is_array( $j['data']['values'] ) ) { $fallos[] = $nom; continue; }
+		$suma = array(); foreach ( $meses as $k ) { $suma[ $k ] = array( 0, 0, 0, 0, 0 ); }
+		foreach ( $j['data']['values'] as $v ) {
+			if ( ! preg_match( '#^(\d{2})/(\d{2})/(\d{2})$#', (string) ( $v['date'] ?? '' ), $q ) ) { continue; }
+			$k = '20' . $q[3] . '-' . $q[2]; if ( ! isset( $suma[ $k ] ) ) { continue; }
+			foreach ( $campos as $i => $c ) { $suma[ $k ][ $i ] += (int) ( $v[ $c ] ?? 0 ); }
+		}
+		foreach ( $suma as $k => $s ) {
+			$ant = $prev[ $nom . '|' . $k ] ?? null;
+			if ( array_sum( $s ) > 0 || $ant ) {
+				if ( $ant && array_map( 'intval', array_slice( $ant, 0, 5 ) ) !== $s ) { $corr[] = $nom . ' ' . $k . ' (procesos ' . number_format_i18n( $ant[1] + $ant[2] + $ant[3] ) . ' → ' . number_format_i18n( $s[1] + $s[2] + $s[3] ) . ')'; }
+				$filas[] = array_merge( array( $nom, $k ), $s );
+			}
+		}
+	}
+	if ( count( $fallos ) === count( cfs_hist_ops() ) ) { cfs_ed_estado_fuente( 'uso', false, 'La relectura de ' . $y . ' no ha respondido. Se mantienen los datos anteriores.' ); return; }
+	if ( $corr && function_exists( 'cfs_hist_guardar_filas' ) ) { cfs_hist_guardar_filas( $filas, 'Rhino, relectura de ' . $y ); cfs_ed_registra( 'uso', 'Correcciones de Rhino en ' . $y . ': ' . implode( '; ', array_slice( $corr, 0, 12 ) ) . ( count( $corr ) > 12 ? ' y ' . ( count( $corr ) - 12 ) . ' más' : '' ) . '. Recalculado todo lo que depende de esos meses.' ); }
+	$o = get_option( 'cfs_ed_relectura', array() ); $o[ $y ] = array( 't' => time(), 'corr' => count( $corr ), 'fallos' => $fallos ); update_option( 'cfs_ed_relectura', $o, false );
+	/* Tickets del mismo año (desde 2022, que es lo que hay guardado). */
+	if ( $y >= 2022 && function_exists( 'cfs_tickets_leer' ) ) {
+		$tk = get_option( 'cfs_rhino_tickets', array() ); $antes = array(); foreach ( (array) ( $tk['d'] ?? array() ) as $k => $v ) { $antes[ $k ] = (int) $v['t']; }
+		$ft = cfs_tickets_leer( $B, $jar, $y . '-01-01', $y . '-12-31', $meses );
+		$tk = get_option( 'cfs_rhino_tickets', array() ); $ct = array();
+		foreach ( (array) ( $tk['d'] ?? array() ) as $k => $v ) { $mm = substr( $k, strpos( $k, '|' ) + 1 ); if ( in_array( $mm, $meses, true ) && isset( $antes[ $k ] ) && $antes[ $k ] !== (int) $v['t'] ) { $ct[] = $k . ' (' . number_format_i18n( $antes[ $k ] ) . ' → ' . number_format_i18n( $v['t'] ) . ')'; } }
+		if ( $ct ) { cfs_ed_registra( 'tickets', 'Correcciones de tickets en ' . $y . ': ' . implode( '; ', array_slice( $ct, 0, 12 ) ) . '. Recalculado.' ); }
+		if ( count( $ft ) < count( cfs_hist_ops() ) ) { cfs_ed_estado_fuente( 'tickets', true, 'Releído ' . $y . ( $ct ? ': ' . count( $ct ) . ' corrección(es).' : ', sin cambios.' ) ); }
+	}
+	cfs_ed_estado_fuente( 'uso', true, 'Releído ' . $y . ( $corr ? ': ' . count( $corr ) . ' corrección(es).' : ', sin cambios.' ) . ( $fallos ? ' Sin respuesta de: ' . implode( ', ', $fallos ) . '.' : '' ) );
+}
+/* Cada día, aprovechando la entrada en Rhino de la portada: el año anterior y otro más antiguo, por turnos. */
+add_action( 'cfs_rhino_tras_actualizar', function ( $B, $jar ) {
+	if ( get_transient( 'cfs_ed_relee_hoy' ) && empty( $GLOBALS['cfs_ed_relee_ya'] ) ) { return; }
+	set_transient( 'cfs_ed_relee_hoy', 1, DAY_IN_SECONDS );
+	$y = (int) wp_date( 'Y' ); $anios = range( 2014, $y - 2 );
+	$i = (int) get_option( 'cfs_ed_relee_i', 0 ) % max( 1, count( $anios ) ); update_option( 'cfs_ed_relee_i', $i + 1, false );
+	cfs_ed_relee_anio( $B, $jar, $y - 1 );
+	if ( $anios ) { cfs_ed_relee_anio( $B, $jar, $anios[ $i ] ); }
+}, 40, 2 );
+
+/* ---------- Tareas programadas de la web ---------- */
+add_action( 'init', function () {
+	if ( ! wp_next_scheduled( 'cfs_ed_diario' ) ) { wp_schedule_event( strtotime( 'tomorrow 05:10' ), 'daily', 'cfs_ed_diario' ); }
+} );
+add_action( 'cfs_ed_diario', function () {
+	cfs_ed_cuentas_cargar();
+	if ( '1' === wp_date( 'N' ) ) { cfs_ed_docs_revisar(); }
+} );
+
+/* ---------- «Actualizar datos»: todas las fuentes a la vez ---------- */
+function cfs_ed_actualizar_todo() {
+	if ( get_transient( 'cfs_ed_act_lock' ) ) { return 'Ya se está actualizando; espera un momento.'; }
+	set_transient( 'cfs_ed_act_lock', 1, 300 );
+	$GLOBALS['cfs_hist_forzar'] = true;
+	if ( function_exists( 'cfs_rh_actualizar' ) ) { delete_transient( 'cfs_rhino_lock' ); cfs_rh_actualizar(); }
+	cfs_ed_cuentas_cargar();
+	cfs_ed_docs_revisar();
+	delete_transient( 'cfs_ed_act_lock' );
+	set_transient( 'cfs_ed_act_ultima', time(), 600 );
+	return 'Datos actualizados.';
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-ed/v1', '/actualizar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		$u = get_transient( 'cfs_ed_act_ultima' );
+		if ( $u && ! current_user_can( 'manage_options' ) ) { return array( 'msg' => 'Se actualizó hace menos de diez minutos.', 'estado' => get_option( 'cfs_ed_estado' ) ); }
+		return array( 'msg' => cfs_ed_actualizar_todo(), 'estado' => get_option( 'cfs_ed_estado' ) );
+	} ) );
+} );
+
+/* ---------- Fuentes al principio de En datos ([cfs_en_datos punto="fuentes"]): solo administradores (Frankie, 17-10-2026),
+   en el cuadro gris de administración del modelo M5, con el botón de vista de las gráficas (M10) para «Actualizar datos». ---------- */
+function cfs_ed_fuentes_html() {
+	if ( ! current_user_can( 'manage_options' ) ) { return ''; }
+	$e = get_option( 'cfs_ed_estado', array() ); $f = '';
+	$lbl = array( 'uso' => 'Uso', 'tickets' => 'Tickets', 'cuentas' => 'Cuentas anuales', 'documentos' => 'Documentación financiera' );
+	foreach ( cfs_ed_fuentes_def() as $k => $d ) {
+		$x = $e[ $k ] ?? array();
+		$txt = ! empty( $x['bien'] ) ? 'Al día el ' . wp_date( 'j \d\e F, H:i', (int) $x['bien'] ) . '.' : 'Sin datos todavía.';
+		if ( isset( $x['ok'] ) && ! $x['ok'] ) { $txt .= ' El último intento falló: ' . $x['msg'] . ' Se muestra el último dato válido.'; }
+		$f .= '<tr><td><span class="lbl">' . esc_html( $lbl[ $k ] ) . '</span></td><td>' . esc_html( $txt . ' ' . $d[1] . '.' ) . '</td></tr>';
+	}
+	$f .= '<tr><td><span class="lbl">Actualizar</span></td><td><div class="cfs-vista"><button type="button" class="cfs-ed-act" data-url="' . esc_url( rest_url( 'cfs-ed/v1/actualizar' ) ) . '" data-n="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '">Actualizar datos</button></div>También en Ajustes › En datos, con el registro de cambios.</td></tr>';
+	$js = '<script>(function(){var b=document.querySelector(".cfs-ed-act");if(!b||b.$ok)return;b.$ok=1;b.addEventListener("click",function(){b.disabled=true;b.textContent="Actualizando…";fetch(b.dataset.url,{method:"POST",headers:{"X-WP-Nonce":b.dataset.n},credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){b.textContent=(j&&j.msg)||"Hecho";setTimeout(function(){location.reload()},900)}).catch(function(){b.textContent="No se pudo actualizar";b.disabled=false})})})();</script>';
+	return '<div class="app-card app-admin cfs-ed-fuentes"><p class="app-admin-t">Fuentes (para administración)</p><table><tbody>' . $f . '</tbody></table></div>' . $js;
+}
+
+/* ---------- Ajustes › En datos: estado de las fuentes, registro de cambios y documentos pendientes ---------- */
+add_action( 'admin_menu', function () { add_options_page( 'En datos', 'En datos', 'manage_options', 'cfs-en-datos', 'cfs_ed_pantalla' ); } );
+function cfs_ed_pantalla() {
+	if ( isset( $_POST['cfs_ed_act'] ) && check_admin_referer( 'cfs_ed_act' ) ) { echo '<div class="notice notice-success"><p>' . esc_html( cfs_ed_actualizar_todo() ) . '</p></div>'; }
+	$e = get_option( 'cfs_ed_estado', array() );
+	echo '<div class="wrap"><h1>En datos</h1><p>Fuentes, comprobaciones y registro de cambios de la página <a href="' . esc_url( home_url( '/docs-category/en-datos/' ) ) . '" target="_blank">En datos</a>. Instrucción: 00_Instrucciones/00_instruccion_web_en-datos.md. Las cifras de la página se calculan cada vez desde lo guardado aquí: lo que entra o se corrige se recalcula solo.</p>';
+	echo '<form method="post">' . wp_nonce_field( 'cfs_ed_act', '_wpnonce', true, false ) . '<p><button class="button button-primary" name="cfs_ed_act" value="1">Actualizar datos</button></p></form>';
+	echo '<h2>Fuentes</h2><table class="widefat striped" style="max-width:min(var(--cfs-11col),100%)"><thead><tr><th>Fuente</th><th>De dónde</th><th>Cada cuánto</th><th>Última correcta</th><th>Último intento</th></tr></thead><tbody>';
+	foreach ( cfs_ed_fuentes_def() as $k => $d ) {
+		$x = $e[ $k ] ?? array();
+		echo '<tr><td><strong>' . esc_html( $d[0] ) . '</strong></td><td>' . esc_html( $d[1] ) . '</td><td>' . esc_html( $d[2] ) . '</td><td>' . ( ! empty( $x['bien'] ) ? esc_html( wp_date( 'j M Y, H:i', (int) $x['bien'] ) ) : '—' ) . '</td><td>' . ( ! empty( $x['int'] ) ? ( $x['ok'] ? '✅ ' : '⚠️ ' ) . esc_html( wp_date( 'j M Y, H:i', (int) $x['int'] ) . ' · ' . $x['msg'] ) : '—' ) . '</td></tr>';
+	}
+	echo '</tbody></table>';
+	$p = get_option( 'cfs_ed_docs_pend', array() );
+	echo '<h2>Documentos financieros pendientes de incorporar</h2>';
+	if ( ! $p ) { echo '<p>Ninguno.</p>'; } else { echo '<ul>'; foreach ( $p as $x ) { echo '<li>' . esc_html( $x['p'] . ' · ' . $x['tipo'] . ' · ' . $x['m'] ) . '</li>'; } echo '</ul><p class="description">Los lee e incorpora Madre al momento, con un repaso (' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( 'en_datos', '' ) : '' ) . '). Al cargarlos, salen de esta lista.</p>'; }
+	$r = get_option( 'cfs_ed_registro', array() );
+	echo '<h2>Registro de cambios en los datos</h2>';
+	if ( ! $r ) { echo '<p>Todavía nada.</p>'; } else { echo '<table class="widefat striped" style="max-width:min(var(--cfs-11col),100%)"><tbody>'; foreach ( array_slice( $r, 0, 60 ) as $x ) { echo '<tr><td style="width:var(--m57-ancho-1)">' . esc_html( wp_date( 'j M Y, H:i', (int) $x['t'] ) ) . '</td><td style="width:var(--m57-ancho-2)">' . esc_html( $x['f'] ) . '</td><td>' . esc_html( $x['x'] ) . '</td></tr>'; } echo '</tbody></table>'; }
+	$rl = get_option( 'cfs_ed_relectura', array() );
+	if ( $rl ) { ksort( $rl ); echo '<h2>Relectura del histórico de Rhino</h2><p>' . implode( ' · ', array_map( function ( $y, $x ) { return esc_html( $y . ': ' . wp_date( 'j M', (int) $x['t'] ) . ( $x['corr'] ? ' (' . $x['corr'] . ' correcciones)' : '' ) ); }, array_keys( $rl ), $rl ) ) . '</p>'; }
+	echo '</div>';
+}

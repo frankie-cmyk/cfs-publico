@@ -1,0 +1,17 @@
+/* Reflejo en GitHub del fragmento 385 de Madre («[M0 Accesos] Claude - Tabla de accesos: que el menú Permisos lleve a la tabla (PublishPress tapaba el enlace)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Claude 22-10-2026 (Frankie: «a mi tabla de accesos no me lleva»). En el menú Permisos, PublishPress convierte la última opción en un enlace
+ * a su web para vender la versión de pago; «Tabla de accesos» (fragmento 372) quedaba la última y por eso llevaba a publishpress.com.
+ * Aquí solo se sube «Tabla de accesos» al segundo puesto del menú Permisos, sin tocar el fragmento 372. Revertir: desactivar este fragmento. */
+add_action( 'admin_menu', function () {
+	global $submenu;
+	foreach ( array( 'presspermit-groups', 'tools.php' ) as $padre ) {
+		if ( empty( $submenu[ $padre ] ) ) { continue; }
+		$items = array_values( $submenu[ $padre ] ); $mio = null;
+		foreach ( $items as $i => $it ) { if ( 'cfs-tabla-accesos' === ( $it[2] ?? '' ) ) { $mio = $it; unset( $items[ $i ] ); } }
+		if ( ! $mio ) { continue; }
+		$items = array_values( $items );
+		array_splice( $items, 1, 0, array( $mio ) );
+		$submenu[ $padre ] = $items;
+	}
+}, PHP_INT_MAX );

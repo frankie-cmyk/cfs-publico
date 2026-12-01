@@ -1,0 +1,505 @@
+/* Reflejo en GitHub del fragmento 735 de Madre («[M62 Nexo] Claude - sube TTK_Drop/Nexo_/Web a /nexo/ y deja el motor en directo»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* v16 (26-11-2026): espacios, radios y sombras leídos de cfs-tokens.css; volver: copia 1115. */
+/* v15 (26-11-2026): radios y sombras del manual; volver: copia 1109. */
+/* v14 (26-11-2026): los espacios pasan a la escala del manual; volver: copia 1106. */
+/* v13 (18-11-2026): área de usuario con copias de las páginas de dentro de Tatanka, solo para quien ha entrado en m-cfs.us. Volver a v12: pegar el fragmento 740. */
+/* [M51 Nexo] Claude 16-11-2026 (Frankie: «monta lo necesario para que tengas acceso para usar una carpeta de ese alojamiento como un nexo»; «pues si, directo sin pass»).
+Copia la carpeta del Dropbox «TTK_Drop/Nexo_/Web» a la carpeta /nexo/ del alojamiento, fuera de WordPress (la web del nexo no es de WordPress: esto solo la sube).
+Se dispara con el vigía (M45, acción cfs_vigia_cambios) cuando cambia algo en esa carpeta, y a mano con la ruta de Master
+POST /wp-json/cfs-nexo/v1/copia. Solo copia hacia la web: nunca escribe ni borra en el Dropbox. Solo deja pasar páginas,
+estilos, código de página, datos e imágenes; en /nexo/ no se ejecuta PHP, no se listan carpetas y todo va con «noindex».
+Además deja en /nexo-motor/ el motor que sirve las páginas en directo leyendo Tatanka (fuera de WordPress).
+v9 (17-11-2026): los navegadores ya no guardan dos días las páginas, estilos y código del nexo; los comprueban cada vez (Frankie: «hazlo»). Volver a v8: quitar lo marcado «v9» (tres sitios).
+v8 (16-11-2026): el motor deja pedir el buscador de Tatanka filtrado por una etiqueta, para las plantillas relacionadas de la ficha (Frankie: «PERO SI ESTÁN EN TATANKA»; «esto no es Madre, es nexo»; «hazlo»). Volver a v7: quitar las dos líneas marcadas «v8» del motor.
+v7 (16-11-2026): el motor añade /nexoTTK/estilos/nexo.js (movimiento de carruseles y contadores) y la copia sube primero la carpeta de estilos. Volver a v6: poner el código v6.
+v6 (16-11-2026): el nexo pasa a /nexoTTK/ (Frankie: «ok» a nexoTTK, nexoFNNC, nexoRHNO); /nexo/ reenvía a /nexoTTK/. Volver a v5: poner el código v5.
+v5 (16-11-2026): el motor añade los estilos del Sketch (/nexo/estilos/tatanka-tokens.css). Volver a v4: quitar esas tres líneas del motor.
+Volver atrás: desactivar este fragmento y renombrar /nexo/.htaccess (las páginas vuelven a la foto). */
+
+function cfs_nexo_dir() { return trailingslashit( ABSPATH ) . 'nexoTTK/'; }
+function cfs_nexo_tipos() { return array( 'html', 'htm', 'css', 'js', 'json', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt', 'woff2', 'ico' ); }
+
+function cfs_nexo_bases() {
+	return array( '/TTK_Drop/Nexo_/Web', '/Nexo_/Web' );
+}
+
+function cfs_nexo_motor_codigo() {
+	return <<<'NEXOMOTOR'
+<?php
+/* [M51 Nexo] Motor del Tatanka de transición. Claude 16-11-2026 (Frankie: «quiero que lea de las bbdds correspondientes»; «si»).
+   Fuera de WordPress. Cada página del nexo se pide en directo a Tatanka (que lee la plataforma, Fennec y el gestor),
+   se transforma y se sirve desde /nexo/. Solo lee de tatanka-sandbox.confirmsign.com; nunca escribe en ningún sitio.
+   Guarda cada página 5 minutos y cada recurso 1 día. Si Tatanka no responde, sirve la última copia guardada o la foto de /nexo/. */
+
+date_default_timezone_set( 'Europe/Madrid' );
+$ORIG = 'https://tatanka-sandbox.confirmsign.com';
+$DIR = __DIR__ . '/cache/ttk/';
+$NEXO = dirname( __DIR__ ) . '/nexoTTK';
+if ( ! is_dir( $DIR ) ) { @mkdir( $DIR, 0755, true ); }
+header( 'X-Robots-Tag: noindex, nofollow, noarchive' );
+
+function nx_get( $url ) {
+	if ( function_exists( 'curl_init' ) ) {
+		$c = curl_init( $url );
+		curl_setopt_array( $c, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_TIMEOUT => 20, CURLOPT_USERAGENT => 'NexoMadre/1.0', CURLOPT_HEADER => false ) );
+		$b = curl_exec( $c ); $code = (int) curl_getinfo( $c, CURLINFO_HTTP_CODE ); $type = (string) curl_getinfo( $c, CURLINFO_CONTENT_TYPE ); $fin = (string) curl_getinfo( $c, CURLINFO_EFFECTIVE_URL ); curl_close( $c );
+		return array( $code, $b === false ? '' : $b, $type, $fin );
+	}
+	$ctx = stream_context_create( array( 'http' => array( 'timeout' => 20, 'header' => "User-Agent: NexoMadre/1.0\r\n", 'ignore_errors' => true ) ) );
+	$b = @file_get_contents( $url, false, $ctx ); $code = 0; $type = '';
+	foreach ( (array) ( $http_response_header ?? array() ) as $h ) {
+		if ( preg_match( '#^HTTP/\S+\s+(\d+)#', $h, $m ) ) { $code = (int) $m[1]; }
+		if ( stripos( $h, 'Content-Type:' ) === 0 ) { $type = trim( substr( $h, 13 ) ); }
+	}
+	return array( $code, $b === false ? '' : $b, $type, $url );
+}
+
+/* Solo los colores de la paleta de Confirmsign (Frankie, 25-11-2026: «elimínalos todos los que no estén aquí», «busca el más próximo», CAMBIALO; instrucción común, regla 8).
+   Los estilos de Tatanka pasan por aquí y cada color se cambia por el más próximo de la paleta del manual (m-cfs.us/manual). La lista es la de manual/estilos/cfs-tokens.css en GitHub. */
+function nx_paleta_lista() { return explode( ' ', '001524 334450 66737C 99A1A7 CCD0D3 357A38 5D9560 86AF88 AECAAF D7E4D7 DBE64C E2EB70 E9F094 F1F5B7 F8FADB E00307 E63539 EC686A F39A9C F9CDCD C75519 D27747 DD9975 E9BBA3 F4DDD1 F9EFE3 FDFBF8' ); }
+function nx_paleta_lab( $h ) {
+	$c = array();
+	foreach ( array( 0, 2, 4 ) as $i ) { $v = hexdec( substr( $h, $i, 2 ) ) / 255; $c[] = $v > 0.04045 ? pow( ( $v + 0.055 ) / 1.055, 2.4 ) : $v / 12.92; }
+	$x = ( $c[0] * 0.4124 + $c[1] * 0.3576 + $c[2] * 0.1805 ) / 0.95047; $y = $c[0] * 0.2126 + $c[1] * 0.7152 + $c[2] * 0.0722; $z = ( $c[0] * 0.0193 + $c[1] * 0.1192 + $c[2] * 0.9505 ) / 1.08883;
+	$f = function ( $t ) { return $t > 0.008856 ? pow( $t, 1 / 3 ) : 7.787 * $t + 16 / 116; };
+	return array( 116 * $f( $y ) - 16, 500 * ( $f( $x ) - $f( $y ) ), 200 * ( $f( $y ) - $f( $z ) ) );
+}
+function nx_paleta_cerca( $h ) {
+	static $cache = array(), $pl = null;
+	$h = strtoupper( $h );
+	if ( isset( $cache[ $h ] ) ) { return $cache[ $h ]; }
+	if ( null === $pl ) { $pl = array(); foreach ( nx_paleta_lista() as $p ) { $pl[ $p ] = nx_paleta_lab( $p ); } }
+	if ( isset( $pl[ $h ] ) ) { return $cache[ $h ] = $h; }
+	$l = nx_paleta_lab( $h ); $mejor = '001524'; $d = INF;
+	foreach ( $pl as $p => $q ) { $e = pow( $q[0] - $l[0], 2 ) + pow( $q[1] - $l[1], 2 ) + pow( $q[2] - $l[2], 2 ); if ( $e < $d ) { $d = $e; $mejor = $p; } }
+	return $cache[ $h ] = $mejor;
+}
+function nx_paleta( $css ) {
+	$css = preg_replace_callback( '/(?<![\\w%&\\/-])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z_-])/', function ( $m ) use ( $css ) { $h = $m[1]; $al = ''; if ( 4 === strlen( $h ) ) { $al = $h[3] . $h[3]; $h = substr( $h, 0, 3 ); } elseif ( 8 === strlen( $h ) ) { $al = substr( $h, 6, 2 ); $h = substr( $h, 0, 6 ); } if ( 3 === strlen( $h ) ) { $h = $h[0] . $h[0] . $h[1] . $h[1] . $h[2] . $h[2]; } return '#' . strtolower( nx_paleta_cerca( $h ) . $al ); }, $css );
+	$css = preg_replace_callback( '/\\brgba?\\(\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*(?:,\\s*([\\d.]+)\\s*)?\\)/i', function ( $m ) {
+		$h = sprintf( '%02X%02X%02X', min( 255, (int) $m[1] ), min( 255, (int) $m[2] ), min( 255, (int) $m[3] ) );
+		$a = isset( $m[4] ) && '' !== $m[4] ? (float) $m[4] : 1; if ( 0.0 === (float) $a ) { return $m[0]; }
+		$p = nx_paleta_cerca( $h ); if ( $a >= 1 ) { return '#' . strtolower( $p ); }
+		return 'rgba(' . hexdec( substr( $p, 0, 2 ) ) . ',' . hexdec( substr( $p, 2, 2 ) ) . ',' . hexdec( substr( $p, 4, 2 ) ) . ',' . $m[4] . ')';
+	}, $css );
+	$css = preg_replace( '/(?<=[:\\s,])white(?=\\s*[;}!,)])/i', '#fdfbf8', $css );
+	$css = preg_replace( '/(?<=[:\\s,])black(?=\\s*[;}!,)])/i', '#001524', $css );
+	return nx_forma_pasa( nx_espacios( $css ) );
+}
+/* Valores del manual (Claude, 26-11-2026; Frankie: «hazlo bien todo»): espacios, radios y sombras se leen de cfs-tokens.css de GitHub (m-cfs.us/manual), guardado una hora; aquí no hay medidas escritas a mano. */
+function nx_valores() {
+	static $v = null;
+	if ( null !== $v ) { return $v; }
+	$f = __DIR__ . '/cache/valores-del-manual.css';
+	$css = is_readable( $f ) ? (string) file_get_contents( $f ) : '';
+	if ( '' === $css || filemtime( $f ) < time() - 3600 ) {
+		$ctx = stream_context_create( array( 'http' => array( 'timeout' => 5 ), 'ssl' => array( 'verify_peer' => true ) ) );
+		$nuevo = @file_get_contents( 'https://www.m-cfs.us/manual/estilos/cfs-tokens.css', false, $ctx );
+		if ( $nuevo && false !== strpos( $nuevo, '--ttk-escala-espacios' ) ) { $css = $nuevo; @file_put_contents( $f, $css ); } elseif ( '' !== $css ) { @touch( $f ); }
+	}
+	$t = array();
+	if ( preg_match_all( '/(--ttk-[a-z0-9-]+)\s*:\s*([^;]+);/', $css, $m, PREG_SET_ORDER ) ) { foreach ( $m as $x ) { $t[ $x[1] ] = trim( $x[2] ); } }
+	$res = function ( $k ) use ( $t ) { $val = isset( $t[ $k ] ) ? $t[ $k ] : ''; $n = 0; while ( $n++ < 6 && preg_match( '/^var\(\s*(--ttk-[a-z0-9-]+)\s*(?:,[^)]*)?\)$/', $val, $mm ) ) { $val = isset( $t[ $mm[1] ] ) ? $t[ $mm[1] ] : ''; } return $val; };
+	$num = function ( $k, $def ) use ( $res ) { $x = (float) $res( $k ); return $x > 0 ? $x : $def; };
+	$esp = array_values( array_filter( array_map( 'floatval', preg_split( '/\s+/', $res( '--ttk-escala-espacios' ) ) ) ) );
+	sort( $esp );
+	if ( count( $esp ) < 5 ) { $esp = array( 4, 8, 12, 16, 24, 32, 40, 48, 64, 80 ); }
+	$st = $res( '--ttk-sombra-tarjeta' );
+	$sf = $res( '--ttk-sombra-flotante' );
+	$v = array( 'esp' => $esp, 'rp' => $num( '--ttk-radio-pequeno', 4 ), 'rg' => $num( '--ttk-radio-grande', 8 ), 'st' => $st ? $st : '0 2px 8px #00152440', 'sf' => $sf ? $sf : '0 12px 36px #0015243d' );
+	return $v;
+}
+function nx_espacio_paso( $n ) {
+	$a = abs( $n );
+	if ( $a == 0 || $a > 100 ) { return $n; }
+	$e = nx_valores()['esp'];
+	$r = $e[0];
+	if ( $a >= $e[0] ) { $d = INF; foreach ( $e as $x ) { $k = abs( $x - $a ); if ( $k < $d ) { $d = $k; $r = $x; } } }
+	return $n < 0 ? -$r : $r;
+}
+function nx_espacios( $css ) {
+	return preg_replace_callback( '/((?<![\w-])(?:padding|margin)(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?|(?<![\w-])(?:grid-)?(?:row-|column-)?gap)(\s*:\s*)([^;{}"]+)/i', function ( $m ) {
+		$v = preg_replace_callback( '/(?<![\w.#-])(-?\d*\.?\d+)(px|rem)\b/i', function ( $k ) {
+			$n = (float) $k[1];
+			$u = strtolower( $k[2] );
+			if ( 'rem' === $u ) { $n = $n * 16; }
+			$r = nx_espacio_paso( $n );
+			return ( $r == $n && 'px' === $u ) ? $k[0] : ( $r . 'px' );
+		}, $m[3] );
+		return $m[1] . $m[2] . $v;
+	}, $css );
+}
+function nx_sombra_partes( $s ) {
+	$s = strtolower( trim( (string) $s ) );
+	$c = '';
+	if ( preg_match( '/#([0-9a-f]{8}|[0-9a-f]{6})/', $s, $m ) ) { $c = strlen( $m[1] ) === 6 ? $m[1] . 'ff' : $m[1]; }
+	elseif ( preg_match( '/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/', $s, $m ) ) { $al = isset( $m[4] ) && '' !== $m[4] ? (float) $m[4] : 1; $c = sprintf( '%02x%02x%02x%02x', $m[1], $m[2], $m[3], round( $al * 255 ) ); }
+	$sin = preg_replace( '/rgba?\([^)]*\)|#[0-9a-f]{3,8}/', ' ', $s );
+	$p = preg_split( '/\s+/', trim( $sin ) );
+	return array( (float) ( isset( $p[1] ) ? $p[1] : 0 ), (float) ( isset( $p[2] ) ? $p[2] : 0 ), $c );
+}
+function nx_forma_pasa( $css ) {
+	$V = nx_valores();
+	$css = preg_replace_callback( '/((?<![\w-])border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius|--(?!ttk-)[\w-]*radio[\w-]*)(\s*:\s*)([^;{}"]+)/i', function ( $m ) use ( $V ) {
+		$v = preg_replace_callback( '/(?<![\w.#-])(\d*\.?\d+)px\b/i', function ( $k ) use ( $V ) {
+			$n = (float) $k[1];
+			if ( $n <= 0 || $n >= 20 || $n == $V['rp'] || $n == $V['rg'] ) { return $k[0]; }
+			return ( $n <= ( $V['rp'] + $V['rg'] ) / 2 ? $V['rp'] : $V['rg'] ) . 'px';
+		}, $m[3] );
+		return $m[1] . $m[2] . $v;
+	}, $css );
+	$t = nx_sombra_partes( $V['st'] );
+	$f = nx_sombra_partes( $V['sf'] );
+	return preg_replace_callback( '/((?<![\w-])box-shadow)(\s*:\s*)([^;{}"]+)/i', function ( $m ) use ( $V, $t, $f ) {
+		$v = trim( $m[3] );
+		$imp = '';
+		if ( preg_match( '/\s*!important\s*$/i', $v ) ) { $imp = ' !important'; $v = trim( preg_replace( '/\s*!important\s*$/i', '', $v ) ); }
+		if ( '' === $v || preg_match( '/none|inset|var\(|inherit|initial|unset/i', $v ) ) { return $m[0]; }
+		$p = nx_sombra_partes( $v );
+		if ( $p == $t || $p == $f ) { return $m[0]; }
+		if ( $p[1] <= 0 ) { return $m[0]; }
+		return $m[1] . $m[2] . ( $p[1] >= ( $t[1] + $f[1] ) / 2 ? $V['sf'] : $V['st'] ) . $imp;
+	}, $css );
+}
+function nx_paleta_html( $html ) {
+	$html = preg_replace_callback( '#(<style\\b[^>]*>)(.*?)(</style>)#is', function ( $m ) { return $m[1] . nx_paleta( $m[2] ) . $m[3]; }, $html );
+	return preg_replace_callback( '#(\\sstyle=")([^"]*)(")#i', function ( $m ) { return $m[1] . nx_paleta( $m[2] ) . $m[3]; }, $html );
+}
+function nx_limpia( $p ) {
+	$p = '/' . ltrim( preg_replace( '#[^A-Za-z0-9_\-/\.~]#', '', (string) $p ), '/' );
+	if ( strpos( $p, '..' ) !== false ) { return '/'; }
+	return $p;
+}
+
+function nx_asset_ok( $a ) {
+	return (bool) preg_match( '#^/(_next/static/|uploads/|[A-Za-z0-9_\-]+\.(png|jpe?g|svg|webp|gif|ico))#', $a );
+}
+
+function nx_url( $u ) {
+	if ( $u === '' || $u[0] !== '/' || substr( $u, 0, 2 ) === '//' ) { return $u; }
+	$u = html_entity_decode( $u );
+	if ( strpos( $u, '/_next/image' ) === 0 ) {
+		$q = array(); parse_str( (string) parse_url( $u, PHP_URL_QUERY ), $q );
+		$s = isset( $q['url'] ) ? $q['url'] : '';
+		if ( $s !== '' && $s[0] === '/' ) { return '/nexo-motor/?a=' . rawurlencode( strtok( $s, '?' ) ); }
+		return $s;
+	}
+	$path = strtok( $u, '?#' );
+	if ( nx_asset_ok( $path ) ) { return '/nexo-motor/?a=' . rawurlencode( $path ); }
+	$hash = strpos( $u, '#' ) !== false ? substr( $u, strpos( $u, '#' ) ) : '';
+	$q = (string) parse_url( $u, PHP_URL_QUERY );
+	if ( $path === '/' ) { return '/nexoTTK/' . ( $q ? '?' . $q : '' ) . $hash; }
+	return '/nexoTTK' . rtrim( $path, '/' ) . '/' . ( $q ? '?' . $q : '' ) . $hash;
+}
+
+function nx_transforma( $html ) {
+	$html = preg_replace( '#<script\b(?![^>]*application/ld\+json)[^>]*>.*?</script>#is', '', $html );
+	$html = preg_replace( '#<link\b[^>]*rel="(?:preload|modulepreload)"[^>]*>#i', '', $html );
+	$html = preg_replace( '#<meta name="robots"[^>]*>#i', '', $html );
+	$html = preg_replace( '#<head>#i', '<head><meta name="robots" content="noindex, nofollow">', $html, 1 );
+	$html = preg_replace_callback( '#\b(href|src)="([^"]+)"#', function ( $m ) { return $m[1] . '="' . htmlspecialchars( nx_url( $m[2] ), ENT_QUOTES ) . '"'; }, $html );
+	$html = preg_replace_callback( '#\b(srcset|imagesrcset)="([^"]+)"#i', function ( $m ) {
+		$out = array();
+		foreach ( explode( ',', $m[2] ) as $c ) { $p = preg_split( '#\s+#', trim( $c ) ); $p[0] = nx_url( $p[0] ); $out[] = implode( ' ', $p ); }
+		return $m[1] . '="' . htmlspecialchars( implode( ', ', $out ), ENT_QUOTES ) . '"';
+	}, $html );
+	$html = preg_replace_callback( '#url\(([\'"]?)(/[^)\'"]+)\1\)#', function ( $m ) { return 'url(' . $m[1] . nx_url( $m[2] ) . $m[1] . ')'; }, $html );
+	$aviso = '<div style="background:var(--ttk-paleta-lima-00);color:var(--ttk-paleta-noche-600);font:var(--ttk-letra-minima)/var(--ttk-letra-minima-alto) var(--ttk-font-textos,Poppins,sans-serif);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);border-bottom:var(--ttk-borde) solid var(--ttk-paleta-lima-400)">Nexo · Tatanka de transición, leído en directo de Tatanka · ' . date( 'd-m-Y H:i' ) . '</div>';
+	$html = preg_replace( '#<body([^>]*)>#i', '<body$1>' . $aviso, $html, 1 );
+	/* Estilos del Sketch (Tokens de Tatanka), después de los de Tatanka para que manden. Claude 16-11-2026 (Frankie: «podemos aplicarle los estilos del sketch a nexo?»). */
+	$v = is_file( $NEXO_EST = dirname( __DIR__ ) . '/nexoTTK/estilos/tatanka-tokens.css' ) ? filemtime( $NEXO_EST ) : 0;
+	if ( $v ) { $html = preg_replace( '#</head>#i', '<link rel="stylesheet" href="/nexoTTK/estilos/tatanka-tokens.css?v=' . $v . '"></head>', $html, 1 ); }
+	/* Movimiento de la portada (carruseles y contadores), porque el código de Tatanka se quita. Claude 16-11-2026 (Frankie: «no funcionan los scroll de home ni la animacion de contadores»). */
+	$j = is_file( $NEXO_JS = dirname( __DIR__ ) . '/nexoTTK/estilos/nexo.js' ) ? filemtime( $NEXO_JS ) : 0;
+	if ( $j ) { $html = preg_replace( '#</body>#i', '<script src="/nexoTTK/estilos/nexo.js?v=' . $j . '" defer></script></body>', $html, 1 ); }
+	$html = nx_paleta_html( $html ); /* paleta */
+	return $html;
+}
+
+/* Recursos: estilos, letras e imágenes de Tatanka, servidos desde aquí para que funcionen igual. */
+if ( isset( $_GET['a'] ) ) {
+	$a = nx_limpia( $_GET['a'] );
+	if ( ! nx_asset_ok( $a ) ) { http_response_code( 404 ); exit; }
+	$f = $DIR . 'a_' . md5( $a . 'paleta5' . md5( serialize( nx_valores() ) ) ); /* paleta: copia nueva al cambiar los colores */
+	if ( ! is_file( $f ) || time() - filemtime( $f ) > 86400 ) {
+		list( $code, $body, $type ) = nx_get( $ORIG . $a );
+		if ( $code === 200 && $body !== '' ) {
+			if ( substr( $a, -4 ) === '.css' ) { $body = preg_replace_callback( '#url\(([\'"]?)(/[^)\'"]+)\1\)#', function ( $m ) { return 'url(' . $m[1] . nx_url( $m[2] ) . $m[1] . ')'; }, $body ); }
+			if ( substr( $a, -4 ) === '.css' ) { $body = nx_paleta( $body ); }
+			file_put_contents( $f, $body ); file_put_contents( $f . '.t', $type );
+		}
+	}
+	if ( ! is_file( $f ) ) { http_response_code( 404 ); exit; }
+	$t = is_file( $f . '.t' ) ? file_get_contents( $f . '.t' ) : 'application/octet-stream';
+	header( 'Content-Type: ' . $t ); header( 'Cache-Control: public, max-age=86400' );
+	readfile( $f ); exit;
+}
+
+/* Páginas */
+$p = rtrim( nx_limpia( isset( $_GET['p'] ) ? $_GET['p'] : '/' ), '/' );
+if ( $p === '' ) { $p = '/'; }
+/* v8: plantillas relacionadas. El buscador de Tatanka filtrado por etiqueta (solo un número). */
+if ( in_array( $p, array( '/search', '/deposito', '/publicacion' ), true ) ) { /* v11: también depósito y publicación; v10: el buscador del nexo pasa a Tatanka la búsqueda, los filtros, el orden y la página */
+	$qs = array();
+	foreach ( explode( '&', isset( $_SERVER['QUERY_STRING'] ) ? (string) $_SERVER['QUERY_STRING'] : '' ) as $par ) {
+		$kv = explode( '=', $par, 2 ); if ( count( $kv ) < 2 ) { continue; }
+		$k = urldecode( $kv[0] ); $v = urldecode( $kv[1] );
+		if ( $k === 'tagIds' && preg_match( '/^[0-9]{1,6}$/', $v ) && count( $qs ) < 40 ) { $qs[] = 'tagIds=' . $v; }
+		elseif ( $k === 'page' && preg_match( '/^[0-9]{1,4}$/', $v ) ) { $qs[] = 'page=' . $v; }
+		elseif ( $k === 'pageSize' && in_array( $v, array( '12', '24', '48' ), true ) ) { $qs[] = 'pageSize=' . $v; }
+		elseif ( $k === 'sort' && in_array( $v, array( 'relevance', 'newest', 'name_asc' ), true ) ) { $qs[] = 'sort=' . $v; }
+		elseif ( $k === 'components' && preg_match( '/^[a-z-]{1,30}$/', $v ) ) { $qs[] = 'components=' . $v; } /* v10b: los apartados de componentes del menú */
+		elseif ( $k === 'q' && trim( $v ) !== '' ) { $qs[] = 'q=' . rawurlencode( mb_substr( trim( $v ), 0, 80 ) ); }
+	}
+	if ( $qs ) { $p .= '?' . implode( '&', $qs ); }
+}
+header( 'Content-Type: text/html; charset=utf-8' ); header( 'Cache-Control: no-cache' ); /* v9 */
+/* v13 (Claude 18-11-2026, Frankie: «ok»): área de usuario. Copias de las páginas de dentro de Tatanka, hechas con la sesión de Frankie en el navegador de Claude; solo las ve quien ha entrado en m-cfs.us con su usuario. Mis plantillas y Editar siguen siendo las de v12, ya con los estilos del Sketch; la copia solo se usa en las demás. Si una página no tiene copia, sigue como en v12. Volver a v12: quitar este bloque. */
+$ZONA = '#^/(area-de-usuario(-copias)?|perfil(/.*)?|mi-perfil|facturacion|estadisticas|plantillas/(borradores|publicadas|componentes|integraciones)|[a-z0-9-]{1,120}/[0-9]{1,6}/preview)$#';
+if ( preg_match( $ZONA, $p ) ) {
+	define( 'WP_USE_THEMES', false );
+	$nxp = $p; require_once dirname( __DIR__ ) . '/wp-load.php'; $p = $nxp;
+	if ( ! is_user_logged_in() ) { header( 'Location: ' . wp_login_url( 'https://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ) ); exit; }
+	header( 'Content-Type: text/html; charset=utf-8' ); header( 'Cache-Control: private, no-store' );
+	$zd = __DIR__ . '/cache/zona/';
+	$ix = is_file( $zd . 'indice.json' ) ? json_decode( (string) file_get_contents( $zd . 'indice.json' ), true ) : array();
+	if ( ! is_array( $ix ) ) { $ix = array(); }
+	$marca = function ( $h, $fecha ) { return preg_replace( '#<html\b#i', '<html data-nx-copia="' . htmlspecialchars( $fecha ) . '"', $h, 1 ); };
+	if ( $p === '/area-de-usuario' ) { header( 'Location: /nexoTTK/perfil/mis-plantillas/?page=1' ); exit; } /* 18-11-2026: se entra directo a Mis plantillas, como en Tatanka; el índice queda en /area-de-usuario-copias */
+	if ( $p === '/area-de-usuario-copias' ) {
+		$lis = '';
+		foreach ( $ix as $r => $x ) { $lis .= '<li class="nx-zona-fila"><a class="nx-zona-nombre" href="' . htmlspecialchars( $r ) . '/">' . htmlspecialchars( isset( $x['nombre'] ) ? $x['nombre'] : $r ) . '</a><span class="nx-zona-ruta">' . htmlspecialchars( $r ) . '</span><span class="nx-zona-fecha">Copia del ' . htmlspecialchars( isset( $x['fecha'] ) ? $x['fecha'] : '' ) . '</span><a class="boton boton-secundario" href="' . htmlspecialchars( $r ) . '/">VER</a></li>'; }
+		if ( $lis === '' ) { $lis = '<li class="nx-zona-fila"><span class="nx-zona-nombre">Todavía no hay copias</span></li>'; }
+		$caja = '<section class="nx-zona"><h1 class="nx-mis-plantillas-titulo">Área de usuario</h1><ul class="nx-zona-lista">' . $lis . '</ul></section>';
+		$bf = $zd . md5( '/perfil/mis-plantillas' ) . '.html';
+		$base = is_file( $bf ) ? (string) file_get_contents( $bf ) : '';
+		if ( $base !== '' && preg_match( '#<main\b[^>]*>.*</main>#is', $base ) ) { $out = preg_replace_callback( '#(<main\b[^>]*>).*(</main>)#is', function ( $m ) use ( $caja ) { return $m[1] . $caja . $m[2]; }, $base, 1 ); }
+		else { $out = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Área de usuario · Confirmsign</title></head><body>' . $caja . '</body></html>'; }
+		$out = preg_replace( '#<title>[^<]*</title>#i', '<title>Área de usuario · Confirmsign</title>', $out, 1 );
+		echo $marca( nx_transforma( $out ), 'índice' ); exit;
+	}
+	$zf = $zd . md5( $p ) . '.html';
+	if ( is_file( $zf ) && ! preg_match( '#^/perfil/mis-plantillas(/edit/[0-9]{1,6})?$#', $p ) ) { echo $marca( nx_transforma( (string) file_get_contents( $zf ) ), isset( $ix[ $p ]['fecha'] ) ? $ix[ $p ]['fecha'] : '' ); exit; }
+}
+
+$origen = $p; /* v12: parte de usuario del nexo. Tatanka no la da sin sesión: Mis plantillas sale de su buscador (las plantillas de Confirmsign, más nuevas primero) y Editar sale de la ficha de la plantilla */
+if ( preg_match( '#^/perfil/mis-plantillas/edit/([0-9]{1,6})$#', $p, $mm2 ) ) { $origen = '/plantilla/' . $mm2[1]; }
+elseif ( $p === '/perfil/mis-plantillas' ) { $pg = ( isset( $_GET['page'] ) && preg_match( '/^[0-9]{1,3}$/', (string) $_GET['page'] ) ) ? $_GET['page'] : '1'; $origen = '/search?pageSize=48&sort=newest&page=' . $pg; $p .= '?page=' . $pg; }
+$f = $DIR . 'p_' . md5( $p ) . '.html';
+if ( is_file( $f ) && time() - filemtime( $f ) < 300 && empty( $_GET['fresco'] ) ) { readfile( $f ); exit; }
+list( $code, $body ) = nx_get( $ORIG . $origen ); /* v12 */
+if ( $code === 200 && stripos( $body, '<html' ) !== false ) {
+	$out = nx_transforma( $body );
+	if ( preg_match( '#^/(search|deposito|publicacion)(\?|$)#', $p ) && preg_match_all( '/\{"id":(\d+),"name":"([^"]*)","parent":\d+,"category":"([A-Za-z]+)"/', str_replace( '\\"', '"', $body ), $mm, PREG_SET_ORDER ) ) { /* v10: etiquetas de Tatanka para los filtros */
+		$et = array(); foreach ( $mm as $m ) { $et[ $m[1] ] = array( (int) $m[1], $m[2], $m[3] ); }
+		$out = str_ireplace( '</body>', '<script type="application/json" id="nx-etiquetas">' . json_encode( array_values( $et ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP ) . '</script></body>', $out );
+	}
+	if ( strpos( $p, '/perfil/mis-plantillas?' ) === 0 ) { /* v12: datos de cada plantilla para Mis plantillas (componentes, fecha y estado), tal como los da Tatanka */
+		$raw = str_replace( '\\"', '"', $body ); $it = array();
+		$ini = strpos( $raw, '"data":{"items":[' );
+		if ( $ini !== false ) { $trozos = preg_split( '/(?=\{"id":[0-9]+,"threadId")/', substr( $raw, $ini, 2000000 ) ); foreach ( $trozos as $t ) {
+			if ( ! preg_match( '/^\{"id":([0-9]+),"threadId"/', $t, $mi ) ) { continue; }
+			preg_match( '/"date":"([^"]{4,40})"/', $t, $md ); preg_match( '/"status":"([^"]{1,30})"/', $t, $ms );
+			preg_match_all( '/"name":"([^"]{1,80})","parent":[0-9]+,"category":"Component"/', $t, $mc );
+			$it[] = array( 'id' => (int) $mi[1], 'fecha' => isset( $md[1] ) ? $md[1] : '', 'estado' => isset( $ms[1] ) ? $ms[1] : '', 'componentes' => array_values( array_unique( $mc[1] ) ) );
+		} }
+		/* v13b (Claude 18-11-2026, Frankie: «CAMBIAR»): ventas, valoración y servicios de cada plantilla, que el buscador no da; salen de la copia de Mis plantillas hecha con sesión. */
+		$cz = __DIR__ . '/cache/zona/' . md5( '/perfil/mis-plantillas' ) . '.html';
+		if ( is_file( $cz ) ) {
+			$ex = array();
+			foreach ( preg_split( '#<(?:li|article|div)\b[^>]*class="DraftListItem-module__[A-Za-z0-9]+__item"#', (string) file_get_contents( $cz ) ) as $t ) {
+				if ( ! preg_match( '#/perfil/mis-plantillas/edit/([0-9]{1,6})#', $t, $mi ) ) { continue; }
+				$e = array();
+				if ( preg_match( '#VENTAS:\s*(?:<!-- -->)?\s*([0-9]{1,7})#', $t, $mv ) ) { $e['ventas'] = (int) $mv[1]; }
+				if ( preg_match( '#Valoración del autor: ([0-9.]{1,4}) de 5#u', $t, $mr ) ) { $e['valoracion'] = (float) $mr[1]; }
+				$a = strpos( $t, 'Servicios involucrados:' ); $b = strpos( $t, 'VENTAS:' );
+				if ( $a !== false && $b !== false && $b > $a ) { preg_match_all( '#>\s*([^<>]{1,60}?)\s*<#u', substr( $t, $a + 23, $b - $a - 23 ), $ms ); $e['servicios'] = array_values( array_filter( array_map( 'trim', $ms[1] ), function ( $x ) { return $x !== '' && strpos( $x, 'VENTAS' ) === false; } ) ); }
+				$ex[ (int) $mi[1] ] = $e;
+			}
+			foreach ( $it as $ii => $x ) { if ( isset( $ex[ $x['id'] ] ) ) { $it[ $ii ] = array_merge( $x, $ex[ $x['id'] ] ); } }
+		}
+		$out = str_ireplace( '</body>', '<script type="application/json" id="nx-mis-plantillas">' . json_encode( $it, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP ) . '</script></body>', $out );
+	}
+	file_put_contents( $f, $out );
+	echo $out; exit;
+}
+if ( is_file( $f ) ) { readfile( $f ); exit; }
+$foto = $NEXO . ( $p === '/' ? '' : $p ) . '/index.html';
+if ( is_file( $foto ) ) { readfile( $foto ); exit; }
+http_response_code( 404 );
+echo '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>No encontrada</title><p style="font:var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);padding:var(--ttk-espacio-40)">Esta página no está en Tatanka. <a href="/nexoTTK/">Volver al nexo</a></p>';
+
+NEXOMOTOR;
+}
+
+function cfs_nexo_preparar() {
+	$d = cfs_nexo_dir();
+	if ( ! is_dir( $d ) ) { wp_mkdir_p( $d ); }
+	$ht = "# [M51 Nexo] Claude 16-11-2026: Tatanka de transición. Fuera de buscadores, sin PHP; las páginas las sirve el motor en directo.\n"
+		. "Options -Indexes\n"
+		. "DirectoryIndex index.html\n"
+		. "<IfModule mod_headers.c>\nHeader set X-Robots-Tag \"noindex, nofollow, noarchive\"\n</IfModule>\n"
+		. "<FilesMatch \"\\.(php|phtml|php[0-9]|phar|pl|py|cgi|sh|asp|aspx|jsp)$\">\nRequire all denied\n</FilesMatch>\n"
+		. "RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8\n"
+		. "RemoveType .php .phtml\n"
+		. "<FilesMatch \"\\.(html|css|js)$\">\n<IfModule mod_expires.c>\nExpiresActive Off\n</IfModule>\n<IfModule mod_headers.c>\nHeader unset Expires\nHeader set Cache-Control \"no-cache\"\n</IfModule>\n</FilesMatch>\n" /* v9 */
+		. "<IfModule mod_rewrite.c>\nRewriteEngine On\n" /* v10: search pasa por el motor */
+		. "RewriteCond %{REQUEST_URI} !\\.(css|js|png|jpe?g|svg|webp|gif|ico|woff2?|ttf|txt|json)$ [NC]\n"
+		. "RewriteRule ^(.*)$ /nexo-motor/index.php?p=/$1 [L,QSA]\n</IfModule>\n";
+	if ( ! file_exists( $d . '.htaccess' ) || file_get_contents( $d . '.htaccess' ) !== $ht ) { file_put_contents( $d . '.htaccess', $ht ); }
+	$viejo = trailingslashit( ABSPATH ) . 'nexo/';
+	$hv = "# [M51 Nexo] Claude 16-11-2026: el nexo de Tatanka se ha mudado a /nexoTTK/. Volver: poner el código v5 del 735.\n<IfModule mod_headers.c>\nHeader set X-Robots-Tag \"noindex, nofollow, noarchive\"\n</IfModule>\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule ^(.*)$ /nexoTTK/$1 [R=302,L,QSA]\n</IfModule>\n";
+	if ( is_dir( $viejo ) && ( ! file_exists( $viejo . '.htaccess' ) || file_get_contents( $viejo . '.htaccess' ) !== $hv ) ) { file_put_contents( $viejo . '.htaccess', $hv ); }
+	$m = trailingslashit( ABSPATH ) . 'nexo-motor/';
+	if ( ! is_dir( $m . 'cache' ) ) { wp_mkdir_p( $m . 'cache' ); }
+	$mh = "# [M51 Nexo] motor del nexo. Claude 16-11-2026.\nOptions -Indexes\nDirectoryIndex index.php\n<IfModule mod_expires.c>\nExpiresActive Off\n</IfModule>\n" /* v9 */ . "<IfModule mod_headers.c>\nHeader set X-Robots-Tag \"noindex, nofollow, noarchive\"\n</IfModule>\n";
+	if ( ! file_exists( $m . '.htaccess' ) || file_get_contents( $m . '.htaccess' ) !== $mh ) { file_put_contents( $m . '.htaccess', $mh ); }
+	if ( ! file_exists( $m . 'cache/.htaccess' ) ) { file_put_contents( $m . 'cache/.htaccess', "Require all denied\n" ); }
+	$code = cfs_nexo_motor_codigo();
+	if ( ! file_exists( $m . 'index.php' ) || file_get_contents( $m . 'index.php' ) !== $code ) { file_put_contents( $m . 'index.php', $code ); }
+	return $d;
+}
+
+function cfs_nexo_copia() {
+	if ( ! function_exists( 'cfs_ed_dbx_lista' ) || ! function_exists( 'cfs_ed_dbx_baja' ) ) { return array( 'error' => 'Falta la conexión a Dropbox (fragmento 57).' ); }
+	if ( get_transient( 'cfs_nexo_lock' ) ) { return array( 'ya' => 'en marcha' ); }
+	set_transient( 'cfs_nexo_lock', 1, 300 );
+	@set_time_limit( 240 );
+	$base = (string) get_option( 'cfs_nexo_base' );
+	$lista = null;
+	foreach ( $base ? array( $base ) : cfs_nexo_bases() as $b ) {
+		$l = cfs_ed_dbx_lista( $b );
+		if ( ! is_wp_error( $l ) ) { $base = $b; $lista = $l; break; }
+	}
+	if ( null === $lista ) { delete_transient( 'cfs_nexo_lock' ); delete_option( 'cfs_nexo_base' ); return array( 'error' => 'No encuentro la carpeta del nexo en el Dropbox.' ); }
+	update_option( 'cfs_nexo_base', $base, false );
+	$dir = cfs_nexo_preparar();
+	$revs = (array) get_option( 'cfs_nexo_revs', array() );
+	$base_l = strtolower( $base ) . '/';
+	uksort( $lista, function ( $x, $y ) { return ( false === strpos( $x, '/estilos/' ) ) - ( false === strpos( $y, '/estilos/' ) ) ?: strcmp( $x, $y ); } );
+	$copiados = array(); $saltados = array(); $fallos = array(); $tope = 60; $quedan = 0;
+	foreach ( $lista as $low => $f ) {
+		if ( 0 !== strpos( $low, $base_l ) ) { continue; }
+		$rel = substr( (string) $f['p'], strlen( $base ) + 1 );
+		$ext = strtolower( pathinfo( $rel, PATHINFO_EXTENSION ) );
+		if ( '' === $rel || false !== strpos( $rel, '..' ) || ! in_array( $ext, cfs_nexo_tipos(), true ) ) { $saltados[] = $rel; continue; }
+		$seg = array_map( function ( $x ) { return preg_replace( '#[^A-Za-z0-9._~\-]#', '-', $x ); }, explode( '/', $rel ) );
+		$rel_ok = implode( '/', $seg ); if ( 0 === strpos( $rel_ok, 'estilos/' ) && in_array( substr( $rel_ok, 8 ), (array) get_option( 'cfs_nexo_gh_nombres', array() ), true ) ) { $saltados[] = $rel_ok . ' (sale de GitHub)'; continue; } /* v17: lo propio del nexo sale de GitHub */
+		$dest = $dir . $rel_ok;
+		if ( isset( $revs[ $low ] ) && $revs[ $low ] === $f['rev'] && file_exists( $dest ) ) { continue; }
+		if ( count( $copiados ) >= $tope ) { $quedan++; continue; }
+		$r = cfs_ed_dbx_baja( $f['p'] );
+		if ( is_wp_error( $r ) ) { $fallos[] = $rel . ': ' . $r->get_error_message(); continue; }
+		if ( strlen( $r['cuerpo'] ) > 8 * 1024 * 1024 ) { $saltados[] = $rel . ' (más de 8 MB)'; continue; }
+		wp_mkdir_p( dirname( $dest ) );
+		if ( false === file_put_contents( $dest, $r['cuerpo'] ) ) { $fallos[] = $rel . ': no se pudo escribir'; continue; }
+		$revs[ $low ] = $f['rev'];
+		$copiados[] = $rel_ok;
+		if ( 0 === count( $copiados ) % 20 ) { update_option( 'cfs_nexo_revs', $revs, false ); }
+	}
+	update_option( 'cfs_nexo_revs', $revs, false );
+	update_option( 'cfs_nexo_ult', array( 'cuando' => current_time( 'mysql' ), 'copiados' => $copiados, 'saltados' => $saltados, 'fallos' => $fallos ), false );
+	delete_transient( 'cfs_nexo_lock' );
+	if ( $quedan && ! wp_next_scheduled( 'cfs_nexo_evento' ) ) { wp_schedule_single_event( time() + 30, 'cfs_nexo_evento' ); }
+	if ( function_exists( 'cfs_cdm_apunta' ) && ( $copiados || $fallos ) ) {
+		cfs_cdm_apunta( 'Nexo: ' . count( $copiados ) . ' copiados a /nexoTTK/' . ( $fallos ? ' · ' . count( $fallos ) . ' fallos' : '' ) );
+	}
+	return array( 'base' => $base, 'copiados' => count( $copiados ), 'quedan' => $quedan, 'saltados' => $saltados, 'fallos' => $fallos );
+}
+
+add_action( 'cfs_vigia_cambios', function ( $rutas ) {
+	foreach ( (array) $rutas as $r ) {
+		if ( false !== strpos( (string) $r, '/nexo_/web' ) ) {
+			if ( ! wp_next_scheduled( 'cfs_nexo_evento' ) ) { wp_schedule_single_event( time() + 5, 'cfs_nexo_evento' ); }
+			return;
+		}
+	}
+} );
+add_action( 'cfs_nexo_evento', 'cfs_nexo_copia' );
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-nexo/v1', '/copia', array(
+		'methods' => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function ( $req ) { delete_transient( 'cfs_nexo_lock' ); if ( $req->get_param( 'todo' ) ) { delete_option( 'cfs_nexo_revs' ); } $res = cfs_nexo_copia(); if ( function_exists( 'cfs_nexo_github' ) ) { $res['github'] = cfs_nexo_github(); } return $res; },
+	) );
+	register_rest_route( 'cfs-nexo/v1', '/estado', array(
+		'methods' => 'GET',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function () { cfs_nexo_preparar(); return array( 'base' => get_option( 'cfs_nexo_base' ), 'ultima' => get_option( 'cfs_nexo_ult' ), 'motor' => file_exists( trailingslashit( ABSPATH ) . 'nexo-motor/index.php' ) ); },
+	) );
+	/* v13 (Claude 18-11-2026): copias del área de usuario. Las manda Master desde m-cfs.us con lo que el navegador de Claude lee en Tatanka con la sesión de Frankie. Las copias van a /nexo-motor/cache/zona/ (sin acceso directo). */
+	register_rest_route( 'cfs-nexo/v1', '/zona-ver', array( /* v13: Master lee una copia guardada (para sacar datos de ella) */
+		'methods' => 'GET',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function ( $req ) { $r = '/' . trim( preg_replace( '#[^a-z0-9/\-]#', '', strtolower( (string) $req->get_param( 'ruta' ) ) ), '/' ); $f = trailingslashit( ABSPATH ) . 'nexo-motor/cache/zona/' . md5( $r ) . '.html'; if ( ! is_file( $f ) ) { return new WP_Error( 'nexo_sin_copia', 'Sin copia', array( 'status' => 404 ) ); } return array( 'ruta' => $r, 'html' => (string) file_get_contents( $f ) ); },
+	) );
+	register_rest_route( 'cfs-nexo/v1', '/zona-copia', array(
+		'methods' => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function ( $req ) {
+			$d = json_decode( (string) $req->get_body(), true );
+			if ( ! is_array( $d ) ) { return new WP_Error( 'nexo_datos', 'Datos no válidos', array( 'status' => 400 ) ); }
+			$r = '/' . trim( preg_replace( '#[^a-z0-9/\-]#', '', strtolower( isset( $d['ruta'] ) ? (string) $d['ruta'] : '' ) ), '/' );
+			if ( $r === '/area-de-usuario' || ! preg_match( '#^/(perfil(/.*)?|mi-perfil|facturacion|estadisticas|plantillas/(borradores|publicadas|componentes|integraciones)|[a-z0-9-]{1,120}/[0-9]{1,6}/preview)$#', $r ) ) { return new WP_Error( 'nexo_ruta', 'Ruta no permitida', array( 'status' => 400 ) ); }
+			$h = isset( $d['html'] ) ? (string) $d['html'] : '';
+			if ( strlen( $h ) < 500 || strlen( $h ) > 6000000 || stripos( $h, '<html' ) === false ) { return new WP_Error( 'nexo_html', 'Página no válida', array( 'status' => 400 ) ); }
+			$h = preg_replace( '#<script\b[^>]*>.*?</script>#is', '', $h );
+			$dir = trailingslashit( ABSPATH ) . 'nexo-motor/cache/zona/';
+			if ( ! is_dir( $dir ) ) { wp_mkdir_p( $dir ); }
+			file_put_contents( $dir . md5( $r ) . '.html', $h );
+			$ix = is_file( $dir . 'indice.json' ) ? json_decode( (string) file_get_contents( $dir . 'indice.json' ), true ) : array();
+			if ( ! is_array( $ix ) ) { $ix = array(); }
+			$ix[ $r ] = array( 'nombre' => sanitize_text_field( isset( $d['nombre'] ) ? (string) $d['nombre'] : $r ), 'fecha' => current_time( 'd-m-Y H:i' ) );
+			file_put_contents( $dir . 'indice.json', wp_json_encode( $ix ) );
+			return array( 'ok' => true, 'ruta' => $r, 'bytes' => strlen( $h ) );
+		},
+	) );
+
+} );
+
+/* v17 (01-12-2026, Claude; Frankie: «quiero el 2», «hazlo», CAMBIALO): los archivos propios del nexo salen de GitHub.
+ * Los archivos de la carpeta nexo/estilos del repositorio público frankie-cmyk/cfs-publico se copian a /nexoTTK/estilos/
+ * si han cambiado, al pedir la copia del motor (desde las 18:49 ya no hay mirada cada 5 minutos). Esos mismos nombres ya no se copian desde el Dropbox,
+ * que sigue mandando en lo demás (páginas de Tatanka, imágenes, fuentes). Si GitHub no responde, se queda lo que hay.
+ * Volver atrás: copiar en este fragmento el código de su copia de antes. */
+function cfs_nexo_github() {
+	/* Se leen de raw.githubusercontent.com (sin límite de consultas); la lista de archivos es nexo/estilos/LISTA.txt. */
+	/* 01-12-2026 (Frankie, CAMBIALO 18:48): se lee de GitHub al momento (sin la espera de su servidor de archivos) y solo cuando se pide: al subir un cambio Claude pide la copia; no hay mirada cada 5 minutos. Copia de antes: fragmento 1263. */
+	$api = 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/nexo/estilos/'; $cab = array( 'timeout' => 20, 'headers' => array( 'User-Agent' => 'm-cfs.us', 'Accept' => 'application/vnd.github.raw' ) );
+	$r = wp_remote_get( $api . 'LISTA.txt?ref=main', $cab );
+	if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return array( 'error' => 'GitHub no responde' ); }
+	$dir = cfs_nexo_preparar() . 'estilos/';
+	if ( ! is_dir( $dir ) ) { wp_mkdir_p( $dir ); }
+	$nombres = array(); $copiados = array(); $fallos = array();
+	foreach ( preg_split( '/\R/', (string) wp_remote_retrieve_body( $r ) ) as $n ) {
+		$n = trim( $n );
+		if ( '' === $n || '#' === $n[0] ) { continue; }
+		if ( ! preg_match( '#^[A-Za-z0-9._-]+$#', $n ) || 0 === strpos( $n, '.' ) ) { continue; }
+		$ext = strtolower( pathinfo( $n, PATHINFO_EXTENSION ) );
+		if ( ! in_array( $ext, cfs_nexo_tipos(), true ) || in_array( $ext, array( 'html', 'htm' ), true ) ) { continue; }
+		$nombres[] = $n;
+		$b = wp_remote_get( $api . rawurlencode( $n ) . '?ref=main', $cab );
+		if ( is_wp_error( $b ) || 200 !== (int) wp_remote_retrieve_response_code( $b ) ) { $fallos[] = $n; continue; }
+		$cuerpo = (string) wp_remote_retrieve_body( $b );
+		if ( '' === $cuerpo ) { $fallos[] = $n; continue; }
+		if ( file_exists( $dir . $n ) && md5_file( $dir . $n ) === md5( $cuerpo ) ) { continue; }
+		if ( false === file_put_contents( $dir . $n, $cuerpo ) ) { $fallos[] = $n; continue; }
+		$copiados[] = $n;
+	}
+	if ( $nombres ) { update_option( 'cfs_nexo_gh_nombres', $nombres, false ); }
+	update_option( 'cfs_nexo_gh_ult', current_time( 'mysql' ), false );
+	if ( ( $copiados || $fallos ) && function_exists( 'cfs_cdm_apunta' ) ) { cfs_cdm_apunta( 'Nexo desde GitHub: ' . count( $copiados ) . ' copiados' . ( $fallos ? ' · ' . count( $fallos ) . ' fallos' : '' ) ); }
+	return array( 'github' => 'nexo/estilos', 'copiados' => $copiados, 'fallos' => $fallos );
+}
+add_filter( 'cron_schedules', function ( $s ) { if ( ! isset( $s['cfs_cada5'] ) ) { $s['cfs_cada5'] = array( 'interval' => 300, 'display' => 'Cada 5 minutos' ); } return $s; } );
+add_action( 'cfs_nexo_github_evento', 'cfs_nexo_github' );
+add_action( 'init', function () { if ( wp_next_scheduled( 'cfs_nexo_github_evento' ) ) { wp_clear_scheduled_hook( 'cfs_nexo_github_evento' ); } } ); /* sin mirada cada 5 minutos */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-nexo/v1', '/github', array(
+		'methods' => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function () { return cfs_nexo_github(); },
+	) );
+} );

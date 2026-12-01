@@ -1,0 +1,95 @@
+/* Reflejo en GitHub del fragmento 660 de Madre («[M54 Menú bien hecho] Claude - una sola lista manda en el menú: orden, recuentos y revisión diaria»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M54 Menú bien hecho] Claude 12-11-2026, a petición de Frankie («lo reparas y lo haces creando un menú bien hecho para que no vuelva a pasar»). Norma 41.
+ * Una sola lista manda en el menú: cfs_menu6() (fragmento 443) dice qué secciones hay y en qué orden van sus apartados.
+ * 1. Orden: la banda, las portadas y la barra lateral ordenan los apartados de Plataforma, Mercado y Finanzas como esa lista (antes Finanzas salía al revés).
+ * 2. Recuentos: debajo del título de un apartado sale el mismo número de fichas que tarjetas hay en la página y que dice «Ver las N →» de la banda (antes contaba también la ficha de presentación).
+ * 3. Revisión diaria del menú, sin cargar páginas: que existan todas las secciones y apartados de la lista, que cuelguen de donde deben, que ninguna sección quede fuera del menú,
+ *    que ningún apartado esté vacío y que las páginas de la banda de Inicio existan. Si algo falla, avisa a los Master por correo y Slack y lo enseña en Salud de Madre.
+ * Revertir: desactivar este fragmento. */
+
+function cfs_menu_fijas() { return array( 'bienvenida', 'certificaciones', 'recursos' ); } /* secciones de arriba que no están en cfs_menu6 */
+
+/* 1. Orden de los apartados: sale de cfs_menu6 */
+add_action( 'init', function () {
+	if ( ! function_exists( 'cfs_menu6' ) || ! function_exists( 'cfs_tarjeta_conf' ) || ! function_exists( 'cfs_menu6_id' ) ) { return; }
+	$conf = cfs_tarjeta_conf(); $orden = (array) ( $conf['orden'] ?? array() ); $cambia = false;
+	foreach ( cfs_menu6() as $sec => $M ) {
+		$sid = cfs_menu6_id( $sec ); if ( ! $sid ) { continue; }
+		$ids = array(); foreach ( array_keys( $M[1] ) as $ap ) { $i = cfs_menu6_id( $ap ); if ( $i ) { $ids[] = $i; } }
+		if ( $ids && ( $orden[ $sid ] ?? null ) !== $ids ) { $orden[ $sid ] = $ids; $cambia = true; }
+	}
+	if ( $cambia ) { $o = (array) get_option( 'cfs_tarjeta_conf', array() ); $o['orden'] = $orden; update_option( 'cfs_tarjeta_conf', $o ); }
+}, 20 );
+
+/* 2. Recuento bajo el título del apartado: el mismo que las tarjetas y la banda */
+add_action( 'wp_footer', function () {
+	if ( ! is_tax( 'doc_category' ) || ! function_exists( 'cfs_menu6_fichas' ) ) { return; }
+	$t = get_queried_object(); if ( ! $t || empty( $t->term_id ) ) { return; }
+	$hijos = get_terms( array( 'taxonomy' => 'doc_category', 'parent' => (int) $t->term_id, 'hide_empty' => false, 'fields' => 'ids' ) );
+	if ( $hijos && ! is_wp_error( $hijos ) ) { return; } /* solo apartados con fichas, sin apartados dentro */
+	$n = count( cfs_menu6_fichas( $t ) );
+	echo '<script id="cfs-menu-n">(function(){var c=document.querySelector(".betterdocs-sub-category-items-counts");if(c&&!/borrador/.test(c.textContent)){c.textContent=' . wp_json_encode( number_format_i18n( $n ) . ( 1 === $n ? ' ficha' : ' fichas' ) ) . ';}})();</script>' . "\n";
+}, 40 );
+
+/* 3. Revisión diaria del menú */
+function cfs_menu_revisa() {
+	$mal = array();
+	if ( ! function_exists( 'cfs_menu6' ) ) { $mal[] = 'Falta la lista del menú (fragmento 443 apagado).'; }
+	else {
+		foreach ( cfs_menu6() as $sec => $M ) {
+			$s = get_term_by( 'slug', $sec, 'doc_category' );
+			if ( ! $s ) { $mal[] = 'La sección «' . $M[0] . '» del menú no existe.'; continue; }
+			if ( $s->parent ) { $mal[] = 'La sección «' . $M[0] . '» no está arriba del todo: cuelga de otra.'; }
+			foreach ( $M[1] as $ap => $nom ) {
+				$a = get_term_by( 'slug', $ap, 'doc_category' );
+				if ( ! $a ) { $mal[] = 'El apartado «' . $nom . '» de ' . $M[0] . ' no existe.'; continue; }
+				if ( (int) $a->parent !== (int) $s->term_id ) { $mal[] = 'El apartado «' . $nom . '» no cuelga de ' . $M[0] . '.'; }
+				$h = get_terms( array( 'taxonomy' => 'doc_category', 'parent' => (int) $a->term_id, 'hide_empty' => false, 'fields' => 'ids' ) );
+				if ( ( ! $h || is_wp_error( $h ) ) && function_exists( 'cfs_menu6_fichas' ) && ! cfs_menu6_fichas( $a ) ) { $mal[] = 'El apartado «' . $nom . '» de ' . $M[0] . ' está vacío.'; }
+			}
+		}
+		$dentro = array_merge( array_keys( cfs_menu6() ), cfs_menu_fijas() );
+		foreach ( (array) get_terms( array( 'taxonomy' => 'doc_category', 'parent' => 0, 'hide_empty' => false ) ) as $t ) {
+			if ( is_object( $t ) && ! in_array( $t->slug, $dentro, true ) && (int) $t->count > 0 ) { $mal[] = 'La sección «' . $t->name . '» tiene fichas pero no está en el menú de arriba.'; }
+		}
+		foreach ( cfs_menu6() as $sec => $M ) {
+			$s = get_term_by( 'slug', $sec, 'doc_category' ); if ( ! $s ) { continue; }
+			foreach ( (array) get_terms( array( 'taxonomy' => 'doc_category', 'parent' => (int) $s->term_id, 'hide_empty' => false ) ) as $h ) {
+				if ( is_object( $h ) && ! isset( $M[1][ $h->slug ] ) ) { $mal[] = 'El apartado «' . $h->name . '» cuelga de ' . $M[0] . ' pero no está en la lista del menú.'; }
+			}
+		}
+	}
+	foreach ( ( function_exists( 'cfs_comunes' ) ? (array) cfs_comunes() : array() ) as $p ) {
+		$pg = get_page_by_path( $p ); if ( ! $pg || 'publish' !== $pg->post_status ) { $mal[] = 'La página «' . $p . '» de la banda de Inicio no existe o no está publicada.'; }
+	}
+	$r = array( 'fecha' => current_time( 'mysql' ), 'mal' => $mal );
+	update_option( 'cfs_menu_revision', $r, false );
+	return $r;
+}
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_menu_diario' ) ) { $m = new DateTime( 'tomorrow 07:45', wp_timezone() ); wp_schedule_event( $m->getTimestamp(), 'daily', 'cfs_menu_diario' ); } } );
+add_action( 'cfs_menu_diario', function () {
+	$r = cfs_menu_revisa(); if ( ! $r['mal'] ) { return; }
+	$asunto = 'Madre · el menú tiene ' . count( $r['mal'] ) . ( 1 === count( $r['mal'] ) ? ' fallo' : ' fallos' );
+	$texto = '· ' . implode( "\n· ", $r['mal'] ) . "\n\nNorma 41: el menú sale de una sola lista. " . home_url( '/salud-de-madre/#cfs-menu-rev' );
+	foreach ( ( function_exists( 'cfs_alertas_destinos' ) ? cfs_alertas_destinos() : array( get_option( 'admin_email' ) ) ) as $d ) { wp_mail( $d, $asunto, $texto ); if ( function_exists( 'cfs_slack_dm' ) ) { cfs_slack_dm( $d, '*' . $asunto . '*' . "\n" . $texto ); } }
+} );
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_page( 'salud-de-madre' ) || ! current_user_can( 'manage_options' ) || ! empty( $GLOBALS['cfs_menu_sal'] ) ) { return $c; }
+	$GLOBALS['cfs_menu_sal'] = 1;
+	$r = get_option( 'cfs_menu_revision' ); if ( ! is_array( $r ) ) { $r = cfs_menu_revisa(); }
+	$f = date_i18n( 'j \d\e F \d\e Y, H:i', strtotime( $r['fecha'] ) );
+	$q = function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( '', 'cfs_menu_diario', 'frecuencia' ) : 'cada día';
+	return $c . '<div id="cfs-menu-rev" class="cfs-dev"><h2>Menú</h2><p>Última revisión: ' . esc_html( $f ) . '. ' . ( $r['mal'] ? 'Fallos: ' . count( $r['mal'] ) . '.</p><ul><li>' . implode( '</li><li>', array_map( 'esc_html', $r['mal'] ) ) . '</li></ul>' : 'Todo en orden: cada sección y apartado de la lista existe, cuelga de donde debe y tiene fichas.</p>' ) . '<p>Se repite ' . esc_html( $q ) . ' (norma 41).</p></div>';
+}, 9998 );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-menu/v1', '/revisa', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { return cfs_menu_revisa(); } ) );
+} );
+
+/* [cfs_menu_n slug="clientes"]: cuántas fichas tiene un apartado, el mismo número que su banda y sus tarjetas. */
+add_shortcode( 'cfs_menu_n', function ( $a ) {
+	$a = shortcode_atts( array( 'slug' => '' ), $a );
+	$t = get_term_by( 'slug', sanitize_title( $a['slug'] ), 'doc_category' );
+	if ( ! $t || ! function_exists( 'cfs_menu6_fichas' ) ) { return ''; }
+	return esc_html( number_format_i18n( count( cfs_menu6_fichas( $t ) ) ) );
+} );

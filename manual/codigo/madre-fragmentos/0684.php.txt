@@ -1,0 +1,165 @@
+/* Reflejo en GitHub del fragmento 684 de Madre («[M3 Tarjeta base] Madre - la tarjeta única de la web: un aspecto, unas piezas y todas sus variantes»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M3 Tarjeta base] Madre - la tarjeta única de la web: un solo aspecto y unas piezas fijas, de las que salen todas las variantes.
+ * Pedido por Frankie el 12-11-2026 («ok, hazlo»: hacer una tarjeta base y pasar a ella las demás una a una).
+ * Piezas: imagen (logo, icono, avatar, retrato, cabecera de medio o imagen grande), antetítulo, título, dato, texto, lista, enlaces y pie.
+ * Variantes: relación, noticia, hito, persona, buzón, listado, equipo, subsección, sección, empieza aquí, lo último, ficha grande y destacada.
+ * Uso: cfs_tj_html( $d ) pinta una tarjeta; cfs_tj_rejilla( $tarjetas, $columnas ) las pone en filas.
+ * Hija de los estilos de la casa (fragmento 670): coge de allí escalas y piezas; aquí solo vive cómo se colocan.
+ * El aspecto vive aquí una sola vez y se ajusta sin código en Gestor web › Componentes › Tarjeta › Tarjeta base.
+ * Revertir: desactivar este fragmento (nada lo usa todavía salvo la página Componentes · Tarjetas).
+ */
+add_action( 'wp_head', function () {
+	/* Solo colocación y caja: letras, colores, avatar y enlaces son piezas de la casa (fragmento 670) y se cogen de allí. */
+	echo '<style id="cfs-tj-css">:root{--m684-tj-rejilla-columnas:repeat(auto-fill,minmax(max(190px,calc((100% - (var(--tj-cols) - 1) * var(--cfs-esp-3)) / var(--tj-cols))),1fr));--m684-tj-mueve:translateY(-1px);--m684-tj-lista-ancho:22px;--m684-tj-lista-alto:22px;--m684-tj-cab-alto:40px;--m684-tj-cab-alto-max:24px;--m684-tj-cab-ancho-max:170px;--m684-icono-p-ancho:48px;--m684-icono-p-alto:48px}'
+	. '.cfs-tj-rejilla{--tj-cols:3;display:grid;grid-template-columns:var(--m684-tj-rejilla-columnas);gap:var(--cfs-esp-3);margin:0 0 var(--cfs-esp-5)}'
+	. '.cfs-tj{position:relative;display:flex;gap:var(--cfs-esp-3);align-items:flex-start;min-width:0;background:var(--cfs-color-fondo);border:var(--ttk-borde) solid var(--cfs-color-borde);border-radius:var(--cfs-radio-tarjeta);padding:var(--cfs-esp-4);box-shadow:var(--cfs-sombra-suave);color:inherit;text-decoration:none!important;transition:box-shadow var(--ttk-tiempo-rapido),transform var(--ttk-tiempo-rapido)}'
+	. 'a.cfs-tj:hover{box-shadow:var(--cfs-sombra-alzada);transform:var(--m684-tj-mueve)}a.cfs-tj:focus-visible{outline:var(--cfs-foco);outline-offset:var(--ttk-foco)}'
+	. '.cfs-tj-v{flex-direction:column;align-items:stretch}'
+	. '.cfs-tj-c{display:flex;flex-direction:column;gap:var(--cfs-esp-1);min-width:0;flex:1;align-self:stretch}'
+	. '.cfs-tj-t a{color:inherit!important;text-decoration:none!important}.cfs-tj-t a:hover{text-decoration:underline!important}'
+	. '.cfs-tj-enl{display:flex;flex-direction:column;font-size:var(--cfs-letra-mini);line-height:1.6;margin-top:var(--cfs-esp-1)}'
+	. '.cfs-tj-lista{list-style:none;margin:var(--cfs-esp-2) 0 0!important;padding:0!important;border-top:var(--ttk-borde) solid var(--cfs-color-borde-claro)}'
+	. '.cfs-tj-lista li{display:flex;align-items:center;gap:var(--cfs-esp-3);margin:0;padding:var(--cfs-esp-2) 0;border-bottom:var(--ttk-borde) solid var(--cfs-color-borde-claro);font-size:var(--cfs-letra-normal);line-height:1.4}'
+	. '.cfs-tj-lista li a{flex:1;min-width:0;color:var(--cfs-color-titulo);text-decoration:none}.cfs-tj-lista li a:hover{text-decoration:underline}'
+	. '.cfs-tj-lista li img{width:var(--m684-tj-lista-ancho);height:var(--m684-tj-lista-alto);object-fit:contain;flex:0 0 auto}.cfs-tj-lista li span{font-size:var(--cfs-letra-peque);color:var(--cfs-color-texto2)}'
+	. '.cfs-tj .cfs-pie-enlace{margin-top:auto;padding-top:var(--cfs-esp-3)}'
+	. '.cfs-tj-flecha{align-self:center;margin-left:auto;font-size:var(--cfs-letra-grande);color:var(--cfs-color-titulo)}'
+	. '.cfs-tj-cab{align-self:stretch;display:flex;align-items:center;height:var(--m684-tj-cab-alto);padding:0 0 var(--cfs-esp-3);border-bottom:var(--ttk-borde) solid var(--cfs-color-borde-claro);font-weight:var(--cfs-peso-negrita,700);font-size:var(--cfs-letra-peque);color:var(--cfs-color-titulo)}'
+	. '.cfs-tj-cab img{max-height:var(--m684-tj-cab-alto-max);max-width:var(--m684-tj-cab-ancho-max);object-fit:contain}'
+	. '.cfs-tj-imgg{flex:0 0 34%;max-width:34%;align-self:stretch;aspect-ratio:1/1;margin:calc(-1 * var(--cfs-esp-4)) 0 calc(-1 * var(--cfs-esp-4)) calc(-1 * var(--cfs-esp-4));padding:var(--cfs-esp-5);display:flex;align-items:center;justify-content:center;border-right:var(--ttk-borde) solid var(--cfs-color-borde-claro)}'
+	. '.cfs-tj-imgg img{width:100%;height:100%;object-fit:contain}'
+	. '.cfs-tj-g{align-items:center}.cfs-tj-g .cfs-tj-c{justify-content:center;gap:var(--cfs-esp-2);padding-left:var(--cfs-esp-3)}.cfs-tj-g .cfs-titulo-p{font-size:var(--cfs-letra-titulo)}.cfs-tj-g .cfs-texto-p{font-size:var(--cfs-letra-normal);color:var(--cfs-color-texto)}.cfs-tj-g .cfs-pie-enlace{margin-top:var(--cfs-esp-1)}'
+	. '.cfs-tj-dest{grid-column:1/-1}.cfs-tj-dest .cfs-titulo-p{font-size:var(--cfs-letra-enorme)}'
+	. '.cfs-tj-acento{border-left:var(--ttk-acento-fino) solid var(--cfs-color-acento)}'
+	. '.cfs-tj-fila{padding:var(--cfs-esp-3) var(--cfs-esp-4);align-items:center}'
+	. '.cfs-tj-eq{align-items:center;gap:var(--cfs-esp-5);padding:var(--cfs-esp-5)}.cfs-tj-eq .cfs-titulo-p{font-size:var(--cfs-letra-grande)}'
+	. '.cfs-tj-sec .cfs-titulo-p{font-size:var(--cfs-letra-grande)}.cfs-tj-sec .cfs-icono-p{width:var(--m684-icono-p-ancho);height:var(--m684-icono-p-alto)}'
+	. '.cfs-tj-persona,.cfs-tj-buzon{flex-direction:column;align-items:flex-start}'
+	. '@media (max-width:767px){.cfs-tj-g{flex-direction:column;align-items:stretch}.cfs-tj-imgg{flex:none;max-width:none;aspect-ratio:16/9;margin:calc(-1 * var(--cfs-esp-4)) calc(-1 * var(--cfs-esp-4)) 0;border-right:0;border-bottom:var(--ttk-borde) solid var(--cfs-color-borde-claro)}.cfs-tj-g .cfs-tj-c{padding-left:0}.cfs-tj-dest .cfs-titulo-p{font-size:var(--cfs-letra-titulo)}.cfs-tj-eq{flex-direction:column;align-items:flex-start}}'
+	. '</style>';
+}, 30 );
+
+/* Una tarjeta. $d: v (variante), url, m (imagen: array( 'tipo' => logo|icono|avatar|retrato|cab|grande, 'src', 'txt' )), ante, t, dato, tx, lista (array de array( 't', 'u', 'n', 'img' )), enl (array de array( 't', 'u' )), pie, flecha.
+ * Junta piezas de la casa: avatar, etiqueta, título, dato, texto, enlace y enlace de pie. */
+function cfs_tj_html( $d ) {
+	$v   = (string) ( $d['v'] ?? 'relacion' );
+	$url = (string) ( $d['url'] ?? '' );
+	$cls = array( 'cfs-tj', 'cfs-tj-' . sanitize_html_class( $v ) );
+	if ( in_array( $v, array( 'noticia', 'subseccion', 'seccion', 'listado' ), true ) ) { $cls[] = 'cfs-tj-v'; }
+	if ( in_array( $v, array( 'grande', 'destacada' ), true ) ) { $cls[] = 'cfs-tj-g'; }
+	if ( 'destacada' === $v ) { $cls[] = 'cfs-tj-dest'; }
+	if ( 'empieza' === $v ) { $cls[] = 'cfs-tj-acento'; }
+	if ( 'ultimo' === $v ) { $cls[] = 'cfs-tj-fila'; }
+	if ( 'equipo' === $v ) { $cls[] = 'cfs-tj-eq'; }
+	if ( 'seccion' === $v ) { $cls[] = 'cfs-tj-sec'; }
+	/* Con enlaces dentro o con lista, la tarjeta no puede ser un enlace entero: el enlace va en el título y en el pie. */
+	$entera = $url && empty( $d['enl'] ) && empty( $d['lista'] );
+	$m = '';
+	if ( ! empty( $d['m'] ) ) {
+		$mi = (array) $d['m']; $tipo = (string) ( $mi['tipo'] ?? 'logo' ); $src = (string) ( $mi['src'] ?? '' );
+		if ( 'avatar' === $tipo || 'retrato' === $tipo ) { $m = function_exists( 'cfs_avatar' ) ? cfs_avatar( $mi['txt'] ?? ( $d['t'] ?? '' ), $src, 'retrato' === $tipo ? 'g' : '', 'buzon' === $v ) : ''; }
+		elseif ( 'cab' === $tipo ) { $m = '<span class="cfs-tj-cab">' . ( $src ? '<img src="' . esc_url( $src ) . '" alt="' . esc_attr( $mi['txt'] ?? '' ) . '">' : esc_html( (string) ( $mi['txt'] ?? '' ) ) ) . '</span>'; }
+		elseif ( 'grande' === $tipo ) { $m = '<span class="cfs-tj-imgg">' . ( $src ? '<img src="' . esc_url( $src ) . '" alt="" loading="lazy">' : '' ) . '</span>'; }
+		elseif ( $src ) { $m = '<img class="' . ( 'icono' === $tipo ? 'cfs-icono-p' : 'cfs-logo-p' ) . '" src="' . esc_url( $src ) . '" alt="" loading="lazy">'; }
+	}
+	$t = esc_html( (string) ( $d['t'] ?? '' ) );
+	if ( $url && ! $entera ) { $t = '<a href="' . esc_url( $url ) . '">' . $t . '</a>'; }
+	$c = '';
+	if ( ! empty( $d['ante'] ) ) { $c .= '<span class="cfs-etiqueta">' . esc_html( $d['ante'] ) . '</span>'; }
+	$c .= '<span class="cfs-titulo-p cfs-tj-t">' . $t . '</span>';
+	if ( ! empty( $d['dato'] ) ) { $c .= '<span class="cfs-dato-p">' . esc_html( $d['dato'] ) . '</span>'; }
+	if ( ! empty( $d['tx'] ) ) { $c .= '<span class="cfs-texto-p">' . esc_html( $d['tx'] ) . '</span>'; }
+	if ( ! empty( $d['lista'] ) ) {
+		$c .= '<ul class="cfs-tj-lista">';
+		foreach ( (array) $d['lista'] as $x ) {
+			$c .= '<li>' . ( ! empty( $x['img'] ) ? '<img src="' . esc_url( $x['img'] ) . '" alt="">' : '' ) . '<a href="' . esc_url( $x['u'] ?? '#' ) . '">' . esc_html( $x['t'] ?? '' ) . '</a>' . ( isset( $x['n'] ) ? '<span>' . esc_html( (string) $x['n'] ) . '</span>' : '' ) . '</li>';
+		}
+		$c .= '</ul>';
+	}
+	if ( ! empty( $d['enl'] ) ) {
+		$l = array(); foreach ( (array) $d['enl'] as $x ) { $u = (string) ( $x['u'] ?? '' ); $l[] = '<a class="cfs-enlace" href="' . ( 0 === strpos( $u, 'mailto:' ) ? esc_attr( $u ) : esc_url( $u ) ) . '"' . ( 0 === strpos( $u, 'http' ) ? ' target="_blank" rel="noopener"' : '' ) . '>' . esc_html( $x['t'] ?? '' ) . '</a>'; }
+		$c .= '<span class="cfs-tj-enl">' . implode( '', $l ) . '</span>';
+	}
+	if ( ! empty( $d['pie'] ) ) { $c .= $entera ? '<span class="cfs-pie-enlace">' . esc_html( $d['pie'] ) . '</span>' : '<a class="cfs-pie-enlace" href="' . esc_url( $url ) . '">' . esc_html( $d['pie'] ) . '</a>'; }
+	$h = $m . '<span class="cfs-tj-c">' . $c . '</span>' . ( ! empty( $d['flecha'] ) ? '<span class="cfs-tj-flecha" aria-hidden="true">→</span>' : '' );
+	return $entera ? '<a class="' . esc_attr( implode( ' ', $cls ) ) . '" href="' . esc_url( $url ) . '">' . $h . '</a>' : '<div class="' . esc_attr( implode( ' ', $cls ) ) . '">' . $h . '</div>';
+}
+/* Varias tarjetas en filas; $col: tarjetas por fila en pantalla ancha (en pantallas estrechas bajan solas). */
+function cfs_tj_rejilla( $tarjetas, $col = 3 ) {
+	$h = ''; foreach ( (array) $tarjetas as $d ) { $h .= cfs_tj_html( $d ); }
+	return '<div class="cfs-tj-rejilla" style="--tj-cols:' . max( 1, min( 6, (int) $col ) ) . '">' . $h . '</div>';
+}
+
+/* Se ajusta sin código en el Gestor web (Componentes › Tarjeta). */
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$c = function ( $n, $prop, $sub = '', $ops = null ) { return array( 'n' => $n, 'prop' => $prop, 'sub' => $sub, 'ops' => $ops ); };
+	$esq = array( '0' => array( 'Rectas', '0' ), '4' => array( 'Poco redondeadas', '4px' ), '8' => array( 'Redondeadas', '8px' ), '12' => array( 'Muy redondeadas', '12px' ) );
+	$som = array( 'no' => array( 'Sin sombra', 'none' ), 'suave' => array( 'Suave', '0 1px 4px rgba(0,21,36,.06)' ), 'marcada' => array( 'Marcada', '0 6px 18px rgba(0,0,0,.14)' ) );
+	$gro = array( '0' => array( 'Sin borde', '0' ), '1' => array( 'Fino', '1px' ), '2' => array( 'Grueso', '2px' ) );
+	if ( ! isset( $P['tarjeta'] ) ) { $P['tarjeta'] = array( 'v' => array() ); }
+	$P['tarjeta']['v']['base'] = array( 'n' => 'Tarjeta base (la única: todas las variantes salen de ella)', 'ver' => '.cfs-tj', 'sel' => '.cfs-tj', 'ej' => '/docs/componentes-tarjetas/', 'inv' => '',
+		'ctrl' => array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'borde' => $c( 'Color del borde', 'border-color' ), 'grosor' => $c( 'Borde', 'border-width', '', $gro ),
+			'esquinas' => $c( 'Esquinas', 'border-radius', '', $esq ), 'sombra' => $c( 'Sombra', 'box-shadow', '', $som ),
+			'titulo' => $c( 'Color del título', 'color', ' .cfs-titulo-p' ), 'texto' => $c( 'Color del texto', 'color', ' .cfs-texto-p' ), 'enlaces' => $c( 'Color de los enlaces', 'color', ' .cfs-enlace' ), 'pie' => $c( 'Color del pie', 'color', ' .cfs-pie-enlace' ) ) );
+	return $P;
+}, 30 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['tarjeta_base'] = array( 'nombre' => 'Tarjeta base: la tarjeta única de la web, con todas sus variantes', 'actual' => 'Fragmento «[M3 Tarjeta base]»', 'destino' => 'Una sola pieza; las demás tarjetas pasan a ella una a una', 'global' => true );
+	return $f;
+} );
+
+/* Catálogo con datos de pega (página Componentes · Tarjetas). No lee ni guarda nada. */
+add_shortcode( 'cfs_tarjetas_ejemplo', function ( $at ) {
+	$a = shortcode_atts( array( 'grupo' => '' ), $at );
+	$ico  = (string) wp_get_attachment_image_url( 4331, 'thumbnail' );
+	$io   = (array) get_option( 'cfs_hec_iconos', array() );
+	$hito = ! empty( $io['hito'] ) ? (string) wp_get_attachment_image_url( (int) $io['hito'], 'thumbnail' ) : $ico;
+	$cara = get_avatar_url( 'ejemplo@empresa-ejemplo.example', array( 'size' => 240, 'default' => 'mystery', 'force_default' => true ) );
+	$grande = (string) wp_get_attachment_image_url( 4331, 'large' );
+	$u = '#';
+	$G = array(
+		'relacion' => array( 'Relación', 3, array(
+			array( 'v' => 'relacion', 'url' => $u, 'm' => array( 'tipo' => 'logo', 'src' => $ico ), 't' => 'Empresa Ejemplo', 'tx' => 'Una frase que dice por qué se enlaza esta ficha.' ),
+			array( 'v' => 'relacion', 'url' => $u, 'm' => array( 'tipo' => 'logo', 'src' => $ico ), 't' => 'Manual de lorem ipsum', 'tx' => 'Otra frase de pega.' ),
+		) ),
+		'noticia' => array( 'Noticia e hito', 3, array(
+			array( 'v' => 'noticia', 'url' => $u, 'm' => array( 'tipo' => 'cab', 'txt' => 'Diario Ejemplo' ), 't' => 'Empresa Ejemplo cierra una ronda de lorem ipsum', 'tx' => '15 de octubre de 1111' ),
+			array( 'v' => 'noticia', 'url' => $u, 'm' => array( 'tipo' => 'cab', 'txt' => 'Revista Ejemplo' ), 't' => 'Entrevista a la dirección de Empresa Ejemplo', 'tx' => '3 de junio de 1111 · Sale Confirmsign' ),
+			array( 'v' => 'hito', 'url' => $u, 'm' => array( 'tipo' => 'icono', 'src' => $hito ), 't' => 'Firma del contrato marco de lorem ipsum', 'tx' => '20 de enero de 1111' ),
+		) ),
+		'persona' => array( 'Persona y buzón', 4, array(
+			array( 'v' => 'persona', 'm' => array( 'tipo' => 'avatar', 'src' => $cara ), 't' => 'Lorem Ipsum Dolor', 'dato' => 'Director de Lorem · Área de Lorem', 'tx' => 'Firmó el contrato marco.', 'enl' => array( array( 't' => 'lipsum@empresa-ejemplo.example', 'u' => 'mailto:lipsum@empresa-ejemplo.example' ), array( 't' => 'LinkedIn', 'u' => 'https://linkedin.example/' ) ) ),
+			array( 'v' => 'persona', 'm' => array( 'tipo' => 'avatar' ), 't' => 'Sit Amet Consectetur', 'dato' => 'Gerente de Ipsum', 'tx' => 'Día a día del servicio.', 'enl' => array( array( 't' => 'samet@empresa-ejemplo.example', 'u' => 'mailto:samet@empresa-ejemplo.example' ) ) ),
+			array( 'v' => 'persona', 'url' => $u, 'm' => array( 'tipo' => 'avatar' ), 't' => 'Compañera Ejemplo', 'dato' => 'Cuentas', 'tx' => 'Lleva la relación y la facturación.' ),
+			array( 'v' => 'buzon', 'm' => array( 'tipo' => 'avatar' ), 't' => 'Facturación', 'tx' => 'Para enviar las facturas.', 'enl' => array( array( 't' => 'facturas@empresa-ejemplo.example', 'u' => 'mailto:facturas@empresa-ejemplo.example' ) ) ),
+		) ),
+		'listado' => array( 'Listado de una sección', 3, array(
+			array( 'v' => 'listado', 'url' => $u, 'm' => array( 'tipo' => 'logo', 'src' => $ico ), 'ante' => 'Actualizado el 1 de enero', 't' => 'Ficha de ejemplo', 'tx' => 'Resumen de la ficha en una o dos líneas, lorem ipsum dolor sit amet.', 'pie' => 'Ver la ficha' ),
+			array( 'v' => 'listado', 'url' => $u, 'm' => array( 'tipo' => 'logo', 'src' => $ico ), 'ante' => 'Actualizado el 2 de febrero', 't' => 'Otra ficha de ejemplo', 'tx' => 'Consectetur adipiscing elit, sed do eiusmod tempor.', 'pie' => 'Ver la ficha' ),
+		) ),
+		'equipo' => array( 'Equipo y Socios', 2, array(
+			array( 'v' => 'equipo', 'url' => $u, 'm' => array( 'tipo' => 'retrato', 'src' => $cara ), 'ante' => '1.11', 't' => 'Persona Ejemplo', 'tx' => 'Puesto de lorem ipsum en el equipo.', 'pie' => 'Ver la ficha' ),
+			array( 'v' => 'equipo', 'url' => $u, 'm' => array( 'tipo' => 'retrato', 'txt' => 'Otra Persona' ), 'ante' => '2.22', 't' => 'Otra Persona', 'tx' => 'Socia y consejera.', 'pie' => 'Ver la ficha' ),
+		) ),
+		'seccion' => array( 'Sección y subsección', 2, array(
+			array( 'v' => 'seccion', 'url' => $u, 'm' => array( 'tipo' => 'icono', 'src' => $ico ), 'ante' => '11 fichas', 't' => 'Sección de ejemplo', 'tx' => 'Qué hay en esta sección, en una línea.', 'lista' => array( array( 't' => 'Subsección uno', 'u' => $u, 'n' => 4 ), array( 't' => 'Subsección dos', 'u' => $u, 'n' => 7 ) ), 'pie' => 'Ver la sección' ),
+			array( 'v' => 'subseccion', 'url' => $u, 'm' => array( 'tipo' => 'logo', 'src' => $ico ), 'ante' => '3 fichas', 't' => 'Subsección de ejemplo', 'tx' => 'Qué hay en esta subsección.', 'lista' => array( array( 't' => 'Ficha uno', 'u' => $u, 'img' => $ico ), array( 't' => 'Ficha dos', 'u' => $u, 'img' => $ico ), array( 't' => 'Ficha tres', 'u' => $u, 'img' => $ico ) ), 'pie' => 'Ver la sección' ),
+		) ),
+		'portada' => array( 'Empieza aquí y lo último', 2, array(
+			array( 'v' => 'empieza', 'url' => $u, 'm' => array( 'tipo' => 'icono', 'src' => $ico ), 'ante' => 'Empieza aquí', 't' => 'Bienvenida a Madre', 'tx' => 'Qué es Madre y cómo se usa.', 'flecha' => 1 ),
+			array( 'v' => 'ultimo', 'url' => $u, 't' => 'Ficha cambiada hace poco', 'tx' => 'Sección de ejemplo · 12 de noviembre' ),
+		) ),
+		'grande' => array( 'Ficha grande y destacada', 2, array(
+			array( 'v' => 'destacada', 'url' => $u, 'm' => array( 'tipo' => 'grande', 'src' => $grande ), 'ante' => 'Lo último · actualizado el 12 de noviembre', 't' => 'Entorno de ejemplo', 'tx' => 'Una frase que dice qué es, en grande.', 'pie' => 'Ver la ficha' ),
+			array( 'v' => 'grande', 'url' => $u, 'm' => array( 'tipo' => 'grande', 'src' => $grande ), 'ante' => 'Etiqueta · actualizado el 1 de enero', 't' => 'Otro entorno', 'tx' => 'Frase corta de pega.', 'pie' => 'Ver la ficha' ),
+		) ),
+	);
+	$h = '';
+	foreach ( $G as $k => $g ) {
+		if ( $a['grupo'] && $a['grupo'] !== $k ) { continue; }
+		$h .= ( $a['grupo'] ? '' : '<h3 class="wp-block-heading">' . esc_html( $g[0] ) . '</h3>' ) . cfs_tj_rejilla( $g[2], $g[1] );
+	}
+	return $h;
+} );

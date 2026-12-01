@@ -1,0 +1,33 @@
+/* Reflejo en GitHub del fragmento 993 de Madre («[CFS_publico] Piezas comunes en Madre (tabla común desde GitHub)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [CFS_publico] Piezas comunes en Madre (Claude, 25-11-2026; Frankie: CAMBIALO a «que Madre cargue las piezas desde GitHub», «todas las tablas deben ser iguales»).
+ * 1) Carga las piezas del manual común (cfs-componentes.css, servido desde GitHub por el fragmento 978) justo después de los valores (cfs-tokens.css).
+ * 2) Toda tabla de las páginas de Madre lleva la pieza común «tabla» (y «tabla-tarjetas» si en el móvil va en tarjetas; «tabla-num» en las columnas de cifras).
+ * No toca el contenido guardado: solo la página que se envía. No actúa en el escritorio de WordPress, en las llamadas internas ni en los correos.
+ * Revertir: desactivar este fragmento.
+ */
+if ( ! defined( 'ABSPATH' ) ) { return; }
+add_action( 'wp_head', function () {
+	echo '<link rel="stylesheet" id="cfs-componentes-css" href="' . esc_url( home_url( '/manual/estilos/cfs-componentes.css' ) ) . '?v=' . substr( md5( (string) get_option( 'cfs_manual_' . md5( 'estilos/cfs-componentes.css' ) . '_ult', '' ) ), 0, 8 ) /* cambia cuando cambia en GitHub */ . '">' . "\n";
+}, 2 );
+add_action( 'template_redirect', function () {
+	if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || is_feed() ) { return; }
+	ob_start( 'cfs_pub_piezas_tablas' );
+}, 1 );
+function cfs_pub_piezas_tablas( $h ) {
+	if ( ! is_string( $h ) || false === stripos( $h, '<table' ) ) { return $h; }
+	$h = preg_replace_callback( '/<table\b([^>]*)>/i', function ( $m ) {
+		$a = $m[1];
+		if ( preg_match( '/\bclass\s*=\s*"([^"]*)"/i', $a, $c ) ) {
+			$cl = $c[1];
+			if ( preg_match( '/(^|\s)tabla(\s|$)/', $cl ) ) { return $m[0]; }
+			$n = 'tabla ' . $cl . ( false !== strpos( $cl, 'cfs-tl-tarjetas' ) ? ' tabla-tarjetas' : '' );
+			return '<table' . str_replace( $c[0], 'class="' . trim( $n ) . '"', $a ) . '>';
+		}
+		return '<table class="tabla"' . $a . '>';
+	}, $h );
+	$h = str_replace( 'class="cfs-tl-scroll"', 'class="cfs-tl-scroll tabla-marco"', $h );
+	$h = preg_replace_callback( '/class="([^"]*\bcfs-tnum\b[^"]*)"/', function ( $m ) { return false !== strpos( $m[1], 'tabla-num' ) ? $m[0] : 'class="' . $m[1] . ' tabla-num"'; }, $h );
+	return $h;
+}

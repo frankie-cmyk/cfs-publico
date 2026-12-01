@@ -1,0 +1,130 @@
+/* Reflejo en GitHub del fragmento 747 de Madre («[M64 Log] Claude - log de las revisiones de la nube (Recursos › LOG)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [M64 Log] Log de las revisiones, en Madre (Claude, 25-11-2026; Frankie: «vamos a crear en menú dentro de Recursos LOG
+ * y ahí sale»; «lo quiero online en Madre, en una página, no dependiente de Dropbox»).
+ *
+ * Guarda en la base de datos de la web (tabla <prefijo>cfs_log) lo que pasa con las revisiones de la nube:
+ * - cuando Madre despierta una tarea con su timbre (filtro cfs_timbre_texto del fragmento 560), con un código de
+ *   un solo uso que va en el mensaje;
+ * - la nota que deja cada tarea al terminar, abriendo https://www.m-cfs.us/?cfs_log=1&t=<tarea>&r=<resultado>&c=<código>&m=<frase>
+ *   (solo nombres de tarea conocidos, frase corta y sin datos personales; con código, «verificada»; sin código, se
+ *   guarda igual pero marcada «sin código»);
+ * - «sin noticias» si una tarea despertada no da noticias en seis horas.
+ * Lo enseña el código corto [cfs_log] en la ficha de Recursos › LOG, solo a los Master.
+ * Revertir: desactivar este fragmento (la tabla queda y no estorba).
+ */
+if ( ! defined( 'ABSPATH' ) ) { return; }
+
+function cfs_log_tabla() { global $wpdb; return $wpdb->prefix . 'cfs_log'; }
+
+function cfs_log_instala() {
+	if ( '1' === get_option( 'cfs_log_db' ) ) { return; }
+	global $wpdb; require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+	dbDelta( 'CREATE TABLE ' . cfs_log_tabla() . " (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		t datetime NOT NULL,
+		tarea varchar(40) NOT NULL DEFAULT '',
+		tipo varchar(20) NOT NULL DEFAULT '',
+		resultado varchar(20) NOT NULL DEFAULT '',
+		texto varchar(400) NOT NULL DEFAULT '',
+		codigo varchar(16) NOT NULL DEFAULT '',
+		verificada tinyint(1) NOT NULL DEFAULT 0,
+		PRIMARY KEY  (id),
+		KEY t (t),
+		KEY tarea (tarea)
+	) " . $wpdb->get_charset_collate() . ';' );
+	update_option( 'cfs_log_db', '1', true );
+}
+add_action( 'init', 'cfs_log_instala', 1 );
+
+/* Qué tareas hay: las del timbre (fragmento 560) más las que van solo por horario. Los nombres salen de la lista de timbres. */
+function cfs_log_tareas() {
+	$out = array();
+	if ( function_exists( 'cfs_timbres_lista' ) ) { foreach ( cfs_timbres_lista() as $k => $v ) { $out[ $k ] = is_array( $v ) ? (string) ( $v[0] ?? $k ) : (string) $k; } }
+	$out['vigilante'] = $out['vigilante'] ?? 'Vigilante';
+	$out['vigilante_turno'] = 'Vigilante (turno de 7, 13 y 21)';
+	$out['soporte'] = $out['soporte'] ?? 'Soporte (Freshdesk)';
+	$out['vacaciones'] = $out['vacaciones'] ?? 'Vacaciones';
+	$out['madre'] = 'Madre (sus piezas)';
+	return apply_filters( 'cfs_log_tareas', $out );
+}
+
+function cfs_log_apunta( $tarea, $tipo, $resultado, $texto = '', $codigo = '', $verificada = 0 ) {
+	global $wpdb;
+	$wpdb->insert( cfs_log_tabla(), array( 't' => current_time( 'mysql' ), 'tarea' => substr( sanitize_key( $tarea ), 0, 40 ), 'tipo' => substr( sanitize_key( $tipo ), 0, 20 ), 'resultado' => substr( sanitize_key( $resultado ), 0, 20 ), 'texto' => mb_substr( sanitize_text_field( $texto ), 0, 400 ), 'codigo' => substr( preg_replace( '/[^a-z0-9]/', '', strtolower( (string) $codigo ) ), 0, 16 ), 'verificada' => $verificada ? 1 : 0 ) );
+}
+
+/* Cuando Madre despierta una tarea, le da su código y lo apunta. */
+add_filter( 'cfs_timbre_texto', function ( $texto, $k ) {
+	$c = strtolower( wp_generate_password( 10, false, false ) );
+	cfs_log_apunta( $k, 'despertada', 'esperando', mb_substr( wp_strip_all_tags( (string) $texto ), 0, 200 ), $c, 1 );
+	return rtrim( (string) $texto ) . "\n\nCódigo de esta pasada para el log de Madre: " . $c . ' (al terminar, deja la nota en el log como dice tu procedimiento).';
+}, 10, 2 );
+
+/* La nota de una tarea al terminar. */
+add_action( 'init', function () {
+	if ( empty( $_GET['cfs_log'] ) ) { return; }
+	$tareas = cfs_log_tareas();
+	$t = sanitize_key( wp_unslash( $_GET['t'] ?? '' ) );
+	$r = sanitize_key( wp_unslash( $_GET['r'] ?? '' ) );
+	$c = preg_replace( '/[^a-z0-9]/', '', strtolower( (string) wp_unslash( $_GET['c'] ?? '' ) ) );
+	$m = mb_substr( sanitize_text_field( wp_unslash( $_GET['m'] ?? '' ) ), 0, 300 );
+	$validos = array( 'nada', 'sin_cambios', 'trabajo', 'fallo', 'aviso' );
+	nocache_headers(); header( 'Content-Type: application/json; charset=utf-8' ); header( 'X-Robots-Tag: noindex' );
+	if ( ! isset( $tareas[ $t ] ) || 'madre' === $t || ! in_array( $r, $validos, true ) ) { echo '{"log":"no"}'; exit; }
+	$cuenta = get_transient( 'cfs_log_cuenta_' . $t ); $cuenta = $cuenta ? (int) $cuenta : 0;
+	if ( $cuenta >= 40 ) { echo '{"log":"limite"}'; exit; }
+	set_transient( 'cfs_log_cuenta_' . $t, $cuenta + 1, DAY_IN_SECONDS );
+	global $wpdb; $ok = 0;
+	if ( '' !== $c ) {
+		$id = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . cfs_log_tabla() . " WHERE codigo = %s AND tarea = %s AND tipo = 'despertada' AND resultado = 'esperando' AND t > %s", $c, $t, gmdate( 'Y-m-d H:i:s', current_time( 'timestamp' ) - DAY_IN_SECONDS ) ) );
+		if ( $id ) { $wpdb->update( cfs_log_tabla(), array( 'resultado' => 'contesto' ), array( 'id' => $id ) ); $ok = 1; }
+	}
+	cfs_log_apunta( $t, 'pasada', $r, $m, $c, $ok );
+	echo '{"log":"ok","verificada":' . $ok . '}'; exit;
+}, 2 );
+
+/* Cada hora: las despertadas sin noticias en seis horas. */
+add_action( 'cfs_cum_hora', function () {
+	global $wpdb;
+	$lim = gmdate( 'Y-m-d H:i:s', current_time( 'timestamp' ) - 6 * HOUR_IN_SECONDS );
+	$filas = $wpdb->get_results( $wpdb->prepare( 'SELECT id, tarea FROM ' . cfs_log_tabla() . " WHERE tipo = 'despertada' AND resultado = 'esperando' AND t < %s LIMIT 50", $lim ) );
+	foreach ( (array) $filas as $f ) {
+		$wpdb->update( cfs_log_tabla(), array( 'resultado' => 'sin_noticias' ), array( 'id' => $f->id ) );
+		cfs_log_apunta( $f->tarea, 'aviso', 'sin_noticias', 'La despertó Madre hace más de seis horas y no ha dejado nota: puede haberse cortado o no tener todavía la nota en su procedimiento.' );
+	}
+}, 30 );
+
+/* Lo que hacen las piezas de Madre (solo cuando pasa algo). */
+add_action( 'update_option_cfs_cumc_estado', function ( $old, $new ) {
+	if ( ! empty( $new['aplicados'] ) ) { cfs_log_apunta( 'madre', 'pieza', 'trabajo', 'Certificaciones: guardados los cambios del barrido (' . implode( ', ', array_map( 'strval', (array) $new['aplicados'] ) ) . ').' ); }
+	if ( ! empty( $new['error'] ) && ( $old['error'] ?? '' ) !== $new['error'] ) { cfs_log_apunta( 'madre', 'pieza', 'fallo', 'Certificaciones: ' . $new['error'] ); }
+}, 10, 2 );
+add_action( 'update_option_cfs_nov_estado', function ( $old, $new ) {
+	if ( ! empty( $new['error'] ) && ( $old['error'] ?? '' ) !== $new['error'] ) { cfs_log_apunta( 'madre', 'pieza', 'fallo', 'Novedades del Dropbox: ' . $new['error'] ); }
+	if ( ( $new['subido'] ?? '' ) !== ( $old['subido'] ?? '' ) && ! empty( $old['subido'] ) ) { cfs_log_apunta( 'madre', 'pieza', 'trabajo', 'Novedades del Dropbox: cerrada la lista del ' . $old['subido'] . ' con ' . (int) ( $old['hoy'] ?? 0 ) . ' documentos.' ); }
+}, 10, 2 );
+
+/* La página: [cfs_log]. */
+add_shortcode( 'cfs_log', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { return '<p>Este log solo lo ven los Master.</p>'; }
+	global $wpdb; $tareas = cfs_log_tareas();
+	$sel = sanitize_key( wp_unslash( $_GET['tarea'] ?? '' ) );
+	$where = ( '' !== $sel && isset( $tareas[ $sel ] ) ) ? $wpdb->prepare( ' WHERE tarea = %s', $sel ) : '';
+	$filas = $wpdb->get_results( 'SELECT * FROM ' . cfs_log_tabla() . $where . ' ORDER BY t DESC, id DESC LIMIT 300' );
+	$tipo_txt = array( 'despertada' => 'Madre la despierta', 'pasada' => 'Nota de la tarea', 'aviso' => 'Aviso', 'pieza' => 'Pieza de Madre' );
+	$res = array( 'esperando' => array( 'Esperando nota', 'pend' ), 'contesto' => array( 'Ha dado nota', 'ok' ), 'sin_noticias' => array( 'Sin noticias', 'nada' ), 'nada' => array( 'Nada que hacer', 'ok' ), 'sin_cambios' => array( 'Sin cambios', 'ok' ), 'trabajo' => array( 'Con trabajo', 'ok' ), 'aviso' => array( 'Aviso', 'parte' ), 'fallo' => array( 'Fallo', 'nada' ) );
+	$h = '<form method="get" class="cfs-log-filtro"><label>Tarea <select name="tarea" onchange="this.form.submit()"><option value="">Todas</option>';
+	foreach ( $tareas as $k => $n ) { $h .= '<option value="' . esc_attr( $k ) . '"' . selected( $sel, $k, false ) . '>' . esc_html( $n ) . '</option>'; }
+	$h .= '</select></label></form>';
+	if ( ! $filas ) { return $h . '<p>Todavía no hay nada apuntado.</p>'; }
+	$h .= '<table class="cfs-tabla-ord cfs-log"><thead><tr><th>Cuándo</th><th>Tarea</th><th>Qué</th><th>Resultado</th><th>Detalle</th></tr></thead><tbody>';
+	foreach ( $filas as $f ) {
+		$r = $res[ $f->resultado ] ?? array( $f->resultado, 'na' );
+		$chip = function_exists( 'cfs_estado_chip' ) ? cfs_estado_chip( $r[0], $r[1] ) : esc_html( $r[0] );
+		$extra = ( 'pasada' === $f->tipo && ! $f->verificada ) ? ' <small>(sin código)</small>' : '';
+		$h .= '<tr><td data-v="' . esc_attr( $f->t ) . '">' . esc_html( mysql2date( 'd-m-Y H:i', $f->t ) ) . '</td><td>' . esc_html( $tareas[ $f->tarea ] ?? $f->tarea ) . '</td><td>' . esc_html( $tipo_txt[ $f->tipo ] ?? $f->tipo ) . $extra . '</td><td>' . $chip . '</td><td>' . esc_html( $f->texto ) . '</td></tr>';
+	}
+	return $h . '</tbody></table>';
+} );

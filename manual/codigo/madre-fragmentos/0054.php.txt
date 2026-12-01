@@ -1,0 +1,275 @@
+/* Reflejo en GitHub del fragmento 54 de Madre («[M10 Gráficas] Claude - datos de las gráficas (wpDataTables) y su acceso protegido»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M10 Gráficas] Claude 17-10-2026 · PRUEBA wpDataTables (pedido por Frankie: «podemos ver una prueba»).
+ * Deja el consumo por año en un archivo de datos que wpDataTables lee como «JSON feed»,
+ * para que las gráficas se puedan crear y editar desde el escritorio de WordPress sin programar.
+ * El archivo se rehace solo cada vez que cambian los datos de Rhino guardados en la web (opción cfs_rhino_historico).
+ * Revertir: desactivar este fragmento (el archivo de datos se queda, no estorba).
+ */
+function cfs_datos_ruta() {
+	$u = wp_upload_dir();
+	$n = 'consumo-anual-' . substr( wp_hash( 'cfs-consumo-anual' ), 0, 12 ) . '.json';
+	return array( $u['basedir'] . '/cfs-datos/' . $n, $u['baseurl'] . '/cfs-datos/' . $n );
+}
+function cfs_datos_escribe() {
+	$h = get_option( 'cfs_rhino_historico' );
+	if ( ! is_array( $h ) || empty( $h['d'] ) ) { return false; }
+	$grupos = array( 'Confirmsign', 'MRW Burofax', 'Otros' );
+	$ini = 2009; $y_hoy = (int) wp_date( 'Y' );
+	$pro = array();
+	foreach ( $h['d'] as $k => $v ) {
+		list( $op, $m ) = explode( '|', $k, 2 ); $g = in_array( $op, $grupos, true ) ? $op : 'Otros';
+		$pro[ $m ][ $g ] = ( $pro[ $m ][ $g ] ?? 0 ) + $v[1] + $v[2] + $v[3];
+	}
+	ksort( $pro ); $meses = array_keys( $pro ); $primero = $meses[0];
+	list( $fy, $fm ) = array_map( 'intval', explode( '-', $primero ) );
+	$n_est = ( $fy - $ini ) * 12 + ( $fm - 1 ); $v0 = array_sum( $pro[ $primero ] );
+	$anio = array();
+	for ( $y = $ini; $y < $y_hoy; $y++ ) { $anio[ $y ] = array( 'Estimado' => 0, 'Confirmsign' => 0, 'MRW Burofax' => 0, 'Otros' => 0 ); }
+	for ( $i = 0; $i < $n_est; $i++ ) { $y = $ini + intdiv( $i, 12 ); if ( isset( $anio[ $y ] ) ) { $anio[ $y ]['Estimado'] += (int) round( $v0 * $i / max( 1, $n_est ) ); } }
+	foreach ( $pro as $m => $gs ) { $y = (int) substr( $m, 0, 4 ); if ( ! isset( $anio[ $y ] ) ) { continue; } foreach ( $gs as $g => $val ) { $anio[ $y ][ $g ] += $val; } }
+	$filas = array();
+	foreach ( $anio as $y => $a ) {
+		$filas[] = array( 'Año' => (string) $y, 'Confirmsign' => $a['Confirmsign'], 'MRW Burofax' => $a['MRW Burofax'], 'Otros' => $a['Otros'], 'Estimado' => $a['Estimado'], 'Total' => $a['Confirmsign'] + $a['MRW Burofax'] + $a['Otros'] + $a['Estimado'] );
+	}
+	if ( cfs_wdt_protegido() ) { cfs_wdt_guarda_db( 'consumo-anual', wp_json_encode( $filas, JSON_UNESCAPED_UNICODE ) ); return true; }
+	list( $ruta ) = cfs_datos_ruta();
+	wp_mkdir_p( dirname( $ruta ) );
+	return false !== file_put_contents( $ruta, wp_json_encode( $filas, JSON_UNESCAPED_UNICODE ) );
+}
+add_action( 'update_option_cfs_rhino_historico', 'cfs_datos_escribe' );
+add_action( 'add_option_cfs_rhino_historico', 'cfs_datos_escribe' );
+add_action( 'admin_init', function () {
+	if ( cfs_wdt_protegido() ) { return; }
+	list( $ruta ) = cfs_datos_ruta();
+	if ( ! file_exists( $ruta ) || filemtime( $ruta ) < time() - DAY_IN_SECONDS ) { cfs_datos_escribe(); }
+} );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-datos/v1', '/enlace', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { cfs_datos_escribe(); list( $r, $u ) = cfs_datos_ruta(); return array( 'url' => $u, 'existe' => file_exists( $r ), 'bytes' => file_exists( $r ) ? filesize( $r ) : 0 ); } ) );
+} );
+/* El plugin solo imprime su «JS propio» (Ajustes de wpDataTables › Custom JS) en páginas con tablas, no en las que solo llevan gráficas.
+   Esto lo imprime también en el resto, para que el estilo de la casa de las gráficas se aplique siempre. */
+add_action( 'wp_footer', function () {
+	$js = get_option( 'wdtCustomJs' );
+	if ( is_string( $js ) && '' !== trim( $js ) ) { echo "<script id=\"cfs-wdt-estilo\">\n" . $js . "\n</script>\n"; }
+}, 99 );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-datos/v1', '/wdt-js', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $js = get_option( 'wdtCustomJs' ); return array( 'tipo' => gettype( $js ), 'largo' => is_string( $js ) ? strlen( $js ) : 0 ); } ) );
+} );
+/* ---------------------------------------------------------------------------------------------
+ * Claude 17-10-2026 · Todas las gráficas de la web pasan a wpDataTables (Frankie: «cambia todas las gráficas anteriores por las del plugin»).
+ * Cada gráfica del patrón (fragmento 52: cfs_graf y cfs_graf_dona) deja sus datos en un archivo de Medios (cfs-datos/graf-….json).
+ * Si en wpDataTables › wpDataCharts hay una gráfica con el MISMO NOMBRE que el título de la gráfica de la web
+ * (los años se escriben «(año)», p. ej. «Consumo en (año) por operador»), se muestra esa; si no, se dibuja como antes.
+ * Así cada gráfica se edita desde el escritorio, y para cambiarla por otra basta con dar a la nueva ese nombre.
+ * Revertir: desactivar este fragmento (vuelven las gráficas anteriores).
+ * --------------------------------------------------------------------------------------------- */
+function cfs_wdt_clave( $titulo ) {
+	return trim( preg_replace( '/\b' . wp_date( 'Y' ) . '\b/u', '(año)', wp_strip_all_tags( (string) $titulo ) ) ); /* solo el año en curso, que cambia cada año */
+}
+function cfs_wdt_archivo( $clave ) {
+	$u = wp_upload_dir();
+	$n = 'graf-' . trim( preg_replace( '/[^a-z0-9]+/', '-', strtolower( remove_accents( $clave ) ) ), '-' ) . '-' . substr( wp_hash( 'cfs-graf|' . $clave ), 0, 10 ) . '.json';
+	return array( $u['basedir'] . '/cfs-datos/' . $n, set_url_scheme( $u['baseurl'] . '/cfs-datos/' . $n, 'https' ) );
+}
+function cfs_wdt_escribe( $clave, $filas ) {
+	$j = wp_json_encode( $filas, JSON_UNESCAPED_UNICODE );
+	if ( cfs_wdt_protegido() ) { /* datos protegidos: a la base de datos, no a Medios */
+		$slug = 'graf-' . cfs_wdt_slug( $clave ); cfs_wdt_guarda_db( $slug, $j ); $url = cfs_wdt_url_prot( $slug );
+	} else {
+		list( $r, $url ) = cfs_wdt_archivo( $clave );
+		if ( ! file_exists( $r ) || md5_file( $r ) !== md5( $j ) ) { wp_mkdir_p( dirname( $r ) ); file_put_contents( $r, $j ); }
+	}
+	$idx = get_option( 'cfs_wdt_archivos', array() );
+	if ( ! is_array( $idx ) ) { $idx = array(); }
+	if ( ! isset( $idx[ $clave ] ) || $idx[ $clave ] !== $url ) { $idx[ $clave ] = $url; update_option( 'cfs_wdt_archivos', $idx, false ); }
+}
+function cfs_wdt_grafica_id( $clave ) {
+	static $c = null;
+	if ( null === $c ) {
+		global $wpdb; $c = array(); $t = $wpdb->prefix . 'wpdatacharts';
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $t ) ) === $t ) {
+			foreach ( (array) $wpdb->get_results( "SELECT id, title FROM $t ORDER BY id ASC", ARRAY_A ) as $r ) { $c[ trim( $r['title'] ) ] = (int) $r['id']; }
+		}
+	}
+	return isset( $c[ $clave ] ) ? $c[ $clave ] : 0;
+}
+function cfs_wdt_num( $v ) { $v = (float) $v; return floor( $v ) == $v ? (int) $v : str_replace( '.', ',', (string) round( $v, 2 ) ); } /* decimales con coma: wpDataTables lee los números con el formato español (1.234,56) */
+add_filter( 'cfs_graf_externa', function ( $out, $tipo, $a, $ts ) {
+	$clave = cfs_wdt_clave( $a['titulo'] );
+	if ( '' === $clave ) { return $out; }
+	$filas = array();
+	if ( 'dona' === $tipo ) {
+		$D = $a['items']; $col = $a['unidad'] ? ucfirst( $a['unidad'] ) : 'Valor';
+		foreach ( $D['n'] as $i => $nom ) { $filas[] = array( 'Nombre' => $nom, $col => cfs_wdt_num( $D['v'][ $i ] ) ); }
+	} else {
+		$series = array_values( (array) $a['series'] );
+		$orden  = ( $a['apilado'] && is_array( $a['orden'] ) ) ? array_values( array_map( 'intval', $a['orden'] ) ) : array_keys( $series );
+		foreach ( $ts as $i => $t ) {
+			$f = array( 'Fecha' => isset( $a['h'][ $i ] ) ? str_replace( ' (estimado)', '', (string) $a['h'][ $i ] ) : wp_date( 'H:i', $t ) ); /* la estimación ya se ve en gris */ $sum = 0;
+			foreach ( $orden as $j ) { if ( ! isset( $series[ $j ] ) ) { continue; } $vals = array_values( (array) $series[ $j ]['v'] ); $v = ( array_key_exists( $i, $vals ) && null !== $vals[ $i ] ) ? (float) $vals[ $i ] : null; $f[ (string) $series[ $j ]['n'] ] = null === $v ? null : cfs_wdt_num( $v ); $sum += (float) $v; /* null = sin dato (p. ej. meses que aún no han llegado): la línea se corta */ }
+			if ( $a['total'] && ! $a['apilado'] && count( $series ) > 1 ) { $f['Total'] = cfs_wdt_num( $sum ); }
+			$filas[] = $f;
+		}
+	}
+	if ( ! $filas ) { return $out; }
+	cfs_wdt_escribe( $clave, $filas );
+	$id = cfs_wdt_grafica_id( $clave );
+	if ( ! $id || ! shortcode_exists( 'wpdatachart' ) ) { return $out; }
+	$graf = do_shortcode( '[wpdatachart id=' . $id . ']' );
+	$GLOBALS['cfs_graf_usado'] = true; /* estilos de la caja */
+	if ( 'dona' === $tipo ) {
+		return '<div class="cfs-graf-dona cfs-wdt"><h3>' . esc_html( $a['titulo'] ) . '</h3>' . ( $a['nota'] ? '<p class="cfs-graf-dona-nota">' . esc_html( $a['nota'] ) . '</p>' : '' ) . $graf . '</div>';
+	}
+	return '<div class="cfs-graf cfs-wdt"><h3>' . esc_html( $a['titulo'] ) . '</h3>' . ( $a['sub'] ? '<p class="cfs-graf-sub">' . esc_html( $a['sub'] ) . '</p>' : '' ) . $graf
+		. ( $a['fuente'] ? '<p class="cfs-graf-fuente">' . esc_html( str_replace( ' · pasa el ratón por la gráfica para ver cada punto', '', $a['fuente'] ) ) . '</p>' : '' ) . '</div>';
+}, 10, 4 );
+add_action( 'wp_head', function () { echo '<style>.cfs-wdt .wpdt-c,.cfs-wdt .wpDataTablesWrapper{margin:0}.cfs-wdt canvas{max-width:100%}.cfs-graf-dona.cfs-wdt{display:block}</style>'; } );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-datos/v1', '/reinicia', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { delete_option( 'cfs_wdt_archivos' ); return true; } ) );
+	register_rest_route( 'cfs-datos/v1', '/graficas', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		global $wpdb; $t = $wpdb->prefix . 'wpdatacharts'; $ch = array();
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $t ) ) === $t ) { $ch = $wpdb->get_results( "SELECT id, title, wpdatatable_id, type FROM $t", ARRAY_A ); }
+		return array( 'archivos' => get_option( 'cfs_wdt_archivos', array() ), 'graficas' => $ch );
+	} ) );
+} );
+
+/* Apartado «Gráficas» en Ajustes › Datos de Rhino: qué gráfica de wpDataTables usa cada gráfica de la web y de dónde lee sus datos. */
+add_action( 'cfs_rh_pagina_extra', function () {
+	$idx = get_option( 'cfs_wdt_archivos', array() ); if ( ! is_array( $idx ) ) { $idx = array(); }
+	echo '<hr><h2>Gráficas (wpDataTables)</h2>';
+	echo '<p>Todas las gráficas de la web se hacen y se editan en <a href="' . esc_url( admin_url( 'admin.php?page=wpdatatables-charts' ) ) . '">wpDataTables › wpDataCharts</a>. Cada gráfica de la web usa la de wpDataTables que se llama igual que su título (el año en curso se escribe «(año)»); si no hay ninguna con ese nombre, se dibuja con el patrón antiguo. Los datos los deja la web en un archivo cada vez que se muestra la página, así que siempre están al día. El estilo común (colores por nombre, letra, leyenda) está en <a href="' . esc_url( admin_url( 'admin.php?page=wpdatatables-settings' ) ) . '">wpDataTables › Settings › Custom JS</a>.</p>';
+	if ( ! $idx ) { echo '<p>Todavía no se ha mostrado ninguna gráfica.</p>'; return; }
+	echo '<table class="widefat striped" style="max-width:min(var(--cfs-10col),100%)"><thead><tr><th>Gráfica de la web</th><th>En wpDataTables</th><th>Datos</th></tr></thead><tbody>';
+	foreach ( $idx as $clave => $url ) {
+		$id = cfs_wdt_grafica_id( $clave ); list( $ruta ) = cfs_wdt_archivo( $clave );
+		echo '<tr><td>' . esc_html( $clave ) . '</td><td>' . ( $id ? '<a href="' . esc_url( admin_url( 'admin.php?page=wpdatatables-chart-wizard&chart_id=' . $id ) ) . '">Gráfica ' . (int) $id . ' · editar</a>' : '<em>no hay; se dibuja con el patrón antiguo</em>' ) . '</td><td>' . ( cfs_wdt_protegido() ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">datos (protegidos)</a>' : ( file_exists( $ruta ) ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">archivo</a> · ' . esc_html( wp_date( 'j \d\e F, H:i', filemtime( $ruta ) ) ) : '<em>sin archivo</em>' ) ) . '</td></tr>';
+	}
+	echo '</tbody></table>';
+}, 20 );
+
+/* ---------------------------------------------------------------------------------------------
+ * Claude 17-10-2026 · Datos de las gráficas protegidos (pedido por Frankie: «protégelos, incluidas sus direcciones originales»).
+ * Antes: cada gráfica dejaba sus datos en Medios (cfs-datos/…json) y ese archivo se abría sin entrar en la web.
+ * Ahora: los datos se guardan en la base de datos (opción cfs_wdt_datos) y se sirven por la ruta cfs-datos/v1/d/…,
+ * que solo responde a quien ha entrado en la web o a la propia web (wpDataTables, con su clave interna).
+ * La carpeta antigua cfs-datos queda cerrada (403) con su .htaccess; los archivos no se borran.
+ * Revertir: POST cfs-datos/v1/desproteger (vuelve a poner en wpDataTables las direcciones de antes y abre la carpeta)
+ * y después volver al código de la copia inactiva de este fragmento (fragmento 62).
+ * --------------------------------------------------------------------------------------------- */
+function cfs_wdt_slug( $clave ) {
+	return trim( preg_replace( '/[^a-z0-9]+/', '-', strtolower( remove_accents( (string) $clave ) ) ), '-' );
+}
+function cfs_wdt_clave_int( $slug ) {
+	return substr( wp_hash( 'cfs-datos-int|' . $slug ), 0, 20 );
+}
+function cfs_wdt_url_prot( $slug ) {
+	return add_query_arg( 'k', cfs_wdt_clave_int( $slug ), rest_url( 'cfs-datos/v1/d/' . $slug ) );
+}
+function cfs_wdt_guarda_db( $slug, $json ) {
+	$d = get_option( 'cfs_wdt_datos', array() );
+	if ( ! is_array( $d ) ) { $d = array(); }
+	if ( ! isset( $d[ $slug ] ) || $d[ $slug ] !== $json ) { $d[ $slug ] = $json; update_option( 'cfs_wdt_datos', $d, false ); }
+}
+function cfs_wdt_lee_db( $slug ) {
+	$d = get_option( 'cfs_wdt_datos', array() );
+	return ( is_array( $d ) && isset( $d[ $slug ] ) ) ? $d[ $slug ] : null;
+}
+function cfs_wdt_protegido() { return '1' === get_option( 'cfs_wdt_protegido' ); }
+/* ¿Es la propia web la que pide? (misma máquina) */
+function cfs_wdt_peticion_interna() {
+	$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+	$mias = array( '127.0.0.1', '::1' );
+	if ( ! empty( $_SERVER['SERVER_ADDR'] ) ) { $mias[] = (string) $_SERVER['SERVER_ADDR']; }
+	$h = gethostbyname( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	if ( $h ) { $mias[] = $h; }
+	return in_array( $ip, $mias, true );
+}
+/* Quién puede leer los datos de una gráfica. Hoy: todos los que han entrado (todos ven todo).
+   Cuando Frankie apruebe la matriz, aquí se preguntará al registro central por la capa. */
+function cfs_wdt_puede_leer( $slug ) {
+	return (bool) apply_filters( 'cfs_wdt_puede_leer', is_user_logged_in(), $slug );
+}
+/* La ruta: login, o la propia web con su clave. Nadie más. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-datos/v1', '/d/(?P<f>[a-z0-9-]+)', array(
+		'methods'             => 'GET',
+		'permission_callback' => function ( $q ) {
+			$f = (string) $q['f'];
+			if ( cfs_wdt_puede_leer( $f ) ) { return true; }
+			$k = (string) $q['k'];
+			if ( '' !== $k && hash_equals( cfs_wdt_clave_int( $f ), $k ) && cfs_wdt_peticion_interna() ) { set_transient( 'cfs_wdt_via', 'ruta interna ' . current_time( 'H:i:s' ), DAY_IN_SECONDS ); return true; }
+			set_transient( 'cfs_wdt_rechazo', array( 'f' => $f, 'ip' => isset( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : '', 'srv' => isset( $_SERVER['SERVER_ADDR'] ) ? $_SERVER['SERVER_ADDR'] : '', 'k' => '' !== $k, 't' => current_time( 'H:i:s' ) ), DAY_IN_SECONDS );
+			return new WP_Error( 'cfs_no', 'No disponible', array( 'status' => 403 ) );
+		},
+		'callback'            => function ( $q ) {
+			$j = cfs_wdt_lee_db( (string) $q['f'] );
+			if ( null === $j ) { return new WP_Error( 'cfs_no', 'No disponible', array( 'status' => 404 ) ); }
+			$r = new WP_REST_Response( json_decode( $j, true ) );
+			$r->header( 'Cache-Control', 'private, no-store' );
+			return $r;
+		},
+	) );
+} );
+/* El acceso obligatorio de la web (Force Login) corta toda la API a quien no ha entrado; para esta ruta decide su propia comprobación de arriba. */
+add_filter( 'rest_authentication_errors', function ( $res ) {
+	if ( is_wp_error( $res ) && ! is_user_logged_in() ) {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
+		$rr  = isset( $_GET['rest_route'] ) ? (string) $_GET['rest_route'] : '';
+		if ( false !== strpos( $uri, '/cfs-datos/v1/d/' ) || 0 === strpos( $rr, '/cfs-datos/v1/d/' ) ) { return null; }
+	}
+	return $res;
+}, 1000 );
+/* Si wpDataTables pide los datos con las funciones de WordPress, se le dan directamente, sin salir a internet. */
+add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
+	$base = rest_url( 'cfs-datos/v1/d/' );
+	if ( 0 !== strpos( (string) $url, $base ) ) { return $pre; }
+	$slug = (string) strtok( substr( (string) $url, strlen( $base ) ), '?' );
+	$j = cfs_wdt_lee_db( $slug );
+	set_transient( 'cfs_wdt_via', 'funciones de WordPress ' . current_time( 'H:i:s' ), DAY_IN_SECONDS );
+	if ( null === $j ) { return new WP_Error( 'cfs_no', 'Sin datos' ); }
+	return array( 'headers' => array( 'content-type' => 'application/json' ), 'body' => $j, 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+}, 10, 3 );
+/* Proteger: copia los datos a la base de datos, cambia en wpDataTables cada dirección antigua por la ruta protegida
+   (guardando las de antes) y cierra la carpeta antigua. ?solo=ID para probar con una sola tabla. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-datos/v1', '/proteger', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		global $wpdb; $t = $wpdb->prefix . 'wpdatatables'; $solo = (int) $q['solo'];
+		$u = wp_upload_dir(); $dir = $u['basedir'] . '/cfs-datos'; $burl = set_url_scheme( $u['baseurl'] . '/cfs-datos/', 'https' );
+		$antes = get_option( 'cfs_wdt_urls_antes', array() ); if ( ! is_array( $antes ) ) { $antes = array(); }
+		$hecho = array();
+		foreach ( (array) $wpdb->get_results( "SELECT id, content FROM $t", ARRAY_A ) as $r ) {
+			if ( $solo && (int) $r['id'] !== $solo ) { continue; }
+			$c = trim( (string) $r['content'] );
+			$c2 = set_url_scheme( $c, 'https' );
+			if ( 0 !== strpos( $c2, $burl ) ) { continue; }
+			$file = basename( wp_parse_url( $c2, PHP_URL_PATH ) );
+			$slug = preg_replace( '/-[0-9a-f]{10,12}\.json$/', '', $file );
+			$ruta = $dir . '/' . $file;
+			if ( ! file_exists( $ruta ) ) { $hecho[] = array( 'tabla' => (int) $r['id'], 'error' => 'sin archivo ' . $file ); continue; }
+			cfs_wdt_guarda_db( $slug, (string) file_get_contents( $ruta ) );
+			$antes[ (int) $r['id'] ] = $c;
+			$wpdb->update( $t, array( 'content' => cfs_wdt_url_prot( $slug ) ), array( 'id' => (int) $r['id'] ) );
+			$hecho[] = array( 'tabla' => (int) $r['id'], 'datos' => $slug );
+		}
+		update_option( 'cfs_wdt_urls_antes', $antes, false );
+		if ( ! $solo ) {
+			update_option( 'cfs_wdt_protegido', '1', false );
+			file_put_contents( $dir . '/.htaccess', "# Claude 17-10-2026: carpeta cerrada; los datos se sirven por la ruta protegida cfs-datos/v1/d/\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n" );
+		}
+		return array( 'hecho' => $hecho, 'protegido' => cfs_wdt_protegido() );
+	} ) );
+	register_rest_route( 'cfs-datos/v1', '/desproteger', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		global $wpdb; $t = $wpdb->prefix . 'wpdatatables';
+		$antes = get_option( 'cfs_wdt_urls_antes', array() );
+		foreach ( (array) $antes as $id => $c ) { $wpdb->update( $t, array( 'content' => $c ), array( 'id' => (int) $id ) ); }
+		$u = wp_upload_dir(); $h = $u['basedir'] . '/cfs-datos/.htaccess';
+		if ( file_exists( $h ) ) { rename( $h, $h . '-desactivado-' . gmdate( 'Ymd-His' ) ); }
+		delete_option( 'cfs_wdt_protegido' );
+		return array( 'restauradas' => count( (array) $antes ) );
+	} ) );
+	register_rest_route( 'cfs-datos/v1', '/via', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		return array( 'via' => get_transient( 'cfs_wdt_via' ), 'rechazo' => get_transient( 'cfs_wdt_rechazo' ), 'protegido' => cfs_wdt_protegido(), 'en_db' => array_keys( (array) get_option( 'cfs_wdt_datos', array() ) ) );
+	} ) );
+} );

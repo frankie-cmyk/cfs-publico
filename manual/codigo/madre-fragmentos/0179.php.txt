@@ -1,0 +1,139 @@
+/* Reflejo en GitHub del fragmento 179 de Madre («[M7 Vacaciones] Claude - copia permanente de las solicitudes en Dropbox»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* ==== Claude 20-10-2026 · Vacaciones: copia permanente de cada solicitud en Dropbox.
+ * Pedido por Frankie: guardar en Dropbox cada solicitud y cada decisión, «y no se borran nunca».
+ * Carpeta: ADM_Drop › 50_RRHH › 50.4_Jornada y ausencias › Vacaciones › Solicitudes desde Madre (carpeta de Claude) › <año>.
+ * Un archivo por solicitud («Solicitud <n.º> - <persona>.json»), que se reescribe con cada cambio y lleva su historial.
+ * Si la solicitud se manda a la papelera o se borra en la web, el archivo NO se borra: se apunta «en la papelera» o «borrada en la web».
+ * Si Dropbox falla, queda marcada como pendiente y se reintenta cada hora.
+ * Depende de: fragmento 46 (vacaciones) y fragmento 57 (cfs_ed_dbx_sube).
+ */
+define( 'CFS_VAC_DBX_DIR', '/ADM_Drop/50_RRHH/50.4_Jornada y ausencias/Vacaciones/Solicitudes desde Madre (carpeta de Claude)' );
+
+function cfs_vac_dbx_quien( $uid ) {
+	if ( ! $uid ) { return ''; }
+	if ( function_exists( 'cfs_vac_quien' ) ) { return cfs_vac_quien( (int) $uid ); }
+	$u = get_userdata( (int) $uid ); return $u ? $u->display_name : '';
+}
+function cfs_vac_dbx_marcar( $id, $que, $cuando = '' ) {
+	if ( ! function_exists( 'gform_get_meta' ) ) { return; }
+	$h = gform_get_meta( $id, 'cfs_vac_hist' ); $h = is_array( $h ) ? $h : array();
+	$h[] = array( 'cuando' => $cuando ? $cuando : current_time( 'Y-m-d H:i' ), 'que' => $que, 'quien' => is_user_logged_in() ? cfs_vac_dbx_quien( get_current_user_id() ) : 'la web' );
+	gform_update_meta( $id, 'cfs_vac_hist', $h );
+	gform_update_meta( $id, 'cfs_vac_dbx', 'pendiente' );
+	$GLOBALS['cfs_vac_dbx_cola'][ (int) $id ] = 1;
+}
+function cfs_vac_dbx_datos( $e ) {
+	$id = (int) $e['id']; $uid = (int) rgar( $e, 'created_by' ); $u = get_userdata( $uid );
+	$por = (int) gform_get_meta( $id, 'cfs_vac_por' );
+	$est = (string) gform_get_meta( $id, 'cfs_vac_estado' );
+	$web = (string) gform_get_meta( $id, 'cfs_vac_web' );
+	$h = gform_get_meta( $id, 'cfs_vac_hist' );
+	return array(
+		'que_es'               => 'Solicitud de vacaciones o ausencia enviada desde Madre. Copia permanente: la web no la borra nunca.',
+		'numero_en_la_web'     => $id,
+		'tipo'                 => (string) rgar( $e, '1' ),
+		'desde'                => (string) rgar( $e, '2' ),
+		'hasta'                => (string) rgar( $e, '3' ),
+		'dias_laborables'      => function_exists( 'cfs_vac_dias_lab' ) ? cfs_vac_dias_lab( rgar( $e, '2' ), rgar( $e, '3' ) ) : null,
+		'comentario'           => (string) rgar( $e, '4' ),
+		'pedida_por'           => cfs_vac_dbx_quien( $uid ),
+		'correo'               => $u ? $u->user_email : '',
+		'enviada'              => get_date_from_gmt( $e['date_created'], 'Y-m-d H:i' ),
+		'estado'               => $est ? $est : 'pendiente',
+		'comentario_al_decidir'=> (string) gform_get_meta( $id, 'cfs_vac_nota' ),
+		'decidida_por'         => cfs_vac_dbx_quien( $por ),
+		'decidida_el'          => (string) gform_get_meta( $id, 'cfs_vac_cuando' ),
+		'en_la_web'            => $web ? $web : 'activa',
+		'historial'            => is_array( $h ) ? $h : array(),
+	);
+}
+function cfs_vac_dbx_ruta( $e ) {
+	$n = cfs_vac_dbx_quien( (int) rgar( $e, 'created_by' ) );
+	$n = trim( preg_replace( '/[\\\\\/:*?"<>|]+/', ' ', $n ? $n : 'sin usuario' ) );
+	$y = substr( (string) rgar( $e, '2' ), 0, 4 );
+	if ( ! preg_match( '/^\d{4}$/', $y ) ) { $y = get_date_from_gmt( $e['date_created'], 'Y' ); }
+	return CFS_VAC_DBX_DIR . '/' . $y . '/Solicitud ' . (int) $e['id'] . ' - ' . $n . '.json';
+}
+function cfs_vac_dbx_subir( $id ) {
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) || ! class_exists( 'GFAPI' ) ) { return false; }
+	$e = GFAPI::get_entry( (int) $id );
+	if ( is_wp_error( $e ) || 2 !== (int) $e['form_id'] ) { return false; }
+	$r = cfs_ed_dbx_sube( cfs_vac_dbx_ruta( $e ), wp_json_encode( cfs_vac_dbx_datos( $e ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+	gform_update_meta( (int) $id, 'cfs_vac_dbx', true === $r ? 'ok' : 'pendiente' );
+	return true === $r;
+}
+function cfs_vac_dbx_pendientes( $max = 25 ) {
+	global $wpdb; $t = $wpdb->prefix . 'gf_entry_meta';
+	return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT entry_id FROM $t WHERE form_id = 2 AND meta_key = 'cfs_vac_dbx' AND meta_value = 'pendiente' LIMIT %d", $max ) ) );
+}
+
+/* Al pedir. */
+add_action( 'gform_after_submission_2', function ( $entry ) { cfs_vac_dbx_marcar( $entry['id'], 'Pedida' ); }, 30 );
+
+/* Al aprobar o rechazar (ruta de la página Vacaciones). */
+add_filter( 'rest_post_dispatch', function ( $res, $server, $req ) {
+	if ( '/cfs-vac/v1/decidir' === $req->get_route() && ! is_wp_error( $res ) && 200 === (int) $res->get_status() ) {
+		$st = (string) $req['estado']; $nota = trim( (string) $req['nota'] );
+		cfs_vac_dbx_marcar( (int) $req['id'], ( 'aprobada' === $st ? 'Aprobada' : 'Rechazada' ) . ( '' !== $nota ? '. Comentario: ' . $nota : '' ) );
+	}
+	return $res;
+}, 10, 3 );
+
+/* Papelera, recuperación y borrado en la web: se apunta, nunca se borra la copia. */
+add_action( 'gform_update_status', function ( $id, $nuevo, $antes ) {
+	if ( ! class_exists( 'GFAPI' ) ) { return; }
+	$e = GFAPI::get_entry( $id ); if ( is_wp_error( $e ) || 2 !== (int) $e['form_id'] ) { return; }
+	$txt = 'trash' === $nuevo ? 'en la papelera de la web' : ( 'active' === $nuevo ? 'activa' : $nuevo );
+	gform_update_meta( $id, 'cfs_vac_web', $txt );
+	cfs_vac_dbx_marcar( $id, 'trash' === $nuevo ? 'Enviada a la papelera en la web' : 'Recuperada en la web' );
+}, 10, 3 );
+add_action( 'gform_delete_entry', function ( $id ) {
+	if ( ! class_exists( 'GFAPI' ) ) { return; }
+	$e = GFAPI::get_entry( $id ); if ( is_wp_error( $e ) || 2 !== (int) $e['form_id'] ) { return; }
+	gform_update_meta( $id, 'cfs_vac_web', 'borrada en la web el ' . current_time( 'd-m-Y H:i' ) );
+	cfs_vac_dbx_marcar( $id, 'Borrada en la web (la copia de Dropbox se conserva)' );
+	cfs_vac_dbx_subir( $id ); unset( $GLOBALS['cfs_vac_dbx_cola'][ (int) $id ] );
+} );
+
+/* Subida al terminar la petición y reintento cada hora. */
+add_action( 'shutdown', function () {
+	if ( empty( $GLOBALS['cfs_vac_dbx_cola'] ) ) { return; }
+	foreach ( array_keys( $GLOBALS['cfs_vac_dbx_cola'] ) as $id ) { cfs_vac_dbx_subir( $id ); }
+	$GLOBALS['cfs_vac_dbx_cola'] = array();
+} );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_vac_dbx_hora' ) ) { wp_schedule_event( time() + 600, 'hourly', 'cfs_vac_dbx_hora' ); } } );
+add_action( 'cfs_vac_dbx_hora', function () { foreach ( cfs_vac_dbx_pendientes() as $id ) { cfs_vac_dbx_subir( $id ); } } );
+
+/* Copia inicial de las solicitudes que ya había (solo administradores). */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-vac/v1', '/copiar-todo', array(
+		'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function () {
+			if ( ! class_exists( 'GFAPI' ) ) { return new WP_Error( 'cfs_mal', 'Falta Gravity Forms', array( 'status' => 500 ) ); }
+			$ok = 0; $mal = 0; $n = 0;
+			foreach ( array( 'active', 'trash' ) as $status ) {
+				$e = GFAPI::get_entries( 2, array( 'status' => $status ), null, array( 'offset' => 0, 'page_size' => 500 ) );
+				if ( is_wp_error( $e ) ) { continue; }
+				foreach ( $e as $x ) {
+					$id = (int) $x['id']; $n++;
+					if ( 'ok' === gform_get_meta( $id, 'cfs_vac_dbx' ) ) { $ok++; continue; }
+					$h = gform_get_meta( $id, 'cfs_vac_hist' );
+					if ( ! is_array( $h ) || ! $h ) {
+						$h = array( array( 'cuando' => get_date_from_gmt( $x['date_created'], 'Y-m-d H:i' ), 'que' => 'Pedida', 'quien' => cfs_vac_dbx_quien( (int) rgar( $x, 'created_by' ) ) ) );
+						$st = (string) gform_get_meta( $id, 'cfs_vac_estado' );
+						if ( in_array( $st, array( 'aprobada', 'rechazada' ), true ) ) {
+							$c = (string) gform_get_meta( $id, 'cfs_vac_cuando' ); $t = $c ? DateTime::createFromFormat( 'd-m-Y H:i', $c ) : false; $nota = (string) gform_get_meta( $id, 'cfs_vac_nota' );
+							$h[] = array( 'cuando' => $t ? $t->format( 'Y-m-d H:i' ) : '', 'que' => ( 'aprobada' === $st ? 'Aprobada' : 'Rechazada' ) . ( $nota ? '. Comentario: ' . $nota : '' ), 'quien' => cfs_vac_dbx_quien( (int) gform_get_meta( $id, 'cfs_vac_por' ) ) );
+						}
+						$h[] = array( 'cuando' => current_time( 'Y-m-d H:i' ), 'que' => 'Primera copia en Dropbox (la solicitud ya existía en la web)', 'quien' => 'la web' );
+						gform_update_meta( $id, 'cfs_vac_hist', $h );
+					}
+					if ( 'trash' === $status ) { gform_update_meta( $id, 'cfs_vac_web', 'en la papelera de la web' ); }
+					cfs_vac_dbx_subir( $id ) ? $ok++ : $mal++;
+				}
+			}
+			return array( 'solicitudes' => $n, 'en_dropbox' => $ok, 'fallidas' => $mal );
+		},
+	) );
+} );

@@ -1,0 +1,299 @@
+/* Reflejo en GitHub del fragmento 215 de Madre («[M17 Pendientes] Claude - componente genérico «Lista de pendientes» con plan para completarla»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M17 Pendientes] Claude 20-10-2026 · Componente genérico «Lista de pendientes con plan para completarla».
+ * Pedido por Frankie: «una lista de pendientes de inventario, que usaremos en más secciones, con un plan de completar;
+ * si es una duda y solo es responder, poner las opciones; si falta documentación, un upload», «en un cuadro a pie de página»,
+ * con aviso arriba, lo de cada persona en su parte y recordatorio por Slack cada lunes solo a quien corresponda.
+ * Cada sección registra su lista con el filtro cfs_pend_listas: nombre, carpeta de Dropbox de los datos (Pendientes.csv),
+ * carpeta de los documentos que se suben, dirección de la página y quién la gestiona (función que dice si quien mira puede con todo).
+ * Cada pendiente es una fila de Pendientes.csv: paso del plan, tipo (pregunta, documento, dato o tarea), qué falta, por qué
+ * (la norma que lo pide), responsable y su correo, opciones de respuesta, enlace, qué aplicar al resolverlo y cómo se resolvió.
+ * Se resuelve en la página: botones con las opciones (y «Otra»), subir un archivo, escribir un dato o marcar «Hecho».
+ * Queda guardado en Dropbox con quién y cuándo, y en «Historial de pendientes.csv». Al resolver se lanza la acción cfs_pend_resuelto
+ * para que la sección aplique lo que pueda (por ejemplo, Inventario apunta a quién se entrega un equipo).
+ * Quién ve qué: quien gestiona la lista lo ve todo; cada persona ve solo lo que va a su nombre (por su correo).
+ * Uso: [cfs_pendientes lista="inventario"] (cuadro entero), cfs_pend_html( 'inventario', true ) (solo lo de quien mira),
+ * cfs_pend_aviso( 'inventario' ) (aviso «Quedan N pendientes · Ver»).
+ * Cada lunes: correo de la web a Administración a las 7:00 y, a las 7:40, Slack de la tarea en la nube (a Administración, la lista entera;
+ *   a cada responsable, lo suyo). Ninguno depende de ningún ordenador.
+ * Revertir: desactivar este fragmento (los datos se quedan en Dropbox).
+ */
+function cfs_pend_listas() { return (array) apply_filters( 'cfs_pend_listas', array() ); }
+function cfs_pend_lista( $l ) { $x = cfs_pend_listas(); return $x[ $l ] ?? null; }
+function cfs_pend_cab() { return array( 'id', 'paso', 'tipo', 'pendiente', 'por qué', 'responsable', 'correo', 'opciones', 'enlace', 'aplicar', 'estado', 'respuesta', 'documento', 'resuelto por', 'fecha', 'creado' ); }
+function cfs_pend_norm( $s ) { return preg_replace( '/\s+/', ' ', remove_accents( mb_strtolower( trim( (string) $s ) ) ) ); }
+function cfs_pend_lee( $l, $fresco = false ) {
+	$L = cfs_pend_lista( $l ); if ( ! $L ) { return array(); }
+	$k = 'cfs_pend_' . md5( $l ); $c = $fresco ? false : get_transient( $k ); if ( is_array( $c ) ) { return $c; }
+	$t = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( $L['dir'] . '/Pendientes.csv' ) : false;
+	if ( false === $t || '' === $t || ! function_exists( 'cfs_comp_csv' ) ) { return $fresco ? null : (array) get_option( $k . '_u', array() ); }
+	$f = array_values( array_filter( (array) cfs_comp_csv( $t ), function ( $r ) { return '' !== trim( (string) ( $r['id'] ?? '' ) ); } ) );
+	set_transient( $k, $f, 10 * MINUTE_IN_SECONDS ); update_option( $k . '_u', $f, false );
+	return $f;
+}
+function cfs_pend_csv( $cab, $filas ) {
+	$c = function ( $v ) { $v = str_replace( array( "\r", "\n" ), ' ', (string) $v ); return preg_match( '/[;"]/', $v ) ? '"' . str_replace( '"', '""', $v ) . '"' : $v; };
+	$o = implode( ';', array_map( $c, $cab ) ) . "\n"; foreach ( $filas as $f ) { $o .= implode( ';', array_map( function ( $k ) use ( $f, $c ) { return $c( $f[ $k ] ?? '' ); }, $cab ) ) . "\n"; } return $o;
+}
+function cfs_pend_escribe( $l, $filas ) {
+	$L = cfs_pend_lista( $l ); if ( ! $L || ! function_exists( 'cfs_ed_dbx_sube' ) ) { return false; }
+	if ( true !== cfs_ed_dbx_sube( $L['dir'] . '/Pendientes.csv', cfs_pend_csv( cfs_pend_cab(), $filas ) ) ) { return false; }
+	$k = 'cfs_pend_' . md5( $l ); set_transient( $k, $filas, 10 * MINUTE_IN_SECONDS ); update_option( $k . '_u', $filas, false ); return true;
+}
+function cfs_pend_historial( $l, $fila, $que ) {
+	$L = cfs_pend_lista( $l ); if ( ! $L || ! function_exists( 'cfs_ed_dbx_sube' ) || ! function_exists( 'cfs_comp_descarga' ) ) { return; }
+	$cab = array( 'fecha', 'id', 'pendiente', 'qué', 'respuesta', 'documento', 'quién' ); $p = $L['dir'] . '/Historial de pendientes.csv';
+	$t = cfs_comp_descarga( $p ); $h = ( $t && function_exists( 'cfs_comp_csv' ) ) ? (array) cfs_comp_csv( $t ) : array();
+	$h[] = array( 'fecha' => current_time( 'Y-m-d H:i' ), 'id' => $fila['id'], 'pendiente' => $fila['pendiente'], 'qué' => $que, 'respuesta' => $fila['respuesta'] ?? '', 'documento' => $fila['documento'] ?? '', 'quién' => cfs_pend_quien() );
+	cfs_ed_dbx_sube( $p, cfs_pend_csv( $cab, $h ) );
+}
+function cfs_pend_quien() { $u = wp_get_current_user(); $n = trim( $u->first_name . ' ' . $u->last_name ); return '' !== $n ? $n : $u->display_name; }
+function cfs_pend_gestiona( $l ) { $L = cfs_pend_lista( $l ); if ( ! $L ) { return false; } return ! empty( $L['puede'] ) && is_callable( $L['puede'] ) ? (bool) call_user_func( $L['puede'] ) : current_user_can( 'manage_options' ); }
+function cfs_pend_es_mio( $f ) {
+	$u = wp_get_current_user(); if ( ! $u || ! $u->ID ) { return false; }
+	foreach ( array_filter( array_map( 'trim', explode( ',', (string) ( $f['correo'] ?? '' ) ) ) ) as $c ) { if ( cfs_pend_norm( $c ) === cfs_pend_norm( $u->user_email ) ) { return true; } }
+	return false;
+}
+function cfs_pend_abiertos( $filas ) { return array_values( array_filter( $filas, function ( $f ) { return 'resuelto' !== ( $f['estado'] ?? '' ); } ) ); }
+function cfs_pend_ico( $t ) { return array( 'pregunta' => 'practica', 'documento' => 'otro', 'dato' => 'licencia', 'tarea' => 'acceso' )[ $t ] ?? 'otro'; }
+function cfs_pend_tipo_txt( $t ) { return array( 'pregunta' => 'Pregunta', 'documento' => 'Falta un documento', 'dato' => 'Falta un dato', 'tarea' => 'Tarea' )[ $t ] ?? ucfirst( (string) $t ); }
+
+/* Aviso para arriba: «Quedan N pendientes · Ver». */
+function cfs_pend_aviso( $l, $ancla = '#pendientes' ) {
+	if ( ! cfs_pend_gestiona( $l ) ) { return ''; }
+	$f = cfs_pend_lee( $l ); if ( ! $f ) { return ''; } $a = count( cfs_pend_abiertos( $f ) ); if ( ! $a ) { return ''; }
+	return '<a class="cfs-pend-aviso" href="' . esc_attr( $ancla ) . '"><strong>Quedan ' . $a . ' pendientes</strong> de ' . count( $f ) . ' <span>Ver</span></a>';
+}
+/* Un pendiente con su forma de resolverlo. */
+function cfs_pend_item( $l, $f, $gestiona ) {
+	$id = esc_attr( $f['id'] ); $t = (string) ( $f['tipo'] ?? 'tarea' ); $h = '<div class="cfs-pend-it" data-id="' . $id . '">';
+	$h .= '<div class="cfs-pend-cab">' . ( function_exists( 'cfs_esp_icono' ) ? cfs_esp_icono( cfs_pend_ico( $t ), 's' ) : '' ) . '<div class="tt"><span class="k">' . esc_html( cfs_pend_tipo_txt( $t ) ) . ( $gestiona && ! empty( $f['responsable'] ) ? ' · ' . esc_html( function_exists( 'cfs_pc_nombre' ) ? cfs_pc_nombre( $f['responsable'] ) : $f['responsable'] ) : '' ) . '</span><strong>' . esc_html( $f['pendiente'] ) . '</strong>' . ( ! empty( $f['por qué'] ) ? '<small>' . esc_html( $f['por qué'] ) . '</small>' : '' ) . '</div></div>';
+	$en = trim( (string) ( $f['enlace'] ?? '' ) );
+	$link = '' === $en ? '' : ( preg_match( '/^[A-Z]+-[A-Z]+-\d+$/', $en ) ? '<button type="button" class="cfs-pend-ver" data-cfs-esp-abre="' . esc_attr( $en ) . '">Ver ficha</button>' : '<a class="cfs-pend-ver" href="' . esc_url( $en ) . '">Ver</a>' );
+	$h .= '<form class="cfs-pend-f" data-tipo="' . esc_attr( $t ) . '"><input type="hidden" name="lista" value="' . esc_attr( $l ) . '"><input type="hidden" name="id" value="' . $id . '">';
+	if ( 'pregunta' === $t ) {
+		$ops = array_filter( array_map( 'trim', explode( '|', (string) ( $f['opciones'] ?? '' ) ) ) );
+		$h .= '<div class="cfs-pend-ops">'; foreach ( $ops as $o ) { $h .= '<button type="submit" class="cfs-esp-btn" name="respuesta" value="' . esc_attr( $o ) . '">' . esc_html( $o ) . '</button>'; }
+		$h .= '<button type="button" class="cfs-esp-btn cfs-pend-otra">Otra</button></div><div class="cfs-pend-otra-c" hidden><input name="otra" placeholder="Escribe la respuesta"><button type="submit" class="cfs-esp-btn prim" name="respuesta" value="__otra">Guardar</button></div>';
+	} elseif ( 'documento' === $t ) {
+		$h .= '<div class="cfs-pend-fila"><input type="file" name="archivos[]" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.xls,.xlsx"><input name="nota" placeholder="Nota (opcional)"><button type="submit" class="cfs-esp-btn prim" name="respuesta" value="__doc">Subir</button></div>';
+	} elseif ( 'dato' === $t ) {
+		$h .= '<div class="cfs-pend-fila"><input name="dato" placeholder="Escribe el dato" required><button type="submit" class="cfs-esp-btn prim" name="respuesta" value="__dato">Guardar</button></div>';
+	} else {
+		$h .= '<div class="cfs-pend-fila"><input name="nota" placeholder="Nota (opcional)"><button type="submit" class="cfs-esp-btn prim" name="respuesta" value="__hecho">Hecho</button></div>';
+	}
+	return $h . $link . '<p class="cfs-pend-err" hidden></p></form></div>';
+}
+/* El cuadro: avance, plan por pasos y resueltos. Con $mios solo lo que va a nombre de quien mira. */
+function cfs_pend_html( $l, $mios = false ) {
+	if ( ! is_user_logged_in() || ! cfs_pend_lista( $l ) ) { return ''; }
+	$g = cfs_pend_gestiona( $l ); $todo = cfs_pend_lee( $l );
+	$vis = ( $g && ! $mios ) ? $todo : array_values( array_filter( $todo, 'cfs_pend_es_mio' ) );
+	if ( ! $mios && ! $g && ! empty( $GLOBALS[ 'cfs_pend_mios_' . $l ] ) ) { return ''; } /* ya salen arriba, en la parte de la persona */
+	if ( $mios || ! $g ) { $vis = cfs_pend_abiertos( $vis ); if ( ! $vis ) { return ''; } }
+	if ( $mios ) { $GLOBALS[ 'cfs_pend_mios_' . $l ] = true; }
+	if ( ! $vis ) { return ''; }
+	$GLOBALS['cfs_pend_usado'] = true; if ( function_exists( 'cfs_esp_usar' ) ) { cfs_esp_usar(); }
+	$ab = cfs_pend_abiertos( $vis ); $n = count( $vis ); $hechos = $n - count( $ab ); $pc = $n ? round( 100 * $hechos / $n ) : 0;
+	$h = '<section class="cfs-pend' . ( $mios ? ' mios' : '' ) . '"' . ( $mios ? '' : ' id="pendientes"' ) . '>';
+	if ( $mios ) { $h .= '<p class="cfs-pend-t">Te pedimos ' . ( 1 === count( $ab ) ? 'una cosa' : count( $ab ) . ' cosas' ) . '</p>'; }
+	else { $h .= '<div class="cfs-pend-top"><h2 class="cfs-pend-h">Pendientes</h2><span class="cfs-pend-n">' . $hechos . ' de ' . $n . ' resueltos</span></div><div class="cfs-pend-barra"><span style="width:' . $pc . '%"></span></div>'; }
+	$pasos = array(); foreach ( $ab as $f ) { $pasos[ (string) ( $f['paso'] ?? '' ) ][] = $f; } ksort( $pasos, SORT_NATURAL );
+	$prim = true;
+	foreach ( $pasos as $p => $fs ) {
+		$lista = '<div class="cfs-pend-l">' . implode( '', array_map( function ( $f ) use ( $l, $g ) { return cfs_pend_item( $l, $f, $g ); }, $fs ) ) . '</div>';
+		$h .= $mios ? $lista : '<details class="cfs-pend-paso"' . ( $prim ? ' open' : '' ) . '><summary>' . esc_html( $p ) . ' <span>' . count( $fs ) . '</span></summary>' . $lista . '</details>';
+		$prim = false;
+	}
+	if ( ! $ab && ! $mios ) { $h .= '<p class="cfs-esp-n">No queda nada pendiente.</p>'; }
+	$re = array_values( array_filter( $vis, function ( $f ) { return 'resuelto' === ( $f['estado'] ?? '' ); } ) );
+	if ( $re && ! $mios ) {
+		usort( $re, function ( $a, $b ) { return strcmp( (string) $b['fecha'], (string) $a['fecha'] ); } );
+		$h .= '<details class="cfs-pend-re"><summary>Resueltos (' . count( $re ) . ')</summary><ul>';
+		foreach ( $re as $f ) { $h .= '<li><strong>' . esc_html( $f['pendiente'] ) . '</strong><span>' . esc_html( $f['respuesta'] ) . ( $f['documento'] ? ' · documento subido' : '' ) . ' · ' . esc_html( $f['resuelto por'] ) . ', ' . esc_html( $f['fecha'] ) . '</span>' . ( $g ? '<button type="button" class="cfs-pend-reabre" data-lista="' . esc_attr( $l ) . '" data-id="' . esc_attr( $f['id'] ) . '">Volver a abrir</button>' : '' ) . '</li>'; }
+		$h .= '</ul></details>';
+	}
+	return $h . '</section>';
+}
+add_action( 'init', function () { add_shortcode( 'cfs_pendientes', function ( $a ) { $a = shortcode_atts( array( 'lista' => '' ), $a ); return cfs_pend_html( sanitize_key( $a['lista'] ) ); } ); } );
+
+/* Resolver o volver a abrir. */
+function cfs_pend_resolver( WP_REST_Request $r ) {
+	$l = sanitize_key( (string) $r['lista'] ); $L = cfs_pend_lista( $l ); if ( ! $L ) { return new WP_Error( 'cfs_pend', 'Lista desconocida.', array( 'status' => 404 ) ); }
+	$filas = cfs_pend_lee( $l, true ); if ( null === $filas ) { return new WP_Error( 'cfs_pend', 'No se ha podido leer la lista de Dropbox. Inténtalo en un momento.', array( 'status' => 503 ) ); }
+	$id = sanitize_text_field( (string) $r['id'] ); $i = null; foreach ( $filas as $k => $f ) { if ( ( $f['id'] ?? '' ) === $id ) { $i = $k; break; } }
+	if ( null === $i ) { return new WP_Error( 'cfs_pend', 'No encuentro ese pendiente.', array( 'status' => 404 ) ); }
+	$f = $filas[ $i ]; $g = cfs_pend_gestiona( $l );
+	if ( ! $g && ! cfs_pend_es_mio( $f ) ) { return new WP_Error( 'cfs_pend', 'Este pendiente no está a tu nombre.', array( 'status' => 403 ) ); }
+	$v = function ( $k ) use ( $r ) { return trim( sanitize_text_field( wp_unslash( (string) ( $r[ $k ] ?? '' ) ) ) ); };
+	if ( 'reabrir' === $v( 'accion' ) ) {
+		if ( ! $g ) { return new WP_Error( 'cfs_pend', 'Solo quien gestiona la lista.', array( 'status' => 403 ) ); }
+		$filas[ $i ] = array_merge( $f, array( 'estado' => 'pendiente', 'respuesta' => '', 'documento' => '', 'resuelto por' => '', 'fecha' => '' ) );
+		if ( ! cfs_pend_escribe( $l, $filas ) ) { return new WP_Error( 'cfs_pend', 'No se pudo guardar en Dropbox.', array( 'status' => 502 ) ); }
+		cfs_pend_historial( $l, $filas[ $i ], 'vuelto a abrir' ); return array( 'ok' => true, 'mensaje' => 'Vuelto a abrir.' );
+	}
+	if ( 'resuelto' === ( $f['estado'] ?? '' ) ) { return new WP_Error( 'cfs_pend', 'Ya estaba resuelto.', array( 'status' => 409 ) ); }
+	$res = $v( 'respuesta' ); $docs = array();
+	if ( '__otra' === $res ) { $res = $v( 'otra' ); if ( '' === $res ) { return new WP_Error( 'cfs_pend', 'Escribe la respuesta.', array( 'status' => 400 ) ); } }
+	elseif ( '__dato' === $res ) { $res = $v( 'dato' ); if ( '' === $res ) { return new WP_Error( 'cfs_pend', 'Escribe el dato.', array( 'status' => 400 ) ); } }
+	elseif ( '__hecho' === $res ) { $res = 'Hecho' . ( $v( 'nota' ) ? '. ' . $v( 'nota' ) : '' ); }
+	elseif ( '__doc' === $res ) {
+		$a = $r->get_file_params()['archivos'] ?? null; $n = $a ? ( is_array( $a['name'] ) ? count( $a['name'] ) : 1 ) : 0;
+		for ( $j = 0; $j < $n; $j++ ) {
+			$nom = is_array( $a['name'] ) ? $a['name'][ $j ] : $a['name']; $tmp = is_array( $a['tmp_name'] ) ? $a['tmp_name'][ $j ] : $a['tmp_name']; $err = is_array( $a['error'] ) ? $a['error'][ $j ] : $a['error'];
+			if ( UPLOAD_ERR_OK !== (int) $err || ! is_uploaded_file( $tmp ) || filesize( $tmp ) > 25 * MB_IN_BYTES ) { continue; }
+			$ruta = rtrim( $L['docs'], '/' ) . '/' . current_time( 'Y-m-d His' ) . ' ' . $id . ' - ' . trim( preg_replace( '/[\\\\\/:*?"<>|]+/', ' ', $nom ) );
+			if ( function_exists( 'cfs_ed_dbx_sube' ) && true === cfs_ed_dbx_sube( $ruta, file_get_contents( $tmp ) ) ) { $docs[] = ltrim( $ruta, '/' ); }
+		}
+		if ( ! $docs ) { return new WP_Error( 'cfs_pend', 'Elige un archivo (máximo 25 MB).', array( 'status' => 400 ) ); }
+		$res = 'Documento subido' . ( $v( 'nota' ) ? '. ' . $v( 'nota' ) : '' );
+	} else {
+		$ops = array_filter( array_map( 'trim', explode( '|', (string) ( $f['opciones'] ?? '' ) ) ) );
+		if ( 'pregunta' !== ( $f['tipo'] ?? '' ) || ! in_array( $res, $ops, true ) ) { return new WP_Error( 'cfs_pend', 'Respuesta no válida.', array( 'status' => 400 ) ); }
+	}
+	$f = array_merge( $f, array( 'estado' => 'resuelto', 'respuesta' => $res, 'documento' => implode( ' | ', $docs ), 'resuelto por' => cfs_pend_quien(), 'fecha' => current_time( 'Y-m-d' ) ) );
+	$filas[ $i ] = $f;
+	if ( ! cfs_pend_escribe( $l, $filas ) ) { return new WP_Error( 'cfs_pend', 'No se pudo guardar en Dropbox.', array( 'status' => 502 ) ); }
+	cfs_pend_historial( $l, $f, 'resuelto' );
+	$aplicado = (string) apply_filters( 'cfs_pend_resuelto', '', $l, $f );
+	return array( 'ok' => true, 'mensaje' => 'Gracias, queda resuelto.' . ( $aplicado ? ' ' . $aplicado : '' ) );
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-pend/v1', '/resolver', array( 'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => 'cfs_pend_resolver' ) );
+} );
+
+/* Aviso de los lunes a Administración (Frankie, 20-10-2026: «pendientes le llega a Administración cada lunes antes de las 8.00 por Slack y mail
+ * para que lo complete; el objetivo es que nunca tengamos nada pendiente»). La web manda el correo desde madre@confirmsign.com a las 7:00;
+ * deja constancia en Dropbox («Avisos de pendientes/AAAA-MM-DD enviado por Madre.txt»). La tarea en la nube de las 7:40 manda el Slack y,
+ * si la web no ha mandado el correo, lo manda ella y deja «AAAA-MM-DD enviado por Claude.txt», que la web mira para no repetirlo. */
+function cfs_pend_destinatarios( $L ) {
+	if ( ! empty( $L['avisar'] ) ) { return (array) $L['avisar']; }
+	$o = array(); foreach ( get_users( array( 'role__in' => array( 'cfs_administracion' ), 'fields' => array( 'user_email' ) ) ) as $u ) { if ( is_email( $u->user_email ) && false === strpos( $u->user_email, '@dominio.com' ) ) { $o[] = $u->user_email; } }
+	return $o;
+}
+function cfs_pend_semanas( $f ) { $t = strtotime( (string) ( $f['creado'] ?? '' ) ); return $t ? (int) floor( ( current_time( 'timestamp' ) - $t ) / WEEK_IN_SECONDS ) : 0; }
+function cfs_pend_correo_semanal( $forzar = false, $prueba = '' ) {
+	$hoy = current_time( 'Y-m-d' ); $n = 0;
+	foreach ( cfs_pend_listas() as $l => $L ) {
+		$dir = $L['dir'] . '/Avisos de pendientes/';
+		if ( ! $forzar && ! $prueba && function_exists( 'cfs_comp_descarga' ) && ( cfs_comp_descarga( $dir . $hoy . ' enviado por Madre.txt' ) || cfs_comp_descarga( $dir . $hoy . ' enviado por Claude.txt' ) ) ) { continue; }
+		$f = cfs_pend_lee( $l, true ); if ( ! is_array( $f ) ) { continue; } $ab = cfs_pend_abiertos( $f ); if ( ! $ab ) { continue; }
+		$to = cfs_pend_destinatarios( $L ); $real = $to; if ( $prueba ) { $to = array( $prueba ); } if ( ! $to ) { continue; }
+		usort( $ab, function ( $a, $b ) { return strnatcmp( (string) $a['paso'], (string) $b['paso'] ) ?: strcmp( (string) $a['id'], (string) $b['id'] ); } );
+		$txt = ( $prueba ? 'PRUEBA. Así le llegará el ' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( '', 'cfs_pend_lunes', 'proxima' ) : '' ) . ' a ' . ( $real ? implode( ', ', $real ) : 'Administración' ) . '.' . "\n\n" : '' ) . 'Buenos días. Quedan ' . count( $ab ) . ' pendientes de ' . count( $f ) . ' en ' . $L['nombre'] . '. El objetivo es dejarlo a cero.' . "\n";
+		$paso = null;
+		foreach ( $ab as $x ) {
+			if ( $x['paso'] !== $paso ) { $paso = $x['paso']; $txt .= "\n" . $paso . "\n"; }
+			$s = cfs_pend_semanas( $x );
+			$txt .= '- ' . $x['pendiente'] . ' (le toca a ' . ( function_exists( 'cfs_pc_nombre' ) ? cfs_pc_nombre( $x['responsable'] ) : $x['responsable'] ) . ( $s >= 2 ? '; abierto desde hace ' . $s . ' semanas' : '' ) . ')' . "\n";
+		}
+		$txt .= "\nSe resuelve aquí, en un clic: " . home_url( $L['url'] ) . "\n\nMadre";
+		wp_mail( $to, ( $prueba ? '[Prueba] ' : '' ) . '#madre Pendientes de ' . $L['nombre'] . ': quedan ' . count( $ab ), $txt, array( 'From: Madre <madre@confirmsign.com>' ) );
+		if ( ! $prueba && function_exists( 'cfs_ed_dbx_sube' ) ) { cfs_ed_dbx_sube( $dir . $hoy . ' enviado por Madre.txt', 'Correo de pendientes enviado por Madre a ' . implode( ', ', $to ) . ' el ' . current_time( 'Y-m-d H:i' ) . ' con ' . count( $ab ) . " pendientes abiertos.\n" ); }
+		$n++;
+	}
+	return $n;
+}
+/* Prueba: manda el correo de los lunes a quien lo pide (solo Master), sin dejar constancia ni cambiar el aviso del lunes. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-pend/v1', '/prueba', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $u = wp_get_current_user(); $n = cfs_pend_correo_semanal( true, $u->user_email ); return array( 'ok' => $n > 0, 'para' => $u->user_email, 'listas' => $n ); } ) );
+} );
+add_action( 'cfs_pend_lunes', function () { if ( 1 === (int) current_time( 'N' ) ) { cfs_pend_correo_semanal(); } } );
+add_action( 'init', function () {
+	if ( wp_next_scheduled( 'cfs_pend_lunes' ) ) { return; }
+	$z = wp_timezone(); $d = new DateTime( 'now', $z ); $d->modify( 'monday this week 07:00' ); if ( $d->getTimestamp() <= time() ) { $d->modify( '+1 week' ); }
+	wp_schedule_event( $d->getTimestamp(), 'weekly', 'cfs_pend_lunes' );
+} );
+
+/* Índice de listas en Dropbox para la tarea de los lunes (Slack): cada lista que se registre aparece sola, sin tocar la tarea (Frankie, 21-10-2026). */
+if ( ! defined( 'CFS_PEND_INDICE' ) ) { define( 'CFS_PEND_INDICE', '/MKT_Drop/99_cfs.us/zz_Pendientes de Madre/Listas de pendientes.json' ); }
+add_action( 'init', function () {
+	$o = array(); foreach ( cfs_pend_listas() as $k => $L ) { $o[] = array( 'clave' => $k, 'nombre' => (string) $L['nombre'], 'carpeta' => (string) $L['dir'], 'archivo' => (string) $L['dir'] . '/Pendientes.csv', 'avisos' => (string) $L['dir'] . '/Avisos de pendientes', 'pagina' => home_url( (string) $L['url'] ) ); }
+	$j = wp_json_encode( array( 'listas' => $o ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); $h = md5( $j );
+	if ( get_option( 'cfs_pend_indice_h' ) === $h || ! function_exists( 'cfs_ed_dbx_sube' ) || get_transient( 'cfs_pend_indice_intento' ) ) { return; }
+	set_transient( 'cfs_pend_indice_intento', 1, 10 * MINUTE_IN_SECONDS );
+	if ( true === cfs_ed_dbx_sube( CFS_PEND_INDICE, $j ) ) { update_option( 'cfs_pend_indice_h', $h, false ); }
+}, 99 );
+
+/* Aspecto y comportamiento (se cargan donde se usa el componente). */
+function cfs_pend_css() {
+	return <<<'CSS'
+.cfs-pend{background:#fdfbf8;border:1px solid var(--cfs-c-bordeclaro,#f9efe3);border-radius:12px;padding:22px 24px;margin:28px 0}
+.cfs-pend.mios{border-left:4px solid var(--cfs-c-lima,#dbe64c);padding:16px 18px;margin:0 0 16px}
+.cfs-pend-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cfs-pend-h{margin:0 !important;color:var(--cfs-c-marino,#001524)}
+.cfs-pend-n{color:var(--cfs-c-texto2,#66737c);font-size:var(--ttk-letra-pequena)}
+.cfs-pend-t{margin:0 0 8px !important;font-weight:var(--ttk-peso-negrita);color:var(--cfs-c-marino,#001524)}
+.cfs-pend-barra{height:8px;background:var(--cfs-c-fondo,#f9efe3);border-radius:999px;overflow:hidden;margin:10px 0 6px}
+.cfs-pend-barra span{display:block;height:100%;background:var(--cfs-c-lima,#dbe64c)}
+.cfs-pend-paso{margin:14px 0 0;border-top:1px solid var(--cfs-c-bordeclaro,#f9efe3);padding-top:12px}
+.cfs-pend-paso>summary{cursor:pointer;font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-campo);color:var(--cfs-c-marino,#001524);margin-bottom:10px}
+.cfs-pend-otra-c[hidden]{display:none}
+.cfs-pend-paso summary span{display:inline-block;min-width:22px;text-align:center;background:var(--cfs-c-fondo,#f9efe3);border-radius:999px;font-size:var(--ttk-letra-minima);padding:1px 7px;margin-left:6px;color:var(--cfs-c-texto2,#66737c)}
+.cfs-pend-l{display:flex;flex-direction:column;gap:10px}
+.cfs-pend-it{border:1px solid var(--cfs-c-bordeclaro,#f9efe3);border-radius:12px;padding:12px 14px;background:var(--cfs-c-fondo,#f9efe3)}
+.cfs-pend-it.ok{opacity:.55}
+.cfs-pend-cab{display:flex;gap:10px;align-items:flex-start}
+.cfs-pend-cab .tt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cfs-pend-cab .k{font-size:var(--ttk-letra-minima);color:var(--cfs-c-texto2,#66737c)}
+.cfs-pend-cab strong{color:var(--cfs-c-marino,#001524);font-size:var(--ttk-letra-campo)}
+.cfs-pend-cab small{font-size:var(--ttk-letra-minima);color:var(--cfs-c-grisazul,#66737c)}
+.cfs-pend-f{margin:10px 0 0 34px}
+.cfs-pend-ops{display:flex;flex-wrap:wrap;gap:6px}
+.cfs-pend-ops .cfs-esp-btn,.cfs-pend-fila .cfs-esp-btn,.cfs-pend-otra-c .cfs-esp-btn{padding:6px 12px;font-size:var(--ttk-letra-pequena)}
+.cfs-pend-fila,.cfs-pend-otra-c{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.cfs-pend-fila input[type=text],.cfs-pend-fila input:not([type]),.cfs-pend-otra-c input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--cfs-c-borde,#ccd0d3);border-radius:8px;font-size:var(--ttk-letra-pequena);background:#fdfbf8}
+.cfs-pend-ver{display:inline-block;margin-top:8px;background:none;border:0;padding:0;color:var(--cfs-c-azul,#334450);font-size:var(--ttk-letra-pequena);text-decoration:underline;cursor:pointer}
+.cfs-pend-err{color:var(--cfs-c-rojo,#e63539);font-size:var(--ttk-letra-pequena);margin:6px 0 0 !important}
+.cfs-pend-hecho{color:#357a38;font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena);margin:8px 0 0 34px !important}
+.cfs-pend-re{margin-top:18px}
+.cfs-pend-re summary{cursor:pointer;color:var(--cfs-c-grisazul,#66737c);font-size:var(--ttk-letra-pequena)}
+.cfs-pend-re ul{list-style:none;margin:8px 0 0 !important;padding:0 !important}
+.cfs-pend-re li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--cfs-c-bordeclaro,#f9efe3);font-size:var(--ttk-letra-pequena)}
+.cfs-pend-re li span{color:var(--cfs-c-texto2,#66737c)}
+.cfs-pend-reabre{margin-left:auto;background:none;border:0;color:var(--cfs-c-azul,#334450);text-decoration:underline;cursor:pointer;font-size:var(--ttk-letra-minima)}
+.cfs-pend-aviso{display:flex;gap:8px;align-items:baseline;background:var(--cfs-c-crema,#f9efe3);border-radius:12px;padding:10px 14px;margin:0 0 12px;text-decoration:none !important;color:var(--cfs-c-texto,#001524)}
+.cfs-pend-aviso strong{color:var(--cfs-c-marino,#001524)}
+.cfs-pend-aviso span{margin-left:auto;text-decoration:underline;color:var(--cfs-c-azul,#334450)}
+@media (max-width:767px){.cfs-pend{padding:16px}.cfs-pend-f{margin-left:0}}
+CSS;
+}
+add_action( 'wp_head', function () {
+	if ( is_admin() || ! ( function_exists( 'cfs_esp_en_pagina' ) ? cfs_esp_en_pagina() : false ) ) { return; }
+	echo "<style id=\"cfs-pend-css\">\n" . cfs_pend_css() . "\n</style>";
+} );
+add_action( 'wp_footer', function () {
+	if ( empty( $GLOBALS['cfs_pend_usado'] ) ) { return; }
+	echo '<script>window.cfsPend={rest:' . wp_json_encode( esc_url_raw( rest_url( 'cfs-pend/v1/resolver' ) ) ) . ',nonce:' . wp_json_encode( wp_create_nonce( 'wp_rest' ) ) . '};</script><script>' . <<<'JS'
+(function(){
+var P=window.cfsPend;
+function manda(fd,cb,er){fetch(P.rest,{method:'POST',headers:{'X-WP-Nonce':P.nonce},body:fd,credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};},function(){return{ok:false,j:{}};});}).then(function(o){if(!o.ok)throw new Error((o.j&&o.j.message)||'No se ha podido guardar. Inténtalo otra vez.');cb(o.j);}).catch(function(e){er(e.message);});}
+document.addEventListener('click',function(e){
+ var o=e.target.closest('.cfs-pend-otra');if(o){var c=o.closest('form').querySelector('.cfs-pend-otra-c');c.hidden=!c.hidden;if(!c.hidden)c.querySelector('input').focus();return;}
+ var ra=e.target.closest('.cfs-pend-reabre');if(ra){var fd=new FormData();fd.append('lista',ra.getAttribute('data-lista'));fd.append('id',ra.getAttribute('data-id'));fd.append('accion','reabrir');ra.disabled=true;manda(fd,function(){location.reload();},function(m){ra.disabled=false;ra.textContent=m;});}
+});
+document.addEventListener('submit',function(e){
+ var f=e.target.closest('.cfs-pend-f');if(!f)return;e.preventDefault();
+ var b=e.submitter||f.querySelector('[type=submit]'),fd=new FormData(f),er=f.querySelector('.cfs-pend-err'),ae=document.activeElement;if(b&&b.name)fd.set(b.name,b.value);if(ae&&ae.closest&&ae.closest('.cfs-pend-otra-c'))fd.set('respuesta','__otra');
+ f.querySelectorAll('button').forEach(function(x){x.disabled=true;});er.hidden=true;
+ manda(fd,function(j){var it=f.closest('.cfs-pend-it');it.classList.add('ok');f.outerHTML='<p class="cfs-pend-hecho">'+(j.mensaje||'Resuelto.').replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];})+'</p>';},function(m){f.querySelectorAll('button').forEach(function(x){x.disabled=false;});er.textContent=m;er.hidden=false;});
+});
+})();
+JS
+	. '</script>';
+}, 6 );
+
+/* Registro en el inventario de componentes y en el Gestor web. */
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['pendientes_lista'] = array( 'nombre' => 'Lista de pendientes: avance, plan por pasos, preguntas con opciones, subir documentos, datos y tareas', 'actual' => 'Fragmento «[M17 Pendientes]»', 'destino' => 'Igual (fuente única desde su creación, 20-10-2026). Primer uso: Inventario' );
+	return $f;
+}, 20 );
+add_filter( 'cfs_gw_piezas', function ( $P ) {
+	$c = function ( $n, $prop, $sub = '' ) { return array( 'n' => $n, 'prop' => $prop, 'sub' => $sub, 'ops' => null ); };
+	$P['pendientes_lista'] = array( 'v' => array(
+		'cuadro' => array( 'n' => 'Cuadro de pendientes', 'ver' => '.cfs-pend:not(.mios)', 'sel' => '.cfs-pend:not(.mios)', 'ej' => '/inventario/', 'inv' => '', 'ctrl' => array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'barra' => $c( 'Color de la barra de avance', 'background-color', ' .cfs-pend-barra span' ), 'titulo' => $c( 'Color del título', 'color', ' .cfs-pend-h' ) ), 'acceso' => array( 'filas' => array( array( 'Verlo entero y resolver', 'master' ), array( 'Ver y resolver lo suyo', 'propio' ) ), 'nota' => 'Claude, 20-10-2026: lista de pendientes con plan por pasos. Lo ven entero Master y Administración; cada persona ve solo lo que va a su nombre. Fuente única: fragmento «[M17 Pendientes]».' ) ),
+		'item'   => array( 'n' => 'Pendiente', 'ver' => '.cfs-pend-it', 'sel' => '.cfs-pend-it', 'ej' => '/inventario/', 'inv' => '', 'ctrl' => array( 'fondo' => $c( 'Color de fondo', 'background-color' ), 'borde' => $c( 'Color del borde', 'border-color' ) ), 'acceso' => array( 'filas' => array( array( 'Resolverlo', 'propio' ) ), 'nota' => 'Claude, 20-10-2026: cada pendiente se resuelve allí mismo: opciones, subir documento, escribir un dato o marcar «Hecho».' ) ),
+		'aviso'  => array( 'n' => 'Aviso de pendientes', 'ver' => '.cfs-pend-aviso', 'sel' => '.cfs-pend-aviso', 'ej' => '/inventario/', 'inv' => '', 'ctrl' => array( 'fondo' => $c( 'Color de fondo', 'background-color' ) ), 'acceso' => array( 'filas' => array( array( 'Verlo', 'master' ) ), 'nota' => 'Claude, 20-10-2026: «Quedan N pendientes · Ver», arriba de la sección.' ) ),
+	) );
+	return $P;
+} );

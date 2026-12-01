@@ -1,0 +1,130 @@
+/* Reflejo en GitHub del fragmento 260 de Madre («[M43 Normas] Claude - Normas de Madre en Recursos: fichas leídas de la instrucción de Dropbox»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M43 Normas] Claude 21-10-2026 · «Normas de Madre» en Recursos: el respaldo visible de la instrucción de la web.
+ * Pedido por Frankie: «¿no crees que debemos tener un respaldo para poder verlas en Recursos?».
+ * El original sigue siendo el archivo de Dropbox 00_Instrucciones/00_instruccion_web_m-cfs.md. Cada ficha de Recursos › Normas de Madre lleva solo
+ * [cfs_norma n="N"] y enseña el texto de esa norma leído del archivo (se vuelve a leer cada hora), así que nunca se queda atrás.
+ * Si el archivo tiene una norma nueva, la ficha se crea sola (revisión diaria, o al abrir la portada de la sección). No se borra ninguna ficha.
+ * 21-10-2026, tarde: puesta al estilo de Madre (icono en cada ficha y en la subsección, frase de entrada, cuadro con filas que ya tienen icono, fecha en castellano y orden alfabético como el resto). Copia anterior: fragmento de respaldo.
+ * Revertir: desactivar este fragmento (las fichas se quedan con el texto «La norma se lee de Dropbox» hasta que se reactive). */
+
+if ( ! defined( 'CFS_NORMAS_ARCHIVO' ) ) { define( 'CFS_NORMAS_ARCHIVO', '/00_Instrucciones/00_instruccion_web_m-cfs.md' ); }
+
+if ( ! defined( 'CFS_NORMAS_ICONO' ) ) { define( 'CFS_NORMAS_ICONO', 3001 ); } /* icono de Hugeicons de la subsección, el mismo en cada ficha (norma 15.4) */
+/* Frase de entrada de una norma nueva: su primera frase, corta. Las de las 26 primeras se escribieron a mano. */
+function cfs_normas_extracto( $x ) {
+	$t = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( str_replace( '**', '', implode( ' ', (array) $x['lineas'] ) ) ) ) );
+	if ( preg_match( '/^(.{20,160}?[.:])(\s|$)/u', $t, $m ) ) { $t = $m[1]; } elseif ( mb_strlen( $t ) > 160 ) { $t = mb_substr( $t, 0, 157 ) . '…'; }
+	return rtrim( $t, ':' ) . ( ':' === mb_substr( $t, -1 ) ? '.' : '' );
+}
+function cfs_normas_titulos() {
+	return array( 1 => 'Qué es Madre', 2 => 'Qué se publica', 3 => 'Cómo se escribe', 4 => 'Mantenimiento', 5 => 'Quién decide', 6 => 'Fuentes', 7 => 'Espejo en el corpus', 8 => 'Verificación obligatoria', 9 => 'Fichas de empresas', 10 => 'Registro de cambios',
+		11 => 'Cómo se redactan las fichas', 12 => 'Cómo se clasifican aplicaciones, proveedores y partners', 13 => 'El CV narrativo de las fichas del equipo', 14 => 'Cómo se crean los manuales', 15 => 'Textos por sección', 16 => 'Fotos de la cabecera de la portada',
+		17 => 'Catálogo de modelos', 18 => 'Fuentes y versiones', 19 => 'Decisiones del 17 y 18 de octubre de 2026', 20 => 'Consultas', 21 => 'Modelos de valoración', 22 => 'Certificaciones', 23 => 'Comentarios', 24 => 'Respuestas en lenguaje claro', 25 => 'La portada enseña todas las secciones', 26 => 'Enlaces entre fichas' );
+}
+/* Lee y trocea el archivo: una norma por cada número de primer nivel, en orden (1, 2, 3…); las listas de dentro no cuentan. */
+function cfs_normas() {
+	$c = get_transient( 'cfs_normas2' ); if ( is_array( $c ) ) { return $c; }
+	$t = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( CFS_NORMAS_ARCHIVO ) : false;
+	if ( false === $t || '' === trim( (string) $t ) ) { return (array) get_option( 'cfs_normas_u', array() ); }
+	/* 22-10-2026: la instrucción se ordenó por temas (las normas ya no van seguidas) y las normas 24, 29, 30 y 31 pasaron a 00_instruccion_comun.md.
+	 * Se acepta cada número de primer nivel la primera vez que sale, en cualquier orden; del 1 al 10 sin mayúsculas solo al principio del archivo.
+	 * Se saltan los títulos de los apartados («## …»). Lo que trae el archivo común sustituye a la línea de remisión de la web. */
+	$parse = function ( $texto ) {
+		$n = array(); $act = 0; $alto = false;
+		foreach ( preg_split( '/\r?\n/', (string) $texto ) as $l ) {
+			if ( 0 === strpos( $l, '## ' ) ) { if ( false !== mb_stripos( $l, 'Índice' ) ) { break; } /* Claude 05-11-2026: el apartado «Índice de lo que cuelga» no es una norma; ahí acaban las normas. */ $act = $act ? $act : 0; continue; }
+			if ( preg_match( '/^(\d+)\.\s+(.*)$/u', $l, $m ) && ! isset( $n[ (int) $m[1] ] ) && ( ( (int) $m[1] <= 10 && ! $alto ) || preg_match( '/^[\p{Lu}0-9«»"\'·:,()\- ]{6,}/u', $m[2] ) ) ) {
+				$act = (int) $m[1]; if ( $act > 10 ) { $alto = true; }
+				$cab = $m[2]; $origen = ''; $resto = '';
+				if ( $act > 10 ) { $pa = mb_strpos( $cab, ' (' ); $cab2 = rtrim( $cab, ': ' ); if ( false !== $pa && ')' === mb_substr( $cab2, -1 ) ) { $origen = mb_substr( $cab2, $pa + 2, -1 ); $cab = mb_substr( $cab2, 0, $pa ); } elseif ( preg_match( '/^([^:]+):\s*(.*)$/u', $cab, $x ) ) { $cab = $x[1]; $resto = $x[2]; } }
+				else { if ( preg_match( '/^([^:]+):\s*(.*)$/u', $cab, $x ) ) { $cab = $x[1]; $resto = $x[2]; } }
+				$n[ $act ] = array( 'cab' => trim( $cab ), 'origen' => trim( $origen ), 'lineas' => '' !== $resto ? array( $resto ) : array() );
+				continue;
+			}
+			if ( $act ) { $n[ $act ]['lineas'][] = $l; }
+		}
+		return $n;
+	};
+	$n = $parse( $t );
+	$com = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( '/00_Instrucciones/00_instruccion_comun.md' ) : false;
+	if ( is_string( $com ) && '' !== trim( $com ) ) { foreach ( $parse( $com ) as $k => $v ) { $n[ $k ] = $v; } }
+	ksort( $n );
+	set_transient( 'cfs_normas2', $n, HOUR_IN_SECONDS ); update_option( 'cfs_normas_u', $n, false ); update_option( 'cfs_normas_leida', current_time( 'Y-m-d H:i' ), false );
+	return $n;
+}
+function cfs_normas_titulo( $k, $x ) {
+	$t = cfs_normas_titulos(); if ( isset( $t[ $k ] ) ) { return $t[ $k ]; }
+	$s = mb_strtolower( (string) $x['cab'] ); $s = preg_replace_callback( '/\b(iso|ia|cv|rgpd|lopdgdd|ens|nis2|eidas)\b/u', function ( $m ) { return mb_strtoupper( $m[1] ); }, $s );
+	return mb_strtoupper( mb_substr( $s, 0, 1 ) ) . mb_substr( $s, 1 );
+}
+/* Del texto del archivo a la ficha: párrafos, listas, tablas, negritas y títulos sencillos. */
+function cfs_normas_html( $lineas ) {
+	/* Un punto numerado corto, sin punto final, seguido de una lista es el título de un apartado: va como título, sin número (la web numera sola). */
+	$lineas = array_values( (array) $lineas );
+	foreach ( $lineas as $i => $l ) {
+		if ( ! preg_match( '/^(\d+)\.\s+(.{3,160})$/u', trim( $l ), $m ) || preg_match( '/[.;]$/u', $m[2] ) ) { continue; }
+		for ( $j = $i + 1; $j < count( $lineas ) && '' === trim( $lineas[ $j ] ); $j++ ) {}
+		if ( $j < count( $lineas ) && preg_match( '/^\s*[-*]\s+/u', $lineas[ $j ] ) ) { $lineas[ $i ] = '## ' . rtrim( $m[2], ':' ); }
+	}
+	$h = ''; $lista = ''; $tabla = array(); $par = array();
+	$cierra = function () use ( &$h, &$lista, &$tabla, &$par ) {
+		if ( $par ) { $h .= '<p>' . implode( ' ', $par ) . '</p>'; $par = array(); }
+		if ( $lista ) { $h .= '</' . $lista . '>'; $lista = ''; }
+		if ( $tabla ) { $h .= '<table class="cfs-tabla"><thead><tr>' . implode( '', array_map( function ( $c ) { return '<th>' . $c . '</th>'; }, $tabla[0] ) ) . '</tr></thead><tbody>'; foreach ( array_slice( $tabla, 1 ) as $f ) { $h .= '<tr>' . implode( '', array_map( function ( $c ) { return '<td>' . $c . '</td>'; }, $f ) ) . '</tr>'; } $h .= '</tbody></table>'; $tabla = array(); }
+	};
+	$fmt = function ( $s ) { $s = esc_html( trim( $s ) ); return preg_replace( '/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $s ); };
+	foreach ( $lineas as $l ) {
+		$l = rtrim( $l );
+		if ( '' === trim( $l ) ) { $cierra(); continue; }
+		if ( preg_match( '/^\|(.+)\|$/u', trim( $l ), $m ) ) { if ( preg_match( '/^[\s|:\-]+$/', $l ) ) { continue; } if ( $par || $lista ) { $c = $tabla; $tabla = array(); $cierra(); $tabla = $c; } $tabla[] = array_map( $fmt, explode( '|', $m[1] ) ); continue; }
+		if ( $tabla ) { $cierra(); }
+		if ( preg_match( '/^#{2,4}\s+(.*)$/u', $l, $m ) ) { $cierra(); $h .= '<h2>' . $fmt( $m[1] ) . '</h2>'; continue; }
+		if ( preg_match( '/^\s*[-*]\s+(.*)$/u', $l, $m ) ) { if ( $par ) { $h .= '<p>' . implode( ' ', $par ) . '</p>'; $par = array(); } if ( 'ul' !== $lista ) { if ( $lista ) { $h .= '</' . $lista . '>'; } $h .= '<ul>'; $lista = 'ul'; } $h .= '<li>' . $fmt( $m[1] ) . '</li>'; continue; }
+		if ( preg_match( '/^\s*(\d+)\.\s+(.*)$/u', $l, $m ) ) { if ( $par ) { $h .= '<p>' . implode( ' ', $par ) . '</p>'; $par = array(); } if ( 'ol' !== $lista ) { if ( $lista ) { $h .= '</' . $lista . '>'; } $h .= '<ol' . ( (int) $m[1] > 1 ? ' start="' . (int) $m[1] . '"' : '' ) . '>'; $lista = 'ol'; } $h .= '<li>' . $fmt( $m[2] ) . '</li>'; continue; }
+		if ( $lista ) { $h .= '</' . $lista . '>'; $lista = ''; }
+		$par[] = $fmt( $l );
+	}
+	$cierra();
+	return $h;
+}
+add_action( 'init', function () {
+	add_shortcode( 'cfs_norma', function ( $a ) {
+		$a = shortcode_atts( array( 'n' => '' ), $a ); $k = (int) $a['n']; $n = cfs_normas();
+		if ( ! isset( $n[ $k ] ) ) { return '<p>La norma se lee del archivo de Dropbox «00_instruccion_web_m-cfs.md» y ahora mismo no se ha podido leer. Vuelve a intentarlo en un rato.</p>'; }
+		$x = $n[ $k ];
+		$leida = (string) get_option( 'cfs_normas_leida', '' ); $ts = $leida ? strtotime( $leida ) : 0;
+		$cuando = $ts ? ' Leída el ' . date_i18n( 'j \\d\\e F \\d\\e Y', $ts ) . ' a las ' . date_i18n( 'H:i', $ts ) . '.' : '';
+		$enlace = 'https://www.dropbox.com/work/00_Instrucciones?preview=00_instruccion_web_m-cfs.md';
+		$cuadro = '<div class="app-card"><table><tbody>'
+			. '<tr><td><span class="lbl">Qué es</span></td><td>La norma ' . $k . ' de las ' . count( $n ) . ' de la instrucción de la web.</td></tr>'
+			. ( $x['origen'] ? '<tr><td><span class="lbl">De dónde sale</span></td><td>' . esc_html( mb_strtoupper( mb_substr( $x['origen'], 0, 1 ) ) . mb_substr( $x['origen'], 1 ) ) . '.</td></tr>' : '' )
+			. '<tr><td><span class="lbl">Fuente</span></td><td><a href="' . esc_url( $enlace ) . '" target="_blank" rel="noopener">Dropbox › 00_Instrucciones › 00_instruccion_web_m-cfs.md</a>. Esta ficha se lee de ahí: si la norma cambia, cambia aquí sola.' . esc_html( $cuando ) . '</td></tr>'
+			. '</tbody></table></div>';
+		return $cuadro . '<div class="cfs-norma">' . cfs_normas_html( $x['lineas'] ) . '</div>';
+	} );
+} );
+
+/* Fichas: una por norma en Recursos › Normas de Madre; las que falten se crean solas. */
+function cfs_normas_cat() {
+	$t = get_term_by( 'slug', 'normas-de-madre', 'doc_category' ); if ( $t ) { return (int) $t->term_id; }
+	$r = wp_insert_term( 'Normas de Madre', 'doc_category', array( 'slug' => 'normas-de-madre', 'parent' => 54, 'description' => 'Las normas con las que se hace y se mantiene Madre, leídas de su original en Dropbox.' ) );
+	return is_wp_error( $r ) ? 0 : (int) $r['term_id'];
+}
+function cfs_normas_sincroniza() {
+	$cat = cfs_normas_cat(); if ( ! $cat ) { return array( 'error' => 'sin sección' ); }
+	$ya = array(); foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_cfs_norma_n', 'fields' => 'ids' ) ) as $p ) { $ya[ (int) get_post_meta( $p, '_cfs_norma_n', true ) ] = $p; }
+	$hechas = array();
+	foreach ( cfs_normas() as $k => $x ) {
+		$tit = cfs_normas_titulo( $k, $x );
+		if ( isset( $ya[ $k ] ) ) { if ( ! get_post_thumbnail_id( $ya[ $k ] ) ) { set_post_thumbnail( $ya[ $k ], CFS_NORMAS_ICONO ); } if ( get_the_title( $ya[ $k ] ) !== $tit && ! get_post_meta( $ya[ $k ], '_cfs_norma_titulo_fijo', true ) ) { wp_update_post( array( 'ID' => $ya[ $k ], 'post_title' => $tit ) ); } continue; }
+		$id = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => $tit, 'post_name' => 'norma-' . $k, 'menu_order' => $k, 'post_content' => '<p>' . esc_html( cfs_normas_extracto( $x ) ) . '</p>[cfs_norma n="' . $k . '"]', 'post_excerpt' => cfs_normas_extracto( $x ) ) );
+		if ( $id && ! is_wp_error( $id ) ) { wp_set_object_terms( $id, array( $cat ), 'doc_category' ); update_post_meta( $id, '_cfs_norma_n', $k ); set_post_thumbnail( $id, CFS_NORMAS_ICONO ); $hechas[] = $k; }
+	}
+	return array( 'creadas' => $hechas, 'total' => count( cfs_normas() ) );
+}
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_normas_diaria' ) ) { wp_schedule_event( time() + 300, 'daily', 'cfs_normas_diaria' ); } } );
+add_action( 'cfs_normas_diaria', function () { delete_transient( 'cfs_normas2' ); cfs_normas_sincroniza(); } );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-normas/v1', '/sincroniza', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { delete_transient( 'cfs_normas2' ); return cfs_normas_sincroniza(); } ) );
+} );

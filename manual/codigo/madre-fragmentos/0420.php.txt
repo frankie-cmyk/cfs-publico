@@ -1,0 +1,104 @@
+/* Reflejo en GitHub del fragmento 420 de Madre («[M36 Instrucciones] Claude - Recursos › Instrucciones: espejo vivo de las instrucciones y procedimientos, leído de Dropbox»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M36 Instrucciones] Claude 05-11-2026 · Recursos › Instrucciones: espejo vivo de las instrucciones y los procedimientos de Confirmsign.
+ * Pedido por Frankie (05-11-2026): «Recursos tiene que ser un entorno vivo en el que si cambian los modelos, allí estén»; «¿no crees que Recursos debe
+ * ser un espejo de las instrucciones bien ordenadas para tener una visión humana desde Madre y no tener que ir a Dropbox?»; «sí».
+ * El original sigue siendo el archivo de Dropbox y solo se cambia allí. Cada ficha lleva [cfs_instruccion id="…"] y enseña el archivo, leído cada hora,
+ * así que nunca se queda atrás. El orden es el del mapa de instrucciones (maestra 11, 24-11-2026). La instrucción de la web se enseña norma a norma en «Normas de Madre».
+ * No se publican: el anexo técnico (solo para Claude), los planes y mapas de trabajo, las carpetas sensibles ni nada que no sea de Confirmsign.
+ * Quién lo ve lo decide la tabla de accesos (nace cerrado, solo Master). Las fichas que falten se crean solas (cada día o con la ruta de sincronizar).
+ * Revertir: desactivar este fragmento (las fichas se quedan con el aviso de que no se ha podido leer).
+ */
+
+function cfs_instr_lista() {
+	$I = '/00_Instrucciones/'; $W = '/MKT_Drop/99_cfs.us/';
+	return apply_filters( 'cfs_instr_lista', array(
+		'maestra'      => array( 1, 'Instrucción maestra', $I . '00_instruccion_maestra.md', 'La puerta de entrada a todo el trabajo de Confirmsign: quién decide, cómo está montado el sistema de instrucciones, la doble validación, un ámbito por sesión y cómo cambian las instrucciones. Los ámbitos y sus rutas están en el mapa.' ),
+		'mapa'         => array( 1, 'Mapa de instrucciones', $I . '00_mapa_de_instrucciones.md', 'La lista de los ámbitos y subámbitos, dónde está la instrucción de cada uno, de quién depende, su versión y su estado. No contiene normas.' ),
+		'dropbox'      => array( 2, 'Instrucción del Dropbox', $I . '00_instruccion_dropbox.md', 'Cómo se ordena el Dropbox de Confirmsign: estructura, dónde va cada documento, versiones, duplicados, nombres y registros.' ),
+		'protocolo'    => array( 3, 'Protocolo de exploración y mantenimiento del Dropbox', $I . 'Instrucciones_exploracion_catalogo_mantenimiento_ConfirmSign.txt', 'Cómo se explora, se cataloga y se mantiene el Dropbox. Forma parte de la instrucción del Dropbox.' ),
+		'comun'        => array( 4, 'Normas comunes de contenido', $I . '00_instruccion_comun.md', 'Las reglas que no se rompen, cómo se apunta cada cambio, las automatizaciones, los criterios comunes y las normas de contenido que valen para todos los ámbitos: respuestas a clientes y auditorías, justificaciones de lo que no cumplimos, plantillas e idioma de los documentos y lenguaje claro.' ),
+		'madre'        => array( 5, 'Instrucción de la web Madre', $I . '00_instruccion_web_m-cfs.md', 'Contenidos, textos, diseño, datos, certificaciones, accesos y pestañas de Madre. Se lee norma a norma en Recursos › Normas de Madre.', 'normas' ),
+		'en-datos'     => array( 6, 'Instrucción de En datos', $I . '00_instruccion_web_en-datos.md', 'La página En datos de Madre: estructura, fuentes, fórmulas y cómo se mantienen sus datos.' ),
+		'voz-madre'    => array( 7, 'Voz de Madre', $W . 'zz_Panic/00 Instrucción de MADRE.md', 'Cómo habla Madre en Panic y en el chat, y cómo localiza los documentos.' ),
+		'textos'       => array( 8, 'Textos de Confirmsign', $I . '00_instruccion_textos.md', 'La voz de marca de Confirmsign para la web pública, los productos y el backoffice.' ),
+		'fennec'       => array( 9, 'Instrucción de Fennec', $I . '00_instruccion_fennec.md', 'Qué es Fennec, para quién, su código de comunicación y dónde están sus cosas.' ),
+		'dove'         => array( 10, 'Instrucción de Dove', $I . '00_instruccion_dove.md', 'Qué es Dove, para quién, su código de comunicación y dónde están sus cosas.' ),
+		'rhino'        => array( 11, 'Instrucción de Rhino', $I . '00_instruccion_rhino.md', 'Qué es Rhino, para quién, su código de comunicación y dónde están sus cosas.' ),
+		'beagle'       => array( 12, 'Instrucción de Beagle', $I . '00_instruccion_beagle.md', 'Qué es Beagle, para quién, su código de comunicación y dónde están sus cosas.' ),
+		'makah'        => array( 13, 'Instrucción de Makah', $I . '00_instruccion_makah.md', 'Qué es Makah, para quién, su código de comunicación y dónde están sus cosas.' ),
+		'krkn'         => array( 14, 'Instrucción de KRKN', $I . '00_instruccion_krkn.md', 'Qué es KRKN, para quién, su código de comunicación y dónde están sus cosas.' ),
+		'tatanka'      => array( 15, 'Instrucción de Tatanka', $I . '00_instruccion_tatanka.md', 'Qué es Tatanka, para quién, su código de comunicación y dónde están sus cosas.' ),
+		'ttk'          => array( 16, 'Instrucción de las plantillas de Tatanka', '/TTK_Drop/00_Instrucciones/00_instruccion_ttk.md', 'Cómo se hacen en Fennec y se publican en Tatanka todas las plantillas.' ),
+		'competidores' => array( 17, 'Instrucción de competidores', '/ADM_Drop/91_Competidores/00_instruccion_competidores.md', 'El seguimiento de la competencia: qué se investiga, cómo se guarda y cada cuánto se revisa.' ),
+		'calculo'      => array( 18, 'Norma de cálculo de competidores', '/ADM_Drop/91_Competidores/00_norma_de_calculo.md', 'Cómo se normalizan las cifras de los competidores para poder compararlas.' ),
+		'barrido'      => array( 19, 'Cómo se hace el barrido de las auditorías', $W . 'Certificaciones/Auditorías (datos para la web)/00 Cómo se hace el barrido de las auditorías.md', 'Procedimiento del barrido de las auditorías de Certificaciones, con Dropbox, el registro del SGSI y Atlassian.' ),
+		'chat'         => array( 20, 'Cómo se atienden las peticiones del chat', $W . 'zz_Chat de Madre/00 Cómo se atienden las peticiones del chat.md', 'Procedimiento de la revisión que ejecuta lo aprobado con «Ok, hazlo» en el chat de Madre.' ),
+		'comentarios'  => array( 21, 'Cómo se atienden los comentarios', $W . 'zz_Comentarios de Madre/00 Cómo se atienden los comentarios.md', 'Procedimiento de la revisión que atiende los comentarios de los manuales y de las certificaciones.' ),
+		'peticiones'   => array( 22, 'Cómo se atienden las peticiones de actualización de fichas', $W . 'zz_Peticiones de actualización de fichas/00 Cómo se atienden las peticiones.md', 'Procedimiento de la revisión que pone al día las fichas cuando se pide o cuando les toca.' ),
+		'show'         => array( 23, 'Cómo funciona Show', '/ADM_Drop/zz_Show de Madre (carpeta de Claude)/00 Cómo funciona Show (Claude).md', 'Cómo se preparan y se descargan los informes de la pestaña Show.' ),
+	) ); /* Claude 05-11-2026: lo nuevo del árbol de las instrucciones entra solo (fragmento 422) */
+}
+
+function cfs_instr_texto( $id ) {
+	$L = cfs_instr_lista(); if ( ! isset( $L[ $id ] ) ) { return false; }
+	$k = 'cfs_instr_' . md5( $id ); $c = get_transient( $k ); if ( is_array( $c ) ) { return $c; }
+	$t = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( $L[ $id ][2] ) : false;
+	if ( false === $t || '' === trim( (string) $t ) ) { $u = get_option( $k . '_u' ); return is_array( $u ) ? $u : false; }
+	$x = array( 't' => (string) $t, 'leida' => current_time( 'Y-m-d H:i' ) );
+	set_transient( $k, $x, HOUR_IN_SECONDS ); update_option( $k . '_u', $x, false );
+	return $x;
+}
+
+function cfs_instr_enlace( $ruta ) {
+	$d = dirname( $ruta ); $b = basename( $ruta );
+	return 'https://www.dropbox.com/work' . implode( '/', array_map( 'rawurlencode', explode( '/', $d ) ) ) . '?preview=' . rawurlencode( $b );
+}
+
+add_action( 'init', function () {
+	add_shortcode( 'cfs_instruccion', function ( $a ) {
+		$a = shortcode_atts( array( 'id' => '' ), $a ); $id = sanitize_key( $a['id'] ); $L = cfs_instr_lista();
+		if ( ! isset( $L[ $id ] ) ) { return ''; }
+		$I = $L[ $id ]; $ruta = $I[2]; $fuente = '<a href="' . esc_url( cfs_instr_enlace( $ruta ) ) . '" target="_blank" rel="noopener">Dropbox › ' . esc_html( ltrim( str_replace( '/', ' › ', dirname( $ruta ) ), ' ›' ) . ' › ' . basename( $ruta ) ) . '</a>';
+		if ( 'normas' === ( $I[4] ?? '' ) ) {
+			$t = get_term_by( 'slug', 'normas-de-madre', 'doc_category' );
+			return '<div class="app-card"><table><tbody><tr><td><span class="lbl">Qué es</span></td><td>' . esc_html( $I[3] ) . '</td></tr><tr><td><span class="lbl">Fuente</span></td><td>' . $fuente . '</td></tr></tbody></table></div>'
+				. ( $t ? '<p><a href="' . esc_url( get_term_link( $t ) ) . '">Leer la instrucción de Madre, norma a norma →</a></p>' : '' );
+		}
+		$x = cfs_instr_texto( $id );
+		$cuando = ''; if ( $x && ! empty( $x['leida'] ) ) { $ts = strtotime( $x['leida'] ); $cuando = ' Leída el ' . date_i18n( 'j \d\e F \d\e Y', $ts ) . ' a las ' . date_i18n( 'H:i', $ts ) . '.'; }
+		$cuadro = '<div class="app-card"><table><tbody><tr><td><span class="lbl">Qué es</span></td><td>' . esc_html( $I[3] ) . '</td></tr><tr><td><span class="lbl">Fuente</span></td><td>' . $fuente . '. Esta ficha se lee de ahí: si el original cambia, cambia aquí sola.' . esc_html( $cuando ) . '</td></tr></tbody></table></div>';
+		if ( ! $x ) { return $cuadro . '<p>Ahora mismo no se ha podido leer el original en Dropbox. Vuelve a intentarlo en un rato.</p>'; }
+		$lin = preg_split( '/\r?\n/', $x['t'] );
+		if ( isset( $lin[0] ) && ( 0 === strpos( ltrim( $lin[0], "\xEF\xBB\xBF" ), '# ' ) || ( mb_strtoupper( $lin[0] ) === $lin[0] && mb_strlen( trim( $lin[0] ) ) > 8 ) ) ) { array_shift( $lin ); }
+		$html = function_exists( 'cfs_normas_html' ) ? cfs_normas_html( $lin ) : '<pre>' . esc_html( implode( "\n", $lin ) ) . '</pre>';
+		return $cuadro . '<div class="cfs-norma cfs-instr">' . $html . '</div>';
+	} );
+} );
+
+function cfs_instr_cat() {
+	$t = get_term_by( 'slug', 'instrucciones', 'doc_category' ); if ( $t ) { return (int) $t->term_id; }
+	$r = wp_insert_term( 'Instrucciones', 'doc_category', array( 'slug' => 'instrucciones', 'parent' => 54, 'description' => 'Las instrucciones y los procedimientos con los que trabaja Confirmsign, leídos de su original en Dropbox y siempre al día.' ) );
+	if ( is_wp_error( $r ) ) { return 0; }
+	if ( defined( 'CFS_NORMAS_ICONO' ) ) { update_term_meta( (int) $r['term_id'], 'doc_category_image-id', CFS_NORMAS_ICONO ); }
+	return (int) $r['term_id'];
+}
+
+function cfs_instr_sincroniza() {
+	$cat = cfs_instr_cat(); if ( ! $cat ) { return array( 'error' => 'sin sección' ); }
+	$ya = array(); foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_cfs_instr_id', 'fields' => 'ids' ) ) as $p ) { $ya[ (string) get_post_meta( $p, '_cfs_instr_id', true ) ] = $p; }
+	$hechas = array();
+	foreach ( cfs_instr_lista() as $id => $I ) {
+		if ( isset( $ya[ $id ] ) ) { continue; }
+		$p = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => $I[1], 'post_name' => 'instruccion-' . $id, 'menu_order' => $I[0], 'post_content' => '<p>' . esc_html( $I[3] ) . '</p>[cfs_instruccion id="' . $id . '"]', 'post_excerpt' => $I[3] ) );
+		if ( $p && ! is_wp_error( $p ) ) { wp_set_object_terms( $p, array( $cat ), 'doc_category' ); update_post_meta( $p, '_cfs_instr_id', $id ); if ( defined( 'CFS_NORMAS_ICONO' ) ) { set_post_thumbnail( $p, CFS_NORMAS_ICONO ); } $hechas[] = $id; }
+	}
+	return array( 'creadas' => $hechas, 'total' => count( cfs_instr_lista() ) );
+}
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_instr_diaria' ) ) { wp_schedule_event( time() + 600, 'daily', 'cfs_instr_diaria' ); } } );
+add_action( 'cfs_instr_diaria', 'cfs_instr_sincroniza' );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-instr/v1', '/jerarquia', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $antes = get_option( 'doc_category_children' ); delete_option( 'doc_category_children' ); clean_taxonomy_cache( 'doc_category' ); $h = _get_term_hierarchy( 'doc_category' ); return array( 'antes54' => $antes[54] ?? null, 'ahora54' => $h[54] ?? null ); } ) ); /* Claude 05-11-2026: rehace la jerarquía guardada de secciones si se queda atrás (la banda de Recursos salía vacía). */
+	register_rest_route( 'cfs-instr/v1', '/sincroniza', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { return cfs_instr_sincroniza(); } ) );
+} );

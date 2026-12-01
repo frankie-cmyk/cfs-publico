@@ -1,0 +1,17 @@
+/* Reflejo en GitHub del fragmento 281 de Madre («[M1 Página] Claude - redirecciones sin guardar en el navegador y limpieza única de lo guardado»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Claude 21-10-2026 (Frankie: «en Brave no entro… tiene que funcionar siempre»).
+ * Causa: algunas redirecciones de la web (por ejemplo, la de Facturación cuando se llega sin sesión) salían sin la orden de «no guardar».
+ * El navegador se las guardaba y, aunque luego se entrase con sesión, seguía mandando Facturación a Inicio sin preguntar a la web.
+ * En un navegador nuevo funcionaba porque no tenía esa redirección guardada.
+ * 1) Toda redirección de la web sale ahora con la orden de no guardarse.
+ * 2) Cada navegador recibe una vez la orden de vaciar lo que tenga guardado de esta web, para borrar las redirecciones viejas
+ *    (solo la memoria del navegador para m-cfs.us; no toca sesiones ni datos de nadie).
+ * Revertir: desactivar este fragmento. */
+add_filter( 'wp_redirect', function ( $loc ) { if ( ! headers_sent() ) { nocache_headers(); } return $loc; }, 1 );
+add_action( 'send_headers', function () {
+	if ( is_admin() || headers_sent() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) { return; }
+	if ( '2' === ( $_COOKIE['cfs_cache_v'] ?? '' ) ) { return; }
+	header( 'Clear-Site-Data: "cache"' );
+	setcookie( 'cfs_cache_v', '2', array( 'expires' => time() + YEAR_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+} );

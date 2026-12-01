@@ -1,0 +1,20 @@
+/* Reflejo en GitHub del fragmento 651 de Madre («[M52 Madre, no Claude] Claude - autoría y notas de proceso al enseñar las fichas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M52 Madre, no Claude] Claude 11-11-2026 (punto 8 de la auditoría; norma 5: en lo que ve la gente, la asistente es Madre).
+ * Al enseñar una ficha, sin tocar el texto guardado (muchas fichas se publican desde el Dropbox y se rehacen):
+ * · se quitan las notas de proceso («Ficha actualizada por Claude el…», «Archivo creado por Claude el…», «N.ª versión. Generada por Claude el…»);
+ * · en el texto visible (no en enlaces ni atributos), donde se nombra a Claude como autor o como quien calcula, se dice Madre.
+ *   Se respetan «(Claude)» en nombres de carpetas y archivos y las noticias que hablan de Claude junto a ChatGPT, Copilot o Gemini.
+ * Revertir: desactivar este fragmento. */
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || false === strpos( $c, 'Claude' ) ) { return $c; }
+	$c = preg_replace( '#<p[^>]*>\s*(?:<(?:em|i|strong)>\s*)*\*?\s*(?:Ficha actualizada por Claude|Archivo creado por Claude|Ficha creada por Claude|Ficha actualizada el \d{1,2}-\d{1,2}-\d{4} a partir de la vigente).*?</p>\s*#su', '', $c );
+	$c = preg_replace( '#<p[^>]*>\s*<strong>\d\.ª versión[^<]*</strong>\s*Generada por Claude.*?</p>\s*#su', '', $c );
+	$partes = preg_split( '#(<[^>]+>)#', $c, -1, PREG_SPLIT_DELIM_CAPTURE );
+	foreach ( $partes as $i => $p ) {
+		if ( '' === $p || '<' === $p[0] || false === strpos( $p, 'Claude' ) ) { continue; }
+		if ( preg_match( '/ChatGPT|Copilot|Gemini|OpenAI|Anthropic/u', $p ) ) { continue; }
+		$partes[ $i ] = preg_replace( '/(?<![\(\w\/\.])Claude(?![\)\w\.\/])/u', 'Madre', $p );
+	}
+	return implode( '', $partes );
+}, 25 );

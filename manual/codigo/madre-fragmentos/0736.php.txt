@@ -1,0 +1,93 @@
+/* Reflejo en GitHub del fragmento 736 de Madre («[M51 Freshdesk] Claude - recordatorio de soporte en Slack lo escribe Madre»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Frankie, 17-11-2026 («quiero que lo escriba Madre, no yo»): el recordatorio de tickets abiertos lo publica Madre en #general con su propia cuenta de Slack (bot del fragmento 231), los días laborables a las 8:41 y a las 15:41, en lugar de la tarea programada que publicaba con la cuenta de Frankie. Nunca copia en Slack un asunto con datos personales. Revertir: desactivar este fragmento y volver a encender la tarea «Soporte · empujar el cierre (Slack)». */
+
+/* Asunto apto para un canal: si trae un documento, teléfono, correo o cuenta, no se copia. */
+function cfs_fd_asunto_seguro( $asunto ) {
+	$a = (string) $asunto;
+	$pat = array(
+		'/\b\d{8}\s?-?[A-Za-z]\b/u',            /* DNI */
+		'/\b[XYZxyz]\s?-?\d{7}\s?-?[A-Za-z]\b/u', /* NIE */
+		'/\b[A-Za-z]{3}\d{6}[A-Za-z]?\b/u',      /* pasaporte */
+		'/[\w.+-]+@[\w-]+\.[\w.-]+/u',           /* correo */
+		'/(?<![\d\/-])(?:\+?\d[ .]?){9,12}(?![\d\/-])/u', /* teléfono (sin fechas) */
+		'/\b[A-Z]{2}\d{2}(\s?\d{4}){4,}/u',      /* cuenta (IBAN) */
+	);
+	foreach ( $pat as $p ) {
+		if ( preg_match( $p, $a ) ) { return 'asunto con datos personales, ver en Freshdesk'; }
+	}
+	return $a;
+}
+
+function cfs_fd_recordatorio_texto() {
+	global $wpdb;
+	if ( ! function_exists( 'cfs_fd_tabla' ) || ! function_exists( 'cfs_fd_hay' ) || ! cfs_fd_hay() ) { return ''; }
+	$t = cfs_fd_tabla();
+	$filas = $wpdb->get_results( "SELECT id, creado, estado, prioridad, empresa, dominio, asunto FROM $t WHERE aviso = 0 AND estado NOT IN ('resuelto','cerrado') ORDER BY creado ASC", ARRAY_A );
+	if ( ! $filas ) { return ''; }
+	$o_fd = get_option( 'cfs_fd_acceso' );
+	$dom = is_array( $o_fd ) ? (string) ( $o_fd['dominio'] ?? '' ) : '';
+	if ( '' === $dom ) { $dom = 'confirmsign.freshdesk.com'; }
+	$n = count( $filas );
+	$quien = '<@U8QA9HQQN> <@U8NSVRL9F> <@U8P9UHR5H>';
+	$m = array( ':alarm_clock: *Recordatorio de soporte* — ' . $n . ( 1 === $n ? ' ticket abierto. ' : ' tickets abiertos. ' ) . $quien . ', ¿podemos cerrarlos o actualizar su estado?' );
+	$ahora = current_time( 'timestamp' );
+	foreach ( array_slice( $filas, 0, 10 ) as $x ) {
+		$emp = trim( (string) ( $x['empresa'] ?: $x['dominio'] ) );
+		$asu = cfs_fd_asunto_seguro( (string) $x['asunto'] );
+		if ( mb_strlen( $asu ) > 80 ) { $asu = mb_substr( $asu, 0, 80 ); $sp = mb_strrpos( $asu, ' ' ); if ( $sp > 40 ) { $asu = mb_substr( $asu, 0, $sp ); } $asu .= '…'; }
+		$asu = str_replace( array( '<', '>', '|' ), array( '‹', '›', '/' ), $asu );
+		$urg = ( 'urgente' === strtolower( (string) $x['prioridad'] ) ) || false !== mb_stripos( (string) $x['asunto'], 'URGENTE' );
+		$seg = max( 0, $ahora - strtotime( (string) $x['creado'] ) );
+		$lleva = $seg >= 172800 ? floor( $seg / 86400 ) . ' días' : ( $seg >= 86400 ? '1 día' : ( $seg >= 7200 ? floor( $seg / 3600 ) . ' horas' : max( 1, floor( $seg / 60 ) ) . ' minutos' ) );
+		$m[] = ':red_circle: *' . $emp . '* — <https://' . $dom . '/a/tickets/' . (int) $x['id'] . '|#' . (int) $x['id'] . ' ' . $asu . '> · abierto desde ' . date( 'd-m-Y', strtotime( (string) $x['creado'] ) ) . ' — lleva ' . $lleva . ( $urg ? ' *URGENTE*' : '' );
+	}
+	if ( $n > 10 ) { $m[] = 'Y ' . ( $n - 10 ) . ' más en Freshdesk.'; }
+	return implode( "\n", $m );
+}
+
+function cfs_fd_recordatorio_envia() {
+	if ( ! function_exists( 'cfs_slack_api' ) ) { return array( 'ok' => false, 'motivo' => 'sin Slack' ); }
+	$txt = cfs_fd_recordatorio_texto();
+	if ( '' === $txt ) { return array( 'ok' => true, 'motivo' => 'nada abierto' ); }
+	$r = cfs_slack_api( 'chat.postMessage', array( 'channel' => 'C8PC47JBU', 'text' => $txt, 'unfurl_links' => false, 'unfurl_media' => false ) );
+	return array( 'ok' => ! empty( $r['ok'] ), 'motivo' => (string) ( $r['error'] ?? '' ) );
+}
+
+add_filter( 'cron_schedules', function ( $s ) {
+	if ( ! isset( $s['cfs_15min'] ) ) { $s['cfs_15min'] = array( 'interval' => 900, 'display' => 'Cada 15 minutos (Madre)' ); }
+	return $s;
+} );
+add_action( 'init', function () {
+	if ( ! wp_next_scheduled( 'cfs_fd_recordatorio' ) ) { wp_schedule_event( time() + 300, 'cfs_15min', 'cfs_fd_recordatorio' ); }
+} );
+/* Laborables: turno de mañana desde las 8:41 (hasta las 12:00) y de tarde desde las 15:41 (hasta las 19:00); una sola vez por turno y día. */
+add_action( 'cfs_fd_recordatorio', function () {
+	$dia = (int) wp_date( 'N' );
+	if ( $dia > 5 ) { return; }
+	$hm = wp_date( 'H:i' );
+	$turno = '';
+	if ( $hm >= '08:41' && $hm < '12:00' ) { $turno = 'm'; } elseif ( $hm >= '15:41' && $hm < '19:00' ) { $turno = 't'; }
+	if ( '' === $turno ) { return; }
+	$clave = wp_date( 'Y-m-d' ) . $turno;
+	if ( '2026-11-17t' === $clave ) { return; } /* hoy a las 15:41 ya lo publicó la tarea antigua */
+	$hecho = (array) get_option( 'cfs_fd_recordatorio_hecho', array() );
+	if ( ! empty( $hecho[ $clave ] ) ) { return; }
+	if ( get_transient( 'cfs_fd_recordatorio_lock' ) ) { return; }
+	set_transient( 'cfs_fd_recordatorio_lock', 1, 300 );
+	$r = cfs_fd_recordatorio_envia();
+	if ( $r['ok'] ) { $hecho[ $clave ] = wp_date( 'H:i' ) . ' ' . $r['motivo']; $hecho = array_slice( $hecho, -40, null, true ); update_option( 'cfs_fd_recordatorio_hecho', $hecho, false ); }
+	else { update_option( 'cfs_fd_recordatorio_error', array( 'cuando' => wp_date( 'Y-m-d H:i' ), 'motivo' => $r['motivo'] ), false ); }
+	delete_transient( 'cfs_fd_recordatorio_lock' );
+} );
+
+/* Prueba para Master: ver el texto sin publicar. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-freshdesk/v1', '/recordatorio-prueba', array(
+		'methods' => 'GET',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback' => function () {
+			return array( 'texto' => cfs_fd_recordatorio_texto(), 'hecho' => get_option( 'cfs_fd_recordatorio_hecho', array() ), 'error' => get_option( 'cfs_fd_recordatorio_error', '' ), 'proximo' => wp_next_scheduled( 'cfs_fd_recordatorio' ) );
+		},
+	) );
+} );

@@ -1,0 +1,29 @@
+/* Reflejo en GitHub del fragmento 177 de Madre («[M0 Componentes] Claude - orden de las secciones principales (Certificaciones tras Proveedores)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* ==== Claude 20-10-2026 · Orden de las secciones principales de Madre.
+ * Pedido por Frankie: «cambia la posición de Certificaciones después de Proveedores».
+ * Las secciones de primer nivel salen por orden alfabético, salvo las que se mueven aquí detrás de otra.
+ * Para mover otra sección: añadir 'slug-que-se-mueve' => 'slug-detras-del-que-va' en cfs_orden_secciones_mover().
+ * Solo reordena las secciones de primer nivel; las subsecciones siguen como estaban.
+ */
+function cfs_orden_secciones_mover() {
+	return array(); /* Claude 10-11-2026: con el menú de seis (Bienvenida, Certificaciones, Finanzas, Mercado, Plataforma, Recursos) todas van por orden alfabético; antes: 'facturacion' => 'proveedores', 'certificaciones' => 'facturacion' (Frankie 21-10-2026) */
+}
+add_filter( 'get_terms', function ( $terms, $taxonomies, $args ) {
+	if ( ! is_array( $terms ) || count( $terms ) < 2 || ! in_array( 'doc_category', (array) $taxonomies, true ) ) { return $terms; }
+	$huecos = array(); $tops = array();
+	foreach ( $terms as $i => $t ) { if ( $t instanceof WP_Term && 0 === (int) $t->parent ) { $huecos[] = $i; $tops[] = $t; } }
+	if ( count( $tops ) < 2 ) { return $terms; }
+	usort( $tops, function ( $a, $b ) { return strcasecmp( remove_accents( $a->name ), remove_accents( $b->name ) ); } );
+	foreach ( cfs_orden_secciones_mover() as $mueve => $tras ) {
+		$im = null; $it = null;
+		foreach ( $tops as $k => $t ) { if ( $t->slug === $mueve ) { $im = $k; } }
+		if ( null === $im ) { continue; }
+		$x = $tops[ $im ]; array_splice( $tops, $im, 1 );
+		$vistos = array(); while ( true ) { $it = null; foreach ( $tops as $k => $t ) { if ( $t->slug === $tras ) { $it = $k; } } if ( null === $it && isset( cfs_orden_secciones_mover()[ $tras ] ) && ! isset( $vistos[ $tras ] ) ) { $vistos[ $tras ] = 1; $tras = cfs_orden_secciones_mover()[ $tras ]; continue; } break; } /* Si la de delante no se ve (p. ej. Facturación), va detrás de la que iba aquella. Claude, 23-10-2026. */
+		if ( null === $it ) { array_splice( $tops, $im, 0, array( $x ) ); continue; }
+		array_splice( $tops, $it + 1, 0, array( $x ) );
+	}
+	foreach ( $huecos as $n => $i ) { $terms[ $i ] = $tops[ $n ]; }
+	return $terms;
+}, 20, 3 );

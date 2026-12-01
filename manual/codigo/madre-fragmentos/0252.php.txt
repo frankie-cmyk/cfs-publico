@@ -1,0 +1,95 @@
+/* Reflejo en GitHub del fragmento 252 de Madre («[M0 Dropbox] Claude - cola: si Dropbox no responde, la web sigue y lo pasa cuando vuelve»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M0 Dropbox] Claude 21-10-2026 · Si Dropbox no responde, la web sigue funcionando y lo pasa a Dropbox cuando vuelve.
+ * Pedido por Frankie: «hazlo» (a: «se puede hacer que la web lo guarde en su base de datos y lo pase a Dropbox en cuanto vuelva»).
+ * Cómo funciona, para toda la web y lo que venga (está en las dos piezas por las que pasa todo: subir a Dropbox y leer de Dropbox):
+ *   - Al leer: la web guarda una copia de cada archivo de datos que lee (CSV, JSON, texto). Si Dropbox no responde, usa esa copia.
+ *   - Al guardar: si Dropbox no responde, el cambio queda en la base de datos de la web («cola») y la web sigue como si nada.
+ *     Mientras está en la cola, quien lea ese archivo ve ya el cambio. Cada 5 minutos (y cada hora, por si acaso) intenta pasarlo a Dropbox.
+ *   - Seguridad: si al volver resulta que alguien cambió ese archivo en Dropbox mientras tanto, no se pisa: lo de la web se guarda al lado
+ *     como «… (versión de Madre del DD-MM HHMM)» y se avisa a Master por correo. Nunca se pierde nada.
+ *   - Los documentos (PDF, fotos…) no se quedan en la web: si Dropbox no responde, se avisa como antes para subirlos luego (privacidad, ISO 27001).
+ *   - Si algo lleva más de 2 horas esperando, se avisa a Master por correo una vez.
+ * Revertir: desactivar este fragmento (vuelve el comportamiento anterior; si queda algo en la cola, primero «Intentar ahora» en Ajustes › Madre en Dropbox).
+ */
+function cfs_cola_es_texto( $ruta ) { return (bool) preg_match( '/\.(csv|json|txt|md)$/i', (string) $ruta ); }
+function cfs_cola() { $q = get_option( 'cfs_cola_dropbox' ); return is_array( $q ) ? $q : array(); }
+function cfs_cola_guarda( $q ) { update_option( 'cfs_cola_dropbox', $q, false ); }
+function cfs_cola_k( $ruta ) { return strtolower( trim( (string) $ruta ) ); }
+/* Copia de lo último leído de Dropbox (solo archivos de datos de menos de 1 MB). */
+function cfs_cola_copia( $ruta, $txt ) { if ( false !== stripos( (string) $ruta, '/zz_Eat de Madre' ) && false === stripos( (string) $ruta, 'Registro de documentos' ) ) { return; } /* Frankie 21-10-2026: de lo que se da a Eat no se guarda copia en la web */ if ( cfs_cola_es_texto( $ruta ) && strlen( (string) $txt ) < MB_IN_BYTES ) { update_option( 'cfs_dbx_copia_' . md5( cfs_cola_k( $ruta ) ), (string) $txt, false ); } }
+function cfs_cola_copia_lee( $ruta ) { $c = get_option( 'cfs_dbx_copia_' . md5( cfs_cola_k( $ruta ) ), null ); return null === $c ? false : (string) $c; }
+function cfs_cola_lee( $ruta ) { $q = cfs_cola(); $k = cfs_cola_k( $ruta ); return isset( $q[ $k ] ) ? (string) $q[ $k ]['c'] : null; }
+function cfs_cola_directo( $fn, ...$a ) { $GLOBALS['cfs_cola_directo'] = true; try { return $fn( ...$a ); } finally { unset( $GLOBALS['cfs_cola_directo'] ); } }
+/* Guardar en Dropbox; si no responde, a la cola. Lo llama cfs_ed_dbx_sube (fragmento del motor de datos). */
+function cfs_cola_sube( $ruta, $contenido ) {
+	$r = cfs_cola_directo( 'cfs_ed_dbx_sube', $ruta, $contenido );
+	$q = cfs_cola(); $k = cfs_cola_k( $ruta );
+	if ( true === $r ) { cfs_cola_copia( $ruta, $contenido ); if ( isset( $q[ $k ] ) ) { unset( $q[ $k ] ); cfs_cola_guarda( $q ); } if ( $q ) { cfs_cola_programa(); } return true; }
+	if ( ! cfs_cola_es_texto( $ruta ) || strlen( (string) $contenido ) > 2 * MB_IN_BYTES ) { return $r; }
+	$base = cfs_cola_copia_lee( $ruta );
+	$q[ $k ] = array( 'ruta' => (string) $ruta, 'c' => (string) $contenido, 'base' => isset( $q[ $k ] ) ? $q[ $k ]['base'] : ( false === $base ? '' : md5( $base ) ), 'desde' => isset( $q[ $k ] ) ? $q[ $k ]['desde'] : time(), 'ult' => microtime( true ), 'error' => is_wp_error( $r ) ? $r->get_error_message() : '' );
+	cfs_cola_guarda( $q ); cfs_cola_programa();
+	return true;
+}
+function cfs_cola_programa() { if ( ! wp_next_scheduled( 'cfs_cola_vaciar' ) ) { wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, 'cfs_cola_vaciar' ); } }
+add_action( 'cfs_cola_vaciar', 'cfs_cola_vaciar' );
+add_action( 'cfs_cola_revisa', function () { if ( cfs_cola() ) { cfs_cola_vaciar(); } } );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_cola_revisa' ) ) { wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', 'cfs_cola_revisa' ); } } );
+/* Pasar a Dropbox lo que esté esperando. */
+function cfs_cola_vaciar() {
+	$q = cfs_cola(); if ( ! $q || get_transient( 'cfs_cola_vaciando' ) ) { return 0; }
+	set_transient( 'cfs_cola_vaciando', 1, 5 * MINUTE_IN_SECONDS ); $n = 0;
+	foreach ( $q as $k => $x ) {
+		$act = function_exists( 'cfs_comp_descarga' ) ? cfs_cola_directo( 'cfs_comp_descarga', $x['ruta'] ) : false;
+		$conflicto = false !== $act && '' !== $x['base'] && md5( $act ) !== $x['base'] && md5( $act ) !== md5( $x['c'] );
+		$destino = $conflicto ? preg_replace( '/(\.[a-z0-9]+)$/i', ' (versión de Madre del ' . wp_date( 'd-m Hi' ) . ')$1', $x['ruta'] ) : $x['ruta'];
+		$r = cfs_cola_directo( 'cfs_ed_dbx_sube', $destino, $x['c'] );
+		if ( true !== $r ) { break; } /* Dropbox sigue sin responder: se vuelve a intentar luego */
+		$n++; $q2 = cfs_cola(); if ( isset( $q2[ $k ] ) && $q2[ $k ]['ult'] === $x['ult'] ) { unset( $q2[ $k ] ); cfs_cola_guarda( $q2 ); }
+		if ( $conflicto ) { cfs_cola_copia( $x['ruta'], $act ); cfs_cola_aviso( 'conflicto', $x['ruta'] . ' → ' . $destino ); } else { cfs_cola_copia( $x['ruta'], $x['c'] ); }
+	}
+	delete_transient( 'cfs_cola_vaciando' );
+	$q = cfs_cola();
+	if ( $q ) { cfs_cola_programa(); $viejo = min( array_column( $q, 'desde' ) ); if ( time() - $viejo > 2 * HOUR_IN_SECONDS && ! get_option( 'cfs_cola_avisado' ) ) { cfs_cola_aviso( 'espera', count( $q ) . ' cambios esperando desde el ' . wp_date( 'd-m-Y H:i', $viejo ) ); update_option( 'cfs_cola_avisado', 1, false ); } }
+	else { delete_option( 'cfs_cola_avisado' ); }
+	return $n;
+}
+/* Aviso a Master (correo de Madre). */
+function cfs_cola_aviso( $tipo, $detalle ) {
+	$para = array(); foreach ( get_users( array( 'role' => 'administrator', 'fields' => array( 'user_email' ) ) ) as $u ) { if ( is_email( $u->user_email ) ) { $para[] = $u->user_email; } }
+	if ( ! $para ) { return; }
+	$t = 'conflicto' === $tipo ? array( 'Un archivo de Dropbox se cambió mientras Dropbox no respondía', 'Madre no lo ha pisado: ha guardado su versión al lado. Hay que juntar las dos a mano.' ) : array( 'Hay cambios esperando a Dropbox', 'Dropbox no responde desde hace más de dos horas. La web sigue funcionando y los pasará sola cuando vuelva.' );
+	$a = array( 'pre' => 'Dropbox', 'titulo' => $t[0], 'texto' => $t[1], 'filas' => array( 'Detalle' => esc_html( $detalle ) ), 'estado' => 'aviso', 'boton' => 'Ver en Madre', 'url' => admin_url( 'options-general.php?page=cfs-cola' ) );
+	if ( function_exists( 'cfs_mail_plantilla' ) ) { wp_mail( $para, '#madre ' . $t[0], cfs_mail_plantilla( $a ), array( 'Content-Type: text/html; charset=UTF-8', 'From: Madre <madre@confirmsign.com>' ) ); }
+	else { wp_mail( $para, '#madre ' . $t[0], $t[1] . "\n\n" . $detalle, array( 'From: Madre <madre@confirmsign.com>' ) ); }
+}
+/* Ajustes › Madre en Dropbox (solo Master): qué está esperando y «Intentar ahora». */
+add_action( 'admin_menu', function () { add_options_page( 'Madre en Dropbox', 'Madre en Dropbox', 'manage_options', 'cfs-cola', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$msg = '';
+	if ( isset( $_POST['cfs_cola_n'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['cfs_cola_n'] ) ), 'cfs_cola' ) ) { delete_transient( 'cfs_cola_vaciando' ); $n = cfs_cola_vaciar(); $msg = $n ? 'Pasados a Dropbox: ' . $n . '.' : 'Dropbox sigue sin responder; se volverá a intentar solo.'; }
+	$q = cfs_cola();
+	echo '<div class="wrap"><h1>Madre en Dropbox</h1>' . ( $msg ? '<div class="notice notice-info"><p>' . esc_html( $msg ) . '</p></div>' : '' );
+	echo '<p>Si Dropbox no responde, la web guarda los cambios aquí y los pasa a Dropbox en cuanto vuelve. Los documentos (PDF, fotos) no se guardan aquí.</p>';
+	if ( ! $q ) { echo '<p><strong>No hay nada esperando.</strong> Todo está en Dropbox.</p></div>'; return; }
+	echo '<table class="widefat striped"><thead><tr><th>Archivo</th><th>Esperando desde</th><th>Motivo</th></tr></thead><tbody>';
+	foreach ( $q as $x ) { echo '<tr><td>' . esc_html( $x['ruta'] ) . '</td><td>' . esc_html( wp_date( 'd-m-Y H:i', $x['desde'] ) ) . '</td><td>' . esc_html( $x['error'] ) . '</td></tr>'; }
+	echo '</tbody></table><form method="post"><input type="hidden" name="cfs_cola_n" value="' . esc_attr( wp_create_nonce( 'cfs_cola' ) ) . '"><p><button class="button button-primary">Intentar ahora</button></p></form></div>';
+} ); } );
+add_action( 'admin_notices', function () { if ( current_user_can( 'manage_options' ) && cfs_cola() ) { echo '<div class="notice notice-warning"><p>Hay ' . count( cfs_cola() ) . ' cambios esperando a Dropbox; se pasarán solos. <a href="' . esc_url( admin_url( 'options-general.php?page=cfs-cola' ) ) . '">Ver</a></p></div>'; } } );
+/* Prueba (solo Master): simula que Dropbox no responde para un archivo de prueba, comprueba que queda en cola, que se lee desde la cola y que luego pasa. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-cola/v1', '/prueba', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		$ruta = '/MKT_Drop/99_cfs.us/zz_Componentes/Prueba de la cola de Dropbox (Claude).txt'; $txt = 'Prueba de la cola de Dropbox · ' . wp_date( 'Y-m-d H:i:s' ) . "\n";
+		$corta = function ( $pre, $args, $url ) { return false !== strpos( $url, 'content.dropboxapi.com/2/files/upload' ) ? new WP_Error( 'prueba', 'Dropbox no responde (simulado)' ) : $pre; };
+		add_filter( 'pre_http_request', $corta, 10, 3 ); $s = cfs_ed_dbx_sube( $ruta, $txt ); remove_filter( 'pre_http_request', $corta, 10 );
+		$en_cola = null !== cfs_cola_lee( $ruta ); $lee = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( $ruta ) === $txt : null;
+		delete_transient( 'cfs_cola_vaciando' ); $pasados = cfs_cola_vaciar();
+		return array( 'guardar_con_dropbox_caido' => $s, 'quedo_en_cola' => $en_cola, 'se_lee_desde_la_cola' => $lee, 'pasados_al_volver' => $pasados, 'cola_vacia_al_final' => ! cfs_cola() );
+	} ) );
+} );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['cola_dropbox'] = array( 'nombre' => 'Dropbox sin cortes: copia de lo leído y cola de lo guardado cuando Dropbox no responde', 'actual' => 'Fragmento «[M0 Dropbox] cola»', 'destino' => 'Igual (fuente única desde el 21-10-2026)' );
+	return $f;
+}, 20 );

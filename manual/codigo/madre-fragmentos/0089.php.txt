@@ -1,0 +1,76 @@
+/* Reflejo en GitHub del fragmento 89 de Madre («[M9 Glosario] Claude - «Aparece en» se calcula solo»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M9 Glosario] Claude 18-10-2026 · Familia «Aparece en»: se calcula sola (Frankie, 18-10-2026: «OK» a que las líneas «Aparece en» se calculen solas).
+ * Cada término del glosario lleva en su texto la marca [cfs_aparece] en lugar de la línea escrita a mano. La línea se calcula con las fichas publicadas
+ * donde aparece el término (su título o sus alias), mirando el texto igual que la ventanita del glosario: nunca títulos, enlaces, cuadros, índices, tablas ni código.
+ * Se pinta con el mismo formato que antes: «Aparece en <enlace>, <enlace> y <enlace>.». Quien mira solo ve las fichas que su perfil puede ver.
+ * El cálculo se guarda (opción cfs_glo_aparece) y se rehace al guardar cualquier ficha. Antes de cambiar un término se guarda su texto (_cfs_ap_antes).
+ * Revertir: POST cfs-comp/v1/aparece/deshacer y desactivar este fragmento.
+ */
+function cfs_ap_limpio( $html ) {
+	$h = strip_shortcodes( (string) $html );
+	$h = preg_replace( '#<(a|h[1-6]|code|pre|script|style|table|button|select|textarea|label)\b[^>]*>.*?</\1>#is', ' ', $h );
+	$h = preg_replace( '#<div class="[^"]*(app-card|cfs-indice|cfs-vinc|cfs-ver)[^"]*"[^>]*>.*?</div>#is', ' ', $h );
+	return ' ' . wp_strip_all_tags( $h ) . ' ';
+}
+function cfs_ap_calcular() {
+	if ( ! function_exists( 'cfs_glo_terminos' ) ) { return array(); }
+	$T = cfs_glo_terminos(); $glo = get_term_by( 'slug', 'glosario', 'doc_category' ); $idx = array();
+	$posts = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC', 'suppress_filters' => true,
+		'tax_query' => $glo ? array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => array( (int) $glo->term_id ), 'operator' => 'NOT IN' ) ) : array() ) );
+	$textos = array(); foreach ( $posts as $p ) { $textos[ $p->ID ] = cfs_ap_limpio( $p->post_content ); }
+	foreach ( $T as $t ) { $l = array(); foreach ( $textos as $id => $tx ) { if ( preg_match( $t['re'], $tx ) ) { $l[] = (int) $id; } } $idx[ (int) $t['id'] ] = $l; }
+	update_option( 'cfs_glo_aparece', $idx, false );
+	return $idx;
+}
+add_action( 'save_post_docs', function ( $id, $p ) { if ( 'publish' === $p->post_status || 'trash' === $p->post_status ) { delete_option( 'cfs_glo_aparece' ); } }, 10, 2 );
+function cfs_ap_lista( $termino ) {
+	$idx = get_option( 'cfs_glo_aparece' ); if ( ! is_array( $idx ) ) { $idx = cfs_ap_calcular(); }
+	$ids = isset( $idx[ (int) $termino ] ) ? $idx[ (int) $termino ] : array();
+	$ocultas = function_exists( 'cfs_mot_ocultas' ) ? cfs_mot_ocultas() : array();
+	return array_values( array_filter( $ids, function ( $i ) use ( $ocultas ) { return 'publish' === get_post_status( $i ) && ! in_array( (int) $i, $ocultas, true ); } ) );
+}
+function cfs_ap_html( $termino ) {
+	$ids = cfs_ap_lista( $termino ); if ( ! $ids ) { return ''; }
+	$a = array_map( function ( $i ) { return '<a href="' . esc_url( wp_make_link_relative( get_permalink( $i ) ) ) . '">' . esc_html( get_the_title( $i ) ) . '</a>'; }, $ids );
+	$ult = array_pop( $a );
+	return '<p>Aparece en ' . ( $a ? implode( ', ', $a ) . ' y ' : '' ) . $ult . '.</p>';
+}
+add_action( 'init', function () { add_shortcode( 'cfs_aparece', function () { $p = get_post(); return $p ? cfs_ap_html( $p->ID ) : ''; } ); } );
+/* Antes de que WordPress dé formato al texto, como si estuviera escrito. */
+add_filter( 'the_content', function ( $c ) { if ( false === strpos( $c, '[cfs_aparece]' ) ) { return $c; } $p = get_post(); return $p ? str_replace( '[cfs_aparece]', cfs_ap_html( $p->ID ), $c ) : $c; }, 8 );
+add_filter( 'cfs_atajos_admin', function ( $l ) { $l[] = 'cfs_aparece'; return $l; } );
+/* Inventario (fragmento 64): la marca cuenta como migrada. */
+add_filter( 'cfs_familias', function ( $f ) {
+	foreach ( $f as $k => $v ) {
+		if ( false === strpos( (string) ( $v['nombre'] ?? '' ), 'Aparece en' ) || empty( $v['apariciones'] ) ) { continue; }
+		$antes = $v['apariciones'];
+		$f[ $k ]['apariciones'] = function ( $html, $p = null ) use ( $antes ) {
+			if ( false !== strpos( (string) $html, '[cfs_aparece]' ) ) { return array( array( 'variante' => 'automático', 'local' => count( $p ? cfs_ap_lista( $p->ID ) : array() ) . ' fichas', 'texto' => '', 'estado' => 'migrado' ) ); }
+			return is_callable( $antes ) ? (array) call_user_func( $antes, $html, $p ) : array();
+		};
+	}
+	return $f;
+}, 30 );
+add_action( 'rest_api_init', function () {
+	$m = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-comp/v1', '/aparece/pasar', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function () {
+		global $wpdb; $glo = get_term_by( 'slug', 'glosario', 'doc_category' ); $r = array(); cfs_ap_calcular();
+		foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => array( (int) $glo->term_id ) ) ) ) ) as $p ) {
+			if ( ! preg_match( '#<p>Aparece en .*?</p>#s', $p->post_content, $m ) ) { continue; }
+			$n = str_replace( $m[0], '[cfs_aparece]', $p->post_content );
+			if ( '' === (string) get_post_meta( $p->ID, '_cfs_ap_antes', true ) ) { update_post_meta( $p->ID, '_cfs_ap_antes', wp_slash( $p->post_content ) ); }
+			$wpdb->update( $wpdb->posts, array( 'post_content' => $n ), array( 'ID' => $p->ID ) ); clean_post_cache( $p->ID );
+			$r[] = array( 'id' => $p->ID, 'antes' => $m[0], 'ahora' => cfs_ap_html( $p->ID ) );
+		}
+		return $r;
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/aparece/deshacer', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function () {
+		global $wpdb; $r = array();
+		foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => '_cfs_ap_antes' ) ) as $id ) {
+			$wpdb->update( $wpdb->posts, array( 'post_content' => get_post_meta( $id, '_cfs_ap_antes', true ) ), array( 'ID' => $id ) ); delete_post_meta( $id, '_cfs_ap_antes' ); clean_post_cache( $id ); $r[] = $id;
+		}
+		return $r;
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/aparece/calcular', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function () { return cfs_ap_calcular(); } ) );
+} );

@@ -1,0 +1,91 @@
+/* Reflejo en GitHub del fragmento 6 de Madre («[M1 Página] Subsecciones en la banda crema (creado por Claude)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+add_shortcode( 'cfs_subnav', function () {
+	$term = null;
+	if ( is_tax( 'doc_category' ) ) {
+		$term = get_queried_object();
+	} elseif ( is_singular( 'docs' ) ) {
+		$terms = get_the_terms( get_the_ID(), 'doc_category' );
+		if ( $terms && ! is_wp_error( $terms ) ) { $term = $terms[0]; }
+	}
+	$fallback = '<p class="cfs-header__tag">Documentación interna · Equipo Confirmsign</p>';
+	if ( ! $term ) { return $fallback; }
+	$top = $term;
+	while ( $top->parent ) { $top = get_term( $top->parent, 'doc_category' ); }
+	$children = cfs_banda_hijos( $top->term_id ); /* Claude 22-10-2026: Master ve también las subsecciones que solo tienen borradores (Frankie: «no veo dónde las has puesto»). */
+	/* Claude 17-10-2026 (Frankie): todas las secciones menos Inicio llevan su banda, aunque no tengan subsecciones (al menos «Todo …»). */
+	if ( is_wp_error( $children ) ) { $children = array(); }
+	/* Claude 15-10-2026 (Frankie): orden fijo de la banda de Bienvenida: Equipo, Buenas prácticas, Aplicaciones, Acuerdos, Socios. Lo que no esté en la lista va después, por orden alfabético. Revertir: quitar este bloque. */
+	/* Claude 17-10-2026: el orden sale de una sola fuente, la lista «orden» de cfs_tarjeta_conf (fragmento 68), la misma que usan la portada y la barra lateral. */
+	usort( $children, 'cfs_orden_subsecciones_cmp' );
+	$current_ids = array( $term->term_id );
+	/* Claude 17-10-2026 (Frankie): una sección sin subsecciones lleva en la banda sus fichas, como las demás llevan sus subsecciones (menos el Glosario, que se lee entero en su página). Sin la introducción ni las versiones anidadas; mismo orden que la barra lateral. */
+	if ( empty( $children ) && 'glosario' !== $top->slug ) {
+		$q = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC',
+			'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $top->term_id, 'include_children' => false ) ) ) );
+		$fuera = function_exists( 'cfs_hijas_ids' ) ? (array) cfs_hijas_ids() : array();
+		/* Fichas que no salen como pestaña, aunque sigan publicadas (Frankie, 10-11-2026: «esta página debe ser solo una»). */
+		$fuera = array_merge( $fuera, array_map( 'intval', (array) apply_filters( 'cfs_subnav_fuera', array() ) ) );
+		$tag = function_exists( 'cfs_tarjeta_conf' ) ? (int) ( cfs_tarjeta_conf()['intro_tag'] ?? 38 ) : 38;
+		$out = '<ul class="cfs-subnav"><li class="' . ( is_tax() ? 'is-current' : '' ) . '"><a href="' . esc_url( get_term_link( $top ) ) . '">Todo ' . esc_html( $top->name ) . '</a></li>';
+		foreach ( $q as $p ) {
+			if ( $p->post_parent || in_array( $p->ID, $fuera, true ) || has_term( $tag, 'doc_tag', $p ) ) { continue; }
+			$cls = ( is_singular( 'docs' ) && get_the_ID() === $p->ID ) ? 'is-current' : '';
+			$out .= '<li class="' . $cls . '"><a href="' . esc_url( get_permalink( $p ) ) . '">' . esc_html( get_the_title( $p ) ) . '</a></li>';
+		}
+		return $out . '</ul>';
+	}
+	$out = '<ul class="cfs-subnav"><li class="' . ( $term->term_id === $top->term_id && is_tax() ? 'is-current' : '' ) . '"><a href="' . esc_url( get_term_link( $top ) ) . '">Todo ' . esc_html( $top->name ) . '</a></li>';
+	foreach ( $children as $c ) {
+		$cls = in_array( $c->term_id, $current_ids, true ) ? 'is-current' : '';
+		$out .= '<li class="' . $cls . '"><a href="' . esc_url( get_term_link( $c ) ) . '" title="' . esc_attr( $c->name ) . '">' . esc_html( cfs_nombre_corto( $c ) ) . '</a></li>';
+	}
+	return $out . '</ul>';
+} );
+
+/* Claude 17-10-2026 (Frankie: «en la barra izquierda debe estar el mismo orden que en la banda»): orden común de las subsecciones.
+   Lo que no está en la lista va después, por orden alfabético. Revertir: quitar este bloque y volver a la lista fija anterior. */
+function cfs_orden_subsecciones_mapa() {
+	static $m = null; if ( null !== $m ) { return $m; }
+	$m = array(); $C = function_exists( 'cfs_tarjeta_conf' ) ? cfs_tarjeta_conf() : array();
+	$ord = (array) ( $C['orden'] ?? array() ); if ( ! isset( $ord[57] ) ) { $ord[57] = array( 61, 60, 62, 59, 63, 58, 76 ); } /* Claude 22-10-2026: Certificaciones, normas por su nombre corto y Auditorías al final (Frankie). */
+	foreach ( $ord as $padre => $hijos ) { foreach ( array_values( (array) $hijos ) as $i => $h ) { $m[ (int) $h ] = $i + 1; } }
+	return $m;
+}
+function cfs_orden_subsecciones_cmp( $a, $b ) {
+	$m = cfs_orden_subsecciones_mapa();
+	$x = $m[ $a->term_id ] ?? 999; $y = $m[ $b->term_id ] ?? 999;
+	if ( function_exists( 'cfs_es_ano' ) && cfs_es_ano( $a->name ) && cfs_es_ano( $b->name ) ) { return strcmp( trim( $b->name ), trim( $a->name ) ); } /* Claude 22-10-2026 (Frankie: «lo más reciente es lo importante»): los años, el más reciente primero, aunque la lista «orden» los tenga de otro modo (fragmento 368). Revertir: copia 369. */
+	return ( $x === $y ) ? strcasecmp( $a->name, $b->name ) : ( $x - $y );
+}
+/* Barra lateral (BetterDocs): reordena las subsecciones hermanas con el mismo criterio, sin mover nada más de la lista. */
+add_filter( 'get_terms', function ( $terms, $taxonomies ) {
+	if ( is_admin() || ! in_array( 'doc_category', (array) $taxonomies, true ) || count( (array) $terms ) < 2 ) { return $terms; }
+	$grupos = array();
+	foreach ( $terms as $i => $t ) { if ( $t instanceof WP_Term && $t->parent ) { $grupos[ $t->parent ][] = $i; } }
+	foreach ( $grupos as $idx ) {
+		if ( count( $idx ) < 2 ) { continue; }
+		$h = array(); foreach ( $idx as $i ) { $h[] = $terms[ $i ]; }
+		usort( $h, 'cfs_orden_subsecciones_cmp' );
+		foreach ( $idx as $k => $i ) { $terms[ $i ] = $h[ $k ]; }
+	}
+	return $terms;
+}, 20, 2 );
+
+/* Claude 22-10-2026 (Frankie: «reduce el nombre de las normas e ISOs en la barra y añade Auditorías»).
+ * Nombre corto de una subsección en la banda crema; el nombre entero queda al pasar el ratón. Se cambia con el dato «cfs_nombre_corto» de la subsección o en esta lista.
+ * Revertir: devolver este fragmento a su copia inactiva del 22-10-2026. */
+function cfs_nombre_corto( $t ) {
+	$c = get_term_meta( $t->term_id, 'cfs_nombre_corto', true ); if ( $c ) { return $c; }
+	$m = array( 'proteccion-de-datos' => 'RGPD', 'esquema-nacional-de-seguridad' => 'ENS', 'eidas-y-ley-6-2020' => 'eIDAS' );
+	return $m[ $t->slug ] ?? $t->name;
+}
+/* Subsecciones de la banda: las que tienen fichas publicadas; Master ve además las que solo tienen borradores (lo no confirmado lo ve solo Master). */
+function cfs_banda_hijos( $pid ) {
+	if ( ! current_user_can( 'manage_options' ) ) { return get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $pid, 'hide_empty' => true ) ); }
+	$t = get_terms( array( 'taxonomy' => 'doc_category', 'parent' => $pid, 'hide_empty' => false ) ); if ( is_wp_error( $t ) ) { return $t; }
+	return array_values( array_filter( $t, function ( $x ) {
+		if ( $x->count > 0 ) { return true; }
+		return (bool) get_posts( array( 'post_type' => 'docs', 'post_status' => array( 'draft', 'pending', 'private' ), 'numberposts' => 1, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $x->term_id ) ) ) );
+	} ) );
+}

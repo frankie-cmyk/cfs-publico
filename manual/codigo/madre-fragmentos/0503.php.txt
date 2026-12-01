@@ -1,0 +1,65 @@
+/* Reflejo en GitHub del fragmento 503 de Madre («[M0 Accesos] Claude - quién ve cada componente dentro de las fichas (Tabla de accesos › Dentro de las fichas)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M0 Accesos] Claude 10-11-2026 · Quién ve cada componente dentro de las fichas.
+ * Frankie: «vamos a montarlo por componentes, y para todo»; después: «¿cada punto un componente?»; «hazlo» (solo los componentes, no los apartados de texto).
+ * Motivo: ISO 27001 (A.5.12, A.5.15 y A.8.3: acceso por necesidad) y protección de datos (RGPD art. 5.1.c y 25; LOPDGDD art. 19).
+ * - Cada componente tiene su fila en la Tabla de accesos (Componentes › Dentro de las fichas) y vale en todas las fichas donde aparezca.
+ * - El texto normal de la ficha no tiene permiso propio: lo ve todo el que ve la ficha.
+ * - Componentes con permiso: «Con quién tratamos» y «Condiciones económicas» (se escriben dentro de [cfs_comp k="fe_contactos"]…[/cfs_comp]
+ *   y [cfs_comp k="fe_condiciones"]…[/cfs_comp]), el cuadro de datos de la empresa y el cuadro de origen. Las cifras de facturación siguen con su fila de siempre.
+ * - Lo que alguien no puede ver se quita en el servidor antes de enviarlo: página, chat de Madre y Show.
+ * Revertir: desactivar este fragmento.
+ */
+function cfs_cacc_lista() {
+	return array(
+		'fe_equipo'      => array( 'n' => 'Tarjetas de nuestro equipo en «Con quién tratamos»', 'padre' => 'fichas', 'def' => 'todos' ),
+		'fe_contactos'   => array( 'n' => 'Tarjetas de contactos de la otra empresa en «Con quién tratamos» (personas, foto y buzones)', 'padre' => 'fichas', 'def' => 'master' ),
+		'fe_condiciones' => array( 'n' => 'Componente «Condiciones económicas»: precios, pagos y riesgos del contrato', 'padre' => 'fichas', 'def' => 'fact' ),
+		'fe_datos'       => array( 'n' => 'Cuadro de datos de la empresa (identificación fiscal y dirección)', 'padre' => 'fichas', 'def' => 'fact' ),
+		'fe_origen'      => array( 'n' => 'Cuadro de origen (documentos y fuentes de la ficha)', 'padre' => 'fichas', 'def' => 'fact' ),
+	);
+}
+add_filter( 'cfs_componentes_acceso', function ( $b ) {
+	foreach ( cfs_cacc_lista() as $k => $x ) { $b[ $k ] = array( 'n' => $x['n'], 'padre' => $x['padre'], 'c' => true ); }
+	return $b;
+} );
+add_action( 'init', function () {
+	$hechos = (array) get_option( 'cfs_cacc_iniciados', array() ); $cambio = false;
+	/* Filas que sobraban de la primera versión: se quitan sus permisos una vez. */
+	if ( empty( $hechos['_limpia_v1'] ) ) {
+		foreach ( array( 'fe', 'fe_quien', 'fe_relacion', 'fe_noticias', 'fe_cifras', 'ficha_reservado' ) as $k ) {
+			foreach ( array_keys( wp_roles()->roles ) as $rk ) { $r = get_role( $rk ); if ( $r ) { $r->remove_cap( 'cfs_ver_' . $k ); } }
+			unset( $hechos[ $k ] );
+		}
+		$hechos['_limpia_v1'] = time(); $cambio = true;
+	}
+	foreach ( cfs_cacc_lista() as $k => $x ) {
+		if ( isset( $hechos[ $k ] ) ) { continue; }
+		foreach ( array_keys( wp_roles()->roles ) as $rk ) {
+			if ( 'administrator' === $rk ) { continue; }
+			$role = get_role( $rk ); if ( ! $role ) { continue; }
+			if ( 'fact' === $x['def'] && $role->has_cap( 'cfs_ver_facturacion_cifras' ) ) { $role->add_cap( 'cfs_ver_' . $k ); } if ( 'todos' === $x['def'] && ( $role->has_cap( 'cfs_ver_fichas' ) || $role->has_cap( 'read' ) ) ) { $role->add_cap( 'cfs_ver_' . $k ); }
+		}
+		$hechos[ $k ] = time(); $cambio = true;
+	}
+	if ( $cambio ) { update_option( 'cfs_cacc_iniciados', $hechos, false ); }
+}, 20 );
+function cfs_cacc_ve( $k ) {
+	if ( ! function_exists( 'cfs_ve_componente' ) ) { return true; }
+	return cfs_ve_componente( $k );
+}
+function cfs_cacc_filtra( $c ) {
+	if ( ! is_string( $c ) || '' === $c ) { return $c; }
+	if ( false !== strpos( $c, '[cfs_comp' ) ) {
+		$c = preg_replace_callback( '#(?:<p>\s*)?\[cfs_comp\s+k="([a-z0-9_]+)"\](?:\s*</p>)?(.*?)(?:<p>\s*)?\[/cfs_comp\](?:\s*</p>)?#s', function ( $m ) { return cfs_cacc_ve( $m[1] ) ? $m[2] : ''; }, $c );
+	}
+	if ( ! cfs_cacc_ve( 'fe_datos' ) ) { $c = str_replace( '[cfs_cuadro k="empresa"]', '', $c ); }
+	if ( ! cfs_cacc_ve( 'fe_origen' ) ) { $c = str_replace( '[cfs_cuadro k="origen"]', '', $c ); }
+	return $c;
+}
+/* En todas partes donde se lee una ficha (página, chat, Show…), antes de pintar los atajos. */
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() && ! wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) { return $c; }
+	return cfs_cacc_filtra( $c );
+}, 2 );

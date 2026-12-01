@@ -1,0 +1,64 @@
+/* Reflejo en GitHub del fragmento 1258 de Madre («[M3 Página de texto] Claude - normas e instrucciones con la página de texto del manual (Tatanka)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M3 Página de texto] Claude 01-12-2026 · Las normas e instrucciones de Madre con la página de texto del manual (la de Tatanka).
+ * Frankie: CAMBIALO 13:18 (aplicar en Madre lo decidido el 30-11). Manual: «Una página de texto».
+ * En las fichas de Recursos › Normas de Madre y Recursos › Instrucciones: la ruta arriba; debajo, a la izquierda (tres
+ * columnas) el menú con todas las páginas de esa subsección y la actual subrayada; a la derecha (nueve columnas) la caja
+ * de texto con su título, los plegables y el texto. Las normas van por su número; las instrucciones, por nombre.
+ * En el móvil el menú pasa arriba (con su propia barra si es largo). Revertir: desactivar este fragmento.
+ */
+add_action( 'wp_footer', function () {
+	if ( is_admin() || ! is_singular( 'docs' ) ) { return; }
+	$id = get_queried_object_id();
+	$grupo = null;
+	foreach ( array( 'normas-de-madre', 'instrucciones' ) as $slug ) {
+		$t = get_term_by( 'slug', $slug, 'doc_category' );
+		if ( $t && has_term( (int) $t->term_id, 'doc_category', $id ) ) { $grupo = $t; break; }
+	}
+	if ( ! $grupo ) { return; }
+	$ids = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => (int) $grupo->term_id, 'include_children' => false ) ) ) );
+	$pag = array();
+	foreach ( $ids as $p ) {
+		$s = get_post_field( 'post_name', $p );
+		$n = preg_match( '/^norma-(\d+)$/', $s, $m ) ? (int) $m[1] : 0;
+		$pag[] = array( 'u' => get_permalink( $p ), 't' => html_entity_decode( get_the_title( $p ), ENT_QUOTES, 'UTF-8' ), 'n' => $n, 'a' => ( (int) $p === (int) $id ) );
+	}
+	usort( $pag, function ( $a, $b ) { if ( $a['n'] || $b['n'] ) { return $a['n'] - $b['n']; } return strcasecmp( remove_accents( $a['t'] ), remove_accents( $b['t'] ) ); } );
+	$datos = array( 'grupo' => $grupo->name, 'url' => get_term_link( $grupo ), 'pag' => $pag );
+	?>
+<style>
+html body .cfs-texto-col>*{max-width:none!important}
+.cfs-texto-ret{box-sizing:border-box;width:100%;max-width:var(--ttk-ret-escritorio-contenedor,1360px);margin:0 auto;align-items:start}
+.cfs-texto-ret .texto-menu h2 a{display:inline;padding:0;font:inherit;color:inherit}
+.cfs-texto-ret .texto-caja{min-width:0}
+.cfs-texto-ret .texto-caja table{display:block;max-width:100%;overflow-x:auto}
+.cfs-texto-ret .texto-caja>*:first-child{margin-top:0}
+@media (min-width:1025px){.cfs-texto-ret .texto-menu{position:sticky;top:var(--ttk-espacio-24);max-height:calc(100vh - 48px);overflow-y:auto}}
+@media (max-width:1024px){.cfs-texto-ret .texto-menu{max-height:280px;overflow-y:auto}}
+@media (max-width:599px){.cfs-texto-ret .texto-caja{padding:var(--ttk-espacio-16)}}
+</style>
+<script>
+(function(){
+ var d = <?php echo wp_json_encode( $datos ); ?>;
+ var h = document.querySelector('h1.wp-block-post-title');
+ var col = h ? h.closest('.wp-block-column') : null;
+ if (!col || col.querySelector('.cfs-texto-ret')) { return; }
+ function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+ var ret = document.createElement('div'); ret.className = 'reticula cfs-texto-ret';
+ var menu = document.createElement('nav'); menu.className = 'texto-menu col-3'; menu.setAttribute('aria-label', d.grupo);
+ menu.innerHTML = '<h2><a href="' + esc(d.url) + '">' + esc(d.grupo) + '</a></h2>' + d.pag.map(function(p){ return '<a href="' + esc(p.u) + '"' + (p.a ? ' aria-current="page"' : '') + '>' + esc(p.t) + '</a>'; }).join('');
+ var caja = document.createElement('article'); caja.className = 'texto-caja col-9';
+ var miga = col.querySelector('.betterdocs-breadcrumb');
+ [].slice.call(col.children).forEach(function(e){ if (e !== miga) { caja.appendChild(e); } });
+ ret.appendChild(menu); ret.appendChild(caja); col.appendChild(ret);
+ col.classList.add('cfs-texto-col'); document.body.classList.add('cfs-texto');
+ /* La columna de la ficha es estrecha (nueve columnas); aquí ocupa todo el ancho para que quepan menú y caja. */
+ col.style.setProperty('max-width','none','important'); col.style.setProperty('flex-basis','100%','important');
+ var act = menu.querySelector('[aria-current]');
+ if (act && menu.scrollHeight > menu.clientHeight) { menu.scrollTop = Math.max(0, act.offsetTop - menu.clientHeight / 2); }
+ /* Si otro fragmento mete algo después en la columna, va dentro de la caja de texto. */
+ new MutationObserver(function(){ [].slice.call(col.children).forEach(function(e){ if (e !== miga && e !== ret) { caja.appendChild(e); } }); }).observe(col, { childList: true });
+})();
+</script>
+	<?php
+}, 99 );

@@ -1,0 +1,14 @@
+/* Reflejo en GitHub del fragmento 1104 de Madre («Manual · espejo en fichas de Madre (cfs_manual_espejo)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+// Espejo del manual (m-cfs.us/manual) dentro de una ficha de Madre. 26-11-2026, Claude.
+add_shortcode('cfs_manual_espejo', function($a){
+  $a = shortcode_atts(array('pagina'=>'inicio','alto'=>'1200'), $a);
+  $p = preg_replace('/[^a-z0-9-]/','', $a['pagina']);
+  $id = 'cfs-espejo-'.$p;
+  $src = home_url('/manual/?solo=1#'.$p);
+  $o  = '<div class="cfs-espejo" style="margin:0 0 var(--ttk-espacio-32)">';
+  $o .= '<iframe id="'.esc_attr($id).'" src="'.esc_url($src).'" title="Manual de Confirmsign" loading="lazy" style="display:block;width:100%;height:'.intval($a['alto']).'px;border:0;background:transparent" scrolling="no"></iframe>';
+  $o .= '<p style="font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);margin:var(--ttk-espacio-8) 0 0"><a href="'.esc_url(home_url('/manual/#'.$p)).'" target="_blank" rel="noopener">Abrir en el manual</a></p></div>';
+  $o .= '<script>(function(){var f=document.getElementById("'.$id.'");if(!f)return;function m(){try{var d=f.contentDocument;if(!d||!d.body)return;var h=d.documentElement.scrollHeight;if(h>100)f.style.height=h+"px";}catch(e){}}f.addEventListener("load",function(){m();var d=f.contentDocument;try{new ResizeObserver(m).observe(d.body);}catch(e){setInterval(m,1000);}});})();</script>';
+  return $o;
+});

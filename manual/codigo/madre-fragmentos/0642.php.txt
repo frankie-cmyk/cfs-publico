@@ -1,0 +1,17 @@
+/* Reflejo en GitHub del fragmento 642 de Madre («[M0 Rapidez] Claude - enlaces de fichas sin consultas de más»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M0 Rapidez] Claude 11-11-2026 (Frankie: «dale», tras la caída de las 21:15). Enlaces de las fichas sin consultas de más.
+ * BetterDocs, para pintar el enlace de cada ficha, pregunta a la base de datos por su sección aunque la dirección no la use
+ * («docs/nombre»): en una página con el menú lateral eran unas 500 consultas. Ahora solo lo hace si la dirección lleva algo que
+ * sustituir (un «%»). Comprobado antes de activarlo: las 698 fichas dan exactamente el mismo enlace, y se pasa de 1.447 consultas
+ * y 0,72 s a ninguna. Revertir: desactivar este fragmento. */
+add_action( 'init', function () {
+	global $wp_filter; if ( empty( $wp_filter['post_type_link'] ) ) { return; }
+	foreach ( (array) ( $wp_filter['post_type_link']->callbacks[1] ?? array() ) as $x ) {
+		$cb = $x['function'];
+		if ( is_array( $cb ) && is_object( $cb[0] ) && 'post_link' === $cb[1] && false !== stripos( get_class( $cb[0] ), 'BetterDocs' ) ) {
+			remove_filter( 'post_type_link', $cb, 1 );
+			add_filter( 'post_type_link', function ( $l, $p, $lv = false ) use ( $cb ) { return false !== strpos( (string) $l, '%' ) ? call_user_func( $cb, $l, $p, $lv ) : $l; }, 1, 3 );
+		}
+	}
+}, 99 );

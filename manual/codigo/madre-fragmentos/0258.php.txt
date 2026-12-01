@@ -1,0 +1,86 @@
+/* Reflejo en GitHub del fragmento 258 de Madre («[M0 Componentes] Claude - regla de enlaces entre fichas: aviso a Master de las fichas nombradas sin enlazar (norma 26)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M0 Componentes] Claude 21-10-2026 · Regla de enlaces entre fichas (norma 26 de la instrucción de la web).
+ * Pedido por Frankie: «revisa el corpus íntegro de Madre y mira qué otros asuntos no están enlazados y deberían» y «crea también una regla para nuevos contenidos».
+ * Cada vez que se guarda una ficha (a mano, por Claude o por una revisión en la nube), se mira si nombra a otra ficha de Madre por su título sin enlazarla,
+ * sin tenerla en sus tarjetas de relación y sin compartir etiqueta con ella. Si es así, Master ve arriba de la ficha un aviso con cuáles faltan.
+ * Se unen con tarjetas de relación (<div class="cfs-vinc"><a class="cfs-vinc-card" data-ficha="ID">frase</a></div>), en las dos direcciones.
+ * Fuera de la regla, porque se enlazan solas o con su propio sistema: Glosario (49), Competidores (53), Antiguos compañeros (33) y Antiguos colaboradores (35),
+ * las introducciones de sección y unos pocos títulos que son palabras corrientes. Revertir: desactivar este fragmento (los avisos guardados no hacen nada sin él). */
+
+function cfs_enl_fuera_cat() { return array( 49, 53, 33, 35 ); }
+function cfs_enl_palabras() { return array( 'Confirmsign', 'Dropbox', 'Word', 'Correos', 'Bienvenida', 'Recursos', 'Entornos', 'Flujos', 'Manuales', 'Partners', 'Proveedores', 'Certificaciones' ); }
+function cfs_enl_fuera( $id ) {
+	$c = wp_get_post_terms( $id, 'doc_category', array( 'fields' => 'ids' ) );
+	return is_wp_error( $c ) || array_intersect( array_map( 'intval', (array) $c ), cfs_enl_fuera_cat() );
+}
+/* Las fichas que pueden ser destino, con su título, dirección y etiquetas (se guarda un día; se rehace al guardar una ficha). */
+function cfs_enl_destinos() {
+	$d = get_transient( 'cfs_enl_destinos' ); if ( is_array( $d ) ) { return $d; }
+	$d = array();
+	$ids = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids' ) );
+	foreach ( $ids as $id ) {
+		if ( cfs_enl_fuera( $id ) || has_term( 38, 'doc_tag', $id ) ) { continue; }
+		$t = trim( get_the_title( $id ) ); if ( mb_strlen( $t ) < 4 || in_array( $t, cfs_enl_palabras(), true ) ) { continue; }
+		$d[ $id ] = array( 't' => $t, 's' => get_post_field( 'post_name', $id ), 'tags' => array_map( 'intval', (array) wp_get_post_terms( $id, 'doc_tag', array( 'fields' => 'ids' ) ) ) );
+	}
+	set_transient( 'cfs_enl_destinos', $d, DAY_IN_SECONDS );
+	return $d;
+}
+function cfs_enl_revisa( $id ) {
+	$id = (int) $id; if ( 'docs' !== get_post_type( $id ) || 'publish' !== get_post_status( $id ) || cfs_enl_fuera( $id ) ) { delete_post_meta( $id, '_cfs_enl_falta' ); return array(); }
+	$raw = (string) get_post_field( 'post_content', $id );
+	$txt = ' ' . html_entity_decode( wp_strip_all_tags( preg_replace( '#\[[^\]]*\]#', ' ', $raw ) ), ENT_QUOTES, 'UTF-8' ) . ' ';
+	$ya = array(); if ( preg_match_all( '#data-ficha="(\d+)"#', $raw, $m ) ) { foreach ( $m[1] as $x ) { $ya[ (int) $x ] = 1; } }
+	$slugs = array(); if ( preg_match_all( '#/docs/([^/"\#?]+)#', $raw, $m ) ) { foreach ( $m[1] as $x ) { $slugs[ $x ] = 1; } }
+	$mis = array_map( 'intval', (array) wp_get_post_terms( $id, 'doc_tag', array( 'fields' => 'ids' ) ) );
+	foreach ( (array) get_post_meta( $id, '_cfs_enl_ignora', true ) as $x ) { $ya[ (int) $x ] = 1; } /* menciones casuales marcadas por Master */
+	$falta = array();
+	foreach ( cfs_enl_destinos() as $did => $x ) {
+		if ( $did === $id || isset( $ya[ $did ] ) || isset( $slugs[ $x['s'] ] ) || array_intersect( $mis, $x['tags'] ) ) { continue; }
+		if ( preg_match( '/(?<![\p{L}\p{N}])' . preg_quote( $x['t'], '/' ) . '(?![\p{L}\p{N}])/u', $txt ) ) { $falta[] = $did; }
+	}
+	if ( $falta ) { update_post_meta( $id, '_cfs_enl_falta', $falta ); } else { delete_post_meta( $id, '_cfs_enl_falta' ); }
+	return $falta;
+}
+add_action( 'save_post_docs', function ( $id ) {
+	if ( wp_is_post_revision( $id ) || wp_is_post_autosave( $id ) ) { return; }
+	$d = get_transient( 'cfs_enl_destinos' ); /* se pone al día solo esta ficha, sin rehacer la lista entera */
+	if ( is_array( $d ) ) {
+		unset( $d[ (int) $id ] ); $t = trim( get_the_title( $id ) );
+		if ( 'publish' === get_post_status( $id ) && ! cfs_enl_fuera( $id ) && ! has_term( 38, 'doc_tag', $id ) && mb_strlen( $t ) >= 4 && ! in_array( $t, cfs_enl_palabras(), true ) ) { $d[ (int) $id ] = array( 't' => $t, 's' => get_post_field( 'post_name', $id ), 'tags' => array_map( 'intval', (array) wp_get_post_terms( $id, 'doc_tag', array( 'fields' => 'ids' ) ) ) ); }
+		set_transient( 'cfs_enl_destinos', $d, DAY_IN_SECONDS );
+	}
+	cfs_enl_revisa( $id );
+}, 30 );
+
+/* El aviso, arriba de la ficha, solo para Master (no cuando mira «como» otra capa). */
+add_filter( 'the_content', function ( $c ) {
+	if ( ! is_singular( 'docs' ) || ! in_the_loop() || ! is_main_query() || ! current_user_can( 'manage_options' ) ) { return $c; }
+	if ( function_exists( 'cfs_ver_como' ) && '' !== (string) cfs_ver_como() ) { return $c; }
+	$f = (array) get_post_meta( get_the_ID(), '_cfs_enl_falta', true ); $f = array_filter( array_map( 'intval', $f ) ); if ( ! $f ) { return $c; }
+	$l = array(); $b = '';
+	foreach ( $f as $did ) { if ( 'publish' === get_post_status( $did ) ) { $l[] = '<a href="' . esc_url( get_permalink( $did ) ) . '">' . esc_html( get_the_title( $did ) ) . '</a>'; $b .= '<button type="button" class="cfs-esp-btn" data-enl="' . (int) $did . '">«' . esc_html( get_the_title( $did ) ) . '» es una mención casual</button>'; } }
+	if ( ! $l ) { return $c; }
+	$GLOBALS['cfs_enl_js'] = (int) get_the_ID();
+	return '<div class="cfs-dev cfs-enl-aviso"><p><strong>Enlaces que faltan (solo lo ve Master).</strong> Esta ficha nombra ' . ( 1 === count( $l ) ? 'a ' . $l[0] . ', que tiene ficha propia,' : 'a ' . implode( ', ', array_slice( $l, 0, -1 ) ) . ' y ' . end( $l ) . ', que tienen ficha propia,' ) . ' sin enlazarla' . ( 1 === count( $l ) ? '' : 's' ) . '. Según la norma 26, se unen con tarjetas de relación en las dos direcciones. Si solo se nombra de pasada, márcalo y el aviso no vuelve a salir:</p><p class="cfs-enl-b" style="display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8)">' . $b . '</p></div>' . $c;
+}, 4 );
+
+add_action( 'wp_footer', function () {
+	if ( empty( $GLOBALS['cfs_enl_js'] ) ) { return; }
+	echo '<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-enl]");if(!b)return;b.disabled=true;fetch(' . wp_json_encode( esc_url_raw( rest_url( 'cfs-enl/v1/ignora' ) ) ) . ',{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":' . wp_json_encode( wp_create_nonce( 'wp_rest' ) ) . ',"Content-Type":"application/json"},body:JSON.stringify({id:' . (int) $GLOBALS['cfs_enl_js'] . ',did:+b.getAttribute("data-enl")})}).then(function(r){return r.json();}).then(function(j){b.textContent="Marcada como casual";if(j&&!j.quedan){var a=b.closest(".cfs-enl-aviso");if(a)a.remove();}});});</script>';
+}, 60 );
+
+/* Para revisar todas de una vez (solo Master): POST /wp-json/cfs-enl/v1/revisar-todo */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-enl/v1', '/revisar-todo', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		delete_transient( 'cfs_enl_destinos' ); $r = array();
+		foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids' ) ) as $id ) { $f = cfs_enl_revisa( $id ); if ( $f ) { $r[ get_the_title( $id ) ] = array_map( 'get_the_title', $f ); } }
+		return array( 'fichas_con_aviso' => count( $r ), 'detalle' => $r );
+	} ) );
+	register_rest_route( 'cfs-enl/v1', '/ignora', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $req ) {
+		$id = (int) $req['id']; $did = (int) $req['did']; if ( ! $id || ! $did ) { return new WP_Error( 'cfs_enl', 'Faltan datos.', array( 'status' => 400 ) ); }
+		$ig = array_map( 'intval', (array) get_post_meta( $id, '_cfs_enl_ignora', true ) ); $ig[] = $did; update_post_meta( $id, '_cfs_enl_ignora', array_values( array_unique( array_filter( $ig ) ) ) );
+		return array( 'quedan' => count( cfs_enl_revisa( $id ) ) );
+	} ) );
+} );

@@ -1,0 +1,96 @@
+/* Reflejo en GitHub del fragmento 689 de Madre («[M00 Manual de diseño] Madre - «En uso hoy»: qué tamaños, colores y esquinas se usan de verdad y si están en la escala»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M00 Manual de diseño] Madre - «En uso hoy»: mide en las páginas reales qué tamaños de letra, colores y esquinas se usan y si están en la escala de la casa.
+ * Pedido por Frankie el 12-11-2026 («no me encaja lo que pones con lo que pasa»; «a ver qué haces»). No toca ninguna página: solo mira y guarda el resultado.
+ * Las páginas se abren sin ejecutar sus programas: así no cuentan como visitas en Accesos a Madre (lo que dibuja el navegador al cargar no se mide).
+ * Cómo: Master pulsa «Medir ahora» en el manual; el navegador abre por detrás la portada, las portadas de sección y las últimas fichas, mide y guarda.
+ * Lo guardado lleva fecha y la lista de páginas medidas, para que se sepa de dónde sale cada número.
+ * Revertir: desactivar este fragmento (y borrar la opción cfs_casa_medida si se quiere).
+ */
+/* Las familias de la casa, por su primer nombre (el que de verdad pinta el navegador). */
+function cfs_med_familias() {
+	$o = array(); $T = function_exists( 'cfs_gw_tokens' ) ? cfs_gw_tokens() : array(); $g = function_exists( 'cfs_gw_diseno' ) ? (array) ( cfs_gw_diseno()['general'] ?? array() ) : array();
+	foreach ( (array) ( $T['letras'] ?? array() ) as $k => $t ) { $v = $g[ $k ] ?? $t['v']; $p = strtolower( trim( str_replace( array( '"', chr( 39 ) ), '', explode( ',', $v )[0] ) ) ); $o[ $p ] = $t['n']; }
+	/* Claude 25-11-2026: también son de la casa la de títulos y la de coletillas (las del manual de nexoTTK). */
+	$o['syne'] = 'Letra de los títulos'; $o['georgia'] = 'Letra de las coletillas (cursiva)';
+	return $o;
+}
+function cfs_med_escala() {
+	$col = array();
+	if ( function_exists( 'cfs_gw_tokens' ) ) { $g = function_exists( 'cfs_gw_diseno' ) ? (array) ( cfs_gw_diseno()['general'] ?? array() ) : array(); foreach ( cfs_gw_tokens()['colores'] as $k => $t ) { $col[ strtolower( $g[ $k ] ?? $t['v'] ) ] = $t['n']; } }
+	/* El blanco ya no es de la casa: es papel (Claude 25-11-2026) */
+	return array( 'letras' => array( '10' => 'Nota', '12' => 'Mini', '14' => 'Pequeña', '16' => 'Normal', '18' => 'Grande', '21' => 'Título', '34' => 'Enorme' ), 'esquinas' => array( '4' => 'Pequeñas y de tarjeta', '8' => 'De caja', '999' => 'Pastilla' ) /* Escala del manual de nexoTTK (Claude 25-11-2026) */, 'pesos' => array( '400' => 'Normal', '500' => 'Media (botones)', '700' => 'Negrita' ), 'estilos' => array( 'recta' => 'Recta', 'cursiva' => 'Cursiva' ), 'familias' => cfs_med_familias(), 'colores' => $col );
+}
+function cfs_med_paginas() {
+	$u = array( home_url( '/' ) );
+	$t = get_terms( array( 'taxonomy' => 'doc_category', 'parent' => 0, 'hide_empty' => true ) );
+	if ( $t && ! is_wp_error( $t ) ) { foreach ( $t as $x ) { $l = get_term_link( $x ); if ( ! is_wp_error( $l ) ) { $u[] = $l; } } }
+	/* Muestra fija para poder comparar mediciones (Claude 12-11-2026): de cada sección principal, sus dos fichas más antiguas, que no cambian de un día a otro. */
+	if ( $t && ! is_wp_error( $t ) ) { foreach ( $t as $x ) { foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => 2, 'orderby' => 'date', 'order' => 'ASC', 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $x->term_id ) ) ) ) as $id ) { $u[] = get_permalink( $id ); } } }
+	return array_values( array_unique( $u ) );
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-casa/v1', '/medida', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function ( $q ) {
+		$o = array( 'fecha' => current_time( 'mysql' ), 'paginas' => array_map( 'esc_url_raw', (array) $q['paginas'] ) );
+		foreach ( array( 'letras', 'colores', 'fondos', 'esquinas', 'pesos', 'estilos', 'familias' ) as $k ) { $o[ $k ] = array(); foreach ( (array) $q[ $k ] as $v => $n ) { $o[ $k ][ substr( sanitize_text_field( (string) $v ), 0, 20 ) ] = (int) $n; } arsort( $o[ $k ] ); }
+		update_option( 'cfs_casa_medida', $o, false );
+		return array( 'ok' => true );
+	} ) );
+} );
+add_shortcode( 'cfs_en_uso', function ( $at ) {
+	$gr = (string) shortcode_atts( array( 'grupo' => 'letras' ), $at )['grupo'];
+	$E = cfs_med_escala(); $M = get_option( 'cfs_casa_medida' );
+	$h = '<div class="cfs-enuso" data-grupo="' . esc_attr( $gr ) . '">';
+	if ( ! is_array( $M ) || empty( $M['fecha'] ) ) {
+		$h .= '<p class="cfs-texto-p">Todavía no se ha medido.</p>';
+	} else {
+		$filas = array();
+		$grupos = 'colores' === $gr ? array( 'colores' => 'Letra', 'fondos' => 'Fondo' ) : array( $gr => '' );
+		$tot = 0; $ok = 0;
+		foreach ( $grupos as $k => $tipo ) {
+			foreach ( (array) ( $M[ $k ] ?? array() ) as $v => $n ) { if ( 'letras' === $k && (float) $v <= 0 ) { continue; } /* letra de tamaño cero: iconos, no se ve */
+				$esc = 'colores' === $gr ? ( $E['colores'][ strtolower( $v ) ] ?? '' ) : ( in_array( $gr, array( 'pesos', 'estilos', 'familias' ), true ) ? ( $E[ $gr ][ (string) $v ] ?? '' ) : ( $E[ $gr ][ ( 'esquinas' === $gr && (float) $v >= 999 ) ? '999' : (string) ( 0 + $v ) ] ?? '' ) );
+				$filas[] = array( $v, $n, $esc, $tipo ); $tot += $n; if ( $esc ) { $ok += $n; }
+			}
+		}
+		/* Los seis tamaños de la casa (Frankie: «CÁMBIALO», 12-11-2026): a cuál pasa cada tamaño suelto. */
+		$prop = function ( $px ) { $px = (float) $px; if ( $px <= 11 ) { return array( 10, 'Nota, 10' ); } if ( $px <= 13 ) { return array( 12, 'Mini, 12' ); } if ( $px <= 15 ) { return array( 14, 'Pequeña, 14' ); } if ( $px <= 17 ) { return array( 16, 'Normal, 16' ); } if ( $px <= 19.5 ) { return array( 18, 'Grande, 18' ); } if ( $px <= 27.5 ) { return array( 21, 'Título, 21' ); } return array( 34, 'Enorme, 34' ); };
+		usort( $filas, function ( $a, $b ) use ( $gr ) { return 'colores' === $gr ? $b[1] <=> $a[1] : (float) $b[0] <=> (float) $a[0]; /* de más grande y gordo a más pequeño y fino */ } );
+		$pc = $tot ? round( 100 * $ok / $tot ) : 0;
+		$sueltos = count( array_filter( $filas, function ( $f ) { return ! $f[2]; } ) );
+		$que = array( 'letras' => array( 'textos', 'tamaño', 'tamaños' ), 'colores' => array( 'textos y fondos', 'color', 'colores' ), 'esquinas' => array( 'cajas con esquinas', 'esquina', 'esquinas' ), 'pesos' => array( 'textos', 'peso', 'pesos' ), 'estilos' => array( 'textos', 'estilo', 'estilos' ), 'familias' => array( 'textos', 'familia de letra', 'familias' ) )[ $gr ] ?? array( 'elementos', 'valor', 'valores' );
+		$h .= '<p class="cfs-texto-p">De cada 100 ' . $que[0] . ' que se ven en Madre, <strong>' . $pc . '</strong> usan ' . ( in_array( $gr, array( 'familias', 'esquinas' ), true ) ? 'una ' : 'un ' ) . $que[1] . ' de la casa. El resto usa ' . $sueltos . ' ' . $que[2] . ( in_array( $gr, array( 'familias', 'esquinas' ), true ) ? ' sueltas, que hay que pasar a las de la casa.' : ' sueltos, que hay que pasar a los de la casa.' ) . ' Pulsa en el título de una columna para ordenar por ella.</p>';
+		$cab = 'letras' === $gr ? '<th>Tamaño</th><th class="cfs-tnum">Veces que se ve</th><th class="cfs-tnum">Parte del total</th><th>¿Es un tamaño de la casa?</th><th>Pasa a</th>'
+			: ( 'colores' === $gr ? '<th>Muestra</th><th>Se usa como</th><th>Color</th><th class="cfs-tnum">Veces que se ve</th><th class="cfs-tnum">Parte del total</th><th>¿Es un color de la casa?</th>'
+			: ( 'pesos' === $gr ? '<th>Peso</th><th class="cfs-tnum">Veces que se ve</th><th class="cfs-tnum">Parte del total</th><th>¿Es un peso de la casa?</th>' : ( 'familias' === $gr ? '<th>Familia</th><th class="cfs-tnum">Veces que se ve</th><th class="cfs-tnum">Parte del total</th><th>¿Es de la casa?</th>' : ( 'estilos' === $gr ? '<th>Estilo</th><th class="cfs-tnum">Veces que se ve</th><th class="cfs-tnum">Parte del total</th><th>¿Es de la casa?</th>' : '<th>Esquina</th><th class="cfs-tnum">Veces que se ve</th><th class="cfs-tnum">Parte del total</th><th>¿Es una esquina de la casa?</th>' ) ) ) );
+		$h .= '<table class="cfs-tabla-ord"><thead><tr>' . $cab . '</tr></thead><tbody>';
+		foreach ( $filas as $f ) {
+			$casa = $f[2] ? '<span class="tabla-si">Sí</span><span class="tabla-sec">' . esc_html( $f[2] ) . '</span>' : '<span class="tabla-no">No, suelto</span>'; /* Componente Tabla (Claude 25-11-2026) */
+			$pct = $tot ? number_format( 100 * $f[1] / $tot, 1, ',', '' ) . ' %' : '';
+			$num = '<td class="cfs-tnum" data-v="' . (int) $f[1] . '">' . number_format_i18n( $f[1] ) . '</td><td class="cfs-tnum" data-v="' . (int) $f[1] . '">' . $pct . '<span class="tabla-barra' . ( $f[2] ? '' : ' no' ) . '"><i style="width:' . ( $tot ? max( 1, (int) round( 100 * $f[1] / $tot ) ) : 0 ) . '%"></i></span></td>';
+			if ( 'letras' === $gr ) { $p = $prop( $f[0] ); $h .= '<tr><td data-v="' . esc_attr( $f[0] ) . '">' . esc_html( str_replace( '.', ',', $f[0] ) ) . ' px</td>' . $num . '<td data-v="' . ( $f[2] ? 1 : 0 ) . '">' . $casa . '</td><td data-v="' . $p[0] . '">' . esc_html( $p[1] ) . '</td></tr>'; }
+			elseif ( 'colores' === $gr ) { $h .= '<tr><td data-v="' . esc_attr( $f[0] ) . '"><span style="display:inline-block;width:28px;height:18px;border-radius:8px;border:1px solid var(--cfs-color-borde-claro);background:' . esc_attr( $f[0] ) . '"></span></td><td>' . esc_html( $f[3] ) . '</td><td>' . esc_html( strtoupper( $f[0] ) ) . '</td>' . $num . '<td data-v="' . ( $f[2] ? 1 : 0 ) . '">' . $casa . '</td></tr>'; }
+			elseif ( 'pesos' === $gr ) { $nm = array( '100' => 'muy fina', '200' => 'fina', '300' => 'ligera', '400' => 'normal', '500' => 'media', '600' => 'seminegrita', '700' => 'negrita', '800' => 'muy negrita', '900' => 'negra' ); $h .= '<tr><td data-v="' . esc_attr( $f[0] ) . '"><span style="font-weight:' . (int) $f[0] . '">' . esc_html( $f[0] ) . ' · ' . esc_html( $nm[ (string) $f[0] ] ?? '' ) . '</span></td>' . $num . '<td data-v="' . ( $f[2] ? 1 : 0 ) . '">' . $casa . '</td></tr>'; }
+			elseif ( 'familias' === $gr ) { $h .= '<tr><td style="font-family:' . esc_attr( $f[0] ) . '">' . esc_html( ucwords( $f[0] ) ) . '</td>' . $num . '<td data-v="' . ( $f[2] ? 1 : 0 ) . '">' . $casa . '</td></tr>'; }
+			elseif ( 'estilos' === $gr ) { $h .= '<tr><td' . ( 'cursiva' === $f[0] ? ' style="font-style:italic"' : '' ) . '>' . esc_html( ucfirst( $f[0] ) ) . '</td>' . $num . '<td data-v="' . ( $f[2] ? 1 : 0 ) . '">' . $casa . '</td></tr>'; }
+			else { $h .= '<tr><td data-v="' . esc_attr( $f[0] ) . '">' . ( (float) $f[0] >= 999 ? 'Pastilla (redonda)' : esc_html( $f[0] ) . ' px' ) . '</td>' . $num . '<td data-v="' . ( $f[2] ? 1 : 0 ) . '">' . $casa . '</td></tr>'; }
+		}
+		$h .= '</tbody><tfoot><tr><td class="tabla-nota" colspan="' . max( 1, substr_count( $cab, '<th' ) ) . '">Medido el ' . esc_html( date_i18n( 'j \d\e F \a \l\a\s H:i', strtotime( $M['fecha'] ) ) ) . ' en ' . count( (array) $M['paginas'] ) . ' páginas: la portada, las portadas de sección y dos fichas fijas de cada sección, siempre las mismas para poder comparar (sin lo que dibuja el navegador al cargar, para no contar como visitas).</td></tr></tfoot></table>'; /* La nota va dentro de la tabla, como pie (Frankie 25-11-2026) */
+	}
+	if ( 'colores' === $gr && preg_match( '#<td class="tabla-nota"[^>]*>(.*?)</td>#s', $h, $nn ) ) { $h = preg_replace( '#<table.*?</table>#s', '<p class="cfs-texto-p"><small>' . $nn[1] . '</small></p>', $h );  $h = preg_replace( '# Pulsa en el título de una columna para ordenar por ella\\.#u', '', $h ); } /* Colores: el uso va dentro de la paleta (fragmento 670); aquí solo la nota y el botón (Frankie, 25-11-2026, CAMBIALO) */
+	if ( current_user_can( 'manage_options' ) ) {
+		static $js = false;
+		$h .= '<p><button type="button" class="cfs-pastilla-oscura cfs-med-btn">Medir ahora</button> <span class="cfs-etiqueta cfs-med-est" style="display:inline"></span></p>';
+		if ( ! $js ) { $js = true; $GLOBALS['cfs_med_js'] = '<script>(function(){var P=' . wp_json_encode( cfs_med_paginas() ) . ',R=' . wp_json_encode( esc_url_raw( rest_url( 'cfs-casa/v1/medida' ) ) ) . ',N=' . wp_json_encode( wp_create_nonce( 'wp_rest' ) ) . ';'
+			. 'function hex(c){var m=c.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?/);if(!m||(m[4]!==undefined&&+m[4]<.5))return"";return"#"+[m[1],m[2],m[3]].map(function(x){return(+x).toString(16).padStart(2,"0")}).join("")}'
+			. 'function mide(d,A){var w=d.defaultView;d.querySelectorAll("body *").forEach(function(e){if(e.closest("#wpadminbar,script,style,noscript,svg"))return;var r=e.getBoundingClientRect();if(!r.width||!r.height)return;var s=w.getComputedStyle(e);if(s.visibility==="hidden"||s.display==="none")return;'
+			. 'var t=Array.prototype.some.call(e.childNodes,function(n){return n.nodeType===3&&n.textContent.trim()});if(t){var f=Math.round(parseFloat(s.fontSize)*2)/2;if(f>0){A.letras[f]=(A.letras[f]||0)+1;var pw=s.fontWeight;A.pesos[pw]=(A.pesos[pw]||0)+1;var es=s.fontStyle==="italic"?"cursiva":"recta";A.estilos[es]=(A.estilos[es]||0)+1;var fa=s.fontFamily.split(",")[0].replace(/[\u0022\u0027]/g,"").trim().toLowerCase();A.familias[fa]=(A.familias[fa]||0)+1;}var c=hex(s.color);if(c)A.colores[c]=(A.colores[c]||0)+1;}'
+			. 'var b=hex(s.backgroundColor);if(b)A.fondos[b]=(A.fondos[b]||0)+1;var q=parseFloat(s.borderTopLeftRadius);if(q>0){var k=(s.borderTopLeftRadius.indexOf("%")>0||q>=99)?999:Math.round(q);A.esquinas[k]=(A.esquinas[k]||0)+1;}})}'
+			. 'document.addEventListener("click",function(ev){var B=ev.target.closest(".cfs-med-btn");if(!B)return;var E=document.querySelectorAll(".cfs-med-est");B.disabled=true;var A={letras:{},colores:{},fondos:{},esquinas:{},pesos:{},estilos:{},familias:{}},i=0;'
+			. 'var F=document.createElement("iframe");F.setAttribute("sandbox","allow-same-origin");F.style.cssText="position:fixed;left:var(--m689-izquierda-1);top:0;width:var(--m689-ancho-1);height:var(--m689-alto-1);border:0";document.body.appendChild(F);'
+			. 'function sig(){if(i>=P.length){F.remove();E.forEach(function(x){x.textContent="Guardando…"});fetch(R,{method:"POST",headers:{"X-WP-Nonce":N,"Content-Type":"application/json"},body:JSON.stringify(Object.assign({paginas:P},A))}).then(function(r){return r.json()}).then(function(){location.reload()}).catch(function(){E.forEach(function(x){x.textContent="No se pudo guardar."});B.disabled=false});return;}'
+			. 'E.forEach(function(x){x.textContent="Midiendo "+(i+1)+" de "+P.length+"…"});F.onload=function(){setTimeout(function(){try{mide(F.contentDocument,A)}catch(e){}i++;sig()},1500)};F.src=P[i]+(P[i].indexOf("?")<0?"?":"&")+"cfs_medir=1";}sig();});})();</script>'; add_action( 'wp_footer', function () { echo $GLOBALS['cfs_med_js']; }, 99 ); } /* el programa va al pie de la página: dentro del texto, WordPress estropea algunos signos */
+	}
+	return $h . '</div>';
+} );

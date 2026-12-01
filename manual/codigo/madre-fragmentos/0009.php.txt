@@ -1,0 +1,15 @@
+/* Reflejo en GitHub del fragmento 9 de Madre («[M3 Tarjeta] Claude - logos en tarjetas de categoria (imagen destacada)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M3 Tarjeta] Logo de cada ficha en el listado de una sección. Datos y forma: familia «Tarjeta» (fragmento 68). Copia anterior: fragmento 69. */
+add_action( 'wp_footer', function () {
+	if ( ! is_tax( 'doc_category' ) ) { return; }
+	$mapa = cfs_tarjeta_mapa_logos();
+	?>
+<script>
+(function(){
+  var m = <?php echo wp_json_encode( $mapa ); ?>;
+  function pon(){ window.cfsTarjeta.logoListado(m); }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pon); } else { pon(); }
+})();
+</script>
+<?php } );

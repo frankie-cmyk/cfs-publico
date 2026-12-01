@@ -1,0 +1,156 @@
+/* Reflejo en GitHub del fragmento 539 de Madre («[M5c] Etiquetas por grupos y automáticas (Claude, 11-11-2026)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Etiquetas por grupos y automáticas (Frankie, 11-11-2026: herramientas y temas «deben ser dinámicos: si entran más, tendrán que reubicarse, crear las etiquetas y reconfigurar sus relaciones»; «ok»).
+ * Cada etiqueta tiene un grupo (campo cfs_grupo): herramienta (familia de aplicaciones), tema, papel (Emisor, Receptor, Colaborador externo) o sistema (Introducción de sección).
+ *  · Las de sistema no se muestran en la lista de etiquetas de la página ni cuentan para «Relacionadas»; siguen haciendo su trabajo.
+ *  · Herramientas: la familia de cada aplicación sale de la empresa que la hace (su cuadro «Datos de la empresa» apunta al mismo registro de empresa).
+ *    Una aplicación nueva de una familia que ya existe recibe su etiqueta; si una empresa llega a tener dos aplicaciones o más, se crea su familia.
+ *  · Temas: al publicar o cambiar una página, Madre (Claude, con la clave de Madre) la lee y le pone sus temas; si ninguno encaja, crea uno nuevo.
+ *  · Cada cambio automático queda en «Gestor web › Opciones de componentes › Cambios de etiquetas», con su deshacer.
+ * Revertir: quitar este bloque (las etiquetas puestas se quedan; se quitan desde la lista de cambios). */
+function cfs_tg_grupos() { return array( 'herramienta' => 'Herramientas', 'tema' => 'Temas', 'papel' => 'Papeles', 'sistema' => 'Marcas de funcionamiento' ); }
+function cfs_tg_grupo( $tid ) { $g = get_term_meta( (int) $tid, 'cfs_grupo', true ); return $g ? $g : 'tema'; }
+function cfs_tg_inicial() {
+	if ( get_option( 'cfs_tg_inicial' ) ) { return; }
+	$m = array( 'herramienta' => array( 'Adobe Creative Cloud', 'Atlassian', 'Google Workspace', 'Microsoft 365' ), 'papel' => array( 'Emisor', 'Receptor', 'Colaborador externo' ), 'sistema' => array( 'Introducción de sección' ) );
+	foreach ( (array) get_terms( array( 'taxonomy' => 'doc_tag', 'hide_empty' => false ) ) as $t ) {
+		$g = 'tema'; foreach ( $m as $k => $ns ) { if ( in_array( $t->name, $ns, true ) ) { $g = $k; } }
+		if ( ! get_term_meta( $t->term_id, 'cfs_grupo', true ) ) { update_term_meta( $t->term_id, 'cfs_grupo', $g ); }
+	}
+	update_option( 'cfs_tg_inicial', current_time( 'mysql' ), false );
+}
+add_action( 'init', 'cfs_tg_inicial', 30 );
+function cfs_tg_apunta( $id, $que, $antes, $despues, $nota = '' ) {
+	$l = get_option( 'cfs_tg_cambios', array() ); if ( ! is_array( $l ) ) { $l = array(); }
+	array_unshift( $l, array( 'f' => current_time( 'Y-m-d H:i' ), 'id' => (int) $id, 'que' => $que, 'antes' => array_values( (array) $antes ), 'despues' => array_values( (array) $despues ), 'nota' => $nota ) );
+	update_option( 'cfs_tg_cambios', array_slice( $l, 0, 300 ), false );
+}
+/* No mostrar las marcas de sistema en la lista de etiquetas de la página. */
+add_filter( 'term_links-doc_tag', function ( $links ) {
+	$fuera = array(); foreach ( (array) get_terms( array( 'taxonomy' => 'doc_tag', 'hide_empty' => false, 'meta_key' => 'cfs_grupo', 'meta_value' => 'sistema' ) ) as $t ) { $fuera[] = get_term_link( $t ); }
+	return array_values( array_filter( (array) $links, function ( $a ) use ( $fuera ) { foreach ( $fuera as $u ) { if ( is_string( $u ) && false !== strpos( $a, 'href="' . esc_url( $u ) . '"' ) ) { return false; } } return true; } ) );
+} );
+function cfs_tg_sistema_ids() { return array_map( 'intval', (array) get_terms( array( 'taxonomy' => 'doc_tag', 'hide_empty' => false, 'fields' => 'ids', 'meta_key' => 'cfs_grupo', 'meta_value' => 'sistema' ) ) ); }
+
+/* Herramientas: familias por empresa. */
+function cfs_tg_familias( $aplicar = false ) {
+	$cat = 10; /* Aplicaciones */
+	$apps = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $cat ) ) ) );
+	$por = array();
+	foreach ( $apps as $a ) { foreach ( ( function_exists( 'cfs_cuadros' ) ? cfs_cuadros( $a ) : array() ) as $q ) { if ( ! empty( $q['ref'] ) ) { $por[ $q['ref'] ][] = $a; break; } } }
+	$herr = array(); foreach ( (array) get_terms( array( 'taxonomy' => 'doc_tag', 'hide_empty' => false, 'meta_key' => 'cfs_grupo', 'meta_value' => 'herramienta' ) ) as $t ) { $herr[ $t->term_id ] = $t; }
+	$plan = array();
+	foreach ( $por as $ref => $lista ) {
+		if ( count( $lista ) < 2 ) { continue; }
+		/* Nombre de la familia: la etiqueta de herramienta que ya lleva la mayoría; si no hay, la ficha cuyo nombre es el de una etiqueta; si no, el nombre de la ficha más corta que no sea de un producto suelto. */
+		$cuenta = array();
+		foreach ( $lista as $a ) { foreach ( (array) wp_get_post_terms( $a->ID, 'doc_tag', array( 'fields' => 'ids' ) ) as $tid ) { if ( isset( $herr[ $tid ] ) ) { $cuenta[ $tid ] = ( $cuenta[ $tid ] ?? 0 ) + 1; } } }
+		arsort( $cuenta ); $tid = $cuenta ? (int) key( $cuenta ) : 0; $nombre = $tid ? $herr[ $tid ]->name : '';
+		if ( ! $tid ) { foreach ( $lista as $a ) { $t = get_term_by( 'name', $a->post_title, 'doc_tag' ); if ( $t ) { $tid = (int) $t->term_id; $nombre = $t->name; break; } } }
+		if ( ! $tid ) { $e = function_exists( 'cfs_cuadros_empresas' ) ? cfs_cuadros_empresas() : array(); $nombre = ''; foreach ( (array) ( $e[ $ref ]['filas'] ?? array() ) as $f ) { if ( 'Empresa' === trim( wp_strip_all_tags( $f[0] ) ) ) { $nombre = trim( preg_replace( '/,?\s*(S\.?A\.?U?\.?|S\.?L\.?U?\.?|Inc\.?|Ltd\.?|Limited|GmbH|LLC|S\.?p\.?A\.?|B\.?V\.?|Corp\.?|Corporation)$/iu', '', wp_strip_all_tags( $f[1] ) ) ); } } }
+		if ( '' === $nombre ) { continue; }
+		$faltan = array(); foreach ( $lista as $a ) { if ( ! $tid || ! has_term( $tid, 'doc_tag', $a ) ) { $faltan[] = $a->ID; } }
+		$plan[] = array( 'familia' => $nombre, 'tid' => $tid, 'fichas' => wp_list_pluck( $lista, 'post_title' ), 'faltan' => $faltan );
+		if ( $aplicar && $faltan ) {
+			if ( ! $tid ) { $r = wp_insert_term( $nombre, 'doc_tag' ); if ( is_wp_error( $r ) ) { continue; } $tid = (int) $r['term_id']; update_term_meta( $tid, 'cfs_grupo', 'herramienta' ); cfs_tg_apunta( 0, 'Familia nueva «' . $nombre . '»', array(), array( $nombre ) ); }
+			foreach ( $faltan as $pid ) { $antes = wp_get_post_terms( $pid, 'doc_tag', array( 'fields' => 'names' ) ); wp_add_object_terms( $pid, $tid, 'doc_tag' ); cfs_tg_apunta( $pid, 'Familia', $antes, wp_get_post_terms( $pid, 'doc_tag', array( 'fields' => 'names' ) ) ); }
+		}
+	}
+	return $plan;
+}
+
+/* Temas: Madre los pone al publicar o cambiar una página (en segundo plano, para no hacer esperar al guardar). */
+add_action( 'save_post_docs', function ( $id, $p ) {
+	if ( wp_is_post_revision( $id ) || 'publish' !== $p->post_status || defined( 'CFS_TG_DENTRO' ) ) { return; }
+	if ( ! wp_next_scheduled( 'cfs_tg_temas_de', array( (int) $id ) ) ) { wp_schedule_single_event( time() + 60, 'cfs_tg_temas_de', array( (int) $id ) ); }
+	if ( has_term( 10, 'doc_category', $p ) && ! wp_next_scheduled( 'cfs_tg_familias_ev' ) ) { wp_schedule_single_event( time() + 90, 'cfs_tg_familias_ev' ); }
+}, 20, 2 );
+add_action( 'cfs_tg_familias_ev', function () { cfs_tg_familias( true ); } );
+add_action( 'cfs_tg_temas_de', 'cfs_tg_temas_de' );
+function cfs_tg_temas_de( $id, $probar = false ) {
+	$p = get_post( $id ); if ( ! $p || 'docs' !== $p->post_type ) { return array( 'error' => 'no existe' ); }
+	if ( ! function_exists( 'cfs_panic_opt' ) ) { return array( 'error' => 'sin acceso a Claude' ); }
+	$o = cfs_panic_opt(); $key = isset( $o['key'] ) ? (string) $o['key'] : ''; if ( '' === $key ) { return array( 'error' => 'sin clave' ); }
+	$modelo = ! empty( $o['modelo'] ) ? (string) $o['modelo'] : 'claude-sonnet-5-5';
+	$temas = array(); foreach ( (array) get_terms( array( 'taxonomy' => 'doc_tag', 'hide_empty' => false ) ) as $t ) { if ( 'tema' === cfs_tg_grupo( $t->term_id ) ) { $temas[ $t->term_id ] = $t->name; } }
+	$texto = mb_substr( trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( strip_shortcodes( $p->post_content ) ) ) ), 0, 6000 );
+	$cats = implode( ', ', (array) wp_get_post_terms( $id, 'doc_category', array( 'fields' => 'names' ) ) );
+	$pide = "Eres Madre, la intranet de Confirmsign. Elige los temas de esta página entre los de la lista. Pon solo los que de verdad trata la página (entre 0 y 3). Nunca uses ni propongas un tema que repita el nombre de una sección de Madre (por ejemplo Competidores, Clientes, Aplicaciones o Proveedores): eso ya lo dice la sección. "
+		. "Si trata claramente un tema que no está en la lista y que servirá para otras páginas, propón uno nuevo, corto y en español (dos o tres palabras, con mayúscula solo al principio). Si no, no propongas ninguno.\n"
+		. "Responde solo con JSON: {\"temas\":[\"…\"],\"nuevo\":\"…\" o \"\"}.\n\nTEMAS: " . implode( '; ', $temas ) . "\n\nSECCIÓN: " . $cats . "\nTÍTULO: " . $p->post_title . "\nTEXTO: " . $texto;
+	$r = wp_remote_post( 'https://api.anthropic.com/v1/messages', array( 'timeout' => 60, 'headers' => array( 'x-api-key' => $key, 'anthropic-version' => '2023-06-01', 'content-type' => 'application/json' ),
+		'body' => wp_json_encode( array( 'model' => $modelo, 'max_tokens' => 300, 'messages' => array( array( 'role' => 'user', 'content' => $pide ) ) ) ) ) );
+	if ( is_wp_error( $r ) ) { return array( 'error' => $r->get_error_message() ); }
+	$j = json_decode( wp_remote_retrieve_body( $r ), true ); $txt = (string) ( $j['content'][0]['text'] ?? '' );
+	if ( ! preg_match( '/\{.*\}/s', $txt, $m ) ) { return array( 'error' => 'respuesta sin JSON' ); }
+	$d = json_decode( $m[0], true ); if ( ! is_array( $d ) ) { return array( 'error' => 'JSON roto' ); }
+	$elegidos = array(); foreach ( (array) ( $d['temas'] ?? array() ) as $n ) { $k = array_search( trim( (string) $n ), $temas, true ); if ( false !== $k ) { $elegidos[] = (int) $k; } }
+	$nuevo = trim( sanitize_text_field( (string) ( $d['nuevo'] ?? '' ) ) );
+	if ( $probar ) { return array( 'temas' => array_map( function ( $k ) use ( $temas ) { return $temas[ $k ]; }, $elegidos ), 'nuevo' => $nuevo ); }
+	/* Un tema nuevo no puede repetir el nombre de una sección. */
+	foreach ( (array) get_terms( array( 'taxonomy' => 'doc_category', 'hide_empty' => false, 'fields' => 'names' ) ) as $sec ) { if ( 0 === strcasecmp( remove_accents( $sec ), remove_accents( $nuevo ) ) ) { $nuevo = ''; } }
+	if ( '' !== $nuevo && mb_strlen( $nuevo ) <= 40 && ! in_array( $nuevo, $temas, true ) ) {
+		$x = wp_insert_term( $nuevo, 'doc_tag' ); if ( ! is_wp_error( $x ) ) { update_term_meta( (int) $x['term_id'], 'cfs_grupo', 'tema' ); $elegidos[] = (int) $x['term_id']; cfs_tg_apunta( 0, 'Tema nuevo «' . $nuevo . '»', array(), array( $nuevo ), 'a partir de «' . $p->post_title . '»' ); }
+	}
+	/* Se cambian solo los temas; las herramientas, papeles y marcas de la página se quedan como están. */
+	$actual = array_map( 'intval', (array) wp_get_post_terms( $id, 'doc_tag', array( 'fields' => 'ids' ) ) );
+	$otros = array_values( array_filter( $actual, function ( $t ) { return 'tema' !== cfs_tg_grupo( $t ); } ) );
+	$final = array_values( array_unique( array_merge( $otros, $elegidos ) ) ); sort( $final ); $a2 = $actual; sort( $a2 );
+	if ( $final === $a2 ) { return array( 'sin_cambios' => true ); }
+	$antes = wp_get_post_terms( $id, 'doc_tag', array( 'fields' => 'names' ) );
+	if ( ! defined( 'CFS_TG_DENTRO' ) ) { define( 'CFS_TG_DENTRO', true ); }
+	wp_set_object_terms( $id, $final, 'doc_tag' );
+	cfs_tg_apunta( $id, 'Temas', $antes, wp_get_post_terms( $id, 'doc_tag', array( 'fields' => 'names' ) ) );
+	return array( 'ok' => true );
+}
+add_action( 'rest_api_init', function () {
+	$m = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs/v1', '/etiquetas/familias', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function ( $r ) { return cfs_tg_familias( ! empty( $r['aplicar'] ) ); } ) );
+	register_rest_route( 'cfs/v1', '/etiquetas/temas', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function ( $r ) { return cfs_tg_temas_de( (int) $r['id'], ! empty( $r['probar'] ) ); } ) );
+	register_rest_route( 'cfs/v1', '/etiquetas/quitar', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function ( $r ) {
+		$tid = (int) $r['tid']; $t = get_term( $tid, 'doc_tag' ); if ( ! $t || is_wp_error( $t ) ) { return new WP_Error( 'no', 'no existe', array( 'status' => 404 ) ); }
+		if ( ! defined( 'CFS_TG_DENTRO' ) ) { define( 'CFS_TG_DENTRO', true ); }
+		$n = 0; foreach ( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => $tid ) ) ) ) as $pid ) { $antes = wp_get_post_terms( $pid, 'doc_tag', array( 'fields' => 'names' ) ); wp_remove_object_terms( $pid, $tid, 'doc_tag' ); cfs_tg_apunta( $pid, 'Quitado «' . $t->name . '»', $antes, wp_get_post_terms( $pid, 'doc_tag', array( 'fields' => 'names' ) ) ); $n++; }
+		update_term_meta( $tid, 'cfs_grupo', 'sistema' ); /* la etiqueta no se borra: queda guardada y apartada */
+		return array( 'quitadas' => $n );
+	} ) );
+	register_rest_route( 'cfs/v1', '/etiquetas/deshacer', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function ( $r ) {
+		$l = get_option( 'cfs_tg_cambios', array() ); $i = (int) $r['i']; if ( empty( $l[ $i ] ) || empty( $l[ $i ]['id'] ) ) { return new WP_Error( 'no', 'no se puede', array( 'status' => 400 ) ); }
+		$c = $l[ $i ]; $ids = array(); foreach ( $c['antes'] as $n ) { $t = get_term_by( 'name', $n, 'doc_tag' ); if ( $t ) { $ids[] = (int) $t->term_id; } }
+		if ( ! defined( 'CFS_TG_DENTRO' ) ) { define( 'CFS_TG_DENTRO', true ); }
+		$ahora = wp_get_post_terms( $c['id'], 'doc_tag', array( 'fields' => 'names' ) ); wp_set_object_terms( $c['id'], $ids, 'doc_tag' ); cfs_tg_apunta( $c['id'], 'Deshecho', $ahora, $c['antes'] ); return array( 'ok' => true );
+	} ) );
+} );
+/* En Opciones de componentes: grupos de cada etiqueta y los últimos cambios automáticos. */
+add_action( 'admin_menu', function () {
+	add_submenu_page( 'cfs-gestor', 'Etiquetas', 'Etiquetas', 'manage_options', 'cfs-etiquetas', function () {
+		if ( ! current_user_can( 'manage_options' ) ) { return; }
+		if ( isset( $_POST['cfs_tg_g'] ) && check_admin_referer( 'cfs_tg_g' ) ) {
+			foreach ( (array) $_POST['cfs_tg_g'] as $tid => $g ) { $g = sanitize_key( $g ); if ( isset( cfs_tg_grupos()[ $g ] ) ) { update_term_meta( (int) $tid, 'cfs_grupo', $g ); } }
+			echo '<div class="notice notice-success"><p>Guardado.</p></div>';
+		}
+		echo '<div class="wrap"><h1>Etiquetas</h1><p>Cada etiqueta tiene un grupo. Las familias de herramientas y los temas los pone Madre sola al publicar o cambiar una página; aquí se ven los cambios y se pueden deshacer.</p>';
+		echo '<form method="post">' . wp_nonce_field( 'cfs_tg_g', '_wpnonce', true, false ) . '<table class="widefat striped" style="max-width:min(var(--cfs-8col),100%)"><thead><tr><th>Etiqueta</th><th>Páginas</th><th>Grupo</th></tr></thead><tbody>';
+		foreach ( (array) get_terms( array( 'taxonomy' => 'doc_tag', 'hide_empty' => false ) ) as $t ) {
+			$g = cfs_tg_grupo( $t->term_id ); $sel = ''; foreach ( cfs_tg_grupos() as $k => $n ) { $sel .= '<option value="' . $k . '"' . selected( $g, $k, false ) . '>' . esc_html( $n ) . '</option>'; }
+			echo '<tr><td>' . esc_html( $t->name ) . '</td><td>' . (int) $t->count . '</td><td><select name="cfs_tg_g[' . (int) $t->term_id . ']">' . $sel . '</select></td></tr>';
+		}
+		echo '</tbody></table>'; submit_button( 'Guardar grupos' ); echo '</form>';
+		echo '<h2>Cambios automáticos</h2><table class="widefat striped"><thead><tr><th>Cuándo</th><th>Qué</th><th>Página</th><th>Antes</th><th>Después</th><th></th></tr></thead><tbody>';
+		$l = get_option( 'cfs_tg_cambios', array() );
+		if ( ! $l ) { echo '<tr><td colspan="6">Todavía no hay cambios.</td></tr>'; }
+		foreach ( (array) $l as $i => $c ) {
+			echo '<tr><td>' . esc_html( $c['f'] ) . '</td><td>' . esc_html( $c['que'] . ( $c['nota'] ? ' (' . $c['nota'] . ')' : '' ) ) . '</td><td>' . ( $c['id'] ? '<a href="' . esc_url( get_permalink( $c['id'] ) ) . '">' . esc_html( get_the_title( $c['id'] ) ) . '</a>' : '' ) . '</td><td>' . esc_html( implode( ', ', $c['antes'] ) ) . '</td><td>' . esc_html( implode( ', ', $c['despues'] ) ) . '</td><td>'
+				. ( $c['id'] ? '<button type="button" class="button cfs-tg-des" data-i="' . (int) $i . '">Deshacer</button>' : '' ) . '</td></tr>';
+		}
+		echo '</tbody></table></div>';
+		echo '<script>document.querySelectorAll(".cfs-tg-des").forEach(function(b){b.addEventListener("click",function(){b.disabled=true;fetch(' . wp_json_encode( rest_url( 'cfs/v1/etiquetas/deshacer' ) ) . ',{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":' . wp_json_encode( wp_create_nonce( 'wp_rest' ) ) . ',"Content-Type":"application/json"},body:JSON.stringify({i:+b.dataset.i})}).then(function(r){b.textContent=r.ok?"Deshecho":"No se pudo";});});});</script>';
+	} );
+}, 31 );
+
+/* La lista de etiquetas de BetterDocs no pasa por el filtro de enlaces: se ocultan aquí las marcas de sistema. */
+add_action( 'wp_head', function () {
+	if ( ! is_singular( 'docs' ) ) { return; }
+	$s = array(); foreach ( (array) get_terms( array( 'taxonomy' => 'doc_tag', 'hide_empty' => false, 'meta_key' => 'cfs_grupo', 'meta_value' => 'sistema' ) ) as $t ) { $u = get_term_link( $t ); if ( is_string( $u ) ) { $s[] = '.betterdocs-tags a[href="' . esc_url( $u ) . '"]'; } }
+	if ( $s ) { echo '<style id="cfs-tg-sistema">' . implode( ',', $s ) . '{display:none!important}</style>'; }
+}, 99 );

@@ -1,0 +1,70 @@
+/* Reflejo en GitHub del fragmento 619 de Madre («[M59 Cuándo] Claude - horarios y fechas vivos en las fichas»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M48 Cuándo] Claude 11-11-2026 (Frankie: «te doy OK y debe ser así en todo»). Ningún horario, frecuencia ni fecha de comprobación
+ * se escribe a mano en las fichas: se pinta con esta pieza, que lo lee de su fuente al abrir la página.
+ * [cfs_cuando k="barrido"]            → frecuencia del turno (clave del timbre, nombre del turno o tarea de la web), como en Salud de Madre.
+ * [cfs_cuando web="cfs_sgsi_cron"]    → frecuencia real de una tarea programada de la web.
+ * que="proxima" | "ultima" | "intervalo" | "todo" → próxima vez, última vez, solo el intervalo («15 minutos») o todo junto.
+ * [cfs_fuente_estado fuentes="rhino,pruebas"] → estado vivo de una o varias fuentes de datos (el sello de [M0 Frescura]).
+ * Revertir: desactivar este fragmento (las fichas enseñarían el código entre corchetes) o volver a la revisión anterior de cada ficha. */
+if ( ! function_exists( 'cfs_cuando_fecha' ) ) {
+function cfs_cuando_fecha( $ts ) { return $ts ? wp_date( 'j/n/Y, G:i', (int) $ts ) : ''; }
+function cfs_cuando_web( $hook ) {
+	$ev = wp_get_scheduled_event( (string) $hook );
+	if ( ! $ev ) { return array( 'txt' => 'sin programar ahora mismo', 'prox' => 0, 'iv' => 0 ); }
+	$sch = wp_get_schedules(); $iv = ( ! empty( $ev->schedule ) && isset( $sch[ $ev->schedule ] ) ) ? (int) $sch[ $ev->schedule ]['interval'] : 0;
+	$hm = wp_date( 'G:i', $ev->timestamp ); $dn = array( 1 => 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo' );
+	if ( ! $iv ) { $t = 'una sola vez, el ' . cfs_cuando_fecha( $ev->timestamp ); }
+	elseif ( WEEK_IN_SECONDS === $iv ) { $t = 'cada ' . $dn[ (int) wp_date( 'N', $ev->timestamp ) ] . ' a las ' . $hm; }
+	elseif ( DAY_IN_SECONDS === $iv ) { $t = 'cada día a las ' . $hm; }
+	elseif ( 0 === $iv % DAY_IN_SECONDS ) { $t = 'cada ' . ( $iv / DAY_IN_SECONDS ) . ' días'; }
+	elseif ( HOUR_IN_SECONDS === $iv ) { $t = 'cada hora'; }
+	elseif ( 0 === $iv % HOUR_IN_SECONDS ) { $t = 'cada ' . ( $iv / HOUR_IN_SECONDS ) . ' horas'; }
+	else { $t = 'cada ' . (int) round( $iv / 60 ) . ' minutos'; }
+	return array( 'txt' => $t, 'prox' => (int) $ev->timestamp, 'iv' => $iv );
+}
+function cfs_cuando_turno( $k ) {
+	if ( ! function_exists( 'cfs_turnos' ) || ! function_exists( 'cfs_turnos_salud' ) ) { return null; }
+	static $T = null, $S = null; /* una sola lectura por página, aunque la ficha use la pieza muchas veces */ if ( null === $T ) { $T = array_values( cfs_turnos() ); $S = array_values( cfs_turnos_salud() ); }
+	foreach ( $T as $i => $t ) {
+		if ( $k !== (string) ( $t['timbre'] ?? '' ) && $k !== (string) ( $t['web'] ?? '' ) && $k !== (string) ( $t['nombre'] ?? '' ) ) { continue; }
+		$s = $S[ $i ] ?? null; if ( ! $s ) { return null; }
+		$prox = 0; if ( is_string( $s[3] ) && 't' === substr( $s[3], 0, 1 ) ) { $prox = (int) substr( $s[3], 1 ); }
+		return array( 'txt' => (string) $s[1], 'prox' => $prox, 'ult' => (int) ( $s[5]['ts'] ?? 0 ), 'iv' => 0 );
+	}
+	return null;
+}
+function cfs_cuando_html( $a ) {
+	$a = shortcode_atts( array( 'k' => '', 'web' => '', 'que' => 'frecuencia' ), $a );
+	$r = '' !== $a['web'] ? cfs_cuando_web( sanitize_key( $a['web'] ) ) : cfs_cuando_turno( (string) $a['k'] );
+	if ( ! $r ) { return '<span class="cfs-vivo">sin dato de horario</span>'; }
+	switch ( $a['que'] ) {
+		case 'proxima': $o = $r['prox'] ? cfs_cuando_fecha( $r['prox'] ) : 'cuando haga falta'; break;
+		case 'ultima': $o = ! empty( $r['ult'] ) ? cfs_cuando_fecha( $r['ult'] ) : 'todavía no consta'; break;
+		case 'intervalo': $o = $r['iv'] ? ( $r['iv'] % 3600 ? (int) round( $r['iv'] / 60 ) . ' minutos' : ( 3600 === $r['iv'] ? 'una hora' : ( $r['iv'] / 3600 ) . ' horas' ) ) : $r['txt']; break;
+		case 'todo': $o = $r['txt'] . ( ! empty( $r['ult'] ) ? '; última vez, ' . cfs_cuando_fecha( $r['ult'] ) : '' ) . ( $r['prox'] ? '; próxima, ' . cfs_cuando_fecha( $r['prox'] ) : '' ); break;
+		default: $o = $r['txt'];
+	}
+	return '<span class="cfs-vivo">' . esc_html( $o ) . '</span>';
+}
+add_shortcode( 'cfs_cuando', 'cfs_cuando_html' );
+/* Para usar dentro de la programación: el mismo texto sin etiquetas, y cuántas normas hay en Certificaciones dicho en palabras. */
+function cfs_cuando_txt( $k = '', $web = '', $que = 'frecuencia' ) { return wp_strip_all_tags( cfs_cuando_html( array( 'k' => $k, 'web' => $web, 'que' => $que ) ) ); }
+function cfs_normas_n() { $n = 0; if ( function_exists( 'cfs_frescura_fuentes' ) ) { foreach ( array_keys( cfs_frescura_fuentes() ) as $k ) { if ( 0 === strpos( $k, 'cert_' ) ) { $n++; } } } return $n; }
+function cfs_num_letra( $n ) { $l = array( 'ninguna', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce' ); return isset( $l[ $n ] ) ? $l[ $n ] : (string) $n; }
+add_shortcode( 'cfs_normas_n', function () { return esc_html( cfs_num_letra( cfs_normas_n() ) ); } );
+
+add_shortcode( 'cfs_fuente_estado', function ( $a ) {
+	$a = shortcode_atts( array( 'fuentes' => '' ), $a );
+	$ks = array();
+	foreach ( array_map( 'trim', explode( ',', (string) $a['fuentes'] ) ) as $f ) {
+		if ( '*' === substr( $f, -1 ) && function_exists( 'cfs_frescura_fuentes' ) ) { $p = sanitize_key( substr( $f, 0, -1 ) ); foreach ( array_keys( cfs_frescura_fuentes() ) as $k ) { if ( 0 === strpos( $k, $p ) ) { $ks[] = $k; } } }
+		elseif ( '' !== $f ) { $ks[] = sanitize_key( $f ); }
+	} /* «cert_*» = todas las fuentes que empiezan así (una norma nueva entra sola). */
+	return function_exists( 'cfs_sello_html' ) && $ks ? cfs_sello_html( $ks ) : '';
+} );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['cuando'] = array( 'nombre' => 'Cuándo: frecuencia, próxima y última vez de cada turno o tarea, leídas de su programación real', 'actual' => 'Fragmento «[M48 Cuándo]»', 'destino' => 'Una sola pieza', 'global' => true, 'funcion' => true );
+	return $f;
+}, 100 );
+}

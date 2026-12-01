@@ -1,0 +1,429 @@
+/* Reflejo en GitHub del fragmento 476 de Madre («[M10 Gráficas] Claude - En datos: clientes, concentración y retención desde el libro de facturación»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* ---------- En datos: clientes, concentración y retención ----------
+ * Llena los puntos Clientes, Retención y Oportunidades y riesgos de la página
+ * En datos con lo que se puede calcular del libro de facturación, que la web ya
+ * lee (la misma fuente del apartado Facturación, consulta CON-07).
+ * Todo son importes facturados sin IVA. No es ingreso recurrente ni ARR: el
+ * libro dice a quién se factura y cuánto, no qué se factura.
+ * Nada se escribe a mano: cada cifra se calcula al abrir la página.
+ */
+
+/* Nombre de empresa, limpio de forma jurídica y puntuación, para que las
+ * variantes de una misma denominación cuenten como una sola. */
+function cfs_cart_norm( $s ) {
+	$s = (string) $s;
+	if ( function_exists( 'remove_accents' ) ) { $s = remove_accents( $s ); }
+	$s = mb_strtolower( $s );
+	$s = preg_replace( '#[^a-z0-9 ]#', ' ', $s );
+	$s = preg_replace( '#\b(s l u|s l|s a u|s a|s coop|sl|sa|slu|sau|efc|e f c|sociedad|limitada|anonima|unipersonal|ltd|limited|inc)\b#', ' ', $s );
+	return trim( preg_replace( '#\s+#', ' ', $s ) );
+}
+
+/* Sociedades distintas que son el mismo cliente. Solo las acreditadas: hoy, las
+ * dos sociedades del grupo Abanca, que es como se trata en su ficha. Sin NIF en
+ * el libro no se puede ir más allá sin inventar. */
+function cfs_cart_acreditados() {
+	return array( 'abanca' => 'Abanca' );
+}
+
+/* El cliente al que se asigna una factura. */
+function cfs_cart_cliente( $nombre ) {
+	$n = cfs_cart_norm( $nombre );
+	if ( '' === $n ) { return ''; }
+	foreach ( cfs_cart_acreditados() as $pre => $grupo ) {
+		if ( 0 === strpos( $n, $pre ) ) { return $grupo; }
+	}
+	return $n;
+}
+
+/* Para enseñarlo: el nombre tal cual aparece más veces en el libro. */
+function cfs_cart_bonito( $clave, $vistos ) {
+	/* Un grupo acreditado se enseña con el nombre del grupo, no con el de una de
+	 * sus sociedades: lo que se mide es el grupo entero. */
+	if ( in_array( $clave, cfs_cart_acreditados(), true ) ) { return $clave; }
+	if ( isset( $vistos[ $clave ] ) ) { arsort( $vistos[ $clave ] ); return key( $vistos[ $clave ] ); }
+	return $clave;
+}
+
+/* Todo el cálculo, de una vez. */
+function cfs_cart_datos() {
+	static $c = null; if ( null !== $c ) { return $c; }
+	if ( ! function_exists( 'cfs_fact_datos' ) ) { return array( 'error' => 'no está la pieza de facturación' ); }
+	$d = cfs_fact_datos();
+	if ( empty( $d['filas'] ) ) { return array( 'error' => 'el libro de facturación no se ha podido leer' ); }
+
+	$mes = array(); $mescli = array(); $anocli = array(); $vistos = array(); $primera = array(); $nfact = 0;
+	foreach ( (array) $d['filas'] as $f ) {
+		$y = (int) $f[0]; $m = (int) $f[1];
+		if ( $y < 2000 || $m < 1 || $m > 12 ) { continue; }
+		$nom = isset( $f[4] ) ? trim( (string) $f[4] ) : '';
+		$cli = cfs_cart_cliente( $nom );
+		if ( '' === $cli ) { continue; }
+		$imp = isset( $f[5] ) && is_numeric( $f[5] ) ? (float) $f[5] : 0.0;
+		$ym  = $y * 100 + $m;
+		$nfact++;
+		$mes[ $ym ] = ( isset( $mes[ $ym ] ) ? $mes[ $ym ] : 0 ) + $imp;
+		$mescli[ $ym ][ $cli ] = ( isset( $mescli[ $ym ][ $cli ] ) ? $mescli[ $ym ][ $cli ] : 0 ) + $imp;
+		$anocli[ $y ][ $cli ]  = ( isset( $anocli[ $y ][ $cli ] ) ? $anocli[ $y ][ $cli ] : 0 ) + $imp;
+		$vistos[ $cli ][ $nom ] = ( isset( $vistos[ $cli ][ $nom ] ) ? $vistos[ $cli ][ $nom ] : 0 ) + 1;
+		if ( ! isset( $primera[ $cli ] ) || $ym < $primera[ $cli ] ) { $primera[ $cli ] = $ym; }
+	}
+	if ( ! $mes ) { return array( 'error' => 'el libro no tiene facturas legibles' ); }
+	ksort( $mes ); ksort( $mescli ); ksort( $anocli );
+
+	$meses = array_keys( $mes );
+	$ultimo = end( $meses );
+	$v1 = array(); $v2 = array();
+	$y = (int) floor( $ultimo / 100 ); $m = $ultimo % 100;
+	for ( $i = 0; $i < 24; $i++ ) {
+		$ym = $y * 100 + $m;
+		if ( $i < 12 ) { $v1[] = $ym; } else { $v2[] = $ym; }
+		$m--; if ( $m < 1 ) { $m = 12; $y--; }
+	}
+	$sum = function ( $ventana ) use ( $mescli ) {
+		$o = array();
+		foreach ( $ventana as $ym ) {
+			if ( empty( $mescli[ $ym ] ) ) { continue; }
+			foreach ( $mescli[ $ym ] as $k => $v ) { $o[ $k ] = ( isset( $o[ $k ] ) ? $o[ $k ] : 0 ) + $v; }
+		}
+		arsort( $o ); return $o;
+	};
+	$c = array(
+		'mes' => $mes, 'mescli' => $mescli, 'anocli' => $anocli, 'vistos' => $vistos,
+		'primera' => $primera, 'ultimo' => $ultimo, 'v1' => $v1, 'v2' => $v2,
+		'a1' => $sum( $v1 ), 'a2' => $sum( $v2 ), 'nfact' => $nfact,
+		'libro' => isset( $d['libro'] ) ? $d['libro'] : '',
+		'leido' => isset( $d['leido'] ) ? (int) $d['leido'] : 0,
+	);
+	return $c;
+}
+
+function cfs_cart_eur( $n ) { return number_format_i18n( round( (float) $n ) ) . ' €'; }
+function cfs_cart_pct( $p, $t ) { return $t > 0 ? number_format_i18n( 100 * $p / $t, 1 ) . ' %' : '—'; }
+function cfs_cart_mes_txt( $ym ) {
+	$m = array( 1 => 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' );
+	$i = $ym % 100;
+	return ( isset( $m[ $i ] ) ? $m[ $i ] : '?' ) . ' de ' . (int) floor( $ym / 100 );
+}
+/* El mes en corto, para que quepan doce etiquetas en el eje de una gráfica. */
+function cfs_cart_mes_corto( $ym ) {
+	$m = array( 1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic' );
+	$i = $ym % 100;
+	return ( isset( $m[ $i ] ) ? $m[ $i ] : '?' ) . ' ' . substr( (string) (int) floor( $ym / 100 ), 2 );
+}
+function cfs_cart_ventana_txt( $v ) {
+	$o = $v; sort( $o );
+	return 'de ' . cfs_cart_mes_txt( $o[0] ) . ' a ' . cfs_cart_mes_txt( end( $o ) );
+}
+
+/* La franja que dice de cuándo son los datos: cuándo se miró el libro y hasta
+ * dónde llega lo que hay dentro, que son dos cosas distintas. */
+function cfs_cart_cuando( $D ) {
+	$sinc = $D['leido'] ? date_i18n( 'j \d\e F \d\e Y, H:i', $D['leido'] ) : 'sin registrar';
+	return '<p class="cfs-cart-cuando"><strong>Última lectura del libro:</strong> ' . esc_html( $sinc )
+		. '. <strong>Último mes cubierto por los datos:</strong> ' . esc_html( cfs_cart_mes_txt( $D['ultimo'] ) )
+		. '. Aunque la web mire el libro cada día, no hay datos más nuevos que ese mes.</p>';
+}
+
+/* A partir de aquí todo se pinta con las piezas que ya tiene Madre: la caja de
+ * En datos (cfs_ed_pinta_caja), la gráfica del patrón único (cfs_graf) y la
+ * tabla de datos de las gráficas (cfs_fact_tabla). Aquí no se inventa ningún
+ * estilo ni ninguna tabla. */
+
+/* Una tabla con el componente de la casa; si no estuviera, no se pinta nada. */
+function cfs_cart_tabla( $cab, $filas, $titulo = '', $total = null ) {
+	if ( ! function_exists( 'cfs_fact_tabla' ) ) { return ''; }
+	return cfs_fact_tabla( $cab, $filas, $titulo, $total, array( 0 ) );
+}
+
+/* El pie de cada caja: de cuándo se leyó el libro y hasta dónde llegan los datos. */
+function cfs_cart_pie( $D ) {
+	$sinc = $D['leido'] ? wp_date( 'j \d\e F \d\e Y, H:i', $D['leido'] ) : 'sin registrar';
+	return 'Libro de facturación del Dropbox (consulta CON-07) · leído el ' . $sinc
+		. ' · los datos llegan hasta ' . cfs_cart_mes_txt( $D['ultimo'] )
+		. ' · importes sin IVA';
+}
+
+/* Los retos, con la tabla de la casa y sin nombre puesto por Claude. */
+function cfs_cart_retos( $filas ) {
+	if ( ! $filas ) { return ''; }
+	$f = array();
+	foreach ( $filas as $x ) {
+		$f[] = array( esc_html( $x[0] ), esc_html( $x[1] ), esc_html( $x[2] ), esc_html( $x[3] ), 'Propuesta' );
+	}
+	return cfs_cart_tabla( array( 'Lo que pasa', 'Qué hacer', 'Quién', 'Para cuándo', 'Estado' ), $f, 'Retos que salen de estos datos' );
+}
+
+/* 1. Concentración, y las cuentas que suben y bajan. */
+function cfs_cart_riesgos( $D ) {
+	$a1 = $D['a1']; $a2 = $D['a2'];
+	$t1 = array_sum( $a1 ); $t2 = array_sum( $a2 );
+	$nom = array_keys( $a1 );
+	$pri = $nom ? $nom[0] : '';
+	$ppri = '' !== $pri ? $a1[ $pri ] : 0;
+	$quien = cfs_cart_bonito( $pri, $D['vistos'] );
+	$cinco = 0; $i = 0;
+	foreach ( $a1 as $k => $v ) { if ( $i++ >= 5 ) { break; } $cinco += $v; }
+
+	/* La gráfica: el peso del mayor cliente, el año entero y los últimos cinco (norma 37). */
+	$cerr = sprintf( '%04d-%02d', (int) floor( $D['ultimo'] / 100 ), $D['ultimo'] % 100 );
+	$mescli = $D['mescli'];
+	$G = function_exists( 'cfs_graf_anio' ) ? cfs_graf_anio( function ( $y, $m ) use ( $mescli, $pri ) {
+		$ym = $y * 100 + $m;
+		if ( empty( $mescli[ $ym ] ) ) { return null; }
+		$tm = array_sum( $mescli[ $ym ] );
+		if ( $tm <= 0 ) { return null; }
+		$pm = isset( $mescli[ $ym ][ $pri ] ) ? $mescli[ $ym ][ $pri ] : 0;
+		return round( 100 * $pm / $tm, 1 );
+	}, $cerr ) : array( 'ts' => array(), 'h' => array(), 'series' => array() );
+
+	/* La tabla, con los doce últimos meses completos. */
+	$v = $D['v1']; sort( $v );
+	$filas = array();
+	foreach ( $v as $ym ) {
+		$fila = isset( $D['mescli'][ $ym ] ) ? $D['mescli'][ $ym ] : array();
+		arsort( $fila );
+		$tm = array_sum( $fila );
+		$pm = isset( $fila[ $pri ] ) ? $fila[ $pri ] : 0;
+		$c5 = 0; $n = 0; foreach ( $fila as $vv ) { if ( $n++ >= 5 ) { break; } $c5 += $vv; }
+		$filas[] = array( cfs_cart_mes_txt( $ym ), cfs_cart_eur( $tm ), cfs_cart_eur( $pm ), cfs_cart_pct( $pm, $tm ), cfs_cart_pct( $c5, $tm ) );
+	}
+	$graficas = array( array(
+		'titulo' => 'Cuánto pesa el mayor cliente, mes a mes',
+		'sub'    => 'Qué parte de lo facturado cada mes se lleva ' . $quien . ', un año por línea. Cuanto más arriba, más depende la empresa de un solo cliente. El peso de las cinco mayores cuentas está en la tabla de debajo.',
+		'fuente' => cfs_cart_pie( $D ),
+		'ts'     => $G['ts'],
+		'h'      => $G['h'],
+		'series' => $G['series'],
+		'unidad' => 'por ciento de lo facturado',
+		'alto'   => 280,
+	) );
+
+	$h = cfs_cart_tabla(
+		array( 'Mes', 'Facturación', $quien, 'Peso', 'Los cinco mayores' ),
+		$filas,
+		'Concentración mes a mes'
+	);
+
+	$dif = array();
+	foreach ( $a1 as $k => $x ) { $dif[ $k ] = $x - ( isset( $a2[ $k ] ) ? $a2[ $k ] : 0 ); }
+	foreach ( $a2 as $k => $x ) { if ( ! isset( $a1[ $k ] ) ) { $dif[ $k ] = -$x; } }
+	arsort( $dif );
+	$suben = array_slice( $dif, 0, 5, true );
+	$bajan = array_slice( array_reverse( $dif, true ), 0, 5, true );
+	$pinta = function ( $lista, $titulo ) use ( $a1, $a2, $D ) {
+		$f = array();
+		foreach ( $lista as $k => $d ) {
+			$f[] = array(
+				esc_html( cfs_cart_bonito( $k, $D['vistos'] ) ),
+				cfs_cart_eur( isset( $a1[ $k ] ) ? $a1[ $k ] : 0 ),
+				cfs_cart_eur( isset( $a2[ $k ] ) ? $a2[ $k ] : 0 ),
+				( $d >= 0 ? '+' : '−' ) . cfs_cart_eur( abs( $d ) ),
+			);
+		}
+		return cfs_cart_tabla( array( 'Cliente', 'Doce meses', 'Los doce anteriores', 'Diferencia' ), $f, $titulo );
+	};
+	$h .= $pinta( $suben, 'Las cinco cuentas que más suben' ) . $pinta( $bajan, 'Las cinco cuentas que más bajan' );
+
+	$retos = array();
+	if ( $t1 > 0 && $ppri / $t1 > 0.5 ) {
+		$retos[] = array( $quien . ' es el ' . cfs_cart_pct( $ppri, $t1 ) . ' de lo facturado en doce meses.', 'Desarrollar facturación fuera del cliente principal y fijar una meta de peso máximo.', 'Por adjudicar', 'Por acordar' );
+	}
+	$caida = 0; $cual = '';
+	foreach ( $bajan as $k => $d ) { if ( $d < $caida ) { $caida = $d; $cual = $k; } }
+	if ( '' !== $cual && $caida < 0 ) {
+		$retos[] = array( cfs_cart_bonito( $cual, $D['vistos'] ) . ' factura ' . cfs_cart_eur( abs( $caida ) ) . ' menos que en los doce meses anteriores.', 'Revisar la cuenta: contrato, consumo y motivo de la caída.', 'Por adjudicar', 'Por acordar' );
+	}
+	$h .= cfs_cart_retos( $retos );
+	$h .= '<p class="cfs-graf-fuente">Lo que falta para completar el cuadro está apuntado en la lista de pendientes del cuadro financiero. Ningún hueco se rellena aquí con estimaciones.</p>';
+
+	return cfs_cart_caja( array(
+		'id'       => 'cartera-riesgos',
+		'titulo'   => 'Concentración y cuentas a vigilar',
+		'nota'     => 'Facturado sin IVA, ' . cfs_cart_ventana_txt( $D['v1'] ),
+		'kpis'     => array(
+			array( 'Peso del mayor cliente', cfs_cart_pct( $ppri, $t1 ), $quien ),
+			array( 'Peso de los cinco mayores', cfs_cart_pct( $cinco, $t1 ), 'de ' . count( $a1 ) . ' empresas' ),
+			array( 'Facturado en doce meses', cfs_cart_eur( $t1 ), cfs_cart_ventana_txt( $D['v1'] ) ),
+		),
+		'graficas' => $graficas,
+		'tablas'   => $h,
+		'pie'      => cfs_cart_pie( $D ),
+	) );
+}
+
+/* La caja, igual que las demás de En datos: gráficas del patrón único, debajo
+ * las tablas y el pie de fuente. */
+function cfs_cart_caja( $c ) {
+	if ( ! function_exists( 'cfs_graf_caja' ) ) { return ''; }
+	$html = '';
+	if ( function_exists( 'cfs_graf' ) ) {
+		foreach ( (array) $c['graficas'] as $g ) {
+			$html .= cfs_graf( array(
+				'titulo' => $g['titulo'], 'sub' => $g['sub'], 'fuente' => $g['fuente'],
+				'ts' => $g['ts'], 'h' => $g['h'], 'series' => $g['series'],
+				'marcas' => array_map( null, $g['ts'], $g['h'] ),
+				'apilado' => false, 'total' => false,
+				'unidad' => $g['unidad'], 'prep' => 'en', 'alto' => $g['alto'],
+			) );
+		}
+	}
+	$html .= isset( $c['tablas'] ) ? $c['tablas'] : '';
+	$html = '<div class="cfs-en-datos">' . $html . '</div>';
+	if ( ! empty( $c['pie'] ) ) { $html .= '<p class="cfs-graf-fuente cfs-ed-pie">' . esc_html( $c['pie'] ) . '</p>'; }
+	return '<div class="cfs-ed-caja" data-caja="' . esc_attr( $c['id'] ) . '">' . cfs_graf_caja( $c['titulo'], $c['nota'], $c['kpis'], $html ) . '</div>';
+}
+
+/* 2 y 3. Base de clientes y crecimiento con y sin el principal. */
+function cfs_cart_clientes( $D ) {
+	$a1 = $D['a1']; $a2 = $D['a2'];
+	$t1 = array_sum( $a1 ); $t2 = array_sum( $a2 );
+	$nom = array_keys( $a1 );
+	$pri = $nom ? $nom[0] : '';
+	$quien = cfs_cart_bonito( $pri, $D['vistos'] );
+	$s1 = $t1 - ( isset( $a1[ $pri ] ) ? $a1[ $pri ] : 0 );
+	$s2 = $t2 - ( isset( $a2[ $pri ] ) ? $a2[ $pri ] : 0 );
+	$var = function ( $a, $b ) { return $b > 0 ? number_format_i18n( ( $a / $b - 1 ) * 100, 1 ) . ' %' : '—'; };
+
+	$v1 = $D['v1']; sort( $v1 ); $desde = $v1[0];
+	$nuevas = array();
+	foreach ( $a1 as $k => $x ) { if ( isset( $D['primera'][ $k ] ) && $D['primera'][ $k ] >= $desde ) { $nuevas[ $k ] = $x; } }
+	$dejan = array();
+	foreach ( $a2 as $k => $x ) { if ( ! isset( $a1[ $k ] ) ) { $dejan[ $k ] = $x; } }
+	arsort( $dejan );
+
+	/* Gráfica: cuántas empresas facturan cada año y cuánto. */
+	$ts = array(); $hl = array(); $se = array(); $fa = array(); $j = 0;
+	foreach ( $D['anocli'] as $y => $cl ) {
+		$n = count( $cl ); $s = array_sum( $cl );
+		$ts[] = $j++; $hl[] = (string) (int) $y; $se[] = $n;
+		$fa[] = array( (int) $y, number_format_i18n( $n ), cfs_cart_eur( $s ), cfs_cart_eur( $n ? $s / $n : 0 ) );
+	}
+	$graficas = array( array(
+		'titulo' => 'Empresas que facturan cada año',
+		'sub'    => 'Cuántas empresas distintas reciben al menos una factura en el año. El año en curso llega hasta ' . cfs_cart_mes_txt( $D['ultimo'] ) . '.',
+		'fuente' => cfs_cart_pie( $D ),
+		'ts' => $ts, 'h' => $hl,
+		'series' => array( array( 'n' => 'Empresas', 'v' => $se ) ),
+		'unidad' => 'empresas', 'alto' => 260,
+	) );
+
+	$h = cfs_cart_tabla(
+		array( 'Concepto', ucfirst( cfs_cart_ventana_txt( $D['v1'] ) ), ucfirst( cfs_cart_ventana_txt( $D['v2'] ) ), 'Variación' ),
+		array(
+			array( 'Facturación total', cfs_cart_eur( $t1 ), cfs_cart_eur( $t2 ), $var( $t1, $t2 ) ),
+			array( 'Sin ' . esc_html( $quien ), cfs_cart_eur( $s1 ), cfs_cart_eur( $s2 ), $var( $s1, $s2 ) ),
+		),
+		'Crecimiento con y sin el cliente principal'
+	);
+	$h .= '<p class="cfs-graf-fuente">Se quita el mismo cliente en los dos periodos, para que la comparación valga.</p>';
+	$h .= cfs_cart_tabla( array( 'Año', 'Empresas', 'Facturación', 'Media por empresa' ), $fa, 'Empresas y facturación por año' );
+
+	if ( $dejan ) {
+		$f = array(); $i = 0;
+		foreach ( $dejan as $k => $x ) {
+			if ( $i++ >= 10 ) { break; }
+			$f[] = array( esc_html( cfs_cart_bonito( $k, $D['vistos'] ) ), cfs_cart_eur( $x ) );
+		}
+		$h .= cfs_cart_tabla( array( 'Empresa', 'Facturó en los doce anteriores' ), $f, 'Empresas que no han facturado en estos doce meses' );
+		$h .= '<p class="cfs-graf-fuente">Que una empresa no reciba factura no quiere decir que se haya dado de baja: puede facturar por campañas o a demanda. La baja la dice el contrato, y los contratos todavía no están reunidos.</p>';
+	}
+
+	return cfs_cart_caja( array(
+		'id' => 'cartera-clientes',
+		'titulo' => 'Base de clientes',
+		'nota' => 'Empresas con facturación, sin IVA',
+		'kpis' => array(
+			array( 'Empresas con facturación', number_format_i18n( count( $a1 ) ), cfs_cart_ventana_txt( $D['v1'] ) ),
+			array( 'Primeras facturaciones', number_format_i18n( count( $nuevas ) ), 'en esos doce meses' ),
+			array( 'Sin facturar este periodo', number_format_i18n( count( $dejan ) ), 'facturaron en los doce anteriores' ),
+		),
+		'graficas' => $graficas,
+		'tablas' => $h,
+		'pie' => cfs_cart_pie( $D ),
+	) );
+}
+
+/* 4. Retención de facturación. */
+function cfs_cart_retencion( $D ) {
+	$a1 = $D['a1']; $a2 = $D['a2'];
+	$t1 = array_sum( $a1 ); $t2 = array_sum( $a2 );
+	$nuevos = 0; $exp = 0; $red = 0; $perd = 0;
+	foreach ( $a1 as $k => $v ) {
+		$ant = isset( $a2[ $k ] ) ? $a2[ $k ] : 0;
+		if ( $ant <= 0 ) { $nuevos += $v; continue; }
+		if ( $v > $ant ) { $exp += $v - $ant; } elseif ( $v < $ant ) { $red += $ant - $v; }
+	}
+	foreach ( $a2 as $k => $v ) { if ( ! isset( $a1[ $k ] ) ) { $perd += $v; } }
+	$base = $t2 > 0 ? number_format_i18n( ( $t2 - $red - $perd + $exp ) / $t2 * 100, 1 ) . ' %' : '—';
+	$solo = $t2 > 0 ? number_format_i18n( ( $t2 - $red - $perd ) / $t2 * 100, 1 ) . ' %' : '—';
+
+	$h = cfs_cart_tabla(
+		array( 'Concepto', 'Importe' ),
+		array(
+			array( 'Facturado ' . esc_html( cfs_cart_ventana_txt( $D['v2'] ) ), cfs_cart_eur( $t2 ) ),
+			array( 'Clientes que facturan más', '+' . cfs_cart_eur( $exp ) ),
+			array( 'Clientes que facturan menos', '−' . cfs_cart_eur( $red ) ),
+			array( 'Clientes que dejan de facturar', '−' . cfs_cart_eur( $perd ) ),
+			array( 'Clientes nuevos', '+' . cfs_cart_eur( $nuevos ) ),
+		),
+		'De dónde sale la diferencia entre los dos periodos',
+		array( 'Facturado ' . esc_html( cfs_cart_ventana_txt( $D['v1'] ) ), cfs_cart_eur( $t1 ) )
+	);
+
+	$anos = array_keys( $D['anocli'] ); sort( $anos );
+	$ult = (int) end( $anos );
+	$coh = array();
+	foreach ( $D['primera'] as $k => $ym ) { $coh[ (int) floor( $ym / 100 ) ][] = $k; }
+	ksort( $coh );
+	$f = array(); $ts = array(); $hl = array(); $se = array(); $j = 0;
+	foreach ( $coh as $y => $cl ) {
+		if ( $y > $ult ) { continue; }
+		$p = 0; $u = 0; $siguen = 0;
+		foreach ( $cl as $k ) {
+			$p += isset( $D['anocli'][ $y ][ $k ] ) ? $D['anocli'][ $y ][ $k ] : 0;
+			$x = isset( $D['anocli'][ $ult ][ $k ] ) ? $D['anocli'][ $ult ][ $k ] : 0;
+			$u += $x; if ( $x > 0 ) { $siguen++; }
+		}
+		$f[] = array( (int) $y, count( $cl ), cfs_cart_eur( $p ), cfs_cart_eur( $u ), $siguen . ' de ' . count( $cl ) );
+		$ts[] = $j++; $hl[] = (string) (int) $y;
+		$se[] = count( $cl ) ? round( 100 * $siguen / count( $cl ), 1 ) : 0;
+	}
+	$graficas = array( array(
+		'titulo' => 'Qué parte de cada año de entrada sigue facturando',
+		'sub'    => 'De las empresas que empezaron a facturar en cada año, cuántas siguen facturando en ' . $ult . '. El libro empieza en 2018, así que en ese primer año entran también clientes que ya venían de antes.',
+		'fuente' => cfs_cart_pie( $D ),
+		'ts' => $ts, 'h' => $hl,
+		'series' => array( array( 'n' => 'Siguen facturando', 'v' => $se ) ),
+		'unidad' => 'por ciento de las empresas', 'alto' => 260,
+	) );
+
+	$h .= cfs_cart_tabla( array( 'Entraron en', 'Empresas', 'Su primer año', 'Último año', 'Siguen facturando' ), $f, 'Facturación por año de entrada' );
+	$h .= '<p class="cfs-graf-fuente">Se comparan ventanas de doce meses y años enteros, no meses sueltos, porque hay clientes que facturan de forma irregular. Son importes facturados: no son ingresos recurrentes ni retención de contrato, que necesitan los contratos.</p>';
+
+	return cfs_cart_caja( array(
+		'id' => 'cartera-retencion',
+		'titulo' => 'Retención de facturación',
+		'nota' => 'Los mismos clientes en periodos equivalentes, sin IVA',
+		'kpis' => array(
+			array( 'Se mantiene de la base', $solo, 'sin contar ampliaciones' ),
+			array( 'Con ampliaciones', $base, 'de los mismos clientes' ),
+			array( 'De clientes nuevos', cfs_cart_eur( $nuevos ), 'primeras facturaciones' ),
+		),
+		'graficas' => $graficas,
+		'tablas' => $h,
+		'pie' => cfs_cart_pie( $D ),
+	) );
+}
+
+/* El enganche con la página. */
+function cfs_cart_html( $punto ) {
+	if ( ! function_exists( 'cfs_graf_caja' ) || ! function_exists( 'cfs_fact_tabla' ) ) { return ''; }
+	$D = cfs_cart_datos();
+	if ( ! empty( $D['error'] ) || empty( $D['mes'] ) ) { return ''; }
+	if ( 'riesgos' === $punto )   { return cfs_cart_riesgos( $D ); }
+	if ( 'clientes' === $punto )  { return cfs_cart_clientes( $D ); }
+	if ( 'retencion' === $punto ) { return cfs_cart_retencion( $D ); }
+	return '';
+}

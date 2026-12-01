@@ -1,0 +1,161 @@
+/* Reflejo en GitHub del fragmento 55 de Madre («[M0 Dropbox] Fragmento Dropbox 99_cfs.us»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Claude · Formularios: los archivos recibidos van a Dropbox «MKT_Drop/99_cfs.us/Formularios recibidos (de la web m-cfs.us)»
+   con la conexión propia «m-cfs formularios» (acceso completo), porque la del complemento solo puede escribir en «Aplicaciones».
+   - Ajustes › Dropbox 99_cfs.us (solo administradores): Frankie pega App key y App secret y autoriza una vez. Las claves no se muestran nunca.
+   - Al enviar cualquier formulario con archivos: cada archivo se sube a su carpeta (formulario 1: manual / apartado / fecha - autor - entrada N),
+     se crea un enlace solo para el equipo y el envío guarda ese enlace, como hacía el complemento. La copia del servidor se conserva.
+   - Revertir: desactivar este fragmento y volver a conectar el complemento de Dropbox. */
+
+if ( ! defined( 'CFS_DBX99_RAIZ' ) ) { define( 'CFS_DBX99_RAIZ', '/MKT_Drop/99_cfs.us/Formularios recibidos (de la web m-cfs.us)' ); }
+
+function cfs_dbx99_opt() { $o = get_option( 'cfs_dbx99', array() ); return is_array( $o ) ? $o : array(); }
+function cfs_dbx99_set( $k, $v ) { $o = cfs_dbx99_opt(); $o[ $k ] = $v; update_option( 'cfs_dbx99', $o, false ); }
+function cfs_dbx99_vuelta() { return admin_url( 'options-general.php?page=cfs-dbx99' ); }
+function cfs_dbx99_redirect() { return rest_url( 'cfs-dbx99/v1/vuelta' ); }
+function cfs_dbx99_log( $t ) { $l = get_option( 'cfs_dbx99_log', array() ); if ( ! is_array( $l ) ) { $l = array(); } array_unshift( $l, current_time( 'Y-m-d H:i:s' ) . ' · ' . $t ); update_option( 'cfs_dbx99_log', array_slice( $l, 0, 30 ), false ); }
+
+function cfs_dbx99_token() {
+	$t = get_transient( 'cfs_dbx99_at' ); if ( $t ) { return $t; }
+	$o = cfs_dbx99_opt();
+	if ( empty( $o['key'] ) || empty( $o['secret'] ) || empty( $o['refresh'] ) ) { return ''; }
+	$r = wp_remote_post( 'https://api.dropboxapi.com/oauth2/token', array( 'timeout' => 20, 'body' => array( 'grant_type' => 'refresh_token', 'refresh_token' => $o['refresh'], 'client_id' => $o['key'], 'client_secret' => $o['secret'] ) ) );
+	if ( is_wp_error( $r ) ) { cfs_dbx99_log( 'Error al renovar el acceso: ' . $r->get_error_message() ); return ''; }
+	$j = json_decode( wp_remote_retrieve_body( $r ), true );
+	if ( empty( $j['access_token'] ) ) { cfs_dbx99_log( 'Dropbox no renovó el acceso: ' . substr( wp_remote_retrieve_body( $r ), 0, 200 ) ); return ''; }
+	set_transient( 'cfs_dbx99_at', $j['access_token'], max( 60, (int) ( $j['expires_in'] ?? 3600 ) - 120 ) );
+	return $j['access_token'];
+}
+
+function cfs_dbx99_api( $fn, $args, $tok, $contenido = null ) {
+	$o = cfs_dbx99_opt();
+	$h = array( 'Authorization' => 'Bearer ' . $tok );
+	if ( ! empty( $o['ns'] ) ) { $h['Dropbox-API-Path-Root'] = wp_json_encode( array( '.tag' => 'root', 'root' => (string) $o['ns'] ) ); }
+	if ( null !== $contenido ) {
+		$h['Dropbox-API-Arg'] = wp_json_encode( $args ); $h['Content-Type'] = 'application/octet-stream';
+		$r = wp_remote_post( 'https://content.dropboxapi.com/2/' . $fn, array( 'timeout' => 120, 'headers' => $h, 'body' => $contenido ) );
+	} else {
+		$h['Content-Type'] = 'application/json';
+		$r = wp_remote_post( 'https://api.dropboxapi.com/2/' . $fn, array( 'timeout' => 30, 'headers' => $h, 'body' => null === $args ? 'null' : wp_json_encode( $args ) ) );
+	}
+	if ( is_wp_error( $r ) ) { return array( 'ok' => false, 'error' => $r->get_error_message() ); }
+	$code = (int) wp_remote_retrieve_response_code( $r ); $b = wp_remote_retrieve_body( $r );
+	return array( 'ok' => 200 === $code, 'code' => $code, 'data' => json_decode( $b, true ), 'raw' => substr( $b, 0, 300 ) );
+}
+
+function cfs_dbx99_limpia( $t ) {
+	$t = remove_accents( wp_strip_all_tags( (string) $t ) );
+	$t = trim( preg_replace( '/\s+/', ' ', preg_replace( '/[^A-Za-z0-9 ._()-]+/', '', $t ) ) );
+	$t = trim( substr( $t, 0, 60 ) );
+	return '' === $t ? 'sin-dato' : $t;
+}
+
+/* Sube un archivo local y devuelve el enlace solo para el equipo (o '' si falla). */
+function cfs_dbx99_subir( $local, $destino ) {
+	$tok = cfs_dbx99_token(); if ( ! $tok ) { cfs_dbx99_log( 'Sin conexión: falta autorizar.' ); return ''; }
+	if ( ! is_readable( $local ) ) { cfs_dbx99_log( 'No se encuentra el archivo en el servidor: ' . basename( $local ) ); return ''; }
+	for ( $i = 0; $i < 4; $i++ ) { $r = cfs_dbx99_api( 'files/upload', array( 'path' => $destino, 'mode' => 'add', 'autorename' => true, 'mute' => true ), $tok, file_get_contents( $local ) ); if ( $r['ok'] || ! in_array( (int) ( $r['code'] ?? 0 ), array( 429, 503 ), true ) ) { break; } sleep( 1 + $i ); }	if ( ! $r['ok'] ) { cfs_dbx99_log( 'Error al subir ' . basename( $local ) . ': ' . ( $r['raw'] ?? $r['error'] ?? '' ) ); return ''; }
+	$ruta = $r['data']['path_display'] ?? $destino;
+	$l = cfs_dbx99_api( 'sharing/create_shared_link_with_settings', array( 'path' => $ruta, 'settings' => array( 'requested_visibility' => 'team_only' ) ), $tok );
+	if ( ! $l['ok'] && isset( $l['data']['error']['shared_link_already_exists']['metadata']['url'] ) ) { $url = $l['data']['error']['shared_link_already_exists']['metadata']['url']; }
+	else { $url = $l['data']['url'] ?? ''; }
+	cfs_dbx99_log( 'Subido: ' . $ruta . ( $url ? '' : ' (sin enlace)' ) );
+	return $url ? $url : 'dropbox:' . $ruta;
+}
+
+function cfs_dbx99_local( $url ) {
+	$url = (string) strtok( (string) $url, '|' );
+	if ( class_exists( 'GFFormsModel' ) && method_exists( 'GFFormsModel', 'get_physical_file_path' ) ) { $p = GFFormsModel::get_physical_file_path( $url ); if ( $p && file_exists( $p ) ) { return $p; } }
+	$up = wp_upload_dir(); $p = str_replace( $up['baseurl'], $up['basedir'], $url );
+	return $p;
+}
+
+add_action( 'gform_after_submission', function ( $entry, $form ) {
+	$o = cfs_dbx99_opt(); if ( empty( $o['refresh'] ) ) { return; }
+	foreach ( (array) $form['fields'] as $f ) {
+		if ( 'fileupload' !== $f->type ) { continue; }
+		$val = (string) rgar( $entry, (string) $f->id ); if ( '' === $val ) { continue; }
+		$multi = ! empty( $f->multipleFiles ); $urls = $multi ? json_decode( $val, true ) : array( $val );
+		if ( ! is_array( $urls ) || ! $urls ) { continue; }
+		if ( 1 === (int) $form['id'] ) {
+			$autor = function_exists( 'cfs_aporta_nombre' ) ? cfs_aporta_nombre( (int) rgar( $entry, 'created_by' ) ) : 'autor';
+			$dir = CFS_DBX99_RAIZ . '/' . cfs_dbx99_limpia( rgar( $entry, '4' ) ) . '/' . cfs_dbx99_limpia( rgar( $entry, '1' ) ) . '/' . get_date_from_gmt( rgar( $entry, 'date_created' ), 'Y-m-d H.i' ) . ' - ' . cfs_dbx99_limpia( $autor ) . ' - entrada ' . (int) $entry['id'] . ( (int) rgar( $entry, '5' ) ? ' (respuesta a ' . (int) rgar( $entry, '5' ) . ')' : '' );
+		} else {
+			$dir = CFS_DBX99_RAIZ . '/' . cfs_dbx99_limpia( $form['title'] ) . '/' . get_date_from_gmt( rgar( $entry, 'date_created' ), 'Y-m-d H.i' ) . ' - entrada ' . (int) $entry['id'];
+		}
+		$nuevos = array(); $cambio = false;
+		foreach ( $urls as $u ) {
+			if ( 0 === strpos( (string) $u, 'https://www.dropbox.com/' ) ) { $nuevos[] = $u; continue; }
+			$local = cfs_dbx99_local( $u );
+			$enl = cfs_dbx99_subir( $local, $dir . '/' . basename( (string) strtok( (string) $u, '?' ) ) );
+			if ( $enl && 0 === strpos( $enl, 'https://' ) ) { $nuevos[] = $enl; $cambio = true; } else { $nuevos[] = $u; }
+		}
+		if ( $cambio && class_exists( 'GFAPI' ) ) { GFAPI::update_entry_field( $entry['id'], $f->id, $multi ? wp_json_encode( $nuevos ) : $nuevos[0] ); }
+	}
+}, 20, 2 );
+
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-dbx99/v1', '/vuelta', array( 'methods' => 'GET', 'permission_callback' => '__return_true', 'callback' => function ( $req ) {
+		$q = array( 'code' => (string) $req['code'], 'state' => (string) $req['state'] );
+		if ( '' === $q['code'] || '' === $q['state'] ) { wp_safe_redirect( cfs_dbx99_vuelta() . '&m=fallo' ); exit; }
+
+		if ( ! hash_equals( (string) get_transient( 'cfs_dbx99_state' ), (string) $q['state'] ) ) { wp_safe_redirect( cfs_dbx99_vuelta() . '&m=estado' ); exit; }
+		$o = cfs_dbx99_opt();
+		$r = wp_remote_post( 'https://api.dropboxapi.com/oauth2/token', array( 'timeout' => 20, 'body' => array( 'code' => sanitize_text_field( wp_unslash( $q['code'] ) ), 'grant_type' => 'authorization_code', 'client_id' => $o['key'] ?? '', 'client_secret' => $o['secret'] ?? '', 'redirect_uri' => cfs_dbx99_redirect() ) ) );
+		$j = is_wp_error( $r ) ? array() : json_decode( wp_remote_retrieve_body( $r ), true );
+		if ( empty( $j['refresh_token'] ) ) { cfs_dbx99_log( 'La autorización no devolvió acceso: ' . ( is_wp_error( $r ) ? $r->get_error_message() : substr( wp_remote_retrieve_body( $r ), 0, 200 ) ) ); wp_safe_redirect( cfs_dbx99_vuelta() . '&m=fallo' ); exit; }
+		cfs_dbx99_set( 'refresh', $j['refresh_token'] ); delete_transient( 'cfs_dbx99_at' ); set_transient( 'cfs_dbx99_at', $j['access_token'], 3000 );
+		$a = cfs_dbx99_api( 'users/get_current_account', null, $j['access_token'] );
+		if ( $a['ok'] ) { cfs_dbx99_set( 'ns', $a['data']['root_info']['root_namespace_id'] ?? '' ); cfs_dbx99_set( 'cuenta', ( $a['data']['name']['display_name'] ?? '' ) . ' (' . ( $a['data']['email'] ?? '' ) . ')' ); }
+		cfs_dbx99_log( 'Autorizado.' );
+		wp_safe_redirect( cfs_dbx99_vuelta() . '&m=ok' ); exit;
+	
+	} ) );
+} );
+
+/* Pantalla de ajustes */
+add_action( 'admin_menu', function () {
+	add_options_page( 'Dropbox 99_cfs.us', 'Dropbox 99_cfs.us', 'manage_options', 'cfs-dbx99', 'cfs_dbx99_pantalla' );
+} );
+
+add_action( 'admin_init', function () {
+	if ( ! current_user_can( 'manage_options' ) || ( $_GET['page'] ?? '' ) !== 'cfs-dbx99' ) { return; }
+	if ( isset( $_POST['cfs_dbx99_guardar'] ) && check_admin_referer( 'cfs_dbx99' ) ) {
+		$k = trim( sanitize_text_field( wp_unslash( $_POST['k'] ?? '' ) ) ); $s = trim( sanitize_text_field( wp_unslash( $_POST['s'] ?? '' ) ) );
+		if ( $k ) { cfs_dbx99_set( 'key', $k ); } if ( $s ) { cfs_dbx99_set( 'secret', $s ); }
+		wp_safe_redirect( cfs_dbx99_vuelta() . '&m=guardado' ); exit;
+	}
+	if ( isset( $_GET['cfs_dbx99_autorizar'] ) && check_admin_referer( 'cfs_dbx99_aut' ) ) {
+		$o = cfs_dbx99_opt(); $st = wp_generate_password( 20, false ); set_transient( 'cfs_dbx99_state', $st, 900 );
+		$u = add_query_arg( array( 'client_id' => $o['key'] ?? '', 'response_type' => 'code', 'token_access_type' => 'offline', 'redirect_uri' => cfs_dbx99_redirect(), 'state' => $st ), 'https://www.dropbox.com/oauth2/authorize' );
+		wp_redirect( $u ); exit;
+	}
+	if ( isset( $_GET['cfs_dbx99_probar'] ) && check_admin_referer( 'cfs_dbx99_pr' ) ) {
+		$tmp = wp_tempnam( 'prueba' ); file_put_contents( $tmp, 'Prueba de la web m-cfs.us · ' . current_time( 'Y-m-d H:i:s' ) . "\n" );
+		$u = cfs_dbx99_subir( $tmp, CFS_DBX99_RAIZ . '/_pruebas/prueba ' . current_time( 'Y-m-d H.i.s' ) . '.txt' ); @unlink( $tmp );
+		wp_safe_redirect( cfs_dbx99_vuelta() . '&m=' . ( $u ? 'prueba_ok' : 'prueba_ko' ) ); exit;
+	}
+} );
+
+function cfs_dbx99_pantalla() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$o = cfs_dbx99_opt(); $m = sanitize_key( $_GET['m'] ?? '' );
+	$msg = array( 'guardado' => 'Claves guardadas.', 'ok' => 'Conectado.', 'fallo' => 'No se pudo autorizar. Mira el registro.', 'estado' => 'La autorización caducó; vuelve a pulsar «Autorizar».', 'prueba_ok' => 'Prueba subida a Dropbox.', 'prueba_ko' => 'La prueba no se pudo subir. Mira el registro.' );
+	echo '<div class="wrap"><h1>Dropbox 99_cfs.us</h1>';
+	if ( isset( $msg[ $m ] ) ) { echo '<div class="notice notice-info"><p>' . esc_html( $msg[ $m ] ) . '</p></div>'; }
+	echo '<p>Los archivos que llegan por los formularios se guardan en <strong>' . esc_html( CFS_DBX99_RAIZ ) . '</strong>.</p>';
+	echo '<h2>1. Claves de la conexión «m-cfs formularios»</h2><form method="post">';
+	wp_nonce_field( 'cfs_dbx99' );
+	echo '<p><label>App key<br><input name="k" type="text" class="regular-text" autocomplete="off" placeholder="' . ( empty( $o['key'] ) ? '' : 'guardada' ) . '"></label></p>';
+	echo '<p><label>App secret<br><input name="s" type="password" class="regular-text" autocomplete="off" placeholder="' . ( empty( $o['secret'] ) ? '' : 'guardado' ) . '"></label></p>';
+	echo '<p><button class="button button-primary" name="cfs_dbx99_guardar" value="1">Guardar claves</button></p></form>';
+	echo '<h2>2. Dirección de vuelta</h2><p>Pégala en Dropbox, en la conexión, pestaña «Configuración», apartado «Redirect URIs»:</p><p><code>' . esc_html( cfs_dbx99_redirect() ) . '</code></p>';
+	echo '<h2>3. Autorizar</h2>';
+	if ( ! empty( $o['key'] ) && ! empty( $o['secret'] ) ) { echo '<p><a class="button button-primary" href="' . esc_url( wp_nonce_url( cfs_dbx99_vuelta() . '&cfs_dbx99_autorizar=1', 'cfs_dbx99_aut' ) ) . '">Autorizar con Dropbox</a></p>'; } else { echo '<p>Primero guarda las dos claves.</p>'; }
+	echo '<h2>Estado</h2><p>' . ( empty( $o['refresh'] ) ? 'Sin conectar.' : 'Conectado como ' . esc_html( $o['cuenta'] ?? '' ) . ( empty( $o['ns'] ) ? '' : ' · carpetas de equipo: sí' ) ) . '</p>';
+	if ( ! empty( $o['refresh'] ) ) { echo '<p><a class="button" href="' . esc_url( wp_nonce_url( cfs_dbx99_vuelta() . '&cfs_dbx99_probar=1', 'cfs_dbx99_pr' ) ) . '">Subir un archivo de prueba</a></p>'; }
+	$l = get_option( 'cfs_dbx99_log', array() );
+	if ( $l ) { echo '<h2>Registro</h2><ul style="font-family:var(--cfs-mono,monospace)">'; foreach ( (array) $l as $x ) { echo '<li>' . esc_html( $x ) . '</li>'; } echo '</ul>'; }
+	echo '</div>';
+}

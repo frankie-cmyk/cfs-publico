@@ -1,0 +1,61 @@
+/* Reflejo en GitHub del fragmento 746 de Madre («[M43 Normas] Claude - normas de Madre por separado para las revisiones de la nube»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [M43 Normas] Normas de Madre por separado (Claude, 25-11-2026, con el «ok» de Frankie a ahorrar consumo).
+ * Cada hora (reloj único del vigía, cfs_cum_hora) deja en «MKT_Drop/99_cfs.us/zz_Normas de Madre por separado/»
+ * un archivo por norma de 00_instruccion_web_m-cfs.md («Norma NN.md») y un «00 Índice.md», a partir de lo que ya
+ * lee el fragmento 260 (cfs_normas). Solo sube lo que ha cambiado. Así las revisiones de la nube leen solo las
+ * normas que les tocan y no la instrucción entera. Manda siempre el original. Revertir: apagar este fragmento.
+ */
+if ( ! defined( 'ABSPATH' ) ) { return; }
+
+function cfs_nsep_dir() { return '/MKT_Drop/99_cfs.us/zz_Normas de Madre por separado'; }
+
+function cfs_nsep_texto( $x, $k = '' ) {
+	if ( is_array( $x ) && isset( $x['lineas'] ) ) {
+		$cab = trim( (string) ( $x['cab'] ?? '' ) );
+		return ( '' !== $cab ? $k . '. ' . $cab . ':' . "\n" : '' ) . implode( "\n", array_map( 'strval', (array) $x['lineas'] ) );
+	}
+	if ( is_array( $x ) ) {
+		$p = array(); array_walk_recursive( $x, function ( $v ) use ( &$p ) { if ( is_string( $v ) ) { $p[] = $v; } } );
+		return implode( "\n", $p );
+	}
+	return (string) $x;
+}
+
+function cfs_nsep_escribe() {
+	if ( ! function_exists( 'cfs_normas' ) || ! function_exists( 'cfs_ed_dbx_sube' ) ) { return false; }
+	$n = cfs_normas();
+	if ( ! is_array( $n ) || count( $n ) < 10 ) { return false; }
+	$hechas = get_option( 'cfs_nsep_md5', array() ); if ( ! is_array( $hechas ) ) { $hechas = array(); }
+	$GLOBALS['cfs_cola_directo'] = true;
+	$indice = array(); $subidas = 0;
+	ksort( $n, SORT_NATURAL );
+	foreach ( $n as $k => $x ) {
+		$t = trim( cfs_nsep_texto( $x, $k ) );
+		if ( '' === $t ) { continue; }
+		$tit = function_exists( 'cfs_normas_titulo' ) ? wp_strip_all_tags( (string) cfs_normas_titulo( $k, $x ) ) : 'Norma ' . $k;
+		$nom = 'Norma ' . str_pad( (string) $k, 2, '0', STR_PAD_LEFT ) . '.md';
+		$cuerpo = '# ' . $tit . "\n\nCopia automática de la norma " . $k . ' de 00_Instrucciones/00_instruccion_web_m-cfs.md. La escribe la web cuando cambia; manda siempre el original.' . "\n\n" . $t . "\n";
+		$indice[] = '- ' . $nom . ' · ' . $tit;
+		$md5 = md5( $cuerpo );
+		if ( ( $hechas[ $nom ] ?? '' ) === $md5 ) { continue; }
+		$ok = cfs_ed_dbx_sube( cfs_nsep_dir() . '/' . $nom, $cuerpo );
+		if ( is_wp_error( $ok ) ) { update_option( 'cfs_nsep_md5', $hechas, false ); return $ok; }
+		$hechas[ $nom ] = $md5; $subidas++;
+	}
+	$ind = "# Normas de Madre por separado\n\nUna norma por archivo, copiadas solas de 00_Instrucciones/00_instruccion_web_m-cfs.md (manda el original). Para una tarea, lee este índice y solo las normas que te toquen, y de ellas las que citen.\n\n" . implode( "\n", $indice ) . "\n";
+	$md5 = md5( $ind );
+	if ( ( $hechas['00 Índice.md'] ?? '' ) !== $md5 ) {
+		$ok = cfs_ed_dbx_sube( cfs_nsep_dir() . '/00 Índice.md', $ind );
+		if ( ! is_wp_error( $ok ) ) { $hechas['00 Índice.md'] = $md5; $subidas++; }
+	}
+	update_option( 'cfs_nsep_md5', $hechas, false );
+	update_option( 'cfs_nsep_estado', array( 'mirado' => current_time( 'Y-m-d H:i' ), 'normas' => count( $indice ), 'subidas' => $subidas ), false );
+	return $subidas;
+}
+add_action( 'cfs_cum_hora', 'cfs_nsep_escribe', 20 );
+
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-nsep/v1', '/escribe', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { $r = cfs_nsep_escribe(); return is_wp_error( $r ) ? $r : rest_ensure_response( array( 'subidas' => $r, 'estado' => get_option( 'cfs_nsep_estado' ) ) ); } ) );
+} );

@@ -1,0 +1,73 @@
+/* Reflejo en GitHub del fragmento 255 de Madre («[M0 Fotos] Claude - foto de cada persona en su avatar (la de su ficha en Madre), en toda la web»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M0 Fotos] Claude 21-10-2026 · La foto de cada persona del equipo en su avatar, en toda la web.
+ * Pedido por Frankie: «ahora puedes aplicar a cada usuario en su avatar su foto de perfil»; «usa los de sus fichas en Madre» (no los de Slack).
+ * De dónde sale: la imagen destacada de la ficha de cada persona en Madre (Nuestra empresa › Compañeros). La ficha se enlaza con su usuario
+ *   por la lista del equipo (Usuarios › Equipo y vacaciones: correo y ficha). Si se cambia la foto de la ficha, cambia en toda la web.
+ * Dónde se ve: en el avatar de WordPress (barra de arriba, comentarios, usuarios) y en todos los círculos con iniciales de las secciones
+ *   (inventario, claves, pendientes, cabeceras de persona…), también en las que se añadan.
+ * Revertir: desactivar este fragmento (vuelven las iniciales y el avatar por defecto).
+ */
+function cfs_foto_norm( $s ) { return preg_replace( '/\s+/', ' ', remove_accents( mb_strtolower( trim( (string) $s ) ) ) ); }
+/* Foto de la ficha de cada persona del equipo: array( 'correos' => correo => url, 'nombres' => nombre => url ). */
+function cfs_foto_datos() {
+	$d = get_transient( 'cfs_foto_datos' ); if ( is_array( $d ) ) { return $d; }
+	$d = array( 'correos' => array(), 'nombres' => array() );
+	if ( function_exists( 'cfs_eq' ) && function_exists( 'cfs_eq_ficha' ) ) {
+		foreach ( cfs_eq() as $k => $p ) {
+			$f = cfs_eq_ficha( $k ); $img = $f ? (int) get_post_thumbnail_id( $f ) : 0; if ( ! $img ) { continue; }
+			$url = (string) wp_get_attachment_image_url( $img, 'thumbnail' ); if ( '' === $url ) { continue; }
+			$url = set_url_scheme( $url, 'https' );
+			if ( ! empty( $p['e'] ) ) { $d['correos'][ strtolower( $p['e'] ) ] = $url; }
+			foreach ( array( $p['n'], get_the_title( $f ) ) as $n ) { if ( '' !== trim( (string) $n ) ) { $d['nombres'][ cfs_foto_norm( $n ) ] = $url; } }
+		}
+		foreach ( get_users( array( 'fields' => 'all' ) ) as $u ) {
+			$url = $d['correos'][ strtolower( $u->user_email ) ] ?? ''; if ( '' === $url ) { continue; }
+			foreach ( array( $u->display_name, trim( $u->first_name . ' ' . $u->last_name ) ) as $n ) { if ( '' !== trim( $n ) ) { $d['nombres'][ cfs_foto_norm( $n ) ] = $url; } }
+		}
+	}
+	set_transient( 'cfs_foto_datos', $d, HOUR_IN_SECONDS ); return $d;
+}
+/* Si cambia la foto de una ficha o la lista del equipo, se recalcula al momento. */
+add_action( 'save_post_docs', function () { delete_transient( 'cfs_foto_datos' ); } );
+add_action( 'updated_option', function ( $o ) { if ( 'cfs_equipo' === $o ) { delete_transient( 'cfs_foto_datos' ); } } );
+add_action( 'profile_update', function () { delete_transient( 'cfs_foto_datos' ); } );
+/* Lo de la primera versión (fotos de Slack) ya no se usa. */
+add_action( 'init', function () { if ( wp_next_scheduled( 'cfs_foto_semanal' ) ) { wp_clear_scheduled_hook( 'cfs_foto_semanal' ); } } );
+/* Avatar de WordPress (barra, comentarios, usuarios). */
+add_filter( 'pre_get_avatar_data', function ( $args, $x ) {
+	$u = false;
+	if ( $x instanceof WP_User ) { $u = $x; } elseif ( is_numeric( $x ) ) { $u = get_userdata( (int) $x ); } elseif ( is_string( $x ) && is_email( $x ) ) { $u = get_user_by( 'email', $x ); }
+	elseif ( $x instanceof WP_Comment && $x->user_id ) { $u = get_userdata( (int) $x->user_id ); } elseif ( $x instanceof WP_Post ) { $u = get_userdata( (int) $x->post_author ); }
+	$d = cfs_foto_datos(); $url = $u ? ( $d['correos'][ strtolower( $u->user_email ) ] ?? '' ) : '';
+	if ( '' !== $url ) { $args['url'] = $url; $args['found_avatar'] = true; }
+	return $args;
+}, 10, 2 );
+/* Círculos de iniciales de las secciones: donde hay iniciales de una persona del equipo, sale su foto. */
+add_action( 'wp_footer', function () {
+	if ( is_admin() || ! is_user_logged_in() ) { return; }
+	$m = cfs_foto_datos()['nombres']; if ( ! $m ) { return; }
+	echo '<style id="cfs-foto-css">.cfs-esp-av.cfs-foto{background-size:cover;background-position:center;background-repeat:no-repeat;color:transparent!important;font-size:0!important;overflow:hidden}</style>';
+	echo '<script>window.cfsFotos=' . wp_json_encode( $m ) . ';</script><script>' . <<<'JS'
+(function(){
+var F=window.cfsFotos||{};
+function norm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();}
+function busca(n){n=norm(n);if(!n)return '';if(F[n])return F[n];var p=n.split(' ');if(p.length>2&&F[p[0]+' '+p[1]])return F[p[0]+' '+p[1]];if(p.length<2)return '';for(var k in F){if(k.indexOf(n+' ')===0||n.indexOf(k+' ')===0)return F[k];}return '';}
+function nombre(a){
+ var s=a.nextElementSibling;if(s&&s.classList.contains('nm'))return s.textContent;
+ var c=a.closest('.cfs-esp-cab,.cfs-esp-tarjeta-cab,.cfs-esp-tarjeta');if(c){var st=c.querySelector('strong');if(st)return st.textContent;}
+ var p=a.parentElement;if(p){return p.textContent.replace(a.textContent,'');}
+ return '';}
+function pon(){document.querySelectorAll('.cfs-esp-av:not(.cfs-foto):not(.cfs-esp-banner-mas)').forEach(function(a){
+ if(a.querySelector('.cfs-esp-i'))return;var u=busca(nombre(a));if(!u)return;
+ a.style.backgroundImage='url("'+u+'")';a.classList.add('cfs-foto');a.setAttribute('title',(nombre(a)||'').trim());});}
+pon();
+if(window.MutationObserver){var t=null;new MutationObserver(function(){clearTimeout(t);t=setTimeout(pon,120);}).observe(document.body,{childList:true,subtree:true});}
+})();
+JS
+	. '</script>';
+}, 50 );
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['foto_persona'] = array( 'nombre' => 'Foto de cada persona en su avatar (la de su ficha en Madre), en WordPress y en todos los círculos de iniciales', 'actual' => 'Fragmento «[M0 Fotos]»', 'destino' => 'Igual (fuente única desde el 21-10-2026)' );
+	return $f;
+}, 20 );

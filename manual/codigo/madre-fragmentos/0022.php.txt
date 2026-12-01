@@ -1,0 +1,3 @@
+/* Reflejo en GitHub del fragmento 22 de Madre («[M1 Página] Claude - acceso a Plantillas en el menú de BetterDocs»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+add_action('admin_menu',function(){add_submenu_page('betterdocs-dashboard','Plantillas','Plantillas','edit_posts','edit.php?post_type=wp_block','',5);},999);

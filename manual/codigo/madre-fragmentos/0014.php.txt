@@ -1,0 +1,38 @@
+/* Reflejo en GitHub del fragmento 14 de Madre («[M2 Portada de sección] Claude - portada: subsecciones dentro de su seccion»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+add_action( 'wp_footer', function () {
+	if ( ! is_front_page() ) { return; }
+	$hijos = get_terms( array( 'taxonomy' => 'doc_category', 'hide_empty' => false, 'orderby' => 'name', 'order' => 'ASC' ) );
+	$datos = array();
+	foreach ( (array) $hijos as $h ) {
+		if ( ! $h->parent ) { continue; }
+		$p = get_term( $h->parent, 'doc_category' );
+		if ( ! $p || is_wp_error( $p ) ) { continue; }
+		$datos[] = array( 'padre' => $p->name, 'nombre' => $h->name, 'enlace' => get_term_link( $h ), 'n' => (int) $h->count );
+	}
+	if ( empty( $datos ) ) { return; }
+	?>
+<script>
+(function(){
+  var D = <?php echo wp_json_encode( $datos ); ?>;
+  function caja(nombre){
+    var t = [].slice.call(document.querySelectorAll('.betterdocs-category-title')).filter(function(e){ return e.textContent.trim() === nombre; })[0];
+    if (!t) { return null; }
+    return t.closest('.betterdocs-single-category-wrapper') || t.closest('.betterdocs-single-category-inner').parentElement;
+  }
+  function pon(){
+    D.forEach(function(s){
+      var hc = caja(s.nombre); if (hc) { hc.style.display = 'none'; }
+      var pc = caja(s.padre); if (!pc || pc.querySelector('[data-cfs-sub="' + s.nombre + '"]')) { return; }
+      var ul = pc.querySelector('.betterdocs-articles-list'); if (!ul) { return; }
+      var li = document.createElement('li'); li.className = 'cfs-home-sub'; li.setAttribute('data-cfs-sub', s.nombre);
+      var a = document.createElement('a'); a.href = s.enlace;
+      var sp = document.createElement('span'); sp.textContent = s.nombre; a.appendChild(sp);
+      var n = document.createElement('em'); n.textContent = s.n; a.appendChild(n);
+      li.appendChild(a); ul.appendChild(li);
+    });
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pon); } else { pon(); }
+})();
+</script>
+<?php } );

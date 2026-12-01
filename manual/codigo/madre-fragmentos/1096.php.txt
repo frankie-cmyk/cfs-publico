@@ -1,0 +1,211 @@
+/* Reflejo en GitHub del fragmento 1096 de Madre («[CFS_publico] Solo los colores de la paleta (plantilla y BetterDocs)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [CFS_publico] Solo los colores de la paleta (Claude, 25-11-2026; Frankie: «elimínalos todos los que no estén aquí», «busca el más próximo», CAMBIALO; instrucción común, regla 8).
+ * Lo que no es nuestro (la plantilla de WordPress y el módulo de documentación BetterDocs) trae sus propios colores. Sin tocar sus archivos:
+ * 1) en cada página de Madre, los estilos escritos dentro de la página pasan cada color al más próximo de la paleta;
+ * 2) las hojas de estilo de la plantilla y de BetterDocs se sirven desde Madre con los colores ya pasados.
+ * La paleta se lee de cfs-tokens.css (GitHub). Desde el 26-11-2026 pasa también los espacios a la escala del manual. Revertir: pegar la copia 1105 o desactivar este fragmento.
+ */
+if ( ! defined( 'ABSPATH' ) ) { return; }
+
+function cfs_paleta_lista() {
+	static $p = null;
+	if ( null !== $p ) { return $p; }
+	$css = base64_decode( (string) get_option( 'cfs_manual_' . md5( 'estilos/cfs-tokens.css' ) . '_ult', '' ) );
+	$p = array();
+	if ( preg_match_all( '/--ttk-paleta-[a-z]+-[0-9]+\s*:\s*#([0-9a-fA-F]{6})/', $css, $m ) ) { foreach ( $m[1] as $h ) { $p[ strtoupper( $h ) ] = true; } }
+	if ( count( $p ) < 20 ) { $p = array_fill_keys( explode( ' ', '001524 334450 66737C 99A1A7 CCD0D3 357A38 5D9560 86AF88 AECAAF D7E4D7 DBE64C E2EB70 E9F094 F1F5B7 F8FADB E00307 E63539 EC686A F39A9C F9CDCD C75519 D27747 DD9975 E9BBA3 F4DDD1 F9EFE3 FDFBF8' ), true ); }
+	$p = array_keys( $p );
+	return $p;
+}
+function cfs_paleta_lab( $h ) {
+	$c = array();
+	foreach ( array( 0, 2, 4 ) as $i ) { $v = hexdec( substr( $h, $i, 2 ) ) / 255; $c[] = $v > 0.04045 ? pow( ( $v + 0.055 ) / 1.055, 2.4 ) : $v / 12.92; }
+	$x = ( $c[0] * 0.4124 + $c[1] * 0.3576 + $c[2] * 0.1805 ) / 0.95047; $y = $c[0] * 0.2126 + $c[1] * 0.7152 + $c[2] * 0.0722; $z = ( $c[0] * 0.0193 + $c[1] * 0.1192 + $c[2] * 0.9505 ) / 1.08883;
+	$f = function ( $t ) { return $t > 0.008856 ? pow( $t, 1 / 3 ) : 7.787 * $t + 16 / 116; };
+	return array( 116 * $f( $y ) - 16, 500 * ( $f( $x ) - $f( $y ) ), 200 * ( $f( $y ) - $f( $z ) ) );
+}
+function cfs_paleta_cerca( $h ) {
+	static $cache = array(), $pl = null;
+	$h = strtoupper( $h );
+	if ( isset( $cache[ $h ] ) ) { return $cache[ $h ]; }
+	if ( null === $pl ) { $pl = array(); foreach ( cfs_paleta_lista() as $p ) { $pl[ $p ] = cfs_paleta_lab( $p ); } }
+	if ( isset( $pl[ $h ] ) ) { return $cache[ $h ] = $h; }
+	$l = cfs_paleta_lab( $h ); $mejor = '001524'; $d = INF;
+	foreach ( $pl as $p => $q ) { $e = pow( $q[0] - $l[0], 2 ) + pow( $q[1] - $l[1], 2 ) + pow( $q[2] - $l[2], 2 ); if ( $e < $d ) { $d = $e; $mejor = $p; } }
+	return $cache[ $h ] = $mejor;
+}
+function cfs_paleta_pasa( $css ) {
+	$css = preg_replace_callback( '/(?<![\w%&\/-])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z_-])/', function ( $m ) { $h = $m[1]; $al = ''; if ( 4 === strlen( $h ) ) { $al = $h[3] . $h[3]; $h = substr( $h, 0, 3 ); } elseif ( 8 === strlen( $h ) ) { $al = substr( $h, 6, 2 ); $h = substr( $h, 0, 6 ); } if ( 3 === strlen( $h ) ) { $h = $h[0] . $h[0] . $h[1] . $h[1] . $h[2] . $h[2]; } return '#' . strtolower( cfs_paleta_cerca( $h ) . $al ); }, $css );
+	$css = preg_replace_callback( '/\brgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([\d.]+)\s*)?\)/i', function ( $m ) {
+		$h = sprintf( '%02X%02X%02X', min( 255, (int) $m[1] ), min( 255, (int) $m[2] ), min( 255, (int) $m[3] ) );
+		$a = isset( $m[4] ) && '' !== $m[4] ? (float) $m[4] : 1;
+		if ( 0.0 === (float) $a ) { return $m[0]; }
+		$p = cfs_paleta_cerca( $h );
+		if ( $a >= 1 ) { return '#' . strtolower( $p ); }
+		return 'rgba(' . hexdec( substr( $p, 0, 2 ) ) . ',' . hexdec( substr( $p, 2, 2 ) ) . ',' . hexdec( substr( $p, 4, 2 ) ) . ',' . $m[4] . ')';
+	}, $css );
+	$css = preg_replace( '/(?<=[:\s,])white(?=\s*[;}!,)])/i', '#fdfbf8', $css );
+	$css = preg_replace( '/(?<=[:\s,])black(?=\s*[;}!,)])/i', '#001524', $css );
+	return cfs_forma_pasa( cfs_espacio_pasa( $css ) );
+}
+/* Valores del manual (Claude, 26-11-2026; Frankie: «hazlo bien todo»): todo lo que usan estos correctores (espacios, radios, sombras, caja y gama de las gráficas) se lee de cfs-tokens.css de GitHub; aquí no hay medidas escritas a mano. Si GitHub no respondiera nunca, se usan los valores del manual del 26-11-2026 como red. */
+function cfs_manual_tokens_de( $css ) {
+	$t = array();
+	if ( preg_match_all( '/(--ttk-[a-z0-9-]+)\s*:\s*([^;]+);/', (string) $css, $m, PREG_SET_ORDER ) ) { foreach ( $m as $x ) { $t[ $x[1] ] = trim( $x[2] ); } }
+	$res = function ( $k ) use ( $t ) { $val = isset( $t[ $k ] ) ? $t[ $k ] : ''; $n = 0; while ( $n++ < 6 && preg_match( '/^var\(\s*(--ttk-[a-z0-9-]+)\s*(?:,[^)]*)?\)$/', $val, $mm ) ) { $val = isset( $t[ $mm[1] ] ) ? $t[ $mm[1] ] : ''; } return $val; };
+	$num = function ( $k, $def ) use ( $res ) { $x = (float) $res( $k ); return $x > 0 ? $x : $def; };
+	$esp = array_values( array_filter( array_map( 'floatval', preg_split( '/\s+/', $res( '--ttk-escala-espacios' ) ) ) ) );
+	sort( $esp );
+	if ( count( $esp ) < 5 ) { $esp = array( 4, 8, 12, 16, 24, 32, 40, 48, 64, 80 ); }
+	$gama = array();
+	for ( $i = 1; $i <= 8; $i++ ) { $g = strtolower( $res( '--ttk-grafica-' . $i ) ); if ( preg_match( '/^#[0-9a-f]{6}$/', $g ) ) { $gama[] = $g; } }
+	if ( count( $gama ) < 8 ) { $gama = array( '#001524', '#357a38', '#dbe64c', '#d27747', '#66737c', '#86af88', '#e9bba3', '#99a1a7' ); }
+	$bl = strtolower( $res( '--ttk-fondo-blanco' ) );
+	$st = $res( '--ttk-sombra-tarjeta' );
+	$sf = $res( '--ttk-sombra-flotante' );
+	return array( 'esp' => $esp, 'rp' => $num( '--ttk-radio-pequeno', 4 ), 'rg' => $num( '--ttk-radio-grande', 8 ), 'st' => $st ? $st : '0 2px 8px #00152440', 'sf' => $sf ? $sf : '0 12px 36px #0015243d', 'caja' => $num( '--ttk-ret-escritorio-contenedor', 1360 ), 'gama' => $gama, 'blanco' => preg_match( '/^#[0-9a-f]{6}$/', $bl ) ? $bl : '#fdfbf8' );
+}
+function cfs_manual_valores() {
+	static $v = null;
+	if ( null === $v ) { $v = cfs_manual_tokens_de( base64_decode( (string) get_option( 'cfs_manual_' . md5( 'estilos/cfs-tokens.css' ) . '_ult', '' ) ) ); }
+	return $v;
+}
+function cfs_espacio_paso( $n ) {
+	$a = abs( $n );
+	if ( $a == 0 || $a > 100 ) { return $n; }
+	$e = cfs_manual_valores()['esp'];
+	$r = $e[0];
+	if ( $a >= $e[0] ) { $d = INF; foreach ( $e as $x ) { $k = abs( $x - $a ); if ( $k < $d ) { $d = $k; $r = $x; } } }
+	return $n < 0 ? -$r : $r;
+}
+function cfs_espacio_pasa( $css ) {
+	return preg_replace_callback( '/((?<![\w-])(?:padding|margin)(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?|(?<![\w-])(?:grid-)?(?:row-|column-)?gap)(\s*:\s*)([^;{}"]+)/i', function ( $m ) {
+		$v = preg_replace_callback( '/(?<![\w.#-])(-?\d*\.?\d+)(px|rem)\b/i', function ( $k ) {
+			$n = (float) $k[1];
+			$u = strtolower( $k[2] );
+			if ( 'rem' === $u ) { $n = $n * 16; }
+			$r = cfs_espacio_paso( $n );
+			return ( $r == $n && 'px' === $u ) ? $k[0] : ( $r . 'px' );
+		}, $m[3] );
+		return $m[1] . $m[2] . $v;
+	}, $css );
+}
+function cfs_sombra_partes( $s ) {
+	$s = strtolower( trim( (string) $s ) );
+	$c = '';
+	if ( preg_match( '/#([0-9a-f]{8}|[0-9a-f]{6})/', $s, $m ) ) { $c = strlen( $m[1] ) === 6 ? $m[1] . 'ff' : $m[1]; }
+	elseif ( preg_match( '/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/', $s, $m ) ) { $al = isset( $m[4] ) && '' !== $m[4] ? (float) $m[4] : 1; $c = sprintf( '%02x%02x%02x%02x', $m[1], $m[2], $m[3], round( $al * 255 ) ); }
+	$sin = preg_replace( '/rgba?\([^)]*\)|#[0-9a-f]{3,8}/', ' ', $s );
+	$p = preg_split( '/\s+/', trim( $sin ) );
+	return array( (float) ( isset( $p[1] ) ? $p[1] : 0 ), (float) ( isset( $p[2] ) ? $p[2] : 0 ), $c );
+}
+function cfs_forma_pasa( $css ) {
+	$V = cfs_manual_valores();
+	$caja = (int) $V['caja'];
+	$css = preg_replace( '/(?<![\w(-])((?:max-|min-)?width\s*:\s*|flex-basis\s*:\s*)1200px/i', '$' . '{1}' . $caja . 'px', $css );
+	$css = preg_replace( '/((?:min|calc)\(\s*)1200px/i', '$' . '{1}' . $caja . 'px', $css );
+	$css = preg_replace_callback( '/((?<![\w-])border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius|--(?!ttk-)[\w-]*radio[\w-]*)(\s*:\s*)([^;{}"]+)/i', function ( $m ) use ( $V ) {
+		$v = preg_replace_callback( '/(?<![\w.#-])(\d*\.?\d+)px\b/i', function ( $k ) use ( $V ) {
+			$n = (float) $k[1];
+			if ( $n <= 0 || $n >= 20 || $n == $V['rp'] || $n == $V['rg'] ) { return $k[0]; }
+			return ( $n <= ( $V['rp'] + $V['rg'] ) / 2 ? $V['rp'] : $V['rg'] ) . 'px';
+		}, $m[3] );
+		return $m[1] . $m[2] . $v;
+	}, $css );
+	$t = cfs_sombra_partes( $V['st'] );
+	$f = cfs_sombra_partes( $V['sf'] );
+	return preg_replace_callback( '/((?<![\w-])box-shadow)(\s*:\s*)([^;{}"]+)/i', function ( $m ) use ( $V, $t, $f ) {
+		$v = trim( $m[3] );
+		$imp = '';
+		if ( preg_match( '/\s*!important\s*$/i', $v ) ) { $imp = ' !important'; $v = trim( preg_replace( '/\s*!important\s*$/i', '', $v ) ); }
+		if ( '' === $v || preg_match( '/none|inset|var\(|inherit|initial|unset/i', $v ) ) { return $m[0]; }
+		$p = cfs_sombra_partes( $v );
+		if ( $p == $t || $p == $f ) { return $m[0]; }
+		if ( $p[1] <= 0 ) { return $m[0]; }
+		return $m[1] . $m[2] . ( $p[1] >= ( $t[1] + $f[1] ) / 2 ? $V['sf'] : $V['st'] ) . $imp;
+	}, $css );
+}
+/* Gráficas: los colores que traían de antes las gráficas de Madre pasan a la gama del manual (--ttk-grafica-1 a 8), por el puesto que tenían; los grises de ejes y fondos, al más próximo de la paleta. */
+function cfs_grafica_pasa( $js ) {
+	if ( false === stripos( $js, '#' ) && false === stripos( $js, 'white' ) ) { return $js; }
+	$V = cfs_manual_valores();
+	$G = $V['gama'];
+	$B = $V['blanco'];
+	$js = preg_replace( '/#fff(?![0-9a-fA-F])/i', $B, $js );
+	$js = preg_replace( '/([\'"])white\1/i', '$1' . $B . '$1', $js );
+	static $puesto = array( '0d3b4f' => 0, '13a3a8' => 1, 'a6cf3a' => 2, '3cbf7a' => 3, '7b8fd6' => 4, 'd4a106' => 5, 'e2624f' => 6, 'b8c2ca' => 7, '36a2eb' => 0, 'ff6384' => 1, '4bc0c0' => 2, 'ff9f40' => 3, '9966ff' => 4, 'ffce56' => 5, 'ffcd56' => 5, 'c9cbcf' => 7 );
+	return preg_replace_callback( '/#([0-9a-fA-F]{6})(?![0-9a-fA-F])/', function ( $m ) use ( $puesto, $G, $B ) {
+		$h = strtolower( $m[1] );
+		if ( isset( $puesto[ $h ] ) ) { return $G[ $puesto[ $h ] ]; }
+		if ( 'ffffff' === $h ) { return $B; }
+		if ( in_array( $h, cfs_paleta_lista_min(), true ) ) { return $m[0]; }
+		return in_array( $h, array( '8fd3d6', '8a909c', '5b6470', '3a4250', 'e6ebee', 'd9dee3', 'eef1f3', 'f5f6f8' ), true ) ? '#' . strtolower( cfs_paleta_cerca( $h ) ) : $m[0];
+	}, $js );
+}
+function cfs_paleta_lista_min() {
+	static $l = null;
+	if ( null === $l ) { $l = array_map( 'strtolower', cfs_paleta_lista() ); }
+	return $l;
+}
+
+/* 1) Estilos dentro de la página. */
+add_action( 'template_redirect', function () {
+	if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || is_feed() ) { return; }
+	ob_start( function ( $html ) {
+		if ( false === stripos( $html, '<html' ) ) { return $html; }
+		$html = preg_replace_callback( '#(<style\b[^>]*>)(.*?)(</style>)#is', function ( $m ) { return $m[1] . cfs_paleta_pasa( $m[2] ) . $m[3]; }, $html );
+		$html = preg_replace_callback( '#(\sstyle=")([^"]*)(")#i', function ( $m ) { return $m[1] . cfs_paleta_pasa( $m[2] ) . $m[3]; }, $html );
+		$html = preg_replace_callback( '#(<script\b[^>]*>)(.*?)(</script>)#is', function ( $m ) { return $m[1] . cfs_grafica_pasa( $m[2] ) . $m[3]; }, $html );
+		$html = preg_replace_callback( '#(\s(?:fill|stroke|stop-color|flood-color)=")\#([0-9a-fA-F]{6})(")#i', function ( $m ) { return $m[1] . '#' . strtolower( cfs_paleta_cerca( $m[2] ) ) . $m[3]; }, $html );
+		return $html;
+	} );
+}, 1 );
+/* 2) Hojas de estilo de la plantilla y de BetterDocs: se sirven desde Madre con los colores pasados (en caché un día), sin tocar los archivos. */
+add_filter( 'style_loader_src', function ( $src ) {
+	if ( is_admin() ) { return $src; }
+	$u = wp_parse_url( $src ); if ( empty( $u['path'] ) ) { return $src; }
+	if ( ! preg_match( '#^/wp-content/(plugins/betterdocs|themes)/[\w\-./]+\.css$#', $u['path'] ) && ! preg_match( '#^/wp-includes/[\w\-./]+\.css$#', $u['path'] ) ) { return $src; }
+	if ( false !== strpos( $u['path'], '..' ) ) { return $src; }
+	$orig = ABSPATH . ltrim( $u['path'], '/' ); if ( ! is_readable( $orig ) ) { return $src; }
+	return home_url( '/?cfs_paleta=' . rawurlencode( $u['path'] ) . '&v=' . substr( md5( filemtime( $orig ) . implode( '', cfs_paleta_lista() ) . 'v6' . md5( serialize( cfs_manual_valores() ) ) ), 0, 8 ) );
+}, 99 );
+add_action( 'init', function () {
+	if ( empty( $_GET['cfs_paleta'] ) ) { return; }
+	$p = (string) wp_unslash( $_GET['cfs_paleta'] );
+	if ( ( ! preg_match( '#^/wp-content/(plugins/betterdocs|themes)/[\w\-./]+\.css$#', $p ) && ! preg_match( '#^/wp-includes/[\w\-./]+\.css$#', $p ) ) || false !== strpos( $p, '..' ) ) { status_header( 404 ); exit; }
+	$orig = ABSPATH . ltrim( $p, '/' ); if ( ! is_readable( $orig ) ) { status_header( 404 ); exit; }
+	$k = 'cfs_paleta_' . md5( $p . filemtime( $orig ) . implode( '', cfs_paleta_lista() ) . 'v6' . md5( serialize( cfs_manual_valores() ) ) );
+	$css = get_transient( $k );
+	if ( false === $css ) {
+		$css = (string) file_get_contents( $orig );
+		$base = dirname( $p ) . '/';
+		$css = preg_replace_callback( '#url\(\s*([\'"]?)(?!data:|https?:|/|\#)([^\'")]+)\1\s*\)#i', function ( $m ) use ( $base ) { return 'url(' . $m[1] . $base . $m[2] . $m[1] . ')'; }, $css );
+		$css = cfs_paleta_pasa( $css );
+		set_transient( $k, $css, DAY_IN_SECONDS );
+	}
+	status_header( 200 );
+	header( 'Content-Type: text/css; charset=utf-8' );
+	header( 'Cache-Control: public, max-age=86400' );
+	echo $css;
+	exit;
+}, 0 );
+
+/* 3) Remate en el navegador (26-11-2026; Frankie: «hazlo bien todo»): lleva a la escala del manual espacios, radios, sombras, tamaño e interlineado de letra y la gama de las gráficas de lo que no viene del manual. No lleva medidas propias: las lee de las variables de cfs-tokens.css de la propia página. Código en GitHub: manual/codigo/remate-del-manual.js. */
+/* Claude, 26-11-2026 (Frankie: «hazlo», para no tener copias): el remate ya no va copiado aquí; se carga del manual (GitHub, manual/codigo/remate-del-manual.js) con su huella, antes que las gráficas, que usan su regla de orden. Copia anterior: fragmento 1122. */
+add_action( 'wp_footer', function () {
+	if ( is_admin() ) { return; }
+	echo '<script id="cfs-manual-remate" src="' . esc_url( home_url( '/manual/codigo/remate-del-manual.js' ) . '?v=' . substr( md5( (string) get_option( 'cfs_manual_' . md5( 'codigo/remate-del-manual.js' ) . '_ult', '' ) ), 0, 8 ) ) . '"></script>' . "\n";
+}, 5 );
+
+/* 6) La caja de actividad de Inicio se sirve aparte (?cfs_actividad=1): pasa por lo mismo, colores, espacios, radios, sombras y gráficas (26-11-2026). */
+add_action( 'init', function () {
+	if ( empty( $_GET['cfs_actividad'] ) || is_admin() ) { return; }
+	ob_start( function ( $html ) {
+		$html = preg_replace_callback( '#(<style\b[^>]*>)(.*?)(</style>)#is', function ( $m ) { return $m[1] . cfs_paleta_pasa( $m[2] ) . $m[3]; }, $html );
+		$html = preg_replace_callback( '#(\sstyle=")([^"]*)(")#i', function ( $m ) { return $m[1] . cfs_paleta_pasa( $m[2] ) . $m[3]; }, $html );
+		return preg_replace_callback( '#(<script\b[^>]*>)(.*?)(</script>)#is', function ( $m ) { return $m[1] . cfs_grafica_pasa( $m[2] ) . $m[3]; }, $html );
+	} );
+}, 0 );
+

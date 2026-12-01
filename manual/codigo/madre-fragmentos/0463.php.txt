@@ -1,0 +1,63 @@
+/* Reflejo en GitHub del fragmento 463 de Madre («[M0 Dropbox] Claude - archivos que prepara la revisión en la nube (Excel, Word, PDF…): la web los convierte y los guarda en su sitio»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M0 Dropbox] Claude 10-11-2026 · Archivos que prepara la revisión en la nube (Excel, Word, PowerPoint, PDF, imágenes).
+ * Frankie: «sigue dependiendo de mí demasiadas cosas»; «OK». La revisión en la nube solo sabe guardar texto en el Dropbox. Para entregar un archivo
+ * de verdad deja en /MKT_Drop/99_cfs.us/zz_Archivos de Madre/Por convertir/ un .json con {"destino": ruta completa del archivo final, "base64": su
+ * contenido en base64, "pedido": quién o qué lo pide}. Cada diez minutos la web lo convierte y lo guarda en su sitio con su propia conexión de Dropbox.
+ * Si ya había un archivo con ese nombre, el anterior pasa a «zz_Versiones anteriores» de su carpeta con la fecha (nada se borra).
+ * El .json pasa a «Hechos» (o a «Con error», con el motivo) y deja al lado un resumen. Solo carpetas de la empresa y tipos de documento conocidos.
+ * Revertir: desactivar este fragmento (los .json se quedan esperando en su carpeta). */
+if ( ! defined( 'CFS_CONV_DIR' ) ) { define( 'CFS_CONV_DIR', '/MKT_Drop/99_cfs.us/zz_Archivos de Madre' ); }
+function cfs_conv_api( $fn, $args ) { return function_exists( 'cfs_comp_api' ) ? cfs_comp_api( $fn, $args ) : array( 'ok' => false, 'error' => 'sin conexión de Dropbox' ); }
+function cfs_conv_ok( $r ) { return is_array( $r ) && ! empty( $r['ok'] ); }
+function cfs_conv_mueve( $de, $a ) { return cfs_conv_api( 'files/move_v2', array( 'from_path' => $de, 'to_path' => $a, 'autorename' => true ) ); }
+function cfs_conv_procesa( $max = 10 ) {
+	$hechos = array();
+	$l = cfs_conv_api( 'files/list_folder', array( 'path' => CFS_CONV_DIR . '/Por convertir', 'recursive' => false ) );
+	$ents = cfs_conv_ok( $l ) ? (array) ( $l['data']['entries'] ?? array() ) : array();
+	$tipos = array( 'xlsx', 'xlsm', 'xls', 'docx', 'doc', 'pptx', 'pdf', 'png', 'jpg', 'jpeg', 'csv', 'zip', 'svg', 'webp' );
+	$n = 0;
+	foreach ( $ents as $e ) {
+		if ( ( $e['.tag'] ?? '' ) !== 'file' || ! preg_match( '/\.json$/i', (string) ( $e['name'] ?? '' ) ) ) { continue; }
+		if ( ++$n > $max ) { break; }
+		$src = (string) $e['path_display']; $nom = (string) $e['name']; $err = ''; $dest = '';
+		$GLOBALS['cfs_cola_directo'] = true;
+		$t = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( $src ) : false;
+		$j = is_string( $t ) ? json_decode( $t, true ) : null;
+		if ( ! is_array( $j ) ) { $err = 'el archivo no se entiende'; }
+		if ( ! $err ) {
+			$dest = '/' . ltrim( trim( (string) ( $j['destino'] ?? '' ) ), '/' );
+			$ext = strtolower( pathinfo( $dest, PATHINFO_EXTENSION ) );
+			if ( ! preg_match( '#^/(ADM_Drop|MKT_Drop|TTK_Drop|00_Instrucciones)/#', $dest ) || false !== strpos( $dest, '..' ) ) { $err = 'el destino no es una carpeta de la empresa'; }
+			elseif ( ! in_array( $ext, $tipos, true ) ) { $err = 'tipo de archivo no admitido (' . $ext . ')'; }
+		}
+		$bin = '';
+		if ( ! $err ) { $bin = base64_decode( preg_replace( '/\s+/', '', (string) ( $j['base64'] ?? '' ) ), true ); if ( false === $bin || '' === $bin ) { $err = 'el contenido no es válido'; } elseif ( strlen( $bin ) > 40 * 1024 * 1024 ) { $err = 'el archivo pasa de 40 MB'; } }
+		if ( ! $err ) {
+			$m = cfs_conv_api( 'files/get_metadata', array( 'path' => $dest ) );
+			if ( cfs_conv_ok( $m ) && ( ( $m['data']['.tag'] ?? '' ) === 'file' ) ) {
+				$dir = dirname( $dest ); $b = pathinfo( $dest, PATHINFO_FILENAME );
+				$mv = cfs_conv_mueve( $dest, $dir . '/zz_Versiones anteriores/' . $b . ' antes de ' . current_time( 'Y-m-d Hi' ) . '.' . pathinfo( $dest, PATHINFO_EXTENSION ) );
+				if ( ! cfs_conv_ok( $mv ) ) { $err = 'no se pudo apartar la versión anterior'; }
+			}
+		}
+		if ( ! $err ) {
+			$ok = function_exists( 'cfs_ed_dbx_sube' ) ? cfs_ed_dbx_sube( $dest, $bin ) : new WP_Error( 'x', 'sin subida' );
+			if ( true !== $ok ) { $err = is_wp_error( $ok ) ? $ok->get_error_message() : 'Dropbox no lo guardó'; }
+		}
+		$res = array( 'archivo' => $nom, 'destino' => $dest, 'pedido' => (string) ( $j['pedido'] ?? '' ), 'hecho' => ! $err, 'motivo' => $err, 'bytes' => strlen( (string) $bin ), 'fecha' => current_time( 'Y-m-d H:i' ) );
+		$a = CFS_CONV_DIR . '/' . ( $err ? 'Con error' : 'Hechos' );
+		cfs_conv_mueve( $src, $a . '/' . $nom );
+		if ( function_exists( 'cfs_ed_dbx_sube' ) ) { cfs_ed_dbx_sube( $a . '/' . preg_replace( '/\.json$/i', '', $nom ) . ' · resultado.json', wp_json_encode( $res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ); }
+		unset( $GLOBALS['cfs_cola_directo'] );
+		$hechos[] = $res;
+	}
+	if ( $hechos ) { $h = (array) get_option( 'cfs_conv_hist', array() ); update_option( 'cfs_conv_hist', array_slice( array_merge( $h, $hechos ), -100 ), false ); }
+	return $hechos;
+}
+add_filter( 'cron_schedules', function ( $s ) { $s['cfs_10min'] = array( 'interval' => 600, 'display' => 'Cada diez minutos' ); return $s; } );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_conv_tick' ) ) { wp_schedule_event( time() + 60, 'cfs_10min', 'cfs_conv_tick' ); } } );
+add_action( 'cfs_conv_tick', function () { cfs_conv_procesa(); } );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-conv/v1', '/ahora', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { return cfs_conv_procesa(); } ) );
+} );

@@ -1,0 +1,9 @@
+/* Reflejo en GitHub del fragmento 614 de Madre («[M49 Documentación] Claude - el índice /docs/ lleva a la portada (las seis secciones)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+add_action( 'template_redirect', function () {
+	/* [M49] El índice /docs/ enseñaba un archivo por años y meses (lo señaló la auditoría externa del 11-11-2026). Frankie, 11-11-2026: que enseñe las seis secciones. La portada ya es ese índice, así que el archivo lleva allí. */
+	if ( is_post_type_archive( 'docs' ) || is_date() && 'docs' === get_query_var( 'post_type' ) ) {
+		wp_safe_redirect( home_url( '/' ), 302 );
+		exit;
+	}
+} );

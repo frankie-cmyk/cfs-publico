@@ -1,0 +1,48 @@
+/* Reflejo en GitHub del fragmento 978 de Madre («[CFS_publico] Claude - manual de Confirmsign en m-cfs.us/manual (desde GitHub)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [CFS_publico] Manual de Confirmsign en m-cfs.us/manual (Claude, 25-11-2026; Frankie: «quiero un manual único para Madre
+ * y nexoTTK», «en m-cfs.us/manual»). No es Madre: es del ámbito cfs-publico.
+ * Sirve tal cual los archivos de la carpeta «manual/» del repositorio público github.com/frankie-cmyk/cfs-publico
+ * (rama main). Guarda cada archivo 5 minutos; si GitHub no responde, sirve la última copia buena.
+ * Revertir: desactivar este fragmento.
+ */
+if ( ! defined( 'ABSPATH' ) ) { return; }
+
+add_action( 'init', function () {
+	$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+	$ruta = (string) parse_url( $uri, PHP_URL_PATH );
+	if ( '/manual' === $ruta ) { wp_safe_redirect( home_url( '/manual/' ), 301 ); exit; }
+	if ( 0 !== strpos( $ruta, '/manual/' ) ) { return; }
+	$rel = substr( $ruta, strlen( '/manual/' ) );
+	if ( '' === $rel ) { $rel = 'index.html'; }
+	$rel = rawurldecode( $rel );
+	if ( false !== strpos( $rel, '..' ) || ! preg_match( '#^[a-zA-Z0-9/_.-]+$#', $rel ) ) { status_header( 404 ); exit; }
+	$ext = strtolower( pathinfo( $rel, PATHINFO_EXTENSION ) );
+	$tipos = array( 'html' => 'text/html; charset=utf-8', 'css' => 'text/css; charset=utf-8', 'js' => 'application/javascript; charset=utf-8', 'json' => 'application/json; charset=utf-8', 'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'woff2' => 'font/woff2', 'txt' => 'text/plain; charset=utf-8' );
+	if ( ! isset( $tipos[ $ext ] ) ) { status_header( 404 ); exit; }
+	$clave = 'cfs_manual_' . md5( $rel );
+	$fresco = isset( $_GET['fresco'] ) && is_user_logged_in() && current_user_can( 'manage_options' ); /* Master: ?fresco=1 trae ya la versión de GitHub (Claude 25-11-2026) */
+	/* 01-12-2026 Claude (Frankie, CAMBIALO 18:48): sin espera de 5 minutos. Se sirve la última versión guardada hasta que Master pide ?fresco=1 tras cada cambio (lo hace Claude al subir), que la lee de GitHub al momento. Copia de antes: fragmento 1262. */
+		$t = $fresco ? false : get_option( $clave . '_ult', false ); if ( '' === $t ) { $t = false; }
+	$c = false !== $t ? base64_decode( $t ) : false;
+	if ( false === $c ) {
+		$r = $fresco ? wp_remote_get( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/manual/' . $rel . '?ref=main', array( 'timeout' => 15, 'headers' => array( 'Accept' => 'application/vnd.github.raw', 'User-Agent' => 'm-cfs.us' ) ) ) : wp_remote_get( 'https://raw.githubusercontent.com/frankie-cmyk/cfs-publico/main/manual/' . $rel, array( 'timeout' => 15 ) );
+		if ( ! is_wp_error( $r ) && 200 === (int) wp_remote_retrieve_response_code( $r ) ) {
+			$c = (string) wp_remote_retrieve_body( $r );
+			
+			update_option( $clave . '_ult', base64_encode( $c ), false );
+		} else {
+			$u = get_option( $clave . '_ult', '' );
+			if ( '' === $u ) { status_header( 404 ); exit; }
+			$c = base64_decode( $u );
+		}
+	}
+	status_header( 200 );
+	header( 'Content-Type: ' . $tipos[ $ext ] );
+	header( 'X-Robots-Tag: noindex' );
+	/* Claude, 26-11-2026: lo que se pide sin ?v= (por ejemplo, el @import del nexo) el navegador lo vuelve a pedir siempre; el servidor añade por su cuenta 30 días a los .css y así un cambio del manual tardaba un mes en verse. */
+	header( isset( $_GET['v'] ) ? 'Cache-Control: public, max-age=300' : 'Cache-Control: no-cache' );
+	echo $c; // phpcs:ignore
+	exit;
+}, 0 );

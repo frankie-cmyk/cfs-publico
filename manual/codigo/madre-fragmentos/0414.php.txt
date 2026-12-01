@@ -1,0 +1,12 @@
+/* Reflejo en GitHub del fragmento 414 de Madre («[M33 Atlassian] Claude - Pendientes de los datos de Atlassian: decisiones de la norma 34 para Frankie»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M33 Atlassian] Claude 05-11-2026 · Pendientes de los datos de Atlassian (componente «[M17 Pendientes]»).
+   Pedido por Frankie (05-11-2026): «pon los 4 puntos en pendientes». Son las decisiones que la norma 34 de Madre deja a Frankie
+   (dónde va lo que trae Atlassian y que no tiene sitio claro). Salen en la página Pendientes, a nombre de Frankie, y solo los gestiona Master.
+   Datos: MKT_Drop › 99_cfs.us › zz_Atlassian de Madre (carpeta de Claude) › Pendientes.csv.
+   Revertir: desactivar este fragmento (los datos se quedan en Dropbox). */
+add_filter( 'cfs_pend_listas', function ( $l ) {
+	$d = '/MKT_Drop/99_cfs.us/zz_Atlassian de Madre (carpeta de Claude)';
+	$l['atlassian'] = array( 'nombre' => 'Datos de Atlassian', 'dir' => $d, 'docs' => $d . '/Pendientes', 'url' => '/pendientes/', 'puede' => function () { return current_user_can( 'manage_options' ); } );
+	return $l;
+} );

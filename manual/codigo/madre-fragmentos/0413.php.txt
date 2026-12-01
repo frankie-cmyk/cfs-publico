@@ -1,0 +1,117 @@
+/* Reflejo en GitHub del fragmento 413 de Madre («[M34 Atlassian · SGSI] Claude - Registro del SGSI de Jira copiado cada madrugada a Dropbox para las auditorías»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M34 Atlassian · SGSI] Claude 05-11-2026 · El registro del SGSI de Jira, copiado cada madrugada al corpus de Dropbox para las auditorías de Certificaciones (pedido por Frankie: «empecemos por el 2»; plan aprobado con «sigue»).
+ * Cada día hacia las 5:35 (hora de Madrid) la web lee con su acceso a Atlassian (fragmento 412) todas las tareas del proyecto SGSI y deja
+ * «MKT_Drop/99_cfs.us/Certificaciones/Auditorías (datos para la web)/Fuentes/SGSI desde Jira.json». La primera lectura de cada mes guarda además
+ * una copia fija en «Fuentes/zz_Versiones anteriores/AAAA-MM SGSI desde Jira.json», para tener la historia del registro.
+ * El texto de cada tarea se guarda sin correos, sin direcciones IP y sin líneas que hablen de claves o contraseñas.
+ * El barrido de las auditorías de cada madrugada (6:23) lo usa como fuente. La web no enseña nada de esto todavía: solo Ajustes › Atlassian.
+ * Revertir: desactivar este fragmento (deja de leer; lo ya guardado en Dropbox se queda).
+ */
+
+define( 'CFS_SGSI_DIR', '/MKT_Drop/99_cfs.us/Certificaciones/Auditorías (datos para la web)/Fuentes' );
+
+function cfs_sgsi_texto( $n ) {
+	if ( ! is_array( $n ) ) { return ''; }
+	$t = isset( $n['text'] ) ? $n['text'] : '';
+	if ( ! empty( $n['content'] ) && is_array( $n['content'] ) ) { foreach ( $n['content'] as $h ) { $t .= cfs_sgsi_texto( $h ); } }
+	if ( isset( $n['type'] ) && in_array( $n['type'], array( 'paragraph', 'heading', 'listItem', 'tableRow', 'codeBlock', 'hardBreak' ), true ) ) { $t .= "\n"; }
+	return $t;
+}
+
+function cfs_sgsi_limpia( $t ) {
+	$out = array();
+	foreach ( preg_split( '/\R/', (string) $t ) as $l ) {
+		if ( preg_match( '/(contrase(ñ|n)a|password|passwd|pwd|clave|token|secret)/iu', $l ) ) { $out[] = '[línea omitida: habla de claves]'; continue; }
+		$l = preg_replace( '/[^\s@<>"\'()\[\]]+@[^\s@<>"\'()\[\]]+\.[a-z]{2,}/iu', '[correo]', $l ); /* Claude 05-11-2026 15:30: más amplio, también correos con caracteres raros */
+		$l = preg_replace( '/\b\d{1,3}(\.\d{1,3}){3}\b/', '[IP]', $l );
+		$out[] = $l;
+	}
+	$t = trim( preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $out ) ) );
+	return function_exists( 'mb_substr' ) ? mb_substr( $t, 0, 2000 ) : substr( $t, 0, 2000 );
+}
+
+function cfs_sgsi_estado( $ok, $msg ) { update_option( 'cfs_sgsi_estado', array( 't' => time(), 'ok' => (bool) $ok, 'msg' => $msg ), false ); }
+
+function cfs_sgsi_leer() {
+	if ( ! function_exists( 'cfs_atl_get' ) ) { cfs_sgsi_estado( false, 'Falta el acceso a Atlassian (fragmento 412).' ); return; }
+	$campos = 'summary,issuetype,status,priority,resolution,resolutiondate,created,updated,assignee,reporter,labels,components,fixVersions,description,issuelinks';
+	$tok = ''; $todas = array(); $vueltas = 0;
+	do {
+		$ruta = '/rest/api/3/search/jql?jql=' . rawurlencode( 'project = SGSI ORDER BY created ASC' ) . '&maxResults=100&fields=' . $campos . ( $tok ? '&nextPageToken=' . rawurlencode( $tok ) : '' );
+		$r = cfs_atl_get( 'jira', $ruta );
+		if ( ! $r['ok'] || ! isset( $r['datos']['issues'] ) ) { cfs_sgsi_estado( false, 'Jira no ha devuelto el SGSI (código ' . $r['codigo'] . ').' ); return; }
+		foreach ( $r['datos']['issues'] as $i ) {
+			$f = $i['fields'];
+			$enl = array();
+			foreach ( (array) ( $f['issuelinks'] ?? array() ) as $l ) { $o = $l['outwardIssue'] ?? ( $l['inwardIssue'] ?? null ); if ( $o ) { $enl[] = $o['key']; } }
+			$todas[] = array(
+				'clave'       => $i['key'],
+				'url'         => 'https://confirmsign.atlassian.net/browse/' . $i['key'],
+				'tipo'        => $f['issuetype']['name'] ?? '',
+				'estado'      => $f['status']['name'] ?? '',
+				'abierta'     => ( $f['status']['statusCategory']['key'] ?? '' ) !== 'done',
+				'prioridad'   => $f['priority']['name'] ?? '',
+				'resolucion'  => $f['resolution']['name'] ?? '',
+				'creada'      => substr( (string) ( $f['created'] ?? '' ), 0, 10 ),
+				'actualizada' => substr( (string) ( $f['updated'] ?? '' ), 0, 10 ),
+				'resuelta'    => substr( (string) ( $f['resolutiondate'] ?? '' ), 0, 10 ),
+				'asignada'    => $f['assignee']['displayName'] ?? '',
+				'informador'  => $f['reporter']['displayName'] ?? '',
+				'etiquetas'   => array_values( (array) ( $f['labels'] ?? array() ) ),
+				'componentes' => array_map( function ( $c ) { return $c['name']; }, (array) ( $f['components'] ?? array() ) ),
+				'versiones'   => array_map( function ( $c ) { return $c['name']; }, (array) ( $f['fixVersions'] ?? array() ) ),
+				'enlazadas'   => $enl,
+				'resumen'     => (string) ( $f['summary'] ?? '' ),
+				'descripcion' => cfs_sgsi_limpia( cfs_sgsi_texto( $f['description'] ?? null ) ),
+			);
+		}
+		$tok = $r['datos']['nextPageToken'] ?? ''; $vueltas++;
+	} while ( $tok && $vueltas < 50 );
+
+	$hace12 = gmdate( 'Y-m-d', time() - 365 * DAY_IN_SECONDS );
+	$tipos = array(); foreach ( $todas as $t ) { $tipos[ $t['tipo'] ] = ( $tipos[ $t['tipo'] ] ?? 0 ) + 1; }
+	$datos = array(
+		'generado'          => wp_date( 'c' ),
+		'fuente'            => 'Jira de Confirmsign, proyecto SGSI Confirmsign (https://confirmsign.atlassian.net/browse/SGSI), leído por la web Madre con la cuenta de servicio Madre_ (solo lectura).',
+		'nota'              => 'Copia hecha por la web Madre (fragmento 412 y 413). Sin correos, sin direcciones IP y sin líneas que hablen de claves. No se edita a mano: se rehace ' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( '', 'cfs_sgsi_cron' ) : '' ) . '.',
+		'total'             => count( $todas ),
+		'abiertas'          => count( array_filter( $todas, function ( $t ) { return $t['abierta']; } ) ),
+		'ultimos_12_meses'  => count( array_filter( $todas, function ( $t ) use ( $hace12 ) { return $t['creada'] >= $hace12 || $t['resuelta'] >= $hace12; } ) ),
+		'por_tipo'          => $tipos,
+		'incidencias'       => $todas,
+	);
+	$json = wp_json_encode( $datos, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) ) { cfs_sgsi_estado( false, 'Falta la conexión de la web con Dropbox (fragmentos 55 y 57).' ); return; }
+	$ok = cfs_ed_dbx_sube( CFS_SGSI_DIR . '/SGSI desde Jira.json', $json );
+	if ( is_wp_error( $ok ) ) { cfs_sgsi_estado( false, 'Leído de Jira, pero Dropbox no lo guardó: ' . $ok->get_error_message() ); return; }
+	$mes = wp_date( 'Y-m' );
+	if ( get_option( 'cfs_sgsi_mes' ) !== $mes ) {
+		$ok2 = cfs_ed_dbx_sube( CFS_SGSI_DIR . '/zz_Versiones anteriores/' . $mes . ' SGSI desde Jira.json', $json );
+		if ( ! is_wp_error( $ok2 ) ) { update_option( 'cfs_sgsi_mes', $mes, false ); }
+	}
+	update_option( 'cfs_sgsi_resumen', array( 'total' => $datos['total'], 'abiertas' => $datos['abiertas'], 'u12' => $datos['ultimos_12_meses'], 'tipos' => $tipos ), false );
+	cfs_sgsi_estado( true, 'SGSI leído: ' . $datos['total'] . ' tareas, ' . $datos['abiertas'] . ' abiertas, ' . $datos['ultimos_12_meses'] . ' de los últimos 12 meses. Guardado en Dropbox.' );
+}
+
+add_action( 'cfs_sgsi_cron', 'cfs_sgsi_leer' );
+add_action( 'init', function () {
+	if ( ! wp_next_scheduled( 'cfs_sgsi_cron' ) ) {
+		$z = wp_timezone(); $d = new DateTime( 'today 05:35', $z ); if ( $d->getTimestamp() <= time() ) { $d->modify( '+1 day' ); }
+		wp_schedule_event( $d->getTimestamp(), 'daily', 'cfs_sgsi_cron' );
+	}
+} );
+
+add_action( 'cfs_atl_pagina_extra', function () {
+	$st = get_option( 'cfs_sgsi_estado' ); $sig = wp_next_scheduled( 'cfs_sgsi_cron' );
+	echo '<h2>Registro del SGSI</h2><p>' . ( function_exists( 'cfs_cuando_txt' ) ? ucfirst( cfs_cuando_txt( '', 'cfs_sgsi_cron' ) ) : '' ) . ', la web copia el proyecto SGSI de Jira en Dropbox (Certificaciones › Auditorías › Fuentes › «SGSI desde Jira»), para el barrido de las auditorías.</p>';
+	if ( is_array( $st ) ) { echo '<div class="notice ' . ( $st['ok'] ? 'notice-success' : 'notice-error' ) . ' inline"><p><strong>Última lectura:</strong> ' . esc_html( wp_date( 'j \d\e F, H:i', $st['t'] ) ) . ' · ' . esc_html( $st['msg'] ) . '</p></div>'; }
+	if ( $sig ) { echo '<p>Próxima lectura: ' . esc_html( wp_date( 'j \d\e F, H:i', $sig ) ) . '.</p>'; }
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cfs_sgsi_ahora">' . wp_nonce_field( 'cfs_sgsi', '_cfssgsi', true, false ) . '<button class="button">Leer el SGSI ahora</button></form>';
+} );
+
+add_action( 'admin_post_cfs_sgsi_ahora', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_sgsi', '_cfssgsi' );
+	cfs_sgsi_leer(); wp_safe_redirect( admin_url( 'options-general.php?page=cfs-atlassian' ) ); exit;
+} );

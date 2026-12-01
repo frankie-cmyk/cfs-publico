@@ -1,0 +1,198 @@
+/* Reflejo en GitHub del fragmento 544 de Madre («[M57 Fichas de empresa desde Dropbox] Claude - las fichas de Clientes, Proveedores y Partners nacen y se enriquecen solas desde Dropbox (lector cada hora, aviso de Eat)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/**
+ * [M45 Fichas de empresa desde Dropbox] Claude - las fichas de Clientes, Proveedores y Partners nacen y se enriquecen solas desde Dropbox.
+ *
+ * Frankie, 11-11-2026: «más que crear hay que crear una instrucción a tal efecto para que si hay documentación se cree automático y se enriquezca la ficha» → «empieza».
+ * Norma 38 de la instrucción de la web.
+ *
+ * Cómo funciona:
+ * - La revisión de cada madrugada (tarea programada «Fichas de empresa · documentación nueva») lee los documentos de /ADM_Drop/20_Clientes, /ADM_Drop/30_Proveedores
+ *   y la carpeta de partners y deja una ficha en Markdown por empresa en /MKT_Drop/99_cfs.us/zz_Fichas de empresa (de Claude)/<Clientes|Proveedores|Partners>/<Empresa>.md.
+ * - Cada hora la web lee esa carpeta (misma conexión de Dropbox que las fichas de competidores, fragmento 100) y:
+ *     · si la empresa no tiene ficha en su sección, la crea y la publica (norma: lo que se pide crear se publica);
+ *     · si la ficha la creó esta pieza, la renueva cuando cambia el archivo;
+ *     · si la ficha está escrita a mano, NO la toca: lo que dice el archivo se muestra al final, en «Lo que dice la documentación».
+ * - Eat avisa cuando guarda un documento en la carpeta de una empresa (acción cfs_fe_doc_guardado): queda apuntado en «00 Avisos de documentos nuevos.md» para la revisión siguiente.
+ *
+ * Formato del archivo: «# Nombre», líneas «Frase:», «Web:», «Carpeta:», párrafos de entrada, apartados «## …». Los apartados «Datos de la empresa» y «Origen»
+ * (líneas «- Etiqueta: valor») no van al texto: van a los cuadros grises [cfs_cuadro k="empresa"] y [cfs_cuadro k="origen"], como en la ficha de Abanca.
+ */
+
+define( 'CFS_FED_RAIZ', '/MKT_Drop/99_cfs.us/zz_Fichas de empresa (de Claude)' );
+define( 'CFS_FED_AVISOS', CFS_FED_RAIZ . '/00 Avisos de documentos nuevos.md' );
+
+function cfs_fed_tipos() {
+	return array(
+		'Clientes'    => array( 'cat' => 'clientes',             'pre' => 'cliente' ),
+		'Proveedores' => array( 'cat' => 'lista-de-proveedores', 'pre' => 'proveedor' ),
+		'Partners'    => array( 'cat' => 'partners',             'pre' => 'partner' ),
+	);
+}
+function cfs_fed_listo() { return function_exists( 'cfs_comp_lista' ) && function_exists( 'cfs_comp_descarga' ) && function_exists( 'cfs_comp_md' ); }
+function cfs_fed_norm( $s ) {
+	$s = remove_accents( mb_strtolower( trim( (string) $s ) ) );
+	$s = preg_replace( '/\s*\(.*$/u', '', $s );
+	$s = preg_replace( '/^(cliente|proveedor|partner)\s+/u', '', $s );
+	return trim( preg_replace( '/[^a-z0-9]+/', ' ', $s ) );
+}
+function cfs_fed_filas( $md ) {
+	$f = array();
+	foreach ( explode( "\n", (string) $md ) as $l ) {
+		if ( preg_match( '/^\s*[-*]\s+([^:]{1,60}):\s*(.+)$/u', trim( $l ), $m ) ) { $f[] = array( trim( $m[1] ), esc_html( trim( $m[2] ) ) ); }
+	}
+	return $f;
+}
+/* Trocea el Markdown de una ficha en sus piezas. */
+function cfs_fed_parse( $md ) {
+	$md = str_replace( array( "\r\n", "\r" ), "\n", (string) $md );
+	$r  = array( 'titulo' => '', 'frase' => '', 'web' => '', 'carpeta' => '', 'intro' => '', 'cuerpo' => '', 'empresa' => array(), 'origen' => array() );
+	$lineas = explode( "\n", $md ); $resto = array(); $cab = true;
+	foreach ( $lineas as $l ) {
+		$t = trim( $l );
+		if ( $cab && '' === $r['titulo'] && preg_match( '/^#\s+(.+)$/u', $t, $m ) ) { $r['titulo'] = trim( $m[1] ); continue; }
+		if ( $cab && preg_match( '/^(Frase|Web|Carpeta)\s*:\s*(.+)$/iu', $t, $m ) ) { $r[ mb_strtolower( $m[1] ) ] = trim( $m[2] ); continue; }
+		if ( $cab && '' !== $t ) { $cab = false; }
+		if ( ! $cab ) { $resto[] = $l; }
+	}
+	/* Intro (antes del primer «## »), apartados, y los dos apartados que van a cuadros. */
+	$partes = preg_split( '/^(?=##\s)/mu', implode( "\n", $resto ) );
+	$cuerpo = array();
+	foreach ( $partes as $i => $p ) {
+		if ( 0 === $i && ! preg_match( '/^##\s/u', $p ) ) { $r['intro'] = trim( $p ); continue; }
+		if ( preg_match( '/^##\s+(.+)$/mu', $p, $m ) ) {
+			$n = cfs_fed_norm( $m[1] );
+			if ( 'datos de la empresa' === $n ) { $r['empresa'] = cfs_fed_filas( $p ); continue; }
+			if ( 'origen' === $n ) { $r['origen'] = cfs_fed_filas( $p ); continue; }
+		}
+		$cuerpo[] = trim( $p );
+	}
+	$r['cuerpo'] = trim( implode( "\n\n", $cuerpo ) );
+	$r['web'] = preg_replace( '#^https?://(www\.)?#', '', rtrim( $r['web'], '/' ) );
+	return $r;
+}
+function cfs_fed_chips( $p ) {
+	$c = array();
+	if ( $p['web'] ) { $c[] = '<a class="app-chip" data-icono="web" href="' . esc_url( 'https://' . $p['web'] ) . '" target="_blank" rel="noopener">' . esc_html( $p['web'] ) . '</a>'; }
+	if ( $p['carpeta'] ) { $c[] = '<a class="app-chip" href="' . esc_url( 'https://www.dropbox.com/work' . implode( '/', array_map( 'rawurlencode', explode( '/', '/' . ltrim( rtrim( $p['carpeta'], '/' ), '/' ) ) ) ) ) . '" target="_blank" rel="noopener">Su carpeta en Dropbox</a>'; }
+	return $c ? '<p class="app-links">' . implode( ' ', $c ) . "</p>\n" : '';
+}
+/* Texto completo de una ficha nueva (misma forma que la ficha de Abanca, escrita a mano). */
+function cfs_fed_html( $p ) {
+	$h  = $p['frase'] ? '<p class="app-tag">' . esc_html( $p['frase'] ) . "</p>\n" : '';
+	$h .= $p['intro'] ? cfs_comp_md( $p['intro'] ) : '';
+	$h .= cfs_fed_chips( $p );
+	$h .= $p['cuerpo'] ? cfs_comp_md( $p['cuerpo'] ) : '';
+	if ( $p['empresa'] ) { $h .= "\n" . '[cfs_cuadro k="empresa"]'; }
+	if ( $p['origen'] ) { $h .= "\n" . '[cfs_cuadro k="origen"]'; }
+	return $h;
+}
+function cfs_fed_cuadros( $p ) {
+	$c = array();
+	if ( $p['empresa'] ) { $c[] = array( 'k' => 'empresa', 't' => 'Datos de la empresa', 'filas' => $p['empresa'] ); }
+	if ( $p['origen'] ) { $c[] = array( 'k' => 'origen', 't' => 'Origen', 'filas' => $p['origen'] ); }
+	return $c;
+}
+/* Lo que se añade al final de una ficha escrita a mano: los apartados del archivo, un nivel por debajo. */
+function cfs_fed_extra_html( $p ) {
+	$h = $p['intro'] ? cfs_comp_md( $p['intro'] ) : '';
+	$h .= $p['cuerpo'] ? cfs_comp_md( $p['cuerpo'] ) : '';
+	foreach ( array( 'empresa' => 'Datos de la empresa', 'origen' => 'Origen' ) as $k => $t ) {
+		if ( $p[ $k ] ) { $h .= '<h3 class="wp-block-heading">' . $t . '</h3><ul>'; foreach ( $p[ $k ] as $f ) { $h .= '<li><strong>' . esc_html( $f[0] ) . ':</strong> ' . $f[1] . '</li>'; } $h .= "</ul>\n"; }
+	}
+	$h = preg_replace( '#<h2(\s[^>]*)?>#', '<h3$1>', $h ); $h = str_replace( '</h2>', '</h3>', $h );
+	return $h;
+}
+function cfs_fed_cat( $slug ) { $t = get_term_by( 'slug', $slug, 'doc_category' ); return $t ? (int) $t->term_id : 0; }
+function cfs_fed_fichas_de( $cat ) {
+	return get_posts( array( 'post_type' => 'docs', 'post_status' => array( 'publish', 'private', 'draft' ), 'numberposts' => -1, 'tax_query' => array( array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $cat, 'include_children' => false ) ) ) );
+}
+
+/* La pasada: lee la carpeta y crea, renueva o enriquece. */
+function cfs_fed_sincroniza() {
+	if ( ! cfs_fed_listo() ) { return array( 'error' => 'faltan las piezas de Dropbox del fragmento 100' ); }
+	$r = array( 'fecha' => current_time( 'Y-m-d H:i' ), 'creadas' => array(), 'cambiadas' => array(), 'enriquecidas' => array(), 'iguales' => 0, 'errores' => array() );
+	$vistas = array();
+	foreach ( cfs_fed_tipos() as $carpeta => $t ) {
+		$cat = cfs_fed_cat( $t['cat'] ); if ( ! $cat ) { $r['errores'][] = 'falta la sección ' . $carpeta; continue; }
+		$lista = cfs_comp_lista( CFS_FED_RAIZ . '/' . $carpeta );
+		if ( false === $lista ) { $r['errores'][] = 'no se pudo leer la carpeta ' . $carpeta; continue; }
+		$fichas = cfs_fed_fichas_de( $cat );
+		foreach ( $lista as $x ) {
+			if ( 'file' !== ( $x['.tag'] ?? '' ) || ! preg_match( '/\.md$/i', $x['name'] ) || preg_match( '/^(00|zz)[ _]/i', $x['name'] ) ) { continue; }
+			$ruta = $x['path_display']; $vistas[ $ruta ] = 1;
+			$md = cfs_comp_descarga( $ruta ); if ( false === $md || '' === trim( (string) $md ) ) { $r['errores'][] = 'no se pudo leer ' . $x['name']; continue; }
+			$hash = md5( $md ); $p = cfs_fed_parse( $md );
+			if ( '' === $p['titulo'] ) { $p['titulo'] = preg_replace( '/\.md$/i', '', $x['name'] ); }
+			/* ¿Qué ficha es? Primero la que ya nació de este archivo; después, por nombre dentro de su sección. */
+			$doc = null; $n = cfs_fed_norm( $p['titulo'] );
+			foreach ( $fichas as $f ) { if ( get_post_meta( $f->ID, '_cfs_fe_ruta', true ) === $ruta ) { $doc = $f; break; } }
+			if ( ! $doc ) { foreach ( $fichas as $f ) { if ( cfs_fed_norm( $f->post_title ) === $n ) { $doc = $f; break; } } }
+			if ( ! $doc ) {
+				$nid = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => $p['titulo'], 'post_name' => $t['pre'] . '-' . sanitize_title( $p['titulo'] ), 'post_content' => cfs_fed_html( $p ), 'post_excerpt' => $p['frase'] ), true );
+				if ( is_wp_error( $nid ) ) { $r['errores'][] = 'no se pudo crear ' . $p['titulo'] . ': ' . $nid->get_error_message(); continue; }
+				wp_set_object_terms( $nid, array( $cat ), 'doc_category' );
+				update_post_meta( $nid, '_cfs_fe_ruta', $ruta ); update_post_meta( $nid, '_cfs_fe_hash', $hash ); update_post_meta( $nid, '_cfs_fe_fecha', current_time( 'Y-m-d H:i' ) );
+				update_post_meta( $nid, '_cfs_cuadros', cfs_fed_cuadros( $p ) );
+				$r['creadas'][] = $carpeta . ' › ' . $p['titulo'];
+				$fichas[] = get_post( $nid );
+				continue;
+			}
+			if ( get_post_meta( $doc->ID, '_cfs_fe_ruta', true ) === $ruta ) {
+				/* Ficha nacida de este archivo: se renueva solo si el archivo cambió. */
+				if ( get_post_meta( $doc->ID, '_cfs_fe_hash', true ) === $hash ) { $r['iguales']++; continue; }
+				wp_update_post( array( 'ID' => $doc->ID, 'post_title' => $p['titulo'], 'post_content' => cfs_fed_html( $p ), 'post_excerpt' => $p['frase'], 'post_status' => 'publish' ) );
+				update_post_meta( $doc->ID, '_cfs_fe_hash', $hash ); update_post_meta( $doc->ID, '_cfs_fe_fecha', current_time( 'Y-m-d H:i' ) ); update_post_meta( $doc->ID, '_cfs_cuadros', cfs_fed_cuadros( $p ) );
+				$r['cambiadas'][] = $carpeta . ' › ' . $p['titulo'];
+			} else {
+				/* Ficha escrita a mano: no se toca su texto. Lo del archivo se enseña al final (filtro de abajo). */
+				if ( get_post_meta( $doc->ID, '_cfs_fe_extra_hash', true ) === $hash ) { $r['iguales']++; continue; }
+				update_post_meta( $doc->ID, '_cfs_fe_extra', $ruta ); update_post_meta( $doc->ID, '_cfs_fe_extra_hash', $hash );
+				update_post_meta( $doc->ID, '_cfs_fe_extra_html', cfs_fed_extra_html( $p ) ); update_post_meta( $doc->ID, '_cfs_fe_extra_fecha', current_time( 'Y-m-d H:i' ) );
+				$r['enriquecidas'][] = $carpeta . ' › ' . $doc->post_title;
+			}
+		}
+		/* Si el archivo que enriquecía una ficha a mano ya no está, deja de mostrarse. */
+		foreach ( $fichas as $f ) {
+			$e = get_post_meta( $f->ID, '_cfs_fe_extra', true );
+			if ( $e && empty( $vistas[ $e ] ) ) { delete_post_meta( $f->ID, '_cfs_fe_extra' ); delete_post_meta( $f->ID, '_cfs_fe_extra_hash' ); delete_post_meta( $f->ID, '_cfs_fe_extra_html' ); delete_post_meta( $f->ID, '_cfs_fe_extra_fecha' ); }
+		}
+	}
+	update_option( 'cfs_fed_ultimo', $r, false );
+	return $r;
+}
+
+/* Las fichas a mano enseñan al final lo que dice la documentación (antes de Relacionadas y de los cuadros grises). */
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || (int) get_the_ID() !== (int) get_queried_object_id() ) { return $c; }
+	$id = get_the_ID(); $h = get_post_meta( $id, '_cfs_fe_extra_html', true ); if ( ! $h ) { return $c; }
+	$f = get_post_meta( $id, '_cfs_fe_extra_fecha', true ); $ruta = get_post_meta( $id, '_cfs_fe_extra', true );
+	$b  = '<h2 class="wp-block-heading" id="lo-que-dice-la-documentacion">Lo que dice la documentación</h2>' . "\n" . $h;
+	$b .= '<p class="cfs-fed-nota"><small>Lo ha añadido Madre a partir de los documentos de su carpeta de Dropbox' . ( $f ? ' (' . esc_html( substr( $f, 0, 10 ) ) . ')' : '' ) . '; el texto de arriba es el de la ficha.' . ( $ruta && function_exists( 'cfs_comp_dbx_url' ) ? ' <a href="' . esc_url( cfs_comp_dbx_url( $ruta ) ) . '" target="_blank" rel="noopener">Ver el archivo</a>.' : '' ) . '</small></p>' . "\n";
+	$p = strpos( $c, '<div class="cfs-vinc"' ); if ( false === $p ) { $p = strpos( $c, '[cfs_cuadro' ); }
+	return false === $p ? $c . "\n" . $b : substr( $c, 0, $p ) . $b . substr( $c, $p );
+}, 9 );
+
+/* Cada hora, sola; y a mano desde el escritorio. */
+add_action( 'cfs_fed_hora', 'cfs_fed_sincroniza' );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_fed_hora' ) ) { wp_schedule_event( time() + 120, 'hourly', 'cfs_fed_hora' ); } } );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-fichas/v1', '/actualizar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () { return rest_ensure_response( cfs_fed_sincroniza() ); } ) );
+	register_rest_route( 'cfs-fichas/v1', '/estado', array( 'methods' => 'GET', 'permission_callback' => function () { return current_user_can( 'edit_posts' ); }, 'callback' => function () { return rest_ensure_response( get_option( 'cfs_fed_ultimo', array() ) ); } ) );
+} );
+
+/* Aviso de Eat: un documento guardado en la carpeta de una empresa queda apuntado para la revisión de la madrugada. */
+function cfs_fed_es_carpeta_empresa( $ruta ) {
+	$r = '/' . ltrim( (string) $ruta, '/' );
+	return (bool) preg_match( '#^/ADM_Drop/(20_Clientes|30_Proveedores)/#u', $r ) || false !== mb_stripos( $r, '/_Partners' );
+}
+add_action( 'cfs_fe_doc_guardado', function ( $ruta ) {
+	if ( ! cfs_fed_es_carpeta_empresa( $ruta ) || ! function_exists( 'cfs_ed_dbx_baja' ) || ! function_exists( 'cfs_ed_dbx_sube' ) ) { return; }
+	for ( $i = 0; $i < 10 && get_transient( 'cfs_fed_avisos_lock' ); $i++ ) { sleep( 1 ); } set_transient( 'cfs_fed_avisos_lock', 1, 30 );
+	$b = cfs_ed_dbx_baja( CFS_FED_AVISOS );
+	$txt = is_wp_error( $b ) ? "# Avisos de documentos nuevos en carpetas de empresas\n\nLo apunta la web cada vez que Eat guarda un documento en la carpeta de un cliente, un proveedor o un partner (norma 38). La revisión de cada madrugada lee estas líneas, actualiza la ficha y las pasa a «Atendidos».\n\n## Por atender\n\n## Atendidos\n" : (string) $b['cuerpo'];
+	$u = wp_get_current_user(); $linea = '- ' . current_time( 'Y-m-d H:i' ) . ' · ' . ( $u && $u->ID ? $u->display_name : 'Eat' ) . ' · ' . ltrim( $ruta, '/' );
+	if ( false !== strpos( $txt, "## Atendidos" ) ) { $txt = preg_replace( '/\n## Atendidos/', "\n" . $linea . "\n\n## Atendidos", $txt, 1 ); } else { $txt = rtrim( $txt ) . "\n" . $linea . "\n"; }
+	$GLOBALS['cfs_cola_directo'] = true; cfs_ed_dbx_sube( CFS_FED_AVISOS, $txt ); unset( $GLOBALS['cfs_cola_directo'] );
+	delete_transient( 'cfs_fed_avisos_lock' );
+} );

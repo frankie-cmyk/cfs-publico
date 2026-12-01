@@ -1,0 +1,344 @@
+/* Reflejo en GitHub del fragmento 113 de Madre («[M11 Competidores] Claude - gráficas financieras de cada competidor, con sus fuentes (patrón M10)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M11 Competidores] Claude 18-10-2026 · Gráficas financieras de cada competidor (pedido por Frankie: «en las fichas de cada competidor
+ * debe haber gráficas donde corresponda; crea una plantilla de componente para competidores donde se presenten datos en gráficas y sus fuentes»).
+ * Qué hace: en cada ficha de la sección Competidores, justo debajo del título «Sus números» (o «Información financiera por año»), pone una
+ * caja de cifras del patrón M10 con las gráficas por año (ingresos, resultado, resultado bruto de explotación, patrimonio, caja y plantilla),
+ * la leyenda (oficial, declarado o estimado; pérdidas), el aviso de qué sociedad son las cifras y la lista de sus fuentes con enlace.
+ * No toca el texto de las fichas ni el fragmento 100: se añade al mostrarse la página. Las piezas son las del patrón único (fragmento 52:
+ * cfs_graf_caja y cfs_graf_anual).
+ * Datos: la tabla de finanzas de la base de competidores (Dropbox, ADM_Drop/91_Competidores/00_Base), ya ordenada por empresa en
+ * «00_Informes/2026-10-18 Datos de las gráficas financieras.json». Se guardan en la web (opción cfs_compfin) y se vuelven a leer de Dropbox
+ * una vez al día y con POST cfs-compfin/v1/actualizar (solo Master). Ruta del archivo: opción cfs_compfin_ruta.
+ * Revertir: desactivar este fragmento (las fichas vuelven a verse sin la caja).
+ */
+
+if ( ! defined( 'CFS_COMPFIN_RUTA' ) ) { define( 'CFS_COMPFIN_RUTA', '/ADM_Drop/91_Competidores/00_Informes/2026-10-18 Datos de las gráficas financieras.json' ); }
+
+function cfs_compfin_datos() { $d = get_option( 'cfs_compfin', array() ); return is_array( $d ) ? $d : array(); }
+
+function cfs_compfin_guarda( $d, $origen ) {
+	if ( ! is_array( $d ) || ! $d ) { return new WP_Error( 'cfs', 'Datos vacíos o mal formados.' ); }
+	if ( function_exists( 'cfs_compfin_eur' ) ) { $d = cfs_compfin_eur( $d ); } /* Claude 19-10-2026: norma de cálculo, el dinero en euros con su dato de origen */
+	$n = 0; foreach ( $d as $k => $x ) { if ( preg_match( '/^CMP-\d+$/', (string) $k ) && is_array( $x ) ) { $n++; } }
+	if ( ! $n ) { return new WP_Error( 'cfs', 'No hay ninguna empresa en los datos.' ); }
+	update_option( 'cfs_compfin', $d, false );
+	update_option( 'cfs_compfin_estado', array( 't' => current_time( 'Y-m-d H:i:s' ), 'origen' => $origen, 'empresas' => $n ), false );
+	return $n;
+}
+
+function cfs_compfin_actualiza() {
+	if ( ! function_exists( 'cfs_comp_descarga' ) ) { return new WP_Error( 'cfs', 'Falta la lectura de Dropbox del fragmento 100.' ); }
+	/* Claude 18-10-2026: lee el archivo más reciente de 00_Informes («AAAA-MM-DD Datos de las gráficas financieras.json»; el mismo día,
+	 * el último guardado), que las revisiones semanal, mensual, trimestral y la de las peticiones rehacen. Si no puede listar la carpeta, usa la ruta fija. */
+	$ruta = '';
+	if ( function_exists( 'cfs_comp_lista' ) && function_exists( 'cfs_comp_ultimo' ) ) {
+		$inf = cfs_comp_lista( dirname( CFS_COMPFIN_RUTA ) );
+		$u = false === $inf ? null : cfs_comp_ultimo( $inf, 'file', '/^\d{4}-\d{2}-\d{2}( \d{4})? Datos de las gráficas financieras( \(.+\))?\.json$/u', false );
+		if ( $u ) { $ruta = (string) $u['path_display']; }
+	}
+	if ( '' === $ruta ) { $ruta = (string) get_option( 'cfs_compfin_ruta', CFS_COMPFIN_RUTA ); }
+	else { update_option( 'cfs_compfin_ruta', $ruta, false ); }
+	$t = cfs_comp_descarga( $ruta );
+	if ( ! $t ) { return new WP_Error( 'cfs', 'No se ha podido leer el archivo de Dropbox: ' . $ruta ); }
+	$d = json_decode( $t, true );
+	return cfs_compfin_guarda( $d, 'Dropbox: ' . $ruta );
+}
+
+add_action( 'rest_api_init', function () {
+	$m = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-compfin/v1', '/cargar', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function ( $r ) {
+		$x = cfs_compfin_guarda( $r->get_json_params(), 'carga directa' ); return is_wp_error( $x ) ? $x : array( 'ok' => true, 'empresas' => $x );
+	} ) );
+	register_rest_route( 'cfs-compfin/v1', '/actualizar', array( 'methods' => 'POST', 'permission_callback' => $m, 'callback' => function () {
+		$x = cfs_compfin_actualiza(); return is_wp_error( $x ) ? $x : array( 'ok' => true, 'empresas' => $x );
+	} ) );
+	register_rest_route( 'cfs-compfin/v1', '/estado', array( 'methods' => 'GET', 'permission_callback' => $m, 'callback' => function () {
+		return array( 'estado' => get_option( 'cfs_compfin_estado' ), 'ruta' => get_option( 'cfs_compfin_ruta', CFS_COMPFIN_RUTA ) );
+	} ) );
+} );
+
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_compfin_diario' ) ) { wp_schedule_event( time() + 3600, 'daily', 'cfs_compfin_diario' ); } } );
+add_action( 'cfs_compfin_diario', function () { cfs_compfin_actualiza(); } );
+
+/* Caja de una empresa */
+function cfs_compfin_caja( $id ) {
+	if ( ! function_exists( 'cfs_graf_anual' ) || ! function_exists( 'cfs_graf_caja' ) ) { return ''; }
+	$all = cfs_compfin_datos(); $d = $all[ $id ] ?? null; if ( ! $d ) { return ''; }
+	$mon = (string) ( $d['moneda'] ?? '' ); $mon_o = (string) ( $d['moneda_origen'] ?? $mon ); $uni = 'millones de ' . ( 'EUR' === $mon ? 'euros' : $mon );
+	$def = array(
+		'ingresos'        => array( 'Ingresos', true ),
+		'resultado_neto'  => array( 'Resultado neto (beneficio o pérdida)', true ),
+		'ebitda'          => array( 'Resultado bruto de explotación', true ),
+		'patrimonio_neto' => array( 'Patrimonio neto (lo que vale para sus dueños)', true ),
+		'caja'            => array( 'Caja (dinero disponible)', true ),
+		'empleados'       => array( 'Plantilla (personas)', false ),
+	);
+	$hay = function ( $s ) { foreach ( (array) $s as $p ) { if ( isset( $p['valor'] ) && is_numeric( $p['valor'] ) ) { return true; } } return false; };
+	$pts = function ( $s ) { $o = array(); foreach ( (array) $s as $p ) { if ( isset( $p['año'] ) && (int) $p['año'] >= 2016 ) { $o[] = array( (int) $p['año'], is_numeric( $p['valor'] ?? null ) ? (float) $p['valor'] : null, (string) ( $p['tipo'] ?? 'oficial' ) ); } } return $o; };
+	$ser = (array) ( $d['series'] ?? array() ); $sec = is_array( $d['serie_secundaria'] ?? null ) ? $d['serie_secundaria'] : array();
+	$g = ''; $faltan = array();
+	$nuevo = function_exists( 'cfs_compfin_nuevo' ) && cfs_compfin_nuevo(); /* Claude 19-10-2026: componente de En datos */
+	if ( $nuevo ) {
+		$g = cfs_compfin_graficas( $ser, $sec, $mon, $mon_o );
+		foreach ( $def as $k => $x ) { if ( ! $hay( $ser[ $k ] ?? array() ) && empty( $sec[ $k ] ) ) { $faltan[] = function_exists( 'mb_strtolower' ) ? mb_strtolower( preg_replace( '/ \(.*$/', '', $x[0] ) ) : strtolower( $x[0] ); } }
+	}
+	foreach ( $nuevo ? array() : $def as $k => $x ) {
+		if ( $hay( $ser[ $k ] ?? array() ) ) { $g .= cfs_graf_anual( array( 'titulo' => $x[0], 'sub' => $x[1] ? 'En ' . $uni : '', 'unidad' => $x[1] ? $uni : 'personas', 'dinero' => $x[1], 'puntos' => $pts( $ser[ $k ] ) ) ); }
+		elseif ( empty( $sec[ $k ] ) ) { $faltan[] = function_exists( 'mb_strtolower' ) ? mb_strtolower( preg_replace( '/ \(.*$/', '', $x[0] ) ) : strtolower( $x[0] ); }
+		if ( ! empty( $sec[ $k ] ) && $hay( $sec[ $k ] ) ) { $g .= cfs_graf_anual( array( 'titulo' => preg_replace( '/ \(.*$/', '', $x[0] ) . ' · ' . ( $sec['nombre'] ?? '' ), 'sub' => $x[1] ? 'En ' . $uni : '', 'unidad' => $x[1] ? $uni : 'personas', 'dinero' => $x[1], 'puntos' => $pts( $sec[ $k ] ) ) ); }
+	}
+	/* Recuadros: último dato de ingresos, resultado y plantilla */
+	$ult = function ( $s ) { $b = null; foreach ( (array) $s as $p ) { if ( is_numeric( $p['valor'] ?? null ) && ( ! $b || (int) $p['año'] > (int) $b['año'] ) ) { $b = $p; } } return $b; };
+	$k = array();
+	foreach ( array( 'ingresos' => 'Ingresos', 'resultado_neto' => 'Resultado neto', 'empleados' => 'Plantilla' ) as $c => $et ) {
+		$u = $ult( $ser[ $c ] ?? array() ); if ( ! $u ) { continue; }
+		$din = 'empleados' !== $c;
+		$k[] = array( $et, cfs_graf_anual_num( (float) $u['valor'], $din ) . ( $din ? ( 'EUR' === $mon ? ' M€' : ' M ' . $mon ) : '' ), (string) $u['año'] . ( 'oficial' === ( $u['tipo'] ?? '' ) ? ', cuentas oficiales' : ', declarado o estimado' ) . ( $din && ! empty( $u['origen'] ) && function_exists( 'cfs_compfin_origen_txt' ) ? ' · ' . cfs_compfin_origen_txt( $u['origen'] ) : '' ) );
+	}
+	$aviso = trim( (string) ( $d['aviso'] ?? '' ) );
+	$ent = trim( (string) ( $d['entidad'] ?? '' ) );
+	$cuerpo = '';
+	if ( $g ) {
+		$cuerpo .= $nuevo ? $g : '<div class="cfs-graf-anuales">' . $g . '</div>' . cfs_graf_anual_leyenda();
+	} else {
+		$cuerpo .= '<p class="cfs-graf-sub" style="margin-top:var(--ttk-espacio-12)">No hay cifras públicas que se hayan podido comprobar.</p>';
+	}
+	if ( $aviso ) { $cuerpo .= '<p class="cfs-graf-sub" style="margin-top:var(--ttk-espacio-12)">' . esc_html( $aviso ) . '</p>'; }
+	if ( $faltan && $g ) { $cuerpo .= '<p class="cfs-graf-sub">Sin datos públicos de: ' . esc_html( implode( ', ', $faltan ) ) . '.</p>'; }
+	$fs = (array) ( $d['fuentes'] ?? array() );
+	if ( $fs ) {
+		$li = '';
+		foreach ( $fs as $f ) {
+			$t = trim( (string) ( $f['t'] ?? '' ) ); $u = trim( (string) ( $f['u'] ?? '' ) ); $e = trim( (string) ( $f['e'] ?? '' ) ); $fe = trim( (string) ( $f['f'] ?? '' ) ); $gd = trim( (string) ( $f['g'] ?? '' ) );
+			$nom = $t !== '' ? $t : ( $u !== '' ? preg_replace( '#^https?://(www\.)?#', '', $u ) : '' ); if ( '' === $nom ) { continue; }
+			$li .= '<li>' . ( $u !== '' ? '<a href="' . esc_url( $u ) . '" target="_blank" rel="noopener">' . esc_html( $nom ) . '</a>' : esc_html( $nom ) )
+				. ( $e !== '' ? ' · ' . esc_html( $e ) : '' ) . ( $fe !== '' && 'no disponible' !== strtolower( $fe ) ? ' · ' . esc_html( $fe ) : '' )
+				. ( $gd !== '' ? ' · copia en Dropbox: ' . esc_html( $gd ) : '' ) . '</li>';
+		}
+		if ( $li ) { $ol = '<ol>' . $li . '</ol>'; $cuerpo .= function_exists( 'cfs_pie_fuentes_ordenado' ) ? cfs_pie_fuentes_ordenado( $ol, (string) ( $d['marca'] ?? '' ), 'Fuentes de estas cifras' ) : ( function_exists( 'cfs_pie_fuentes' ) ? cfs_pie_fuentes( $ol, 'Fuentes de estas cifras', substr_count( $li, '<li>' ) ) : $ol ); }
+	}
+	$nota = ( $ent ? $ent . '. ' : '' ) . ( $mon ? 'Dinero en millones de ' . ( 'EUR' === $mon ? 'euros' : $mon ) . '.' . ( 'EUR' !== $mon_o && 'EUR' === $mon && function_exists( 'cfs_compfin_moneda_nombre' ) ? ' Las cifras originales están en ' . cfs_compfin_moneda_nombre( $mon_o ) . ' y se han pasado a euros con el cambio oficial del BCE.' : '' ) : '' );
+	return cfs_graf_caja( 'Sus cifras por año', $nota, $k, $cuerpo );
+}
+
+/* Se coloca al mostrarse la ficha, debajo de «Sus números» */
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || (int) get_the_ID() !== (int) get_queried_object_id() ) { return $c; }
+	$id = (string) get_post_meta( get_the_ID(), '_cfs_comp_id', true ); if ( '' === $id || false !== strpos( $c, 'cfs-compfin' ) ) { return $c; }
+	$caja = cfs_compfin_caja( $id ); /* Claude 10-11-2026 (Frankie: «hazlo»): en la ficha de Confirmsign las cifras salen pintadas de sus cuentas anuales, la caja de En datos (CON-03) */ if ( '' === $caja && 'competidor-confirmsign' === get_post_field( 'post_name', get_the_ID() ) && shortcode_exists( 'cfs_en_datos' ) ) { $caja = do_shortcode( '[cfs_en_datos punto="economia"]' ); } if ( '' === trim( (string) $caja ) ) { return $c; }
+	$caja = '<div class="cfs-compfin">' . $caja . '</div>';
+	/* Claude 10-11-2026 (Frankie: «revisa que no lo estás incumpliendo en más sitios»): las tablas escritas del apartado entran dentro de la caja, debajo de las gráficas, como el detalle exacto (norma 4 de M10); ya no quedan sueltas fuera. */ foreach ( array( 'sus-numeros', 'informacion-financiera-por-ano', 'informacion-financiera' ) as $ancla ) { if ( ! preg_match( '#<h2[^>]*\bid="' . preg_quote( $ancla, '#' ) . '"[^>]*>.*?</h2>#s', $c, $mm, PREG_OFFSET_CAPTURE ) ) { continue; } $ini = $mm[0][1] + strlen( $mm[0][0] ); $fin = strpos( $c, '<h2', $ini ); if ( false === $fin ) { $fin = strlen( $c ); } $sec = substr( $c, $ini, $fin - $ini ); $tabs = ''; $sec = preg_replace_callback( '#(?:<figure[^>]*wp-block-table[^>]*>\s*)?<table\b.*?</table>(?:\s*(?:<figcaption.*?</figcaption>\s*)?</figure>)?#s', function ( $t ) use ( &$tabs ) { if ( false !== strpos( $t[0], 'class="lbl"' ) ) { return $t[0]; } $tabs .= $t[0]; return ''; }, $sec ); $cj = $caja; if ( '' !== $tabs ) { $p = strrpos( $cj, '</div>' ); $q = false !== $p ? strrpos( substr( $cj, 0, $p ), '</div>' ) : false; if ( false !== $q ) { $cj = substr( $cj, 0, $q ) . '<div class="cfs-compfin-detalle"><h3>El detalle, con su tipo de dato y su fuente</h3>' . $tabs . '</div>' . substr( $cj, $q ); } else { $cj .= $tabs; } } return substr( $c, 0, $ini ) . "\n" . $cj . $sec . substr( $c, $fin ); }
+	foreach ( array( 'lo-que-dicen-sus-cuentas', 'analisis-critico-de-las-cuentas', 'de-donde-sale-todo-esto', 'fuentes-trazabilidad-y-actualizacion' ) as $ancla ) {
+		$n = 0; $c2 = preg_replace( '#(<h2[^>]*\bid="' . preg_quote( $ancla, '#' ) . '")#', str_replace( array( '\\', '$' ), array( '\\\\', '\\$' ), $caja ) . "\n" . '$1', $c, 1, $n );
+		if ( $n ) { return $c2; }
+	}
+	return $c . $caja;
+}, 30 );
+
+/* «De dónde sale todo esto» (o «Fuentes, trazabilidad y actualización») pasa a ser el pie de fuentes discreto del fragmento 75,
+   en todas las fichas de Competidores (Frankie, 18-10-2026). No se toca el texto guardado: se cambia al mostrarse. */
+add_filter( 'the_content', function ( $c ) {
+	if ( is_admin() || ! is_singular( 'docs' ) || ! function_exists( 'cfs_pie_fuentes' ) ) { return $c; }
+	if ( '' === (string) get_post_meta( get_the_ID(), '_cfs_comp_id', true ) || false !== strpos( $c, 'class="cfs-fuentes"><summary>De dónde' ) ) { return $c; }
+	$c = preg_replace( '#<li[^>]*>\s*<a href="\#(de-donde-sale-todo-esto|fuentes-trazabilidad-y-actualizacion)">.*?</a>\s*</li>#s', '', $c ); /* fuera del índice: es un pie, no un apartado */
+	return preg_replace_callback( '#<h2[^>]*\bid="(de-donde-sale-todo-esto|fuentes-trazabilidad-y-actualizacion)"[^>]*>(.*?)</h2>(.*?)(?=<h2|$)#s', function ( $m ) {
+		$t = trim( wp_strip_all_tags( $m[2] ) ); $t = preg_replace( '/^\d+\.\s*/', '', $t );
+		return function_exists( 'cfs_pie_fuentes_ordenado' ) ? cfs_pie_fuentes_ordenado( $m[3], get_the_title(), $t ? $t : 'Fuentes' ) : cfs_pie_fuentes( $m[3], $t ? $t : 'Fuentes' );
+	}, $c, 1 );
+}, 31 );
+
+
+/* ---------------------------------------------------------------------------------------------
+ * Claude 19-10-2026 · Las gráficas de cada competidor pasan al mismo componente que «En datos» (Frankie: «quiero que las gráficas
+ * sean iguales en estilo y forma que las de En datos»). Cada gráfica copia la configuración de su gemela de En datos en wpDataTables
+ * (23 ingresos y resultados, 27 márgenes, 28 patrimonio y caja, 22 columnas por año) y solo cambia las cifras. El estilo de la casa,
+ * los botones Líneas, Barras y Tabla, la leyenda y la letra los pone el JS propio de wpDataTables (fragmento 54), igual que en En datos.
+ * Copias anteriores de este fragmento: 121 (antes de las gráficas) y 122 (antes de los euros), inactivas.
+ *
+ * Claude 19-10-2026 · Cifras en euros según la norma de cálculo («ADM_Drop/91_Competidores/00_norma_de_calculo.md», pedida por Frankie:
+ * «crea una norma de conversión que muestre el dato origen y la conversión a euros»). Al cargar los datos de Dropbox, cada cifra de dinero
+ * que no esté en euros se pasa a millones de euros con el tipo oficial del BCE (medio del ejercicio para ingresos y resultados; de cierre
+ * para patrimonio y caja; DocuSign y Adobe, con su ejercicio fiscal) y guarda al lado su dato de origen («origen»). La plantilla no se toca.
+ * Los tipos son los de «00_Base/2026-10-19 0035/Cambios.csv». Al pasar el ratón por la gráfica se ve también la cifra original.
+ * Es idempotente: lo que ya trae «moneda_origen» no se vuelve a convertir.
+ * --------------------------------------------------------------------------------------------- */
+function cfs_compfin_nuevo() {
+	$conf = array( 'todas' => true, 'fichas' => array( 2327 ) ); /* Frankie, 19-10-2026: en todas las fichas de competidores */
+	return $conf['todas'] || in_array( (int) get_the_ID(), $conf['fichas'], true );
+}
+function cfs_compfin_tipos() {
+	static $t = null;
+	if ( null !== $t ) { return $t; }
+	/* Unidades de moneda por 1 euro, BCE (serie EXR), leídos el 19-10-2026. $A y $E: media y cierre de cada año de 2015 a 2025.
+	   $UA y $UE: dólar, media y cierre de cada mes desde enero de 2020. */
+	$A = array( 'BGN' => array( 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558 ), 'CHF' => array( 1.067857, 1.090155, 1.111674, 1.154958, 1.112449, 1.070523, 1.081147, 1.004709, 0.971797, 0.952626, 0.937031 ), 'CZK' => array( 27.279184, 27.034288, 26.325784, 25.647004, 25.670451, 26.455082, 25.640488, 24.56593, 24.004282, 25.119797, 24.687941 ), 'DKK' => array( 7.458695, 7.445189, 7.438629, 7.453168, 7.466064, 7.454214, 7.437028, 7.439564, 7.450935, 7.458914, 7.463395 ), 'GBP' => array( 0.725835, 0.819483, 0.876674, 0.884706, 0.877771, 0.889704, 0.859604, 0.852761, 0.869787, 0.846617, 0.856792 ), 'HUF' => array( 309.995625, 311.437899, 309.193255, 318.889686, 325.296745, 351.249377, 358.516124, 391.286459, 381.852667, 395.303867, 397.76749 ), 'NOK' => array( 8.949625, 9.2906, 9.327044, 9.597493, 9.851086, 10.722785, 10.163331, 10.102606, 11.424838, 11.629028, 11.717288 ), 'PLN' => array( 4.184118, 4.363207, 4.257013, 4.26149, 4.297619, 4.443046, 4.565179, 4.686107, 4.541966, 4.305796, 4.239658 ), 'RON' => array( 4.445414, 4.490426, 4.568789, 4.654015, 4.745347, 4.838277, 4.921479, 4.931313, 4.946718, 4.974635, 5.04239 ), 'SEK' => array( 9.353461, 9.468901, 9.635093, 10.258258, 10.589081, 10.484753, 10.146463, 10.629575, 11.478758, 11.432519, 11.066306 ), 'USD' => array( 1.109513, 1.106903, 1.129681, 1.180955, 1.119475, 1.142196, 1.18274, 1.053049, 1.081269, 1.08238, 1.129983 ) );
+	$E = array( 'BGN' => array( 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558, 1.9558 ), 'CHF' => array( 1.0835, 1.0739, 1.1702, 1.1269, 1.0854, 1.0802, 1.0331, 0.9847, 0.926, 0.9412, 0.9314 ), 'CZK' => array( 27.023, 27.021, 25.535, 25.724, 25.408, 26.242, 24.858, 24.116, 24.724, 25.185, 24.237 ), 'DKK' => array( 7.4626, 7.4344, 7.4449, 7.4673, 7.4715, 7.4409, 7.4364, 7.4365, 7.4529, 7.4578, 7.4689 ), 'GBP' => array( 0.73395, 0.85618, 0.88723, 0.89453, 0.8508, 0.89903, 0.84028, 0.88693, 0.86905, 0.82918, 0.8726 ), 'HUF' => array( 315.98, 309.83, 310.33, 320.98, 330.53, 363.89, 369.19, 400.87, 382.8, 411.35, 385.15 ), 'NOK' => array( 9.603, 9.0863, 9.8403, 9.9483, 9.8638, 10.4703, 9.9888, 10.5138, 11.2405, 11.795, 11.843 ), 'PLN' => array( 4.2639, 4.4103, 4.177, 4.3014, 4.2568, 4.5597, 4.5969, 4.6808, 4.3395, 4.275, 4.221 ), 'RON' => array( 4.524, 4.539, 4.6585, 4.6635, 4.783, 4.8683, 4.949, 4.9495, 4.9756, 4.9743, 5.0968 ), 'SEK' => array( 9.1895, 9.5525, 9.8438, 10.2548, 10.4468, 10.0343, 10.2503, 11.1218, 11.096, 11.459, 10.8215 ), 'USD' => array( 1.0887, 1.0541, 1.1993, 1.145, 1.1234, 1.2271, 1.1326, 1.0666, 1.105, 1.0389, 1.175 ) );
+	$UA = array( 1.110036, 1.0905, 1.106341, 1.08619, 1.090185, 1.125459, 1.146339, 1.18281, 1.179241, 1.177518, 1.18379, 1.216973, 1.217085, 1.20979, 1.189909, 1.19791, 1.21459, 1.204709, 1.182182, 1.177182, 1.177032, 1.160148, 1.141405, 1.130378, 1.131448, 1.13419, 1.101896, 1.081874, 1.05785, 1.056582, 1.01789, 1.012843, 0.990377, 0.982567, 1.020127, 1.058881, 1.0769, 1.07151, 1.070583, 1.096772, 1.08675, 1.083986, 1.105814, 1.090887, 1.068381, 1.056255, 1.080823, 1.090305, 1.090514, 1.079471, 1.08722, 1.072776, 1.081223, 1.0759, 1.084409, 1.101218, 1.1106, 1.090435, 1.063014, 1.047875, 1.035373, 1.04125, 1.080681, 1.121395, 1.127805, 1.151619, 1.167687, 1.163143, 1.173223, 1.163043, 1.15602, 1.170871, 1.173824, 1.182395, 1.155832, 1.17064, 1.16732, 1.1518, 1.141748, 1.15931, 1.151323 );
+	$UE = array( 1.1052, 1.0977, 1.0956, 1.0876, 1.1136, 1.1198, 1.1848, 1.194, 1.1708, 1.1698, 1.198, 1.2271, 1.2136, 1.2121, 1.1725, 1.2082, 1.2201, 1.1884, 1.1891, 1.1834, 1.1579, 1.1645, 1.1363, 1.1326, 1.1156, 1.1199, 1.1101, 1.054, 1.0713, 1.0387, 1.0198, 1, 0.9748, 0.9914, 1.0376, 1.0666, 1.0833, 1.0619, 1.0875, 1.0981, 1.0683, 1.0866, 1.1023, 1.0868, 1.0594, 1.0619, 1.0931, 1.105, 1.0837, 1.0826, 1.0811, 1.0718, 1.0852, 1.0705, 1.0828, 1.1087, 1.1196, 1.0882, 1.0562, 1.0389, 1.0393, 1.0411, 1.0815, 1.1373, 1.1339, 1.172, 1.1446, 1.1658, 1.1741, 1.1554, 1.1566, 1.175, 1.1919, 1.1805, 1.1498, 1.1702, 1.1644, 1.1394, 1.1485, 1.1596, 1.1355 );
+	$t = array( 'A' => $A, 'E' => $E, 'UA' => $UA, 'UE' => $UE );
+	return $t;
+}
+/* Cambio de un ejercicio: array( medio, cierre, texto ) o null. $mes: mes de cierre si el ejercicio fiscal no acaba en diciembre. */
+function cfs_compfin_cambio( $mon, $anio, $mes = 0 ) {
+	if ( 'EUR' === $mon ) { return array( 1, 1, '' ); }
+	$t = cfs_compfin_tipos();
+	if ( $mes ) {
+		if ( 'USD' !== $mon ) { return null; }
+		$s = 0;
+		for ( $k = 0; $k < 12; $k++ ) {
+			$i = ( (int) $anio - 2020 ) * 12 + ( $mes - 1 ) - $k;
+			if ( $i < 0 || ! isset( $t['UA'][ $i ] ) ) { return null; }
+			$s += $t['UA'][ $i ];
+		}
+		$ic = ( (int) $anio - 2020 ) * 12 + ( $mes - 1 );
+		return array( $s / 12, $t['UE'][ $ic ], sprintf( 'media de los doce meses del ejercicio fiscal hasta %02d-%d y cierre de ese mes', $mes, $anio ) );
+	}
+	$i = (int) $anio - 2015;
+	if ( ! isset( $t['A'][ $mon ][ $i ] ) ) { return null; }
+	return array( $t['A'][ $mon ][ $i ], $t['E'][ $mon ][ $i ], 'media del año ' . $anio . ' y cierre a 31-12-' . $anio );
+}
+function cfs_compfin_moneda_nombre( $m ) {
+	$n = array( 'USD' => 'dólares', 'DKK' => 'coronas danesas', 'SEK' => 'coronas suecas', 'NOK' => 'coronas noruegas', 'CZK' => 'coronas checas',
+		'HUF' => 'florines húngaros', 'RON' => 'lei rumanos', 'PLN' => 'zlotys polacos', 'BGN' => 'leva búlgaros', 'GBP' => 'libras', 'CHF' => 'francos suizos' );
+	return $n[ $m ] ?? $m;
+}
+function cfs_compfin_eur( $d ) {
+	if ( ! is_array( $d ) ) { return $d; }
+	$fiscal = array( 'CMP-011' => 1, 'CMP-012' => 11 ); /* DocuSign cierra a finales de enero; Adobe, a finales de noviembre */
+	$foto = array( 'patrimonio_neto' => 1, 'caja' => 1 );
+	foreach ( $d as $id => $e ) {
+		if ( ! preg_match( '/^CMP-\d+$/', (string) $id ) || ! is_array( $e ) || isset( $e['moneda_origen'] ) ) { continue; }
+		$mon = strtoupper( trim( (string) ( $e['moneda'] ?? '' ) ) );
+		if ( '' === $mon ) { $mon = 'EUR'; }
+		$e['moneda_origen'] = $mon;
+		if ( 'EUR' !== $mon ) {
+			$conv = function ( $serie, $k ) use ( $mon, $id, $fiscal, $foto ) {
+				if ( 'empleados' === $k || ! is_array( $serie ) ) { return $serie; }
+				foreach ( $serie as $n => $p ) {
+					if ( ! is_array( $p ) || ! isset( $p['valor'] ) || ! is_numeric( $p['valor'] ) ) { continue; }
+					$c = cfs_compfin_cambio( $mon, (int) ( $p['año'] ?? 0 ), $fiscal[ $id ] ?? 0 );
+					if ( ! $c ) { $p['origen'] = array( 'valor' => $p['valor'], 'moneda' => $mon ); $p['valor'] = null; $serie[ $n ] = $p; continue; }
+					$t = isset( $foto[ $k ] ) ? $c[1] : $c[0];
+					$p['origen'] = array( 'valor' => $p['valor'], 'moneda' => $mon, 'cambio' => round( $t, 6 ), 'clase' => isset( $foto[ $k ] ) ? 'cierre' : 'medio', 'periodo' => $c[2] );
+					$p['valor'] = round( (float) $p['valor'] / $t, 2 );
+					$serie[ $n ] = $p;
+				}
+				return $serie;
+			};
+			foreach ( (array) ( $e['series'] ?? array() ) as $k => $s ) { $e['series'][ $k ] = $conv( $s, $k ); }
+			if ( ! empty( $e['serie_secundaria'] ) && is_array( $e['serie_secundaria'] ) ) {
+				foreach ( $e['serie_secundaria'] as $k => $s ) { if ( 'nombre' !== $k ) { $e['serie_secundaria'][ $k ] = $conv( $s, $k ); } }
+			}
+			$e['moneda'] = 'EUR';
+		}
+		$d[ $id ] = $e;
+	}
+	$d['_norma'] = array( 'fecha' => '2026-10-19', 'texto' => 'Dinero en millones de euros según 00_norma_de_calculo.md; cada cifra convertida guarda su dato de origen en «origen».', 'cambios' => 'BCE, serie EXR (00_Base/2026-10-19 0035/Cambios.csv)' );
+	return $d;
+}
+/* Cifra de origen para leer: «117,3 M RON» */
+function cfs_compfin_origen_txt( $o ) {
+	if ( ! is_array( $o ) || ! isset( $o['valor'] ) || ! is_numeric( $o['valor'] ) ) { return ''; }
+	$v = (float) $o['valor']; $a = abs( $v );
+	$dec = $a >= 1000 ? 0 : ( $a >= 1 ? 1 : 2 );
+	return number_format( $v, $dec, ',', '.' ) . ' M ' . ( $o['moneda'] ?? '' );
+}
+/* Guarda en Dropbox los datos ya en euros, junto a los de origen (solo Master, con POST cfs-compfin/v1/exportar). */
+function cfs_compfin_exporta() {
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) ) { return new WP_Error( 'cfs', 'Falta la subida a Dropbox (fragmento 57).' ); }
+	$d = cfs_compfin_datos(); if ( ! $d ) { return new WP_Error( 'cfs', 'No hay datos cargados.' ); }
+	$ruta = dirname( CFS_COMPFIN_RUTA ) . '/' . wp_date( 'Y-m-d Hi' ) . ' Datos de las gráficas financieras (en euros).json';
+	$r = cfs_ed_dbx_sube( $ruta, wp_json_encode( $d, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT ) );
+	return is_wp_error( $r ) ? $r : $ruta;
+}
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-compfin/v1', '/exportar', array( 'methods' => 'POST', 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => function () {
+		$x = cfs_compfin_exporta(); return is_wp_error( $x ) ? $x : array( 'ok' => true, 'ruta' => $x );
+	} ) );
+} );
+function cfs_compfin_tpl( $id ) {
+	static $c = array();
+	if ( array_key_exists( $id, $c ) ) { return $c[ $id ]; }
+	$c[ $id ] = null;
+	if ( ! shortcode_exists( 'wpdatachart' ) ) { return null; }
+	$h = do_shortcode( '[wpdatachart id=' . (int) $id . ']' );
+	if ( ! preg_match( '/render_data:\s*(\{.*\}),\s*engine:\s*"([^"]+)",\s*type:\s*"([^"]+)"/s', $h, $m ) ) { return null; }
+	$rd = json_decode( $m[1], true );
+	if ( ! is_array( $rd ) || empty( $rd['options']['data'] ) ) { return null; }
+	$alto = ! empty( $rd['configurations']['container']['height'] ) ? (int) $rd['configurations']['container']['height'] : 280;
+	$c[ $id ] = array( 'rd' => $rd, 'engine' => $m[2], 'type' => $m[3], 'alto' => $alto );
+	return $c[ $id ];
+}
+/* $series: array( array( etiqueta, valores, cifras de origen ) ); $unidad: lo que se añade al valor en la ventanita (« M€», « %», «») */
+function cfs_compfin_wdt( $tpl, $titulo, $sub, $anios, $series, $nota, $unidad = '' ) {
+	static $n = 0;
+	$t = cfs_compfin_tpl( $tpl ); if ( ! $t || ! $series ) { return ''; }
+	$rd = $t['rd']; $base = array_values( (array) $rd['options']['data']['datasets'] );
+	$ds = array(); $hay_origen = false;
+	foreach ( array_values( $series ) as $i => $s ) {
+		$b = isset( $base[ $i ] ) ? $base[ $i ] : ( $base ? $base[0] : array() );
+		$b['label'] = (string) $s[0]; $b['orig_header'] = (string) $s[0]; $b['data'] = array_values( $s[1] );
+		$b['cfsUnidad'] = $unidad;
+		if ( ! empty( $s[2] ) && array_filter( $s[2] ) ) { $b['cfsOrigen'] = array_values( $s[2] ); $hay_origen = true; }
+		$ds[] = $b;
+	}
+	$rd['options']['data'] = array( 'labels' => array_map( 'strval', array_values( $anios ) ), 'datasets' => $ds );
+	$id = 970000 + ( ++$n );
+	$cfg = array( 'render_data' => $rd, 'engine' => $t['engine'], 'type' => $t['type'], 'title' => $titulo, 'container' => 'wpDataChart_' . $id, 'follow_filtering' => 0, 'wpdatatable_id' => 0, 'group_chart' => 0 );
+	$GLOBALS['cfs_graf_usado'] = true;
+	/* Ventanita de la gráfica: el valor con su unidad y, si se ha convertido, la cifra original entre paréntesis. Se registra una vez por página. */
+	static $js = false; $plug = '';
+	if ( ! $js ) {
+		$js = true;
+		$plug = '<script>(function(){function f(v){return (+v).toLocaleString("es-ES",{maximumFractionDigits:2});}function r(){if(!window.Chart||!Chart.register){return false;}Chart.register({id:"cfsCompfin",beforeUpdate:function(ch){var ds=ch.data.datasets||[],si=false;ds.forEach(function(d){if(typeof d.cfsUnidad!=="undefined"){si=true;}});if(!si||ch.$cfsModo==="dif"){return;}var tt=ch.config.options.plugins.tooltip;tt.callbacks=tt.callbacks||{};tt.callbacks.label=function(it){var d=it.dataset,v=it.parsed.y;if(v===null||typeof v==="undefined"){return "";}var o=d.cfsOrigen&&d.cfsOrigen[it.dataIndex];return " "+d.label+": "+f(v)+(d.cfsUnidad||"")+(o?" ("+o+")":"");};}});return true;}if(!r()){var n=0,iv=setInterval(function(){if(r()||++n>200){clearInterval(iv);}},50);}})();</script>';
+	}
+	return $plug . '<div class="cfs-graf cfs-wdt"><h3>' . esc_html( $titulo ) . '</h3>' . ( $sub ? '<p class="cfs-graf-sub">' . esc_html( $sub ) . '</p>' : '' )
+		. '<script>if(typeof wpDataCharts==="undefined"){wpDataCharts={};}wpDataCharts[' . $id . ']=' . wp_json_encode( $cfg, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ) . ';</script>'
+		. '<div id="chartJSContainer_' . $id . '" style="height: ' . (int) $t['alto'] . 'px;"><canvas id="chartJSCanvas_' . $id . '" aria-label="' . esc_attr( $titulo ) . '" role="img"></canvas></div>'
+		. ( $nota ? '<p class="cfs-graf-fuente">' . esc_html( $nota ) . '</p>' : '' ) . '</div>';
+}
+function cfs_compfin_lista_anios( $a ) {
+	$a = array_values( $a ); $n = count( $a );
+	if ( $n < 2 ) { return implode( '', $a ); }
+	return implode( ', ', array_slice( $a, 0, $n - 1 ) ) . ' y ' . $a[ $n - 1 ];
+}
+/* Una gráfica: $defs = array( etiqueta => puntos ); cada punto, año => array( valor, tipo, cifra de origen ) */
+function cfs_compfin_una( $tpl, $titulo, $sub, $defs, $fuente, $unidad = '' ) {
+	$map = array(); $anios = array();
+	foreach ( $defs as $lab => $p ) { if ( $p ) { $map[ $lab ] = $p; foreach ( array_keys( $p ) as $y ) { $anios[ $y ] = 1; } } }
+	if ( ! $map ) { return ''; }
+	$anios = array_keys( $anios ); sort( $anios );
+	$series = array(); $est = array();
+	foreach ( $map as $lab => $p ) {
+		$v = array(); $o = array();
+		foreach ( $anios as $y ) {
+			if ( isset( $p[ $y ] ) ) { $v[] = null === $p[ $y ][0] ? null : round( (float) $p[ $y ][0], 2 ); $o[] = (string) ( $p[ $y ][2] ?? '' ); if ( 'oficial' !== $p[ $y ][1] ) { $est[ $y ] = 1; } }
+			else { $v[] = null; $o[] = ''; }
+		}
+		$series[] = array( $lab, $v, $o );
+	}
+	ksort( $est );
+	$nota = $fuente . ( $est ? '; las cifras de ' . cfs_compfin_lista_anios( array_keys( $est ) ) . ' las da la propia empresa o son estimadas.' : '.' );
+	return cfs_compfin_wdt( $tpl, $titulo, $sub, $anios, $series, $nota, $unidad );
+}
+function cfs_compfin_graficas( $ser, $sec, $mon, $mon_origen = 'EUR' ) {
+	$pts = function ( $s ) { $o = array(); foreach ( (array) $s as $p ) { if ( isset( $p['año'] ) && (int) $p['año'] >= 2016 && ( ( isset( $p['valor'] ) && is_numeric( $p['valor'] ) ) || isset( $p['origen'] ) ) ) { $o[ (int) $p['año'] ] = array( isset( $p['valor'] ) && is_numeric( $p['valor'] ) ? (float) $p['valor'] : null, (string) ( $p['tipo'] ?? 'oficial' ), cfs_compfin_origen_txt( $p['origen'] ?? null ) ); } } return $o; };
+	$marg = function ( $num, $den ) { $o = array(); foreach ( $num as $y => $x ) { if ( null !== $x[0] && isset( $den[ $y ] ) && null !== $den[ $y ][0] && $den[ $y ][0] > 0 ) { $o[ $y ] = array( round( $x[0] / $den[ $y ][0] * 100, 1 ), ( 'oficial' === $x[1] && 'oficial' === $den[ $y ][1] ) ? 'oficial' : 'estimado', '' ); } } return $o; };
+	$mt = 'EUR' === $mon ? 'euros' : $mon;
+	$fu = 'Fuente: cuentas de la empresa (detalle en «Fuentes de estas cifras»)';
+	if ( 'EUR' !== $mon_origen ) { $fu .= '; convertido de ' . cfs_compfin_moneda_nombre( $mon_origen ) . ' a euros con el cambio oficial del BCE, medio del ejercicio para ingresos y resultados y de cierre para patrimonio y caja'; }
+	$fm = 'EUR' !== $mon_origen ? 'Fuente: calculado con las cifras de la gráfica anterior (al usar el mismo cambio, el margen es el mismo que en la moneda de origen)' : 'Fuente: calculado con las cifras de la gráfica anterior';
+	$juego = function ( $s, $suf ) use ( $pts, $marg, $mt, $fu, $fm ) {
+		$i = $pts( $s['ingresos'] ?? array() ); $e = $pts( $s['ebitda'] ?? array() ); $r = $pts( $s['resultado_neto'] ?? array() );
+		$g  = cfs_compfin_una( 23, 'Ingresos y resultados por año' . $suf, 'Cifra de negocios, EBITDA (resultado de explotación sin la amortización) y resultado del ejercicio, en millones de ' . $mt . '.', array( 'Cifra de negocios' => $i, 'EBITDA' => $e, 'Resultado del ejercicio' => $r ), $fu, ' M€' );
+		$g .= cfs_compfin_una( 27, 'Márgenes por año' . $suf, 'EBITDA y resultado del ejercicio sobre la cifra de negocios, en porcentaje.', array( 'Margen EBITDA' => $marg( $e, $i ), 'Margen neto' => $marg( $r, $i ) ), $fm, ' %' );
+		$g .= cfs_compfin_una( 28, 'Patrimonio y caja al cierre de cada año' . $suf, 'Patrimonio neto (lo que vale para sus dueños) y efectivo al cierre de cada ejercicio, en millones de ' . $mt . '.', array( 'Patrimonio neto' => $pts( $s['patrimonio_neto'] ?? array() ), 'Efectivo' => $pts( $s['caja'] ?? array() ) ), $fu, ' M€' );
+		$g .= cfs_compfin_una( 22, 'Plantilla por año' . $suf, 'Personas en plantilla en cada ejercicio.', array( 'Plantilla' => $pts( $s['empleados'] ?? array() ) ), 'Fuente: cuentas de la empresa (detalle en «Fuentes de estas cifras»)', ' personas' );
+		return $g;
+	};
+	$g = $juego( (array) $ser, '' );
+	if ( $sec ) { $g .= $juego( $sec, ' · ' . (string) ( $sec['nombre'] ?? '' ) ); }
+	return $g;
+}

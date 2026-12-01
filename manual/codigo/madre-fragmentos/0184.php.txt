@@ -1,0 +1,643 @@
+/* Reflejo en GitHub del fragmento 184 de Madre («[M7 Inventario] Claude - inventario por persona: lo que la empresa ha dado a cada uno»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M7 Inventario] Claude 20-10-2026, pedido por Frankie: «en Inicio, donde está vacaciones, una sección de inventario para cada usuario»
+ * y «una ficha útil de inventario … aplica la ISO, esta sección es para esto».
+ * Sigue la ISO/IEC 27001:2022 (UNE-EN ISO/IEC 27001:2023): 5.9 inventario de activos con su propietario, 5.10 uso aceptable
+ * (buenas prácticas enlazadas), 5.11 devolución de activos (devolución con cotejo), 7.9 y 6.7 equipos fuera de la oficina y teletrabajo,
+ * 7.14 borrado seguro antes de reutilizar y 8.1 dispositivos de usuario.
+ * Datos (Dropbox, ADM_Drop/50_RRHH/50.10_Equipos de la empresa (carpeta de Claude)/Datos del inventario; solo Administración, ISO 27001 5.12 y 5.15):
+ *   «Equipos.csv»: una ficha por equipo (código CFS-EQ-0001…), con marca, modelo, número de serie, características, accesorios, estado y a quién está asignado.
+ *   «Movimientos.csv»: historial de entregas, devoluciones con su cotejo, incidencias y datos aportados.
+ *   «Tipos de inventario.csv»: tipo, icono, buena práctica, orden y datos que debe tener cada tipo. Un tipo nuevo se añade allí.
+ *   Documentos (actas, facturas, fotos, denuncias): ADM_Drop/50_RRHH/50.10_Equipos de la empresa (carpeta de Claude)/<código>. Solo los ven Master y Administración.
+ * Cada persona ve las fichas de sus equipos (datos e historial propio) y puede completar datos o avisar de una incidencia.
+ * Master y Administración ven todo el equipo y dan de alta, editan, entregan y reciben devoluciones con cotejo.
+ * Los formularios escriben directamente en Dropbox (fragmento 57) y la web lo lee de ahí (fragmento 100).
+ * Baja, recuento cada tres meses y plazo de conservación (Claude 20-10-2026, «ok» de Frankie): un equipo solo se retira con «Dar de baja», que deja constancia del motivo,
+ *   del borrado seguro o la destrucción (ISO 27001, 7.10 y 7.14) y del cierre de cuentas y accesos (5.18). El 15 de enero, abril, julio y octubre se abre el recuento:
+ *   cada persona confirma lo que tiene y Administración lo que hay en Madre (5.9). Los nombres y correos de quien lleva 4 años sin nada a su nombre
+ *   se pueden anonimizar desde la página (RGPD, limitación del plazo de conservación); el historial de cada equipo se mantiene.
+ * Aspecto y comportamiento (banner, cabecera, selector, tarjeta, ficha en grande, formulario, cotejo, nota interna, aviso e iconos): componentes genéricos del fragmento «[M16 Espacios]» (20-10-2026).
+ * Revertir: desactivar este fragmento y quitar «inventario» de la banda (fragmento 45). */
+if ( ! defined( 'CFS_INV_DIR' ) ) { define( 'CFS_INV_DIR', '/ADM_Drop/50_RRHH/50.10_Equipos de la empresa (carpeta de Claude)/Datos del inventario' ); }
+if ( ! defined( 'CFS_INV_DOCS' ) ) { define( 'CFS_INV_DOCS', '/ADM_Drop/50_RRHH/50.10_Equipos de la empresa (carpeta de Claude)' ); }
+function cfs_inv_cab( $t ) {
+	$c = array(
+		'Equipos.csv'     => array( 'código', 'tipo', 'marca', 'modelo', 'número de serie', 'IMEI', 'procesador', 'memoria', 'disco', 'pantalla', 'sistema', 'capacidad', 'línea', 'matrícula', 'otros datos', 'accesorios', 'fecha de compra', 'proveedor', 'factura', 'garantía', 'estado', 'persona', 'correo', 'desde', 'acta', 'datos confirmados', 'notas', 'notas internas', 'color', 'tarifa', 'va en', 'bastidor', 'modalidad', 'contrato', 'kilómetros', 'abre', 'juegos', 'alarma', 'emisor', 'uso', 'últimos dígitos', 'caducidad', 'servicio', 'cuenta', 'póliza', 'cobertura', 'ubicación', 'número de plaza', 'fecha de alta', 'fin de contrato', 'renovación', 'cifrado' ),
+		'Movimientos.csv' => array( 'fecha', 'equipo', 'movimiento', 'persona', 'correo', 'detalle', 'comprobación', 'documento', 'registrado por' ),
+	);
+	return $c[ $t ] ?? array();
+}
+function cfs_inv_lee( $t, $fresco = false ) {
+	$k = 'cfs_inv_' . md5( $t );
+	$c = ( $fresco || isset( $_GET['inv_actualizar'] ) ) ? false : get_transient( $k );
+	if ( is_array( $c ) ) { return $c; }
+	$x = function_exists( 'cfs_comp_descarga' ) ? cfs_comp_descarga( CFS_INV_DIR . '/' . $t ) : false;
+	if ( false === $x || '' === $x || ! function_exists( 'cfs_comp_csv' ) ) { return $fresco ? null : (array) get_option( $k . '_u', array() ); }
+	$f = array_values( array_filter( (array) cfs_comp_csv( $x ), function ( $r ) { return '' !== trim( implode( '', (array) $r ) ); } ) );
+	set_transient( $k, $f, 15 * MINUTE_IN_SECONDS ); update_option( $k . '_u', $f, false );
+	return $f;
+}
+function cfs_inv_csv_celda( $v ) { $v = str_replace( array( "\r", "\n" ), ' ', (string) $v ); return preg_match( '/[;"]/', $v ) ? '"' . str_replace( '"', '""', $v ) . '"' : $v; }
+function cfs_inv_escribe( $t, $filas ) {
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) ) { return new WP_Error( 'cfs_inv', 'Falta la conexión de escritura con Dropbox.' ); }
+	$cab = cfs_inv_cab( $t ); $o = implode( ';', array_map( 'cfs_inv_csv_celda', $cab ) ) . "\n";
+	foreach ( $filas as $f ) { $o .= implode( ';', array_map( function ( $c ) use ( $f ) { return cfs_inv_csv_celda( $f[ $c ] ?? '' ); }, $cab ) ) . "\n"; }
+	$r = cfs_ed_dbx_sube( CFS_INV_DIR . '/' . $t, $o );
+	if ( true !== $r ) { return is_wp_error( $r ) ? $r : new WP_Error( 'cfs_inv', 'Dropbox no guardó ' . $t ); }
+	$k = 'cfs_inv_' . md5( $t ); set_transient( $k, $filas, 15 * MINUTE_IN_SECONDS ); update_option( $k . '_u', $filas, false );
+	return true;
+}
+function cfs_inv_tipos() {
+	static $m = null; if ( null !== $m ) { return $m; }
+	$m = array();
+	foreach ( cfs_inv_lee( 'Tipos de inventario.csv' ) as $f ) {
+		if ( empty( $f['tipo'] ) ) { continue; }
+		$m[ mb_strtolower( trim( $f['tipo'] ) ) ] = array( 'n' => trim( $f['tipo'] ), 'i' => sanitize_key( $f['icono'] ?? 'otro' ), 'bp' => sanitize_title( $f['buena práctica'] ?? '' ), 'o' => (int) ( $f['orden'] ?? 99 ),
+			'c' => array_values( array_filter( array_map( 'trim', explode( ',', (string) ( $f['datos que debe tener'] ?? '' ) ) ) ) ),
+			'p' => array_values( array_filter( array_map( 'trim', explode( ',', (string) ( $f['datos que puede tener'] ?? '' ) ) ) ) ), 'l' => array() );
+		foreach ( array_filter( array_map( 'trim', explode( '|', (string) ( $f['nombres'] ?? '' ) ) ) ) as $par ) { $q = array_map( 'trim', explode( '=', $par, 2 ) ); if ( 2 === count( $q ) ) { $m[ mb_strtolower( trim( $f['tipo'] ) ) ]['l'][ $q[0] ] = $q[1]; } }
+	}
+	return $m;
+}
+function cfs_inv_tipo( $x ) { $t = cfs_inv_tipos(); return $t[ mb_strtolower( trim( (string) ( $x['tipo'] ?? '' ) ) ) ] ?? array( 'n' => (string) ( $x['tipo'] ?? '' ), 'i' => 'otro', 'bp' => 'los-equipos-de-la-empresa', 'o' => 99, 'c' => array(), 'p' => array( 'número de serie', 'fecha de compra', 'proveedor' ), 'l' => array() ); }
+function cfs_inv_faltan( $x ) { return array_values( array_filter( cfs_inv_tipo( $x )['c'], function ( $c ) use ( $x ) { return '' === trim( (string) ( $x[ $c ] ?? '' ) ); } ) ); }
+function cfs_inv_bp_url( $slug ) { static $c = array(); if ( '' === $slug ) { return ''; } if ( ! isset( $c[ $slug ] ) ) { $p = get_page_by_path( $slug, OBJECT, 'docs' ); $c[ $slug ] = ( $p && 'publish' === $p->post_status ) ? get_permalink( $p ) : ''; } return $c[ $slug ]; }
+function cfs_inv_puede_todo() {
+	if ( function_exists( 'cfs_capa_actual' ) ) { return in_array( cfs_capa_actual(), array( 'master', 'cfs_administracion' ), true ); }
+	if ( current_user_can( 'manage_options' ) ) { return true; }
+	$u = wp_get_current_user(); return $u && in_array( 'cfs_administracion', (array) $u->roles, true );
+}
+function cfs_inv_norm( $s ) { $s = remove_accents( mb_strtolower( trim( (string) $s ) ) ); return preg_replace( '/\s+/', ' ', $s ); }
+function cfs_inv_es_de( $x, $u = null ) {
+	$u = $u ? $u : wp_get_current_user(); if ( ! $u || ! $u->ID ) { return false; }
+	$c = cfs_inv_norm( $x['correo'] ?? '' );
+	if ( '' !== $c ) { return $c === cfs_inv_norm( $u->user_email ); }
+	$n = cfs_inv_norm( $u->first_name . ' ' . $u->last_name ); return '' !== trim( $n ) && cfs_inv_norm( $x['persona'] ?? '' ) === $n;
+}
+function cfs_inv_quien() { $u = wp_get_current_user(); $n = trim( $u->first_name . ' ' . $u->last_name ); return '' !== $n ? $n : $u->display_name; }
+function cfs_inv_fecha( $d ) { $t = strtotime( (string) $d ); return $t && preg_match( '/^\d{4}-\d{2}-\d{2}/', (string) $d ) ? date_i18n( 'j M Y', $t ) : ''; }
+function cfs_inv_doc( $ruta, $txt = 'Ver documento' ) {
+	$ruta = trim( (string) $ruta ); if ( '' === $ruta ) { return ''; }
+	$ruta = '/' . ltrim( $ruta, '/' ); $dir = dirname( $ruta ); $arc = basename( $ruta );
+	$url = 'https://www.dropbox.com/work' . implode( '/', array_map( 'rawurlencode', explode( '/', $dir ) ) ) . '?preview=' . rawurlencode( $arc );
+	return '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html( $txt ) . '</a>';
+}
+function cfs_inv_estados() { return array( 'en uso' => 'En uso', 'por confirmar' => 'Por confirmar', 'en almacén' => 'En Madre', 'en reparación' => 'En reparación', 'incidencia' => 'Incidencia', 'discrepancia' => 'Discrepancia', 'baja' => 'De baja' ); }
+function cfs_inv_campos_ficha() {
+	return array(
+		'número de serie' => 'Número de serie', 'IMEI' => 'IMEI', 'procesador' => 'Procesador', 'memoria' => 'Memoria', 'disco' => 'Disco', 'pantalla' => 'Pantalla', 'sistema' => 'Sistema',
+		'capacidad' => 'Capacidad', 'color' => 'Color', 'línea' => 'Número de teléfono', 'tarifa' => 'Tarifa', 'va en' => 'Va con', 'matrícula' => 'Matrícula', 'bastidor' => 'Número de bastidor',
+		'modalidad' => 'Modalidad', 'contrato' => 'Número de contrato', 'kilómetros' => 'Kilómetros contratados', 'abre' => 'Qué abre', 'juegos' => 'Juegos entregados', 'alarma' => 'Con código de alarma',
+		'emisor' => 'Emisor', 'uso' => 'Para qué sirve', 'últimos dígitos' => 'Cuatro últimos dígitos', 'caducidad' => 'Caducidad', 'servicio' => 'Servicio', 'cuenta' => 'Cuenta o usuario',
+		'póliza' => 'Número de póliza', 'cobertura' => 'Qué cubre', 'ubicación' => 'Ubicación', 'número de plaza' => 'Número de plaza', 'fecha de compra' => 'Fecha de compra', 'proveedor' => 'Proveedor',
+		'fecha de alta' => 'Fecha de alta', 'fin de contrato' => 'Fin del contrato', 'renovación' => 'Renovación', 'garantía' => 'Garantía', 'cifrado' => 'Disco cifrado', 'otros datos' => 'Otros datos',
+	);
+}
+/* Cómo se rellena cada dato: fecha, lista cerrada o texto. Y cuáles se cotejan al devolver (ns: se comparan letras y números; num: se compara la cifra). */
+function cfs_inv_clase_campo( $c ) {
+	if ( in_array( $c, array( 'fecha de compra', 'fecha de alta', 'fin de contrato', 'renovación' ), true ) ) { return 'date'; }
+	if ( 'modalidad' === $c ) { return 'sel:Compra|Renting|Leasing|Alquiler|Cedido por un tercero'; }
+	if ( 'alarma' === $c || 'cifrado' === $c ) { return 'sel:Sí|No'; }
+	return 'text';
+}
+function cfs_inv_cotejables() { return array( 'número de serie' => 'ns', 'IMEI' => 'ns', 'línea' => 'ns', 'matrícula' => 'ns', 'bastidor' => 'ns', 'últimos dígitos' => 'ns', 'memoria' => 'num', 'disco' => 'num', 'capacidad' => 'num', 'juegos' => 'num' ); }
+/* Datos de una ficha según su tipo: primero los obligatorios, luego los que puede tener; nunca los de otros tipos (salvo que ya tengan valor). */
+function cfs_inv_campos_tipo( $x ) {
+	$t = cfs_inv_tipo( $x ); $l = array_values( array_unique( array_merge( $t['c'], $t['p'], array( 'otros datos' ) ) ) );
+	foreach ( array_keys( cfs_inv_campos_ficha() ) as $c ) { if ( ! in_array( $c, $l, true ) && '' !== trim( (string) ( $x[ $c ] ?? '' ) ) ) { $l[] = $c; } }
+	return array_values( array_diff( $l, array( 'accesorios' ) ) );
+}
+function cfs_inv_etiqueta( $x, $c ) { $t = cfs_inv_tipo( $x ); return $t['l'][ $c ] ?? ( cfs_inv_campos_ficha()[ $c ] ?? $c ); }
+function cfs_inv_accesorios( $x ) { return array_values( array_filter( array_map( 'trim', explode( '|', (string) ( $x['accesorios'] ?? '' ) ) ) ) ); }
+function cfs_inv_iniciales( $n ) { $p = preg_split( '/\s+/', trim( (string) $n ) ); return mb_strtoupper( mb_substr( $p[0] ?? '', 0, 1 ) . mb_substr( $p[1] ?? '', 0, 1 ) ); }
+function cfs_inv_ico( $x, $extra = '' ) { return '<span class="cfs-esp-i cfs-ico-' . esc_attr( cfs_inv_tipo( $x )['i'] ) . ( $extra ? ' ' . $extra : '' ) . '" aria-hidden="true"></span>'; }
+function cfs_inv_titulo( $x ) { $m = trim( (string) ( $x['marca'] ?? '' ) ); $mo = trim( (string) ( $x['modelo'] ?? '' ) ); return ( '' !== $m && 0 !== stripos( $mo, $m ) && ! in_array( $x['tipo'] ?? '', array( 'Coche', 'Línea' ), true ) ) ? $m . ' ' . $mo : ( '' !== $mo ? $mo : $m ); }
+function cfs_inv_uso( $x ) { return 'en uso' === ( $x['estado'] ?? '' ); }
+/* Equipos que guardan datos (borrado seguro antes de reutilizar o retirar) y elementos que son una cuenta, un acceso o una línea (se cancelan al retirarlos). */
+function cfs_inv_con_datos( $x ) { return in_array( cfs_inv_tipo( $x )['i'], array( 'portatil', 'movil', 'tablet', 'router' ), true ); }
+function cfs_inv_es_cuenta( $x ) { return in_array( cfs_inv_tipo( $x )['i'], array( 'linea', 'sim', 'correo', 'nube', 'acceso', 'licencia', 'peaje', 'tarjeta' ), true ); }
+/* Plazo de conservación: años sin nada a su nombre tras los que se anonimizan nombre y correo en el historial. */
+if ( ! defined( 'CFS_INV_CONSERVA' ) ) { define( 'CFS_INV_CONSERVA', 4 ); }
+function cfs_inv_caducados( $eqs, $movs ) {
+	$act = array(); foreach ( $eqs as $x ) { if ( ! empty( $x['persona'] ) ) { $act[ cfs_inv_norm( $x['persona'] ) ] = 1; } }
+	$ult = array(); $nom = array(); foreach ( $movs as $m ) { $p = cfs_inv_norm( $m['persona'] ?? '' ); if ( '' === $p || 'persona que dejo la empresa' === $p ) { continue; } $ult[ $p ] = max( $ult[ $p ] ?? '', (string) ( $m['fecha'] ?? '' ) ); $nom[ $p ] = $m['persona']; }
+	$lim = gmdate( 'Y-m-d', strtotime( '-' . CFS_INV_CONSERVA . ' years', current_time( 'timestamp' ) ) ); $o = array();
+	foreach ( $ult as $p => $f ) { if ( empty( $act[ $p ] ) && '' !== $f && $f < $lim ) { $o[ $p ] = array( 'n' => $nom[ $p ], 'f' => $f ); } }
+	return $o;
+}
+/* Recuento cada tres meses (Frankie, 20-10-2026: «CADA 3 meses»): se abre el 15 de enero, abril, julio y octubre (o antes, si Administración lo abre a mano) y se cierra solo a los 45 días. */
+function cfs_inv_periodo( $hoy = '' ) {
+	$hoy = $hoy ?: current_time( 'Y-m-d' ); $y = (int) substr( $hoy, 0, 4 ); $md = substr( $hoy, 5 );
+	$m = $md >= '10-15' ? 10 : ( $md >= '07-15' ? 7 : ( $md >= '04-15' ? 4 : ( $md >= '01-15' ? 1 : 0 ) ) );
+	if ( 0 === $m ) { $y--; $m = 10; }
+	$n = array( 1 => 'enero', 4 => 'abril', 7 => 'julio', 10 => 'octubre' );
+	return array( 'k' => sprintf( '%d-%02d', $y, $m ), 'n' => $n[ $m ] . ' de ' . $y );
+}
+function cfs_inv_rc_nombre( $rc ) { return ! empty( $rc['nombre'] ) ? $rc['nombre'] : ( ! empty( $rc['año'] ) ? (string) $rc['año'] : '' ); }
+function cfs_inv_recuento() { $r = get_option( 'cfs_inv_recuento', array() ); return is_array( $r ) ? $r : array(); }
+function cfs_inv_recuento_abierto() { $r = cfs_inv_recuento(); return ! empty( $r['desde'] ) && empty( $r['cerrado'] ) ? $r : null; }
+function cfs_inv_titulares( $eqs ) {
+	$o = array(); foreach ( $eqs as $x ) { if ( empty( $x['persona'] ) || 'baja' === ( $x['estado'] ?? '' ) ) { continue; } $k = cfs_inv_norm( $x['correo'] ?? '' ) ?: cfs_inv_norm( $x['persona'] ); $o[ $k ] = array( 'n' => $x['persona'], 'c' => (string) ( $x['correo'] ?? '' ) ); }
+	return $o;
+}
+function cfs_inv_recuento_hecho( $k ) { $r = cfs_inv_recuento_abierto(); return $r && ! empty( $r['hechos'][ $k ] ) ? $r['hechos'][ $k ] : ''; }
+function cfs_inv_yo_clave() { $u = wp_get_current_user(); return cfs_inv_norm( $u->user_email ); }
+
+/* ---------- Ficha de un equipo (se abre en grande) ---------- */
+function cfs_inv_ficha( $x, $movs, $admin ) {
+	$e = cfs_inv_estados(); $st = $x['estado'] ?? ''; $falt = cfs_inv_faltan( $x );
+	$h = '<div class="cfs-esp-fh">' . cfs_inv_ico( $x ) . '<div><span class="cfs-esp-k">' . esc_html( $x['tipo'] ) . ' · ' . esc_html( $x['código'] ) . '</span><strong>' . esc_html( cfs_inv_titulo( $x ) ) . '</strong></div><span class="cfs-esp-e ' . ( cfs_inv_uso( $x ) ? 'uso' : 'conf' ) . '">' . esc_html( $e[ $st ] ?? ucfirst( $st ) ) . '</span></div>';
+	if ( ! empty( $x['persona'] ) ) { $h .= '<p class="cfs-esp-fp">Lo tiene <strong>' . esc_html( $x['persona'] ) . '</strong>' . ( cfs_inv_fecha( $x['desde'] ?? '' ) ? ' desde el ' . esc_html( cfs_inv_fecha( $x['desde'] ) ) : '' ) . '</p>'; }
+	$h .= '<dl class="cfs-esp-dl">';
+	foreach ( cfs_inv_campos_tipo( $x ) as $c ) {
+		$v = trim( (string) ( $x[ $c ] ?? '' ) ); $deb = in_array( $c, cfs_inv_tipo( $x )['c'], true );
+		if ( '' === $v && ! $deb ) { continue; }
+		if ( 'date' === cfs_inv_clase_campo( $c ) && $v ) { $v = cfs_inv_fecha( $v ) ?: $v; }
+		$h .= '<div' . ( '' === $v ? ' class="falta"' : '' ) . '><dt>' . esc_html( cfs_inv_etiqueta( $x, $c ) ) . '</dt><dd>' . ( '' === $v ? 'Falta' : esc_html( $v ) ) . '</dd></div>';
+	}
+	$h .= '</dl>';
+	$acc = cfs_inv_accesorios( $x );
+	if ( $acc ) { $h .= '<p class="cfs-esp-st">Accesorios que van con él</p><ul class="cfs-esp-acc">' . implode( '', array_map( function ( $a ) { return '<li>' . esc_html( $a ) . '</li>'; }, $acc ) ) . '</ul>'; }
+	if ( ! empty( $x['notas'] ) ) { $h .= '<p class="cfs-esp-n">' . esc_html( $x['notas'] ) . '</p>'; }
+	if ( $admin && ! empty( $x['notas internas'] ) ) { $h .= '<p class="cfs-esp-ni"><strong>Solo Master y Administración:</strong> ' . esc_html( $x['notas internas'] ) . '</p>'; }
+	if ( 'sí' !== ( $x['datos confirmados'] ?? '' ) && $falt ) { $h .= '<p class="cfs-esp-n">Faltan datos para poder comprobar la devolución: ' . esc_html( implode( ', ', $falt ) ) . '.</p>'; }
+	$mm = array_values( array_filter( $movs, function ( $m ) use ( $x, $admin ) { return ( $m['equipo'] ?? '' ) === $x['código'] && ( $admin || cfs_inv_es_de( $m ) ); } ) );
+	usort( $mm, function ( $a, $b ) { return strcmp( (string) $b['fecha'], (string) $a['fecha'] ); } );
+	if ( $mm ) {
+		$h .= '<p class="cfs-esp-st">Historial</p><ol class="cfs-esp-hist">';
+		foreach ( $mm as $m ) { $h .= '<li><span class="f">' . esc_html( cfs_inv_fecha( $m['fecha'] ) ?: 'Sin fecha' ) . '</span><span class="m">' . esc_html( ucfirst( $m['movimiento'] ) ) . ( $m['persona'] ? ' · ' . esc_html( $m['persona'] ) : '' ) . '</span>' . ( $m['detalle'] ? '<span class="d">' . esc_html( $m['detalle'] ) . '</span>' : '' ) . ( $m['comprobación'] ? '<span class="c' . ( 0 === strpos( $m['comprobación'], 'coincide' ) ? ' ok' : ' ko' ) . '">' . esc_html( ucfirst( $m['comprobación'] ) ) . '</span>' : '' ) . ( $admin && $m['documento'] ? '<span class="doc">' . cfs_inv_doc( $m['documento'] ) . '</span>' : '' ) . '</li>'; }
+		$h .= '</ol>';
+	}
+	$a = array();
+	if ( $admin ) {
+		if ( ! empty( $x['acta'] ) ) { $a[] = cfs_inv_doc( $x['acta'], 'Acta de entrega' ); }
+		if ( ! empty( $x['factura'] ) ) { $a[] = cfs_inv_doc( $x['factura'], 'Factura' ); }
+	}
+	$u = cfs_inv_bp_url( cfs_inv_tipo( $x )['bp'] ); if ( $u ) { $a[] = '<a href="' . esc_url( $u ) . '">Buenas prácticas</a>'; }
+	if ( $a ) { $h .= '<p class="cfs-esp-a">' . implode( '', $a ) . '</p>'; }
+	$b = array();
+	$mio = cfs_inv_es_de( $x );
+	if ( $mio && $falt ) { $b[] = array( 'completar', 'Completar los datos' ); }
+	if ( ( $mio || $admin ) && 'baja' !== $st ) { $b[] = array( 'incidencia', 'Avisar de una incidencia' ); }
+	if ( $admin && 'baja' !== $st ) { $b[] = array( 'editar', 'Editar la ficha' ); if ( empty( $x['persona'] ) ) { $b[] = array( 'entregar', 'Entregar a alguien' ); $b[] = array( 'baja', 'Dar de baja' ); } else { $b[] = array( 'devolver', 'Recibir la devolución' ); } }
+	if ( $b ) { $h .= '<div class="cfs-esp-btns">' . implode( '', array_map( function ( $z ) use ( $x ) { return '<button type="button" class="cfs-esp-btn" data-accion="' . esc_attr( $z[0] ) . '" data-eq="' . esc_attr( $x['código'] ) . '">' . esc_html( $z[1] ) . '</button>'; }, $b ) ) . '</div>'; }
+	return $h;
+}
+/* ---------- Tarjeta ---------- */
+function cfs_inv_tarjeta( $x ) {
+	$e = cfs_inv_estados(); $st = $x['estado'] ?? ''; $ns = trim( (string) ( $x['número de serie'] ?? '' ) ); $falt = cfs_inv_faltan( $x );
+	$h = '<button type="button" class="cfs-esp-tarjeta' . ( cfs_inv_uso( $x ) ? '' : ' conf' ) . '" data-cfs-esp-abre="' . esc_attr( $x['código'] ) . '"><span class="cfs-esp-tarjeta-cab">' . cfs_inv_ico( $x ) . '<span class="tt"><span class="cfs-esp-k">' . esc_html( $x['tipo'] ) . '</span><strong>' . esc_html( cfs_inv_titulo( $x ) ) . '</strong></span></span>';
+	$sp = array(); foreach ( array_merge( cfs_inv_tipo( $x )['c'], cfs_inv_tipo( $x )['p'] ) as $c ) { if ( in_array( $c, array( 'número de serie', 'IMEI', 'proveedor', 'fecha de compra', 'fecha de alta', 'garantía', 'accesorios', 'otros datos', 'bastidor', 'contrato', 'póliza' ), true ) ) { continue; } $w = trim( (string) ( $x[ $c ] ?? '' ) ); if ( '' !== $w && count( $sp ) < 3 ) { $sp[] = 'date' === cfs_inv_clase_campo( $c ) ? ( cfs_inv_fecha( $w ) ?: $w ) : $w; } }
+	if ( $sp ) { $h .= '<span class="cfs-esp-d">' . esc_html( implode( ' · ', $sp ) ) . '</span>'; }
+	$tns = array_merge( cfs_inv_tipo( $x )['c'], cfs_inv_tipo( $x )['p'] ); $lns = cfs_inv_etiqueta( $x, 'número de serie' );
+	if ( in_array( 'número de serie', $tns, true ) || '' !== $ns ) { $h .= '<span class="cfs-esp-ns' . ( '' === $ns && in_array( 'número de serie', cfs_inv_tipo( $x )['c'], true ) ? ' falta' : '' ) . '">' . ( '' !== $ns ? esc_html( $lns . ' ' . $ns ) : esc_html( 'Sin ' . mb_strtolower( $lns ) ) ) . '</span>'; }
+	else { $h .= '<span class="cfs-esp-ns">' . esc_html( $x['código'] ) . '</span>'; }
+	$h .= '<span class="cfs-esp-tarjeta-pie"><span class="cfs-esp-fe">' . ( cfs_inv_fecha( $x['desde'] ?? '' ) ? 'Desde el ' . esc_html( cfs_inv_fecha( $x['desde'] ) ) : 'Sin fecha de entrega' ) . '</span><span class="cfs-esp-e ' . ( cfs_inv_uso( $x ) ? 'uso' : 'conf' ) . '">' . esc_html( $e[ $st ] ?? ucfirst( $st ) ) . '</span></span>';
+	if ( $falt ) { $h .= '<span class="cfs-esp-falta">Faltan datos: ' . esc_html( implode( ', ', $falt ) ) . '</span>'; }
+	return $h . '<span class="cfs-esp-ver">Ver ficha</span></button>';
+}
+function cfs_inv_rejilla( $l ) {
+	usort( $l, function ( $a, $b ) { return cfs_inv_tipo( $a )['o'] <=> cfs_inv_tipo( $b )['o'] ?: strcmp( (string) ( $b['desde'] ?? '' ), (string) ( $a['desde'] ?? '' ) ); } );
+	return '<div class="cfs-esp-rejilla">' . implode( '', array_map( 'cfs_inv_tarjeta', $l ) ) . '</div>';
+}
+function cfs_inv_tira( $l ) {
+	usort( $l, function ( $a, $b ) { return ( cfs_inv_uso( $b ) <=> cfs_inv_uso( $a ) ) ?: ( cfs_inv_tipo( $a )['o'] <=> cfs_inv_tipo( $b )['o'] ); } );
+	$h = '<span class="cfs-esp-tira">'; foreach ( $l as $x ) { $h .= '<span title="' . esc_attr( cfs_inv_titulo( $x ) . ( cfs_inv_uso( $x ) ? '' : ' (' . ( cfs_inv_estados()[ $x['estado'] ] ?? $x['estado'] ) . ')' ) ) . '">' . cfs_inv_ico( $x, 's' . ( cfs_inv_uso( $x ) ? '' : ' conf' ) ) . '</span>'; } return $h . '</span>';
+}
+function cfs_inv_persona( $n, $l, $sub = '' ) {
+	$uso = count( array_filter( $l, 'cfs_inv_uso' ) );
+	$h = cfs_esp_cabecera( array( 'nombre' => $n, 'texto' => '' !== $sub ? $sub : $uso . ( 1 === $uso ? ' cosa en uso' : ' cosas en uso' ) . ( count( $l ) > $uso ? ' · ' . ( count( $l ) - $uso ) . ' pendientes' : '' ), 'iniciales' => cfs_inv_iniciales( $n ), 'icono' => '' !== $sub ? 'otro' : '', 'tira' => cfs_inv_tira( $l ) ) );
+	$a = array_values( array_filter( $l, 'cfs_inv_uso' ) ); $b = array_values( array_filter( $l, function ( $x ) { return ! cfs_inv_uso( $x ); } ) );
+	if ( $a ) { $h .= cfs_inv_rejilla( $a ); }
+	if ( $b ) { $h .= ( $a ? '<p class="cfs-esp-sub">Pendientes <span>por confirmar, en reparación, con incidencia o con discrepancia</span></p>' : '' ) . cfs_inv_rejilla( $b ); }
+	$u = cfs_inv_bp_url( 'si-se-pierde-se-rompe-o-te-lo-roban' );
+	if ( $u && '' === $sub ) { $h .= cfs_esp_aviso( $u, '¿Se ha perdido, roto o te lo han robado?', 'Qué hacer, paso a paso' ); }
+	return $h;
+}
+
+/* ---------- Datos para los formularios (solo lo que quien mira puede ver) ---------- */
+function cfs_inv_js_datos( $eqs, $admin ) {
+	$d = array( 'rest' => esc_url_raw( rest_url( 'cfs-inv/v1/accion' ) ), 'nonce' => wp_create_nonce( 'wp_rest' ), 'admin' => $admin, 'eq' => array(), 'tipos' => array(), 'campos' => cfs_inv_campos_ficha(), 'clases' => array_combine( array_keys( cfs_inv_campos_ficha() ), array_map( 'cfs_inv_clase_campo', array_keys( cfs_inv_campos_ficha() ) ) ), 'cot' => cfs_inv_cotejables(), 'estados' => cfs_inv_estados(), 'personas' => array() );
+	foreach ( $eqs as $x ) { $d['eq'][ $x['código'] ] = array_merge( array_diff_key( $x, $admin ? array() : array( 'factura' => 1, 'acta' => 1, 'notas internas' => 1 ) ), array( 'faltan' => cfs_inv_faltan( $x ), 'acc' => cfs_inv_accesorios( $x ), 'titulo' => cfs_inv_titulo( $x ), 'pide' => cfs_inv_tipo( $x )['c'] ) ); }
+	foreach ( cfs_inv_tipos() as $t ) { $d['tipos'][] = array( 'n' => $t['n'], 'c' => $t['c'], 'p' => $t['p'], 'l' => (object) $t['l'], 'i' => $t['i'] ); }
+	$d['mios'] = array(); $d['madre'] = array();
+	foreach ( $eqs as $x ) { if ( 'baja' === ( $x['estado'] ?? '' ) ) { continue; } if ( cfs_inv_es_de( $x ) ) { $d['mios'][] = $x['código']; } elseif ( $admin && empty( $x['persona'] ) ) { $d['madre'][] = $x['código']; } }
+	$rc = cfs_inv_recuento_abierto(); $d['recuento'] = $rc ? cfs_inv_rc_nombre( $rc ) : '';
+	if ( $admin ) { $d['titulares'] = count( cfs_inv_titulares( $eqs ) ); $d['caducados'] = array_values( array_map( function ( $p ) { return array( 'n' => $p['n'], 'f' => cfs_inv_fecha( $p['f'] ) ?: $p['f'] ); }, cfs_inv_caducados( $eqs, cfs_inv_lee( 'Movimientos.csv' ) ) ) ); $d['conserva'] = CFS_INV_CONSERVA; }
+	if ( $admin ) {
+		$vistos = array();
+		foreach ( get_users( array( 'fields' => array( 'ID', 'user_email', 'display_name' ) ) ) as $u ) {
+			if ( false !== strpos( $u->user_email, '@dominio.com' ) ) { continue; }
+			$w = get_userdata( $u->ID ); $n = trim( $w->first_name . ' ' . $w->last_name ); $n = '' !== $n ? $n : $u->display_name;
+			foreach ( $eqs as $x ) { if ( cfs_inv_norm( $x['correo'] ?? '' ) === cfs_inv_norm( $u->user_email ) && ! empty( $x['persona'] ) ) { $n = $x['persona']; break; } }
+			$d['personas'][] = array( 'n' => $n, 'c' => $u->user_email ); $vistos[ cfs_inv_norm( $n ) ] = 1;
+		}
+		foreach ( $eqs as $x ) { if ( ! empty( $x['persona'] ) && empty( $vistos[ cfs_inv_norm( $x['persona'] ) ] ) ) { $d['personas'][] = array( 'n' => $x['persona'], 'c' => $x['correo'] ?? '' ); $vistos[ cfs_inv_norm( $x['persona'] ) ] = 1; } }
+		usort( $d['personas'], function ( $a, $b ) { return strcmp( $a['n'], $b['n'] ); } );
+	}
+	return $d;
+}
+function cfs_inv_plantillas( $eqs, $movs, $admin ) { $h = ''; foreach ( $eqs as $x ) { $h .= '<template data-cfs-esp-tpl="' . esc_attr( $x['código'] ) . '">' . cfs_inv_ficha( $x, $movs, $admin ) . '</template>'; } return $h; }
+function cfs_inv_dialogo( $eqs, $movs, $admin ) {
+	if ( isset( $GLOBALS['cfs_inv_pie'] ) ) { return ''; }
+	/* Se imprime al pie de la página: si va dentro del contenido, WordPress mete párrafos en el código y lo rompe. */
+	$GLOBALS['cfs_inv_pie'] = cfs_esp_dialogo()
+		. cfs_inv_plantillas( $eqs, $movs, $admin )
+		. '<script>window.cfsInv=' . wp_json_encode( cfs_inv_js_datos( $eqs, $admin ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ) . ';</script><script>' . cfs_inv_js() . '</script>';
+	return '';
+}
+add_action( 'wp_footer', function () { if ( isset( $GLOBALS['cfs_inv_pie'] ) ) { echo $GLOBALS['cfs_inv_pie']; } } );
+add_shortcode( 'cfs_inventario_mio', function () {
+	if ( ! is_user_logged_in() ) { return ''; }
+	if ( ! function_exists( 'cfs_esp_banner' ) ) { return '<p class="cfs-vac-vacio">Falta activar los componentes de espacios («[M16 Espacios]»).</p>'; }
+	$eqs = cfs_inv_lee( 'Equipos.csv' ); $movs = cfs_inv_lee( 'Movimientos.csv' ); $admin = cfs_inv_puede_todo();
+	$m = array_values( array_filter( $eqs, function ( $x ) { return cfs_inv_es_de( $x ) && 'baja' !== ( $x['estado'] ?? '' ); } ) );
+	$visibles = $admin ? $eqs : $m;
+	$pend = function_exists( 'cfs_pend_html' ) ? cfs_pend_html( 'inventario', true ) : '';
+	if ( ! $m ) { return $pend . '<div class="cfs-esp-vacio"><span class="cfs-esp-i cfs-ico-otro" aria-hidden="true"></span><p>No hay nada apuntado a tu nombre. Si la empresa te ha dado algún equipo o servicio que no sale aquí, díselo a Administración.</p></div>' . ( $admin ? '' : cfs_inv_dialogo( $visibles, $movs, $admin ) ); }
+	$rc = cfs_inv_recuento_abierto(); $ban = '';
+	if ( $rc ) { $hecho = cfs_inv_recuento_hecho( cfs_inv_yo_clave() ) ?: cfs_inv_recuento_hecho( cfs_inv_norm( $m[0]['persona'] ) ); $ban = $hecho ? '<p class="cfs-esp-n">Recuento de ' . esc_html( cfs_inv_rc_nombre( $rc ) ) . ': confirmado el ' . esc_html( cfs_inv_fecha( $hecho ) ) . '. Gracias.</p>' : cfs_esp_banner( array( 'titulo' => 'Recuento de ' . cfs_inv_rc_nombre( $rc ) . ': confirma lo que tienes', 'texto' => 'Cada tres meses comprobamos que cada cosa sigue con quien figura. Tarda un minuto.', 'signo' => '✓', 'atributos' => array( 'data-accion' => 'recuento' ) ) ); }
+	return $pend . $ban . cfs_inv_persona( $m[0]['persona'], $m ) . ( $admin ? '' : cfs_inv_dialogo( $visibles, $movs, $admin ) );
+} );
+/* Banner para dar de alta: mismo formato que la cabecera de cada persona; lo nuevo entra en Madre. */
+function cfs_inv_banner_alta() {
+	$t = cfs_inv_tipos(); uasort( $t, function ( $a, $b ) { return $a['o'] <=> $b['o']; } ); $ic = array(); $vistos = array();
+	foreach ( $t as $x ) { if ( isset( $vistos[ $x['i'] ] ) || 'otro' === $x['i'] ) { continue; } $vistos[ $x['i'] ] = 1; $ic[] = array( $x['i'], $x['n'] ); if ( count( $ic ) >= 8 ) { break; } }
+	return cfs_esp_banner( array( 'titulo' => 'Dar de alta un equipo', 'texto' => 'Lo nuevo queda en Madre hasta que se entregue a alguien', 'iconos' => $ic, 'atributos' => array( 'data-accion' => 'alta' ) ) );
+}
+add_shortcode( 'cfs_inventario_equipo', function () {
+	if ( ! is_user_logged_in() ) { return ''; }
+	if ( ! function_exists( 'cfs_esp_banner' ) ) { return '<p class="cfs-vac-vacio">Falta activar los componentes de espacios («[M16 Espacios]»).</p>'; }
+	if ( ! cfs_inv_puede_todo() ) { return ''; }
+	$eqs = cfs_inv_lee( 'Equipos.csv' ); $movs = cfs_inv_lee( 'Movimientos.csv' );
+	if ( ! $eqs ) { return '<p class="cfs-vac-vacio">No se ha podido leer el inventario de Dropbox.</p>'; }
+	$por = array(); $alm = array(); $baj = array();
+	foreach ( $eqs as $x ) { if ( 'baja' === ( $x['estado'] ?? '' ) ) { $baj[] = $x; continue; } if ( empty( $x['persona'] ) ) { $alm[] = $x; } else { $por[ $x['persona'] ][] = $x; } }
+	ksort( $por );
+	$uso = count( array_filter( $eqs, 'cfs_inv_uso' ) ); $pend = count( array_filter( $eqs, function ( $x ) { return ! in_array( $x['estado'] ?? '', array( 'en uso', 'en almacén', 'baja' ), true ); } ) );
+	$sinserie = count( array_filter( $eqs, function ( $x ) { return 'baja' !== ( $x['estado'] ?? '' ) && cfs_inv_faltan( $x ); } ) );
+	$sel = '<div class="cfs-esp-sel" role="tablist">'; $pan = ''; $i = 0;
+	$grupos = $por; if ( $alm ) { $grupos['__alm'] = $alm; } if ( $baj ) { $grupos['__baja'] = $baj; }
+	foreach ( $grupos as $p => $l ) {
+		if ( '__baja' === $p ) {
+			$sel .= '<button type="button" role="tab" class="cfs-esp-chip alm" data-p="cfs-esp-baja" aria-selected="false"><span class="cfs-esp-i s cfs-ico-otro"></span><span class="nm">De baja</span><span class="ct">' . count( $l ) . '</span></button>';
+			$pan .= '<div class="cfs-esp-pan" id="cfs-esp-baja" hidden>' . cfs_inv_persona( 'De baja', $l, 'Lo que ya no es de la empresa: vendido, reciclado, devuelto al proveedor, perdido o robado. Se guarda su ficha y su historial como constancia.' ) . '</div>'; $i++;
+			continue;
+		}
+		$es_alm = '__alm' === $p; $k = $es_alm ? 'cfs-esp-madre' : 'cfs-esp-p-' . sanitize_title( $p );
+		$pc = count( array_filter( $l, function ( $x ) { return ! cfs_inv_uso( $x ); } ) );
+		$sel .= '<button type="button" role="tab" class="cfs-esp-chip' . ( 0 === $i ? ' on' : '' ) . ( $es_alm ? ' alm' : '' ) . '" data-p="' . esc_attr( $k ) . '" aria-selected="' . ( 0 === $i ? 'true' : 'false' ) . '">' . ( $es_alm ? '<span class="cfs-esp-i s cfs-ico-otro"></span><span class="nm">Madre</span>' : '<span class="cfs-esp-av s">' . esc_html( cfs_inv_iniciales( $p ) ) . '</span><span class="nm">' . esc_html( $p ) . '</span>' ) . '<span class="ct">' . count( $l ) . '</span>' . ( $pc && ! $es_alm ? '<span class="pc" title="' . $pc . ' pendientes"></span>' : '' ) . '</button>';
+		$pan .= '<div class="cfs-esp-pan" id="' . esc_attr( $k ) . '"' . ( 0 === $i ? '' : ' hidden' ) . '>' . ( $es_alm ? cfs_inv_persona( 'Madre', $l, 'Lo que es de la empresa y aún no tiene adjudicatario: equipos nuevos sin entregar y devueltos a la espera de entregarse a otra persona. Responde Administración.' ) : cfs_inv_persona( $p, $l ) ) . '</div>'; $i++;
+	}
+	$sel .= '</div>';
+	$kp = array( array( 'Equipos', (string) count( $eqs ), 'en el inventario' ), array( 'En uso', (string) $uso, 'asignados y comprobados' ), array( 'Pendientes', (string) $pend, 'por confirmar, incidencias o discrepancias' ), array( 'Sin datos clave', (string) $sinserie, 'falta número de serie u otros datos para cotejar' ) );
+	$pie = '<p class="cfs-graf-fuente">Fuente: <a href="' . esc_url( 'https://www.dropbox.com/work' . implode( '/', array_map( 'rawurlencode', explode( '/', CFS_INV_DIR ) ) ) ) . '" target="_blank" rel="noopener">Equipos y Movimientos</a> (Dropbox). Sigue la ISO/IEC 27001: inventario de activos con su propietario (Administración), uso aceptable, devolución con cotejo, borrado seguro antes de reutilizar o retirar y recuento cada tres meses. Los datos de quien lleva ' . CFS_INV_CONSERVA . ' años sin nada a su nombre se anonimizan.</p>';
+	$cuerpo = cfs_inv_avisos_admin( $eqs, $movs ) . '<div class="cfs-esp-grupo" data-cfs-esp-grupo>' . $sel . $pan . '</div>' . $pie . cfs_inv_dialogo( $eqs, $movs, true );
+	if ( ! function_exists( 'cfs_graf_caja' ) ) { return cfs_inv_banner_alta() . $cuerpo; }
+	$caja = cfs_graf_caja( 'Inventario del equipo', 'Solo lo ven Master y Administración', $kp, $cuerpo );
+	$p = strpos( $caja, '<div class="cfs-caja-kpis' ); /* el banner va justo debajo del título de la caja */
+	return false === $p ? cfs_inv_banner_alta() . $caja : substr_replace( $caja, cfs_inv_banner_alta(), $p, 0 );
+} );
+
+/* Avisos para Master y Administración: recuento cada tres meses y plazo de conservación. */
+function cfs_inv_avisos_admin( $eqs, $movs ) {
+	$h = function_exists( 'cfs_pend_aviso' ) ? cfs_pend_aviso( 'inventario' ) : ''; $rc = cfs_inv_recuento_abierto(); $tit = cfs_inv_titulares( $eqs ); $btn = function ( $a, $t ) { return '<button type="button" class="cfs-esp-btn" data-accion="' . esc_attr( $a ) . '">' . esc_html( $t ) . '</button>'; };
+	if ( $rc ) {
+		$pend = array(); foreach ( $tit as $k => $p ) { if ( empty( $rc['hechos'][ $k ] ) && empty( $rc['hechos'][ cfs_inv_norm( $p['n'] ) ] ) ) { $pend[] = $p['n']; } }
+		$h .= '<div class="cfs-esp-n"><strong>Recuento de ' . esc_html( cfs_inv_rc_nombre( $rc ) ) . '</strong>, abierto el ' . esc_html( cfs_inv_fecha( $rc['desde'] ) ) . ': han confirmado ' . ( count( $tit ) - count( $pend ) ) . ' de ' . count( $tit ) . ' personas.' . ( $pend ? ' Faltan: ' . esc_html( implode( ', ', $pend ) ) . '.' : '' ) . ' Madre: ' . ( empty( $rc['madre'] ) ? 'sin comprobar.' : 'comprobada el ' . esc_html( cfs_inv_fecha( $rc['madre'] ) ) . '.' ) . ( empty( $rc['madre'] ) ? '<div class="cfs-esp-btns">' . $btn( 'recuento_madre', 'Comprobar lo que hay en Madre' ) . '</div>' : '' ) . '</div>';
+	} else {
+		$r = cfs_inv_recuento(); $ult = ( ! empty( $r['desde'] ) && empty( $r['omitido'] ) ) ? 'El último fue el de ' . cfs_inv_rc_nombre( $r ) . '. ' : '';
+		$h .= '<div class="cfs-esp-n"><strong>Recuento cada tres meses</strong>: se abre solo el 15 de enero, abril, julio y octubre. ' . esc_html( $ult ) . '<div class="cfs-esp-btns">' . $btn( 'recuento_abrir', 'Abrir el recuento ahora' ) . '</div></div>';
+	}
+	$cad = cfs_inv_caducados( $eqs, $movs );
+	if ( $cad ) { $h .= '<div class="cfs-esp-n"><strong>Plazo de conservación cumplido</strong>: ' . count( $cad ) . ( 1 === count( $cad ) ? ' persona lleva' : ' personas llevan' ) . ' más de ' . CFS_INV_CONSERVA . ' años sin nada a su nombre. Su nombre y su correo se pueden quitar del historial; los equipos y sus movimientos se mantienen.<div class="cfs-esp-btns">' . $btn( 'anonimizar', 'Revisar y anonimizar' ) . '</div></div>'; }
+	return $h;
+}
+
+/* ---------- Formularios: alta, edición, entrega, devolución con cotejo, incidencia y completar datos ---------- */
+function cfs_inv_num( $s ) { return preg_match( '/(\d+(?:[.,]\d+)?)\s*(tb|gb|mb)?/i', (string) $s, $m ) ? ( (float) str_replace( ',', '.', $m[1] ) ) * ( 'tb' === strtolower( $m[2] ?? '' ) ? 1024 : 1 ) : null; }
+function cfs_inv_ns( $s ) { return strtoupper( preg_replace( '/[^a-z0-9]/i', '', (string) $s ) ); }
+function cfs_inv_avisa( $asunto, $texto ) {
+	$to = array();
+	foreach ( get_users( array( 'role__in' => array( 'administrator', 'cfs_administracion' ), 'fields' => array( 'user_email' ) ) ) as $u ) { if ( false === strpos( $u->user_email, '@dominio.com' ) ) { $to[] = $u->user_email; } }
+	if ( $to ) { wp_mail( $to, '#madre Inventario: ' . $asunto, $texto . "\n\n" . home_url( '/inventario/' ), array( 'From: Madre <madre@confirmsign.com>' ) ); }
+}
+function cfs_inv_sube_archivos( $req, $cod, $acc ) {
+	$out = array(); $f = $req->get_file_params(); $a = $f['archivos'] ?? null; if ( ! $a || ! function_exists( 'cfs_ed_dbx_sube' ) ) { return $out; }
+	$n = is_array( $a['name'] ) ? count( $a['name'] ) : 1;
+	for ( $i = 0; $i < $n; $i++ ) {
+		$nom = is_array( $a['name'] ) ? $a['name'][ $i ] : $a['name']; $tmp = is_array( $a['tmp_name'] ) ? $a['tmp_name'][ $i ] : $a['tmp_name']; $err = is_array( $a['error'] ) ? $a['error'][ $i ] : $a['error'];
+		if ( UPLOAD_ERR_OK !== (int) $err || ! is_uploaded_file( $tmp ) || filesize( $tmp ) > 25 * MB_IN_BYTES ) { continue; }
+		$nom = trim( preg_replace( '/[\\\\\/:*?"<>|]+/', ' ', $nom ) );
+		$ruta = CFS_INV_DOCS . '/' . $cod . '/' . current_time( 'Y-m-d His' ) . ' ' . $acc . ' - ' . $nom;
+		if ( true === cfs_ed_dbx_sube( $ruta, file_get_contents( $tmp ) ) ) { $out[] = ltrim( $ruta, '/' ); }
+	}
+	return $out;
+}
+function cfs_inv_accion( WP_REST_Request $r ) {
+	$acc = sanitize_key( (string) $r['accion'] ); $cod = sanitize_text_field( (string) $r['equipo'] );
+	$admin = cfs_inv_puede_todo();
+	$eqs = cfs_inv_lee( 'Equipos.csv', true ); $movs = cfs_inv_lee( 'Movimientos.csv', true );
+	if ( null === $eqs || null === $movs ) { return new WP_Error( 'cfs_inv', 'No se ha podido leer el inventario de Dropbox. Inténtalo en un momento.', array( 'status' => 503 ) ); }
+	if ( in_array( $acc, array( 'recuento', 'recuento_madre', 'recuento_abrir', 'anonimizar' ), true ) ) { return cfs_inv_accion_general( $acc, $r, $eqs, $movs, $admin ); }
+	$i = null; foreach ( $eqs as $k => $x ) { if ( ( $x['código'] ?? '' ) === $cod ) { $i = $k; break; } }
+	if ( 'alta' !== $acc && null === $i ) { return new WP_Error( 'cfs_inv', 'No encuentro ese equipo.', array( 'status' => 404 ) ); }
+	$x = null === $i ? array() : $eqs[ $i ];
+	$mio = $x && cfs_inv_es_de( $x );
+	if ( in_array( $acc, array( 'alta', 'editar', 'entregar', 'devolver', 'baja' ), true ) && ! $admin ) { return new WP_Error( 'cfs_inv', 'Solo Master y Administración.', array( 'status' => 403 ) ); }
+	if ( in_array( $acc, array( 'completar', 'incidencia' ), true ) && ! $admin && ! $mio ) { return new WP_Error( 'cfs_inv', 'Ese equipo no está a tu nombre.', array( 'status' => 403 ) ); }
+	$hoy = current_time( 'Y-m-d' ); $quien = cfs_inv_quien(); $v = function ( $k ) use ( $r ) { return trim( sanitize_text_field( wp_unslash( (string) ( $r[ $k ] ?? '' ) ) ) ); };
+	$mov = array( 'fecha' => $hoy, 'equipo' => $cod, 'movimiento' => '', 'persona' => $x['persona'] ?? '', 'correo' => $x['correo'] ?? '', 'detalle' => '', 'comprobación' => '', 'documento' => '', 'registrado por' => $quien );
+	$campos = array_keys( cfs_inv_campos_ficha() ); $msg = 'Guardado.';
+	switch ( $acc ) {
+		case 'alta':
+		case 'editar':
+			if ( 'alta' === $acc ) {
+				$n = 0; foreach ( $eqs as $y ) { if ( preg_match( '/CFS-EQ-(\d+)/', $y['código'] ?? '', $m ) ) { $n = max( $n, (int) $m[1] ); } }
+				$cod = sprintf( 'CFS-EQ-%04d', $n + 1 ); $x = array_fill_keys( cfs_inv_cab( 'Equipos.csv' ), '' ); $x['código'] = $cod; $x['estado'] = 'en almacén'; $mov['equipo'] = $cod; $mov['persona'] = ''; $mov['correo'] = '';
+			}
+			$antes = $x; foreach ( array_merge( array( 'tipo', 'marca', 'modelo' ), $campos ) as $c ) { if ( isset( $r[ str_replace( ' ', '_', $c ) ] ) ) { $x[ $c ] = $v( str_replace( ' ', '_', $c ) ); } }
+			if ( isset( $r['accesorios'] ) ) { $x['accesorios'] = implode( ' | ', array_filter( array_map( 'trim', preg_split( '/[\r\n|]+/', wp_unslash( (string) $r['accesorios'] ) ) ) ) ); }
+			if ( isset( $r['notas'] ) ) { $x['notas'] = $v( 'notas' ); }
+			if ( isset( $r['notas_internas'] ) ) { $x['notas internas'] = $v( 'notas_internas' ); }
+			if ( 'editar' === $acc && isset( $r['estado'] ) && isset( cfs_inv_estados()[ $v( 'estado' ) ] ) && 'baja' !== $v( 'estado' ) ) { $x['estado'] = $v( 'estado' ); }
+			$x['datos confirmados'] = $r['confirmados'] ? 'sí' : 'no';
+			if ( '' === $x['tipo'] || '' === $x['modelo'] ) { return new WP_Error( 'cfs_inv', 'Faltan el tipo o el modelo.', array( 'status' => 400 ) ); }
+			$docs = cfs_inv_sube_archivos( $r, $cod, $acc ); if ( $docs ) { $x[ 'acta' === $v( 'doc_tipo' ) ? 'acta' : 'factura' ] = $docs[0]; $mov['documento'] = implode( ' | ', $docs ); }
+			$cam = array(); foreach ( $x as $c => $val ) { if ( (string) ( $antes[ $c ] ?? '' ) !== (string) $val && ! in_array( $c, array( 'código' ), true ) ) { $cam[] = $c; } }
+			$mov['movimiento'] = 'alta' === $acc ? 'alta' : 'ficha editada'; $mov['detalle'] = 'alta' === $acc ? 'Alta de ' . cfs_inv_titulo( $x ) : 'Cambia: ' . implode( ', ', $cam );
+			if ( null === $i ) { $eqs[] = $x; } else { $eqs[ $i ] = $x; }
+			$msg = 'alta' === $acc ? 'Equipo dado de alta con el código ' . $cod . '.' : 'Ficha actualizada.';
+			break;
+		case 'entregar':
+			if ( ! empty( $x['persona'] ) ) { return new WP_Error( 'cfs_inv', 'Este equipo ya está asignado a ' . $x['persona'] . '. Primero hay que recibir su devolución.', array( 'status' => 409 ) ); }
+			if ( 'baja' === ( $x['estado'] ?? '' ) ) { return new WP_Error( 'cfs_inv', 'Este equipo está dado de baja.', array( 'status' => 409 ) ); }
+			$p = $v( 'persona' ); $c = sanitize_email( (string) $r['correo'] ); if ( '' === $p ) { return new WP_Error( 'cfs_inv', 'Falta a quién se entrega.', array( 'status' => 400 ) ); }
+			$alm = cfs_inv_con_datos( $x );
+			if ( $alm && ! $r['borrado'] ) { return new WP_Error( 'cfs_inv', 'Antes de entregarlo hay que confirmar que no tiene datos de otra persona (ISO 27001, 7.14).', array( 'status' => 400 ) ); }
+			$acc_e = array_values( array_filter( array_map( 'sanitize_text_field', (array) $r['acc'] ) ) ); $extra = array_filter( array_map( 'trim', preg_split( '/[\r\n|]+/', wp_unslash( (string) $r['acc_extra'] ) ) ) );
+			$todos = array_values( array_unique( array_merge( $acc_e, array_map( 'sanitize_text_field', $extra ) ) ) );
+			$docs = cfs_inv_sube_archivos( $r, $cod, 'entrega' );
+			$x['persona'] = $p; $x['correo'] = $c; $x['desde'] = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v( 'fecha' ) ) ? $v( 'fecha' ) : $hoy; $x['estado'] = 'en uso'; $x['accesorios'] = implode( ' | ', $todos ); $x['acta'] = $docs[0] ?? '';
+			$mov = array_merge( $mov, array( 'fecha' => $x['desde'], 'movimiento' => 'entrega', 'persona' => $p, 'correo' => $c, 'detalle' => 'Estado al entregar: ' . ( $v( 'estado_e' ) ?: 'bueno' ) . ( $todos ? '. Con: ' . implode( ', ', $todos ) : '' ) . ( $alm ? '. Revisado sin datos de otra persona' : '' ) . ( $v( 'nota' ) ? '. ' . $v( 'nota' ) : '' ), 'documento' => implode( ' | ', $docs ) ) );
+			$eqs[ $i ] = $x; $msg = 'Entrega registrada. ' . ( $docs ? '' : 'Falta subir el acta firmada: puedes hacerlo editando la ficha.' );
+			break;
+		case 'devolver':
+			if ( empty( $x['persona'] ) ) { return new WP_Error( 'cfs_inv', 'Este equipo no está asignado a nadie.', array( 'status' => 409 ) ); }
+			$dif = array(); $nocomp = array(); $apunta = array();
+			foreach ( cfs_inv_cotejables() as $c => $modo ) {
+				if ( ! in_array( $c, cfs_inv_tipo( $x )['c'], true ) && '' === trim( (string) ( $x[ $c ] ?? '' ) ) ) { continue; }
+				$k = 'cot_' . str_replace( ' ', '_', $c ); $txt = $v( $k );
+				if ( 'ns' === $modo ) {
+					$esp = cfs_inv_ns( $x[ $c ] ?? '' ); $leido = cfs_inv_ns( $txt );
+					if ( '' === $esp && '' === $leido ) { $nocomp[] = $c; continue; }
+					if ( '' === $leido ) { $nocomp[] = $c; } elseif ( '' === $esp ) { $x[ $c ] = $txt; $apunta[] = $c; } elseif ( $esp !== $leido ) { $dif[] = $c . ' no coincide (constaba ' . $x[ $c ] . ', se devuelve ' . $txt . ')'; }
+				} else {
+					$esp = cfs_inv_num( $x[ $c ] ?? '' ); $leido = cfs_inv_num( $txt );
+					if ( null === $leido ) { $nocomp[] = $c; } elseif ( null === $esp ) { $x[ $c ] = $txt; $apunta[] = $c; } elseif ( abs( $esp - $leido ) > 0.01 ) { $dif[] = $c . ' no coincide (constaba ' . $x[ $c ] . ', se devuelve ' . $txt . ')'; }
+				}
+			}
+			$dev = array_map( 'sanitize_text_field', (array) $r['acc'] ); $faltan = array_values( array_diff( cfs_inv_accesorios( $x ), $dev ) );
+			if ( $faltan ) { $dif[] = 'no se devuelve: ' . implode( ', ', $faltan ); }
+			$est = $v( 'estado_d' ) ?: 'bueno'; if ( 'bueno' !== $est ) { $dif[] = 'estado: ' . $est; }
+			$alm = cfs_inv_con_datos( $x );
+			$docs = cfs_inv_sube_archivos( $r, $cod, 'devolucion' );
+			$comp = $dif ? 'discrepancia: ' . implode( '; ', $dif ) : 'coincide' . ( $nocomp ? ' (sin comprobar: ' . implode( ', ', $nocomp ) . ')' : '' ) . ( $apunta ? '. No constaba y se apunta el leído: ' . implode( ', ', $apunta ) : '' );
+			$mov = array_merge( $mov, array( 'fecha' => preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v( 'fecha' ) ) ? $v( 'fecha' ) : $hoy, 'movimiento' => 'devolución', 'detalle' => 'Estado: ' . $est . ( $dev ? '. Devuelve: ' . implode( ', ', $dev ) : '' ) . ( $alm ? ( $r['borrado'] ? '. Datos borrados de forma segura' : '. Datos sin borrar todavía' ) : '' ) . ( $v( 'nota' ) ? '. ' . $v( 'nota' ) : '' ), 'comprobación' => $comp, 'documento' => implode( ' | ', $docs ) ) );
+			if ( $dif ) { $x['estado'] = 'discrepancia'; $x['notas internas'] = trim( 'Devolución con discrepancia el ' . cfs_inv_fecha( $mov['fecha'] ) . ': ' . implode( '; ', $dif ) . '. ' . ( $x['notas internas'] ?? '' ) ); cfs_inv_avisa( 'devolución con discrepancia de ' . cfs_inv_titulo( $x ), $x['persona'] . ' ha devuelto ' . cfs_inv_titulo( $x ) . ' (' . $cod . ') y no coincide con lo entregado: ' . implode( '; ', $dif ) . '.' ); $msg = 'Devolución registrada con discrepancia. Se ha avisado a Administración.'; }
+			else { $x['estado'] = ( $alm && ! $r['borrado'] ) ? 'en reparación' : 'en almacén'; $x['persona'] = ''; $x['correo'] = ''; $x['desde'] = ''; $x['acta'] = ''; $msg = 'Devolución registrada: coincide con lo entregado.' . ( $alm && ! $r['borrado'] ? ' Queda pendiente el borrado seguro antes de volver a entregarlo.' : '' ); }
+			$eqs[ $i ] = $x;
+			break;
+		case 'baja':
+			if ( ! empty( $x['persona'] ) ) { return new WP_Error( 'cfs_inv', 'Lo tiene ' . $x['persona'] . '. Primero hay que recibir su devolución.', array( 'status' => 409 ) ); }
+			if ( 'baja' === ( $x['estado'] ?? '' ) ) { return new WP_Error( 'cfs_inv', 'Ya estaba dado de baja.', array( 'status' => 409 ) ); }
+			$mot = $v( 'motivo' ); if ( '' === $mot ) { return new WP_Error( 'cfs_inv', 'Falta el motivo de la baja.', array( 'status' => 400 ) ); }
+			$perdido = false !== mb_stripos( $mot, 'perdido' ); $bm = $v( 'borrado_m' );
+			if ( cfs_inv_con_datos( $x ) && '' === $bm ) { return new WP_Error( 'cfs_inv', 'Falta decir qué se ha hecho con sus datos: borrado seguro, destrucción o certificado de quien lo recibe (ISO 27001, 7.14).', array( 'status' => 400 ) ); }
+			if ( cfs_inv_es_cuenta( $x ) && ! $perdido && ! $r['cuenta'] ) { return new WP_Error( 'cfs_inv', 'Antes de darlo de baja hay que cancelarlo con el proveedor, para que la línea, la cuenta o la tarjeta dejen de funcionar (ISO 27001, 5.18).', array( 'status' => 400 ) ); }
+			$docs = cfs_inv_sube_archivos( $r, $cod, 'baja' ); $fb = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v( 'fecha' ) ) ? $v( 'fecha' ) : $hoy;
+			$x['estado'] = 'baja'; $eqs[ $i ] = $x;
+			$mov = array_merge( $mov, array( 'fecha' => $fb, 'movimiento' => 'baja', 'persona' => '', 'correo' => '', 'detalle' => $mot . ( $v( 'destino' ) ? '. Va a: ' . $v( 'destino' ) : '' ) . ( $bm ? '. Datos: ' . $bm : '' ) . ( cfs_inv_es_cuenta( $x ) ? ( $r['cuenta'] ? '. Cancelado con el proveedor' : '. Sin cancelar con el proveedor' ) : '' ) . ( $v( 'nota' ) ? '. ' . $v( 'nota' ) : '' ), 'documento' => implode( ' | ', $docs ) ) );
+			if ( $perdido ) { cfs_inv_avisa( 'baja por pérdida o robo de ' . cfs_inv_titulo( $x ), $quien . ' ha dado de baja ' . cfs_inv_titulo( $x ) . ' (' . $cod . ') por pérdida o robo. Si guardaba datos personales, revisad si hay que avisar a la Agencia de Protección de Datos (72 horas).' ); }
+			$msg = 'Dado de baja.' . ( ( cfs_inv_con_datos( $x ) && false !== mb_stripos( $bm, 'certificado' ) && ! $docs ) ? ' Cuando llegue el certificado de borrado, súbelo editando la ficha.' : '' );
+			break;
+		case 'incidencia':
+			$tipo = $v( 'tipo_i' ) ?: 'incidencia'; $docs = cfs_inv_sube_archivos( $r, $cod, 'incidencia' );
+			$x['estado'] = 'incidencia'; $eqs[ $i ] = $x;
+			$mov = array_merge( $mov, array( 'movimiento' => 'incidencia', 'detalle' => ucfirst( $tipo ) . ( $v( 'nota' ) ? ': ' . $v( 'nota' ) : '' ), 'documento' => implode( ' | ', $docs ) ) );
+			cfs_inv_avisa( $tipo . ' de ' . cfs_inv_titulo( $x ), $quien . ' avisa de un problema (' . $tipo . ') con ' . cfs_inv_titulo( $x ) . ' (' . $cod . ')' . ( $v( 'nota' ) ? ': ' . $v( 'nota' ) : '.' ) );
+			$msg = 'Aviso enviado a Administración.';
+			break;
+		case 'completar':
+			$pues = array();
+			foreach ( $campos as $c ) { $k = str_replace( ' ', '_', $c ); if ( isset( $r[ $k ] ) && '' !== $v( $k ) && '' === trim( (string) ( $x[ $c ] ?? '' ) ) ) { $x[ $c ] = $v( $k ); $pues[] = $c . ': ' . $v( $k ); } }
+			if ( ! $pues ) { return new WP_Error( 'cfs_inv', 'No has escrito ningún dato nuevo.', array( 'status' => 400 ) ); }
+			$x['datos confirmados'] = 'no'; $eqs[ $i ] = $x;
+			$mov = array_merge( $mov, array( 'movimiento' => 'datos aportados', 'detalle' => implode( '; ', $pues ) . '. Pendiente de que Administración lo confirme' ) );
+			$msg = 'Gracias. Administración lo confirmará.';
+			break;
+		default:
+			return new WP_Error( 'cfs_inv', 'Acción desconocida.', array( 'status' => 400 ) );
+	}
+	$w = cfs_inv_escribe( 'Equipos.csv', $eqs ); if ( true !== $w ) { return new WP_Error( 'cfs_inv', 'No se pudo guardar en Dropbox: ' . $w->get_error_message(), array( 'status' => 502 ) ); }
+	$movs[] = $mov; cfs_inv_escribe( 'Movimientos.csv', $movs );
+	return array( 'ok' => true, 'mensaje' => $msg, 'equipo' => $cod );
+}
+/* Recuento, apertura del recuento y anonimización por plazo cumplido. */
+function cfs_inv_accion_general( $acc, $r, $eqs, $movs, $admin ) {
+	$hoy = current_time( 'Y-m-d' ); $quien = cfs_inv_quien(); $nota = trim( sanitize_text_field( wp_unslash( (string) ( $r['nota'] ?? '' ) ) ) );
+	if ( in_array( $acc, array( 'recuento_madre', 'recuento_abrir', 'anonimizar' ), true ) && ! $admin ) { return new WP_Error( 'cfs_inv', 'Solo Master y Administración.', array( 'status' => 403 ) ); }
+	if ( 'recuento_abrir' === $acc ) {
+		if ( cfs_inv_recuento_abierto() ) { return new WP_Error( 'cfs_inv', 'Ya hay un recuento abierto.', array( 'status' => 409 ) ); }
+		$n = cfs_inv_recuento_abre( $quien ); return array( 'ok' => true, 'mensaje' => 'Recuento abierto. Se ha enviado el correo a ' . $n . ' personas.' );
+	}
+	if ( 'anonimizar' === $acc ) {
+		$cad = cfs_inv_caducados( $eqs, $movs ); if ( ! $cad ) { return new WP_Error( 'cfs_inv', 'No hay nadie con el plazo cumplido.', array( 'status' => 400 ) ); }
+		foreach ( $movs as $k => $m ) { if ( isset( $cad[ cfs_inv_norm( $m['persona'] ?? '' ) ] ) ) { $movs[ $k ]['persona'] = 'Persona que dejó la empresa'; $movs[ $k ]['correo'] = ''; } }
+		$movs[] = array( 'fecha' => $hoy, 'equipo' => '', 'movimiento' => 'datos anonimizados', 'persona' => '', 'correo' => '', 'detalle' => 'Se anonimizan nombre y correo de ' . count( $cad ) . ( 1 === count( $cad ) ? ' persona' : ' personas' ) . ' con más de ' . CFS_INV_CONSERVA . ' años sin nada a su nombre', 'comprobación' => '', 'documento' => '', 'registrado por' => $quien );
+		$w = cfs_inv_escribe( 'Movimientos.csv', $movs ); if ( true !== $w ) { return new WP_Error( 'cfs_inv', 'No se pudo guardar en Dropbox: ' . $w->get_error_message(), array( 'status' => 502 ) ); }
+		return array( 'ok' => true, 'mensaje' => 'Hecho: ' . count( $cad ) . ( 1 === count( $cad ) ? ' persona anonimizada.' : ' personas anonimizadas.' ) );
+	}
+	$rc = cfs_inv_recuento_abierto(); if ( ! $rc ) { return new WP_Error( 'cfs_inv', 'Ahora no hay ningún recuento abierto.', array( 'status' => 409 ) ); }
+	$madre = 'recuento_madre' === $acc; $resp = (array) ( $r['r'] ?? array() ); $mal = array(); $n = 0;
+	foreach ( $eqs as $k => $x ) {
+		if ( 'baja' === ( $x['estado'] ?? '' ) ) { continue; }
+		$es = $madre ? empty( $x['persona'] ) : cfs_inv_es_de( $x ); if ( ! $es ) { continue; }
+		$val = sanitize_key( (string) ( $resp[ $x['código'] ] ?? 'ok' ) ); $n++;
+		$det = array( 'ok' => $madre ? 'Está y está bien' : 'Lo tiene y está bien', 'problema' => 'Lo tiene, con algún problema', 'no' => $madre ? 'No está' : 'No lo tiene' )[ $val ] ?? 'Lo tiene y está bien';
+		if ( 'ok' !== $val ) { $mal[] = cfs_inv_titulo( $x ) . ' (' . $x['código'] . '): ' . mb_strtolower( $det ); $eqs[ $k ]['estado'] = 'incidencia'; }
+		$movs[] = array( 'fecha' => $hoy, 'equipo' => $x['código'], 'movimiento' => 'recuento de ' . cfs_inv_rc_nombre( $rc ), 'persona' => $x['persona'] ?? '', 'correo' => $x['correo'] ?? '', 'detalle' => $det . ( 'ok' !== $val && $nota ? '. ' . $nota : '' ), 'comprobación' => 'ok' === $val ? 'coincide' : 'discrepancia: ' . mb_strtolower( $det ), 'documento' => '', 'registrado por' => $quien );
+	}
+	if ( ! $n ) { return new WP_Error( 'cfs_inv', 'No hay nada que confirmar.', array( 'status' => 400 ) ); }
+	if ( $mal ) { $w = cfs_inv_escribe( 'Equipos.csv', $eqs ); if ( true !== $w ) { return new WP_Error( 'cfs_inv', 'No se pudo guardar en Dropbox: ' . $w->get_error_message(), array( 'status' => 502 ) ); } }
+	$w = cfs_inv_escribe( 'Movimientos.csv', $movs ); if ( true !== $w ) { return new WP_Error( 'cfs_inv', 'No se pudo guardar en Dropbox: ' . $w->get_error_message(), array( 'status' => 502 ) ); }
+	$rc = cfs_inv_recuento(); if ( $madre ) { $rc['madre'] = $hoy; } else { $rc['hechos'][ cfs_inv_yo_clave() ] = $hoy; $rc['hechos'][ cfs_inv_norm( $quien ) ] = $hoy; } update_option( 'cfs_inv_recuento', $rc, false );
+	if ( $mal ) { cfs_inv_avisa( 'recuento con problemas', ( $madre ? 'En el recuento de Madre' : $quien . ' ha hecho su recuento y' ) . ' hay cosas que no están bien: ' . implode( '; ', $mal ) . ( $nota ? '. Nota: ' . $nota : '' ) . '.' ); }
+	return array( 'ok' => true, 'mensaje' => $mal ? 'Gracias. Administración revisará lo que no está bien.' : 'Gracias, recuento confirmado.' );
+}
+/* Abre el recuento del trimestre y avisa por correo a cada persona con algo a su nombre. */
+function cfs_inv_recuento_abre( $quien = 'automático' ) {
+	$p = cfs_inv_periodo(); $eqs = cfs_inv_lee( 'Equipos.csv', true ); if ( null === $eqs ) { return 0; }
+	update_option( 'cfs_inv_recuento', array( 'periodo' => $p['k'], 'nombre' => $p['n'], 'desde' => current_time( 'Y-m-d' ), 'por' => $quien, 'hechos' => array(), 'madre' => '', 'recordado' => '', 'cerrado' => '' ), false );
+	$n = 0; foreach ( cfs_inv_titulares( $eqs ) as $t ) { if ( ! is_email( $t['c'] ) ) { continue; } $n++; wp_mail( $t['c'], '#madre Inventario: recuento de ' . $p['n'], 'Hola, ' . strtok( $t['n'], ' ' ) . ".\n\nCada tres meses comprobamos que lo que la empresa nos ha dado sigue con quien figura. Entra en la página de Inventario, mira tus cosas y pulsa «Confirmar». Tarda un minuto.\n\n" . home_url( '/inventario/' ) . "\n\nGracias.", array( 'From: Madre <madre@confirmsign.com>' ) ); }
+	cfs_inv_avisa( 'recuento de ' . $p['n'] . ' abierto', 'Se ha abierto el recuento y se ha pedido a ' . $n . ' personas que confirmen lo que tienen. Falta también comprobar lo que hay en Madre. Se cierra solo a los 45 días.' );
+	return $n;
+}
+/* Cada día: abre el recuento el 15 de enero, abril, julio y octubre, recuerda a los 15 días a quien falta y lo cierra a los 45 días con un resumen. No depende de ningún ordenador.
+ * La primera vez solo apunta el trimestre en curso como omitido, para que nadie reciba correos sin que Administración lo decida; el primero automático es el siguiente 15. */
+add_action( 'cfs_inv_diario', function () {
+	$rc = cfs_inv_recuento(); $hoy = current_time( 'Y-m-d' ); $p = cfs_inv_periodo();
+	if ( ! $rc ) { update_option( 'cfs_inv_recuento', array( 'periodo' => $p['k'], 'nombre' => $p['n'], 'omitido' => true, 'cerrado' => $hoy ), false ); return; }
+	if ( ( $rc['periodo'] ?? '' ) !== $p['k'] && ( ! empty( $rc['cerrado'] ) || empty( $rc['desde'] ) ) ) { cfs_inv_recuento_abre(); return; }
+	if ( empty( $rc['desde'] ) || ! empty( $rc['cerrado'] ) ) { return; }
+	$dias = (int) floor( ( strtotime( $hoy ) - strtotime( $rc['desde'] ) ) / DAY_IN_SECONDS ); $eqs = cfs_inv_lee( 'Equipos.csv', true ); if ( null === $eqs ) { return; }
+	$pend = array(); foreach ( cfs_inv_titulares( $eqs ) as $k => $t ) { if ( empty( $rc['hechos'][ $k ] ) && empty( $rc['hechos'][ cfs_inv_norm( $t['n'] ) ] ) ) { $pend[] = $t; } }
+	if ( $dias >= 15 && empty( $rc['recordado'] ) ) {
+		foreach ( $pend as $t ) { if ( is_email( $t['c'] ) ) { wp_mail( $t['c'], '#madre Inventario: falta tu recuento de ' . cfs_inv_rc_nombre( $rc ), 'Hola, ' . strtok( $t['n'], ' ' ) . ".\n\nTe falta confirmar lo que tienes de la empresa. Entra en Inventario y pulsa «Confirmar»:\n\n" . home_url( '/inventario/' ), array( 'From: Madre <madre@confirmsign.com>' ) ); } }
+		$rc['recordado'] = $hoy; update_option( 'cfs_inv_recuento', $rc, false );
+	}
+	if ( $dias >= 45 ) {
+		$rc['cerrado'] = $hoy; update_option( 'cfs_inv_recuento', $rc, false );
+		cfs_inv_avisa( 'recuento de ' . cfs_inv_rc_nombre( $rc ) . ' cerrado', 'El recuento se ha cerrado. ' . ( $pend ? 'No han confirmado: ' . implode( ', ', wp_list_pluck( $pend, 'n' ) ) . '.' : 'Han confirmado todas las personas.' ) . ' Madre: ' . ( $rc['madre'] ? 'comprobada.' : 'sin comprobar.' ) );
+	}
+} );
+add_action( 'init', function () { if ( ! wp_next_scheduled( 'cfs_inv_diario' ) ) { wp_schedule_event( strtotime( 'tomorrow 08:00' ), 'daily', 'cfs_inv_diario' ); } } );
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-inv/v1', '/accion', array( 'methods' => 'POST', 'permission_callback' => function () { return is_user_logged_in(); }, 'callback' => 'cfs_inv_accion' ) );
+} );
+
+/* Lista de pendientes del inventario (componente «[M17 Pendientes]»): datos en la misma carpeta, documentos en «Pendientes». */
+add_filter( 'cfs_pend_listas', function ( $l ) {
+	$l['inventario'] = array( 'nombre' => 'Inventario', 'dir' => CFS_INV_DIR, 'docs' => CFS_INV_DOCS . '/Pendientes', 'url' => '/inventario/#pendientes', 'puede' => 'cfs_inv_puede_todo' );
+	return $l;
+} );
+/* Lo que se puede aplicar solo al resolver un pendiente: a quién está entregado algo, en qué coche va un telepeaje o un dato de la ficha. */
+function cfs_inv_correo_de( $n, $eqs ) {
+	foreach ( $eqs as $x ) { if ( cfs_inv_norm( $x['persona'] ?? '' ) === cfs_inv_norm( $n ) && ! empty( $x['correo'] ) ) { return $x['correo']; } }
+	foreach ( get_users( array( 'fields' => array( 'ID', 'user_email' ) ) ) as $u ) { $w = get_userdata( $u->ID ); if ( cfs_inv_norm( $w->first_name . ' ' . $w->last_name ) === cfs_inv_norm( $n ) ) { return $u->user_email; } }
+	return '';
+}
+add_filter( 'cfs_pend_resuelto', function ( $msg, $lista, $f ) {
+	if ( 'inventario' !== $lista || empty( $f['aplicar'] ) ) { return $msg; }
+	$a = explode( ':', (string) $f['aplicar'], 3 ); $cod = $a[1] ?? ''; $res = trim( (string) $f['respuesta'] );
+	$eqs = cfs_inv_lee( 'Equipos.csv', true ); $movs = cfs_inv_lee( 'Movimientos.csv', true ); if ( null === $eqs || null === $movs ) { return $msg . ' No se pudo apuntar en la ficha: lo hará Administración.'; }
+	$i = null; foreach ( $eqs as $k => $x ) { if ( ( $x['código'] ?? '' ) === $cod ) { $i = $k; break; } } if ( null === $i ) { return $msg; }
+	$x = $eqs[ $i ]; $hoy = current_time( 'Y-m-d' ); $det = ''; $mov = 'datos aportados';
+	$nota_i = function ( $t ) use ( &$x, $hoy ) { $x['notas internas'] = trim( $t . ' (' . cfs_inv_fecha( $hoy ) . ', lista de pendientes). ' . ( $x['notas internas'] ?? '' ) ); };
+	if ( 'asignar' === $a[0] || 'vaen' === $a[0] ) {
+		$quien = $res; $mat = '';
+		if ( 'vaen' === $a[0] && preg_match( '/\b(\d{4}\s?[A-Z]{3})\b/u', $res, $mm ) ) { $mat = $mm[1]; $x['va en'] = $mat; $quien = ''; foreach ( $eqs as $y ) { if ( cfs_inv_ns( $y['matrícula'] ?? '' ) === cfs_inv_ns( $mat ) ) { $quien = (string) $y['persona']; } } }
+		if ( preg_match( '/madre|guardad|oficina/iu', $res ) ) { $x['estado'] = 'en almacén'; $nota_i( 'Confirmado que está en Madre' ); $det = 'Confirmado que está en Madre'; }
+		elseif ( preg_match( '/no est|no aparece|no se sabe/iu', $res ) ) { $x['estado'] = 'incidencia'; $nota_i( 'No aparece' ); $det = 'No aparece: queda como incidencia'; cfs_inv_avisa( 'no aparece ' . cfs_inv_titulo( $x ), 'En la lista de pendientes se ha respondido que ' . cfs_inv_titulo( $x ) . ' (' . $cod . ') no aparece.' ); }
+		elseif ( preg_match( '/baja/iu', $res ) ) { $nota_i( 'Hay que darla de baja con el proveedor' ); $det = 'Se decide darla de baja con el proveedor'; }
+		elseif ( '' !== $quien && empty( $x['persona'] ) ) { $x['persona'] = $quien; $x['correo'] = cfs_inv_correo_de( $quien, $eqs ); $x['estado'] = 'por confirmar'; $x['desde'] = ''; $mov = 'asignación'; $det = 'Lo tiene ' . $quien . ( $mat ? ' (va en el coche ' . $mat . ')' : '' ) . '. Falta el acta de entrega'; }
+		elseif ( $mat ) { $det = 'Va en el coche ' . $mat; }
+		else { return $msg; }
+	} elseif ( 'dato' === $a[0] && ! empty( $a[2] ) ) {
+		if ( '' !== trim( (string) ( $x[ $a[2] ] ?? '' ) ) ) { return $msg . ' La ficha ya tenía ese dato: lo revisará Administración.'; }
+		$x[ $a[2] ] = $res; $x['datos confirmados'] = 'no'; $det = $a[2] . ': ' . $res . '. Pendiente de que Administración lo confirme';
+	} else { return $msg; }
+	$eqs[ $i ] = $x; if ( true !== cfs_inv_escribe( 'Equipos.csv', $eqs ) ) { return $msg . ' No se pudo apuntar en la ficha: lo hará Administración.'; }
+	$movs[] = array( 'fecha' => $hoy, 'equipo' => $cod, 'movimiento' => $mov, 'persona' => $x['persona'] ?? '', 'correo' => $x['correo'] ?? '', 'detalle' => 'Desde la lista de pendientes: ' . $det, 'comprobación' => '', 'documento' => '', 'registrado por' => cfs_inv_quien() );
+	cfs_inv_escribe( 'Movimientos.csv', $movs );
+	return trim( $msg . ' Apuntado en la ficha ' . $cod . '.' );
+}, 10, 3 );
+
+/* ---------- Comportamiento: abrir fichas, cambiar de persona y formularios ---------- */
+function cfs_inv_js() {
+	return <<<'JS'
+(function(){
+var D=window.cfsInv||{},E=window.cfsEsp;if(!E||!E.ventana())return;
+var C=E.contenido(),MOV=['portatil','movil','tablet','router'],CTA=['linea','sim','correo','nube','acceso','licencia','peaje','tarjeta'],abre=E.abre,cierra=E.cierra,ficha=E.ficha;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function tipoDe(n){n=String(n||'').toLowerCase();for(var i=0;i<(D.tipos||[]).length;i++){if(D.tipos[i].n.toLowerCase()===n)return D.tipos[i];}return{n:n,c:[],p:['número de serie','fecha de compra','proveedor'],l:{},i:'otro'};}
+function nm(k){return k.replace(/ /g,'_');}
+function fld(k,l,v,t,extra){t=t||(D.clases&&D.clases[k])||'text';var o='<label'+(extra?' class="'+extra+'"':'')+'><span>'+esc(l)+'</span>';
+ if(t.indexOf('sel:')===0){o+='<select name="'+esc(nm(k))+'"><option value=""></option>'+t.slice(4).split('|').map(function(s){return '<option'+(s===v?' selected':'')+'>'+esc(s)+'</option>';}).join('')+'</select>';}
+ else{o+='<input type="'+(t==='date'?'date':'text')+'" name="'+esc(nm(k))+'" value="'+esc(v)+'">';}return o+'</label>';}
+function eti(t,k){return (t.l&&t.l[k])||D.campos[k]||{marca:'Marca',modelo:'Modelo'}[k]||k;}
+function campos(x,tipo){var t=tipoDe(tipo),pide=t.c||[],puede=(t.p||[]).concat(['otros datos']),a='',o='',hay=false,acc=pide.indexOf('accesorios')>=0||puede.indexOf('accesorios')>=0||(x.acc&&x.acc.length);
+ var mm='<div class="cfs-esp-fg">'+fld('marca',eti(t,'marca'),x.marca||'')+fld('modelo',eti(t,'modelo'),x.modelo||'',null,'pide')+'</div>';
+ pide.forEach(function(k){if(k!=='accesorios')a+=fld(k,eti(t,k),x[k]||'',null,'pide');});
+ var usados=pide.slice();puede.forEach(function(k){if(k==='accesorios'||usados.indexOf(k)>=0)return;usados.push(k);o+=fld(k,eti(t,k),x[k]||'');if(x[k])hay=true;});
+ Object.keys(D.campos).forEach(function(k){if(usados.indexOf(k)<0&&x[k]){o+=fld(k,eti(t,k),x[k]);hay=true;}});
+ return mm+(a?'<p class="cfs-esp-st">Datos para poder cotejarlo</p><div class="cfs-esp-fg">'+a+'</div>':'')+(o?'<details class="cfs-esp-mas"'+(hay||!a?' open':'')+'><summary>Más datos</summary><div class="cfs-esp-fg">'+o+'</div></details>':'')
+  +(acc?'<label class="cfs-esp-ta"><span>Lo que va con él <small>(uno por línea: cargador, funda, mando…)</small></span><textarea name="accesorios" rows="3">'+esc((x.acc||[]).join('\n'))+'</textarea></label>':'');}
+function cab(t,x,k){return '<div class="cfs-esp-fh">'+(x?'<span class="cfs-esp-i cfs-ico-'+esc(tipoDe(x.tipo).i)+'"></span>':'<span class="cfs-esp-i cfs-ico-otro"></span>')+'<div><span class="cfs-esp-k">'+esc(x?x.tipo+' · '+x['código']:(k||'Nuevo equipo'))+'</span><strong>'+esc(t)+'</strong></div></div>';}
+function pie(txt){return '<p class="cfs-esp-err" hidden></p><div class="cfs-esp-btns"><button type="submit" class="cfs-esp-btn prim">'+esc(txt||'Guardar')+'</button><button type="button" class="cfs-esp-btn" data-volver>Cancelar</button></div>';}
+function archivos(l,ayuda){return '<label class="cfs-esp-file"><span>'+esc(l)+'</span><input type="file" name="archivos[]" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx">'+(ayuda?'<small>'+esc(ayuda)+'</small>':'')+'</label>';}
+function hoy(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function form(acc,c){
+ var x=c?D.eq[c]:null,h='',tit={alta:'Dar de alta un equipo',editar:'Editar la ficha',entregar:'Entregar a alguien',devolver:'Recibir la devolución',incidencia:'Avisar de una incidencia',completar:'Completar los datos',baja:'Dar de baja'}[acc];
+ if(acc==='recuento'||acc==='recuento_madre'||acc==='recuento_abrir'||acc==='anonimizar'){abre(general(acc));return;}
+ if(acc!=='alta'&&!x)return;
+ h+=cab(tit,x)+'<form class="cfs-esp-f" data-a="'+acc+'"><input type="hidden" name="accion" value="'+acc+'"><input type="hidden" name="equipo" value="'+esc(c||'')+'">';
+ if(acc==='alta'||acc==='editar'){
+  x=x||{};var op=(D.tipos||[]).map(function(t){return '<option'+(t.n===x.tipo?' selected':'')+'>'+esc(t.n)+'</option>';}).join('');
+  h+='<div class="cfs-esp-fg"><label class="pide"><span>Qué es</span><select name="tipo" data-tipo>'+(x.tipo?'':'<option value="">Elige…</option>')+op+'</select></label>'+'</div>';
+  h+='<div data-campos>'+campos(x,x.tipo||'')+'</div>';
+  if(acc==='editar'){h+='<div class="cfs-esp-fg"><label><span>Estado</span><select name="estado">'+Object.keys(D.estados).map(function(k){return '<option value="'+esc(k)+'"'+(k===x.estado?' selected':'')+'>'+esc(D.estados[k])+'</option>';}).join('')+'</select></label></div>';}
+  h+='<label class="cfs-esp-ta"><span>Notas <small>(las ve también quien tiene el equipo)</small></span><textarea name="notas" rows="2">'+esc(x.notas||'')+'</textarea></label>';
+  h+='<label class="cfs-esp-ta"><span>Notas internas <small>(solo Master y Administración)</small></span><textarea name="notas_internas" rows="2">'+esc(x['notas internas']||'')+'</textarea></label>';
+  h+='<label class="cfs-esp-chk"><input type="checkbox" name="confirmados"'+(x['datos confirmados']==='sí'?' checked':'')+'> He comprobado estos datos con el equipo delante o con la factura</label>';
+  h+='<div class="cfs-esp-fg"><label><span>Documento que adjuntas</span><select name="doc_tipo"><option value="factura">Factura</option><option value="acta">Acta de entrega firmada</option></select></label>'+archivos('Archivo (opcional)','Solo lo ven Master y Administración.')+'</div>';
+  h+=pie(acc==='alta'?'Dar de alta':'Guardar');
+ }else if(acc==='entregar'){
+  var mv=MOV.indexOf(tipoDe(x.tipo).i)>=0;
+  h+='<datalist id="cfs-esp-pl">'+(D.personas||[]).map(function(p){return '<option value="'+esc(p.n)+'">';}).join('')+'</datalist>';
+  h+='<div class="cfs-esp-fg"><label class="pide"><span>A quién</span><input name="persona" list="cfs-esp-pl" required data-persona></label><label><span>Su correo</span><input type="email" name="correo" data-correo></label><label><span>Fecha de entrega</span><input type="date" name="fecha" value="'+hoy()+'"></label><label><span>Cómo se entrega</span><select name="estado_e"><option>bueno</option><option>con marcas de uso</option><option>con daños</option></select></label></div>';
+  h+='<p class="cfs-esp-st">Qué se entrega con él</p><div class="cfs-esp-chks">'+(x.acc||[]).map(function(a){return '<label class="cfs-esp-chk"><input type="checkbox" name="acc[]" value="'+esc(a)+'" checked> '+esc(a)+'</label>';}).join('')+'</div><label class="cfs-esp-ta"><span>Otros accesorios <small>(uno por línea)</small></span><textarea name="acc_extra" rows="2"></textarea></label>';
+  if(x.faltan&&x.faltan.length){h+='<p class="cfs-esp-n">Antes de entregarlo conviene apuntar: '+esc(x.faltan.join(', '))+'. Sin esos datos no se podrá comprobar la devolución.</p>';}
+  if(mv){h+='<label class="cfs-esp-chk req"><input type="checkbox" name="borrado" required> Revisado: no tiene datos ni cuentas de otra persona</label>';}
+  h+='<label class="cfs-esp-ta"><span>Nota</span><textarea name="nota" rows="2"></textarea></label>'+archivos('Acta firmada','Si aún no está firmada, puedes subirla después desde «Editar la ficha».')+pie('Registrar la entrega');
+ }else if(acc==='devolver'){
+  var mv2=MOV.indexOf(tipoDe(x.tipo).i)>=0,tt=tipoDe(x.tipo),pid=tt.c||[];
+  h+='<p class="cfs-esp-fp">Lo devuelve <strong>'+esc(x.persona)+'</strong>. Comprueba lo que vuelve con lo que se entregó.</p><div class="cfs-esp-cot">';
+  Object.keys(D.cot||{}).forEach(function(k){if(pid.indexOf(k)<0&&!x[k])return;h+='<label data-esp="'+esc(x[k]||'')+'" data-modo="'+D.cot[k]+'"><span>'+esc(eti(tt,k))+'</span><em>Se entregó: '+(x[k]?esc(x[k]):'no consta')+'</em><input name="cot_'+esc(nm(k))+'" placeholder="Lo que se devuelve"><b></b></label>';});
+  h+='</div>';
+  if((x.acc||[]).length){h+='<p class="cfs-esp-st">Marca lo que devuelve</p><div class="cfs-esp-chks">'+x.acc.map(function(a){return '<label class="cfs-esp-chk"><input type="checkbox" name="acc[]" value="'+esc(a)+'"> '+esc(a)+'</label>';}).join('')+'</div>';}
+  h+='<div class="cfs-esp-fg"><label><span>Cómo vuelve</span><select name="estado_d"><option>bueno</option><option>con daños</option><option>no funciona</option></select></label><label><span>Fecha</span><input type="date" name="fecha" value="'+hoy()+'"></label></div>';
+  if(mv2){h+='<label class="cfs-esp-chk"><input type="checkbox" name="borrado"> Datos borrados de forma segura (si no, queda pendiente antes de volver a entregarlo)</label>';}
+  h+='<label class="cfs-esp-ta"><span>Nota</span><textarea name="nota" rows="2"></textarea></label>'+archivos('Fotos o acta de devolución','')+pie('Registrar la devolución');
+ }else if(acc==='incidencia'){
+  h+='<div class="cfs-esp-fg"><label class="pide"><span>Qué ha pasado</span><select name="tipo_i"><option value="pérdida">Se ha perdido</option><option value="rotura">Se ha roto</option><option value="robo">Me lo han robado</option><option value="avería">No funciona bien</option><option value="otra">Otra cosa</option></select></label></div>';
+  h+='<label class="cfs-esp-ta"><span>Cuéntalo en pocas palabras: cuándo y dónde</span><textarea name="nota" rows="3" required></textarea></label>'+archivos('Fotos o denuncia (si la hay)','Si es un robo, adjunta la denuncia cuando la tengas.')+pie('Enviar aviso');
+ }else if(acc==='baja'){
+  var dt=MOV.indexOf(tipoDe(x.tipo).i)>=0,ct=CTA.indexOf(tipoDe(x.tipo).i)>=0;
+  h+='<p class="cfs-esp-fp">Sale del inventario y ya no se puede entregar. La ficha y su historial se guardan como constancia.</p>';
+  h+='<div class="cfs-esp-fg"><label class="pide"><span>Por qué</span><select name="motivo" required data-motivo><option value="">Elige…</option><option>Se vende</option><option>Se recicla o se destruye</option><option>Vuelve al proveedor o al renting</option><option>Ya no funciona y no se repara</option><option>Se ha perdido o lo han robado</option><option>Se cancela el contrato o el servicio</option><option>Otra razón</option></select></label><label><span>Fecha</span><input type="date" name="fecha" value="'+hoy()+'"></label><label><span>A quién va <small>(comprador, reciclador, proveedor…)</small></span><input name="destino"></label></div>';
+  if(dt){h+='<div class="cfs-esp-fg" data-borrado><label class="pide"><span>Qué se ha hecho con sus datos</span><select name="borrado_m"><option value="">Elige…</option><option>Borrado seguro hecho por nosotros</option><option>Destrucción física del disco o del equipo</option><option>Lo borra quien lo recibe y entrega certificado</option><option>No se puede: se ha perdido o lo han robado</option></select></label></div>';}
+  if(ct){h+='<label class="cfs-esp-chk req"><input type="checkbox" name="cuenta"> Cancelado con el proveedor: línea, cuenta, acceso o tarjeta ya no funciona</label>';}
+  h+='<label class="cfs-esp-ta"><span>Nota</span><textarea name="nota" rows="2"></textarea></label>'+archivos('Certificado de borrado, factura de venta o denuncia','Solo lo ven Master y Administración.')+pie('Dar de baja');
+ }else if(acc==='completar'){
+  h+='<p class="cfs-esp-fp">Mira el equipo (o la caja, o la configuración) y apunta lo que falta. Administración lo confirmará.</p><div class="cfs-esp-fg">'+(x.faltan||[]).map(function(k){return fld(k,eti(tipoDe(x.tipo),k),'',null,'pide');}).join('')+'</div>'+pie('Enviar datos');
+ }
+ abre(h+'</form>');
+}
+function lista(cs,pre){return cs.map(function(k){var y=D.eq[k];if(!y)return '';return '<div class="cfs-esp-rc"><span class="cfs-esp-i s cfs-ico-'+esc(tipoDe(y.tipo).i)+'"></span><span class="tt"><strong>'+esc(y.titulo||y.modelo)+'</strong><small>'+esc(y.tipo+' · '+k)+'</small></span><select name="r['+esc(k)+']"><option value="ok">'+pre+'</option><option value="problema">Sí, pero con algún problema</option><option value="no">No lo tengo</option></select></div>';}).join('');}
+function general(acc){var h='';
+ if(acc==='recuento'||acc==='recuento_madre'){var m=acc==='recuento_madre',cs=m?D.madre:D.mios;
+  h=cab(m?'Recuento de Madre':'Recuento de '+D.recuento,null,'Inventario')+'<form class="cfs-esp-f" data-a="'+acc+'"><input type="hidden" name="accion" value="'+acc+'"><p class="cfs-esp-fp">'+(m?'Mira que cada cosa sigue en la oficina o donde se guarde.':'Mira que tienes cada cosa y que está bien.')+'</p>'+lista(cs,m?'Está y está bien':'Lo tengo y está bien')+'<label class="cfs-esp-ta"><span>Si algo no está bien, cuéntalo</span><textarea name="nota" rows="2"></textarea></label>'+pie('Confirmar')+'</form>';}
+ else if(acc==='recuento_abrir'){h=cab('Abrir el recuento ahora',null,'Inventario')+'<form class="cfs-esp-f" data-a="'+acc+'"><input type="hidden" name="accion" value="'+acc+'"><p class="cfs-esp-fp">Se enviará un correo a las '+D.titulares+' personas que tienen algo a su nombre para que confirmen lo que tienen. El recuento se cierra solo a los 45 días. Después se abre solo el 15 de enero, abril, julio y octubre.</p>'+pie('Abrir y enviar los correos')+'</form>';}
+ else if(acc==='anonimizar'){h=cab('Plazo de conservación cumplido',null,'Inventario')+'<form class="cfs-esp-f" data-a="'+acc+'"><input type="hidden" name="accion" value="'+acc+'"><p class="cfs-esp-fp">Llevan más de '+D.conserva+' años sin nada a su nombre. Al confirmar, su nombre y su correo se cambian por «Persona que dejó la empresa» en el historial. No se puede deshacer.</p><ul class="cfs-esp-acc">'+(D.caducados||[]).map(function(p){return '<li>'+esc(p.n)+' <small>(último movimiento: '+esc(p.f)+')</small></li>';}).join('')+'</ul>'+pie('Anonimizar')+'</form>';}
+ return h;}
+C.addEventListener('change',function(e){if(e.target.matches('[data-motivo]')){var w=e.target.closest('form').querySelector('[data-borrado] select');if(w&&/perdido/.test(e.target.value))w.value='No se puede: se ha perdido o lo han robado';}});
+function envia(f){var bt=f.querySelector('[type=submit]'),t=bt.textContent,er=f.querySelector('.cfs-esp-err');bt.disabled=true;bt.textContent='Guardando…';er.hidden=true;
+ fetch(D.rest,{method:'POST',headers:{'X-WP-Nonce':D.nonce},body:new FormData(f),credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};},function(){return{ok:false,j:{}};});}).then(function(o){
+  if(!o.ok){throw new Error((o.j&&o.j.message)||'No se ha podido guardar. Inténtalo otra vez.');}
+  abre('<div class="cfs-esp-hecho"><span class="cfs-esp-i cfs-ico-practica"></span><strong>'+esc(o.j.mensaje)+'</strong><p>Actualizando…</p></div>');setTimeout(function(){location.reload();},1800);
+ }).catch(function(e){bt.disabled=false;bt.textContent=t;er.textContent=e.message;er.hidden=false;});}
+document.addEventListener('click',function(e){
+ var a=e.target.closest('[data-accion]');if(a){e.preventDefault();form(a.getAttribute('data-accion'),a.getAttribute('data-eq'));return;}
+ var v=e.target.closest('[data-volver]');if(v){var ff=v.closest('form'),cc=ff&&ff.equipo.value;if(cc){ficha(cc);}else{cierra();}return;}
+});
+C.addEventListener('change',function(e){
+ if(e.target.matches('[data-tipo]')){var f=e.target.closest('form'),w=f.querySelector('[data-campos]'),x={};w.querySelectorAll('input,select').forEach(function(i){x[i.name.replace(/_/g,' ')]=i.value;});var ta=w.querySelector('textarea[name=accesorios]');if(ta)x.acc=ta.value.split('\n').filter(Boolean);w.innerHTML=campos(x,e.target.value);}
+ if(e.target.matches('[data-persona]')){var p=(D.personas||[]).filter(function(z){return z.n===e.target.value;})[0],m=e.target.closest('form').querySelector('[data-correo]');if(p&&m&&!m.value)m.value=p.c;}
+});
+C.addEventListener('submit',function(e){e.preventDefault();envia(e.target);});
+})();
+JS;
+}
+

@@ -1,0 +1,15 @@
+/* Reflejo en GitHub del fragmento 79 de Madre («[M1 Página] Claude - Madre: el buscador dice «Pregunta a Madre...»»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* Claude 18-10-2026 (Frankie): el buscador habla como Madre, la computadora de la Nostromo. Pone «Pregunta a Madre...» en todos los buscadores de BetterDocs (portada, barra lateral y ventana de búsqueda). Revertir: desactivar este fragmento. */
+add_filter( 'option_betterdocs_settings', function ( $o ) { if ( is_array( $o ) ) { $o['search_placeholder'] = 'Pregunta a Madre...'; } return $o; } );
+add_filter( 'render_block', function ( $html, $b ) {
+	if ( isset( $b['blockName'] ) && 0 === strpos( (string) $b['blockName'], 'betterdocs/' ) ) {
+		$html = preg_replace( '/(class="betterdocs-search-field"[^>]*placeholder=")[^"]*(")/', '$1Pregunta a Madre...$2', $html );
+		$html = str_replace( 'data-placeholder="Buscar..."', 'data-placeholder="Pregunta a Madre..."', $html );
+	}
+	if ( isset( $b['blockName'] ) && 'core/search' === $b['blockName'] ) { $html = str_replace( 'placeholder="Buscar…"', 'placeholder="Pregunta a Madre..."', $html ); }
+	return $html;
+}, 10, 2 );
+add_action( 'wp_footer', function () { ?>
+<script>(function(){var t='Pregunta a Madre...';function f(){document.querySelectorAll('.betterdocs-search-field, .betterdocs-search-modal-sidebar input[type="text"], [class*="betterdocs"] input[type="search"], #betterdocs-search-modal input').forEach(function(i){var x=i.closest('.cfs-dic')?'Pregunta a Madre por una palabra...':t;if(i.placeholder!==x)i.placeholder=x;});document.querySelectorAll('[data-placeholder="Buscar..."]').forEach(function(e){e.setAttribute('data-placeholder',t);});}f();new MutationObserver(f).observe(document.body,{childList:true,subtree:true});})();</script>
+<?php } );

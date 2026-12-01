@@ -1,0 +1,153 @@
+/* Reflejo en GitHub del fragmento 24 de Madre («[M2 Portada de sección] Claude - introducción de sección (portada de cada sección)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+// Claude (15-10-2026): introduccion de seccion. Una ficha con la etiqueta «Introducción de sección»
+// sale arriba en la pagina de su seccion como portada y no aparece en menus, tarjetas, listas ni busqueda.
+// Si esta en borrador, solo la ven los administradores. Revertir: desactivar este fragmento.
+if ( ! function_exists( "cfs_intro_tag_id" ) ) { function cfs_intro_tag_id() {
+	static $id = null;
+	if ( null === $id ) {
+		$t  = get_term_by( 'slug', 'introduccion-de-seccion', 'doc_tag' );
+		$id = $t ? (int) $t->term_id : 0;
+	}
+	return $id;
+} }
+add_action( 'pre_get_posts', function ( $q ) {
+	if ( is_admin() && ! wp_doing_ajax() ) { return; }
+	if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) { return; }
+	if ( $q->get( 'cfs_intro' ) || $q->is_singular() ) { return; }
+	$pt      = $q->get( 'post_type' );
+	$es_docs = ( 'docs' === $pt ) || ( is_array( $pt ) && in_array( 'docs', $pt, true ) ) || $q->is_tax( 'doc_category' );
+	if ( ! $es_docs ) { return; }
+	$tid = cfs_intro_tag_id();
+	if ( ! $tid ) { return; }
+	$no = array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => array( $tid ), 'operator' => 'NOT IN' );
+	$tq = $q->get( 'tax_query' );
+	$q->set( 'tax_query', ( is_array( $tq ) && $tq ) ? array( 'relation' => 'AND', $tq, $no ) : array( $no ) );
+}, 100 );
+add_action( 'template_redirect', function () {
+	if ( ! is_singular( 'docs' ) || current_user_can( 'manage_options' ) ) { return; }
+	$id  = get_queried_object_id();
+	/* Claude 22-10-2026 (Frankie: «haz clic en el banner de la Carta de bienvenida y dime qué te abre»): la ficha de «Empieza aquí» se abre como ficha para todos; antes, quien no era Master volvía a Bienvenida sin poder leerla. */
+	if ( function_exists( 'cfs_tarjeta_conf' ) && $id === (int) ( cfs_tarjeta_conf()['empieza']['ficha'] ?? 0 ) ) { return; }
+	$tid = cfs_intro_tag_id();
+	if ( ! $tid || ! has_term( $tid, 'doc_tag', $id ) ) { return; }
+	$c = get_the_terms( $id, 'doc_category' );
+	if ( $c && ! is_wp_error( $c ) ) { wp_safe_redirect( get_term_link( $c[0] ), 302 ); exit; }
+} );
+add_action( 'wp_footer', function () {
+	if ( ! is_tax( 'doc_category' ) ) { return; }
+	$tid = cfs_intro_tag_id();
+	if ( ! $tid ) { return; }
+	$term  = get_queried_object();
+	$admin = current_user_can( 'manage_options' );
+	$ps    = get_posts( array(
+		'post_type'   => 'docs',
+		'post_status' => $admin ? array( 'publish', 'draft' ) : array( 'publish' ),
+		'numberposts' => 5,
+		'cfs_intro'   => 1,
+		'tax_query'   => array(
+			'relation' => 'AND',
+			array( 'taxonomy' => 'doc_category', 'field' => 'term_id', 'terms' => $term->term_id, 'include_children' => false ),
+			array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => array( $tid ) ),
+		),
+	) );
+	if ( ! $ps ) { return; }
+	usort( $ps, function ( $a, $b ) { return ( 'publish' === $b->post_status ) - ( 'publish' === $a->post_status ); } );
+	$u = $ps[0];
+	$d = array(
+		't'        => get_the_title( $u ),
+		'html'     => apply_filters( 'the_content', $u->post_content ),
+		'borrador' => 'publish' !== $u->post_status,
+		'logo'     => (string) get_the_post_thumbnail_url( $u->ID, 'medium' ),
+		'editar'   => $admin ? get_edit_post_link( $u->ID, 'raw' ) : '',
+	);
+	?>
+<script>
+(function(){
+  var D = <?php echo wp_json_encode( $d ); ?>;
+  function pon(){
+    if (document.querySelector('.cfs-intro')) { return; }
+    var arch = document.querySelector('.betterdocs-archive-list-shqtgue');
+    if (!arch) { return; }
+    var lista = arch.querySelector('.betterdocs-title-excerpt-lists');
+    var art = document.createElement('article'); art.className = 'cfs-intro';
+    if (D.borrador) {
+      var b = document.createElement('p'); b.className = 'cfs-intro-aviso';
+      b.textContent = 'Borrador: esta introducción solo la ven los administradores hasta que se publique. ';
+      if (D.editar) { var e = document.createElement('a'); e.href = D.editar; e.textContent = 'Editar'; b.appendChild(e); }
+      art.appendChild(b);
+    }
+    var h = document.createElement('h2'); h.className = 'cfs-unica-t';
+    if (D.logo) { var im = document.createElement('img'); im.className = 'cfs-intro-logo'; im.src = D.logo; im.alt = ''; h.appendChild(im); }
+    h.appendChild(document.createTextNode(D.t)); art.appendChild(h);
+    var c = document.createElement('div'); c.className = 'cfs-unica-cuerpo'; c.innerHTML = D.html; art.appendChild(c);
+    if (lista) {
+      lista.parentNode.insertBefore(art, lista);
+      if (!lista.querySelector('.betterdocs-title-excerpt-list')) { lista.style.display = 'none'; }
+    } else {
+      arch.insertBefore(art, arch.firstChild);
+    }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pon); } else { pon(); }
+})();
+</script>
+	<?php
+}, 4 );
+
+// Los contadores de secciones no cuentan las introducciones publicadas.
+if ( ! function_exists( 'cfs_intro_cuentas' ) ) { function cfs_intro_cuentas() {
+static $m = null;
+if ( null !== $m ) { return $m; }
+$m = array(); /* mientras se calcula, quien pregunte recibe la lista vacía (evita la vuelta sin fin con el filtro de abajo) */
+$c = get_transient( 'cfs_intro_cuentas_c' ); if ( is_array( $c ) ) { $m = $c; return $m; }
+$m = cfs_intro_cuentas_calc(); set_transient( 'cfs_intro_cuentas_c', $m, 12 * HOUR_IN_SECONDS ); return $m;
+}
+/* Claude 11-11-2026 (rapidez): la lista se guarda y se rehace en cuanto cambia una ficha. Revertir: copia previa. */
+add_action( 'save_post_docs', function () { delete_transient( 'cfs_intro_cuentas_c' ); } ); add_action( 'deleted_post', function () { delete_transient( 'cfs_intro_cuentas_c' ); } ); add_action( 'set_object_terms', function () { delete_transient( 'cfs_intro_cuentas_c' ); } );
+function cfs_intro_cuentas_calc() {
+$m = array();
+	$tid = cfs_intro_tag_id();
+	if ( ! $tid ) { return $m; }
+	$ids = get_posts( array( 'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids', 'cfs_intro' => 1,
+		'tax_query' => array( array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => array( $tid ) ) ) ) );
+	foreach ( $ids as $id ) {
+		$cs = wp_get_post_terms( $id, 'doc_category', array( 'fields' => 'ids' ) );
+		foreach ( (array) $cs as $c ) { $m[ (int) $c ] = ( isset( $m[ (int) $c ] ) ? $m[ (int) $c ] : 0 ) + 1; }
+	}
+	return $m;
+} }
+add_filter( 'get_terms', function ( $terms, $taxonomies ) {
+	if ( ( is_admin() && ! wp_doing_ajax() ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) { return $terms; }
+	if ( ! in_array( 'doc_category', (array) $taxonomies, true ) || ! is_array( $terms ) ) { return $terms; }
+	$m = cfs_intro_cuentas();
+	if ( ! $m ) { return $terms; }
+	foreach ( $terms as $t ) {
+		if ( is_object( $t ) && isset( $m[ (int) $t->term_id ] ) && isset( $t->count ) ) { $t->count = max( 0, (int) $t->count - $m[ (int) $t->term_id ] ); }
+	}
+	return $terms;
+}, 20, 2 );
+
+// Contadores del menu lateral y de la portada: se descuentan las introducciones publicadas.
+add_action( 'wp_footer', function () {
+	$m = cfs_intro_cuentas();
+	if ( ! $m ) { return; }
+	?>
+<script id="cfs-intro-contadores">
+(function(){
+  var M = <?php echo wp_json_encode( $m ); ?>;
+  function fix(){
+    Object.keys(M).forEach(function(id){
+      document.querySelectorAll('.betterdocs-single-category-wrapper[data-id="' + id + '"]').forEach(function(w){
+        var c = w.querySelector('.betterdocs-category-items-counts');
+        if (!c || c.getAttribute('data-cfs-ok')) { return; }
+        var n = Math.max(0, parseInt(c.getAttribute('data-count') || c.textContent, 10) - M[id]);
+        c.setAttribute('data-count', n); c.setAttribute('data-cfs-ok', '1');
+        var sp = c.querySelector('span'); if (sp) { sp.textContent = ' ' + n + ' '; } else { c.textContent = n; }
+      });
+    });
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', fix); } else { fix(); }
+})();
+</script>
+	<?php
+}, 30 );

@@ -1,0 +1,109 @@
+/* Reflejo en GitHub del fragmento 66 de Madre («[M3 Tarjeta] Claude - familia «Tarjeta de relación»: fuente única (referencia a la ficha y frase local)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M3 Tarjeta] Familia «Tarjeta de relación» — fuente única (Claude, 17-10-2026, pedido por Frankie: «una fuente de mantenimiento por componente o familia»).
+ * Qué es: las tarjetas que enlazan una ficha con otra (logo, título y una frase), escritas en el texto o dentro del cuadro de un manual.
+ * Antes cada tarjeta copiaba el título, el logo y la dirección de la ficha a la que apunta; si esa ficha cambiaba, las copias se quedaban atrás.
+ * Ahora cada tarjeta guarda solo a qué ficha apunta y su frase: <a class="cfs-vinc-card" data-ficha="252">La evidencia que describe este manual.</a>
+ * Global (sale siempre de la ficha de destino): título, logo (su imagen destacada, tamaño mediano) y dirección.
+ * Local (de cada tarjeta): la frase y el orden; y, solo donde hoy es distinto, un título, logo o texto alternativo propios (data-titulo, data-logo, data-alt).
+ * Aspecto: hoja global (bloque «relacionadas» y tarjetas de relación). Variantes: en el texto (div.cfs-vinc) y dentro del cuadro del manual (div.cfs-vinc.cfs-vinc-caja).
+ * Revertir: POST cfs-comp/v1/tarjeta/deshacer y desactivar este fragmento.
+ */
+function cfs_tr_ficha( $ref ) {
+	$ref = (string) $ref;
+	$p = ctype_digit( $ref ) ? get_post( (int) $ref ) : get_page_by_path( $ref, OBJECT, 'docs' );
+	return ( $p && 'docs' === $p->post_type ) ? $p : null;
+}
+function cfs_tr_global( $p ) {
+	$t = get_post_thumbnail_id( $p );
+	return array( 'href' => get_permalink( $p ), 'titulo' => $p->post_title, 'logo' => $t ? (string) wp_get_attachment_image_url( $t, 'medium' ) : '' );
+}
+function cfs_tr_attr( $a, $k ) { return preg_match( '# data-' . $k . '="([^"]*)"#', $a, $m ) ? $m[1] : null; }
+/* Pintar: cada referencia sale como la tarjeta de siempre, carácter a carácter. Prioridad 1: el fragmento 11 la ve igual que antes. */
+function cfs_tr_pinta( $html ) {
+	if ( false === strpos( (string) $html, 'data-ficha=' ) ) { return $html; }
+	return preg_replace_callback( '#<a class="cfs-vinc-card" data-ficha="([^"]+)"((?:(?!>).)*)>(.*?)</a>#s', function ( $m ) {
+		$p = cfs_tr_ficha( $m[1] ); $g = $p ? cfs_tr_global( $p ) : array( 'href' => '', 'titulo' => '', 'logo' => '' );
+		$href = cfs_tr_attr( $m[2], 'href' ); $tit = cfs_tr_attr( $m[2], 'titulo' ); $logo = cfs_tr_attr( $m[2], 'logo' ); $alt = cfs_tr_attr( $m[2], 'alt' );
+		$href = null !== $href ? $href : esc_url( $g['href'] ); $tit = null !== $tit ? $tit : esc_html( $g['titulo'] ); $logo = null !== $logo ? $logo : esc_url( $g['logo'] );
+		$alt = null !== $alt ? $alt : 'Logo de ' . $tit;
+		return '<a class="cfs-vinc-card" href="' . $href . '"><img class="cfs-vinc-logo" src="' . $logo . '" alt="' . $alt . '"><span class="cfs-vinc-txt"><strong>' . $tit . '</strong><span>' . $m[3] . '</span></span></a>';
+	}, $html );
+}
+add_filter( 'the_content', 'cfs_tr_pinta', 1 );
+/* Guardar como referencia: solo lo que difiere de la ficha de destino queda como dato propio de la tarjeta. */
+function cfs_tr_a_referencia( $html ) {
+	return preg_replace_callback( '#<a class="cfs-vinc-card" href="([^"]*)"><img class="cfs-vinc-logo" src="([^"]*)" alt="([^"]*)"><span class="cfs-vinc-txt"><strong>(.*?)</strong><span>(.*?)</span></span></a>#s', function ( $m ) {
+		$id = url_to_postid( $m[1] ); $p = $id ? get_post( $id ) : null;
+		if ( ! $p || 'docs' !== $p->post_type ) { return $m[0]; }
+		$g = cfs_tr_global( $p ); $x = '';
+		if ( $m[1] !== esc_url( $g['href'] ) ) { $x .= ' data-href="' . $m[1] . '"'; }
+		if ( $m[4] !== esc_html( $g['titulo'] ) ) { $x .= ' data-titulo="' . $m[4] . '"'; }
+		if ( $m[2] !== esc_url( $g['logo'] ) ) { $x .= ' data-logo="' . $m[2] . '"'; }
+		if ( $m[3] !== 'Logo de ' . $m[4] ) { $x .= ' data-alt="' . $m[3] . '"'; }
+		return '<a class="cfs-vinc-card" data-ficha="' . $p->ID . '"' . $x . '>' . $m[5] . '</a>';
+	}, $html );
+}
+function cfs_tr_apariciones( $html ) {
+	$o = array(); $caja = false !== strpos( (string) $html, 'cfs-vinc-caja' );
+	if ( preg_match_all( '#<a class="cfs-vinc-card" href="[^"]*">.*?<strong>(.*?)</strong><span>(.*?)</span>#s', (string) $html, $mm, PREG_SET_ORDER ) ) {
+		foreach ( $mm as $m ) { $o[] = array( 'variante' => $caja ? 'compacta, dentro del cuadro del manual' : 'compacta, en el texto', 'local' => 'apunta a ' . wp_strip_all_tags( $m[1] ) . ' · frase: ' . wp_strip_all_tags( $m[2] ), 'texto' => wp_strip_all_tags( $m[1] ), 'estado' => 'pendiente', 'actual' => 'Tarjeta escrita a mano: título, logo y dirección copiados' ); }
+	}
+	if ( preg_match_all( '#<a class="cfs-vinc-card" data-ficha="([^"]+)"((?:(?!>).)*)>(.*?)</a>#s', (string) $html, $mm, PREG_SET_ORDER ) ) {
+		foreach ( $mm as $m ) { $p = cfs_tr_ficha( $m[1] ); $prop = array(); foreach ( array( 'titulo' => 'título', 'logo' => 'logo', 'alt' => 'texto alternativo', 'href' => 'dirección' ) as $k => $n ) { if ( null !== cfs_tr_attr( $m[2], $k ) ) { $prop[] = $n; } }
+			$o[] = array( 'variante' => $caja ? 'compacta, dentro del cuadro del manual' : 'compacta, en el texto', 'local' => 'apunta a ' . ( $p ? $p->post_title : 'ficha ' . $m[1] . ' (no existe)' ) . ' · frase: ' . wp_strip_all_tags( $m[3] ) . ( $prop ? ' · propio de esta tarjeta: ' . implode( ', ', $prop ) : '' ), 'texto' => $p ? $p->post_title : '', 'estado' => 'migrado', 'actual' => 'Tarjeta de relación (referencia a la ficha)' ); }
+	}
+	return $o;
+}
+/* Cierre: cambio compartido (cambiar el título o el logo de una ficha y ver todas sus tarjetas al día) y permisos con usuarios reales (las mismas pruebas que la familia anterior). */
+function cfs_tr_cierre() {
+	$falta = array();
+	if ( ! get_option( 'cfs_tr_compartido' ) ) { $falta[] = 'cambio compartido: cambiar el título de una ficha y ver al día todas sus tarjetas'; }
+	if ( function_exists( 'cfs_be_cierre' ) ) { foreach ( cfs_be_cierre() as $x ) { if ( 0 === strpos( $x, 'prueba de permisos' ) ) { $falta[] = $x; } } }
+	return $falta;
+}
+add_filter( 'cfs_familias', function ( $f ) {
+	$f['tarjeta-relacion'] = array( 'nombre' => 'Tarjeta de relación (M3)', 'panel' => true, 'cierre' => 'cfs_tr_cierre', 'actual' => 'Tarjeta escrita a mano en el texto: título, logo y dirección copiados', 'destino' => 'Tarjeta de relación (referencia a la ficha y frase local)',
+		'apariciones' => function ( $html ) { return cfs_tr_apariciones( $html ); } );
+	return $f;
+}, 20 );
+add_action( 'rest_api_init', function () {
+	$master = function () { return current_user_can( 'manage_options' ); };
+	register_rest_route( 'cfs-comp/v1', '/tarjeta/migrar', array( 'methods' => 'POST', 'permission_callback' => $master, 'callback' => function ( $q ) {
+		global $wpdb; $hecho = array(); $no = array(); $solo = (int) $q['solo'];
+		$ids = $solo ? array( $solo ) : $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type='docs' AND post_status IN ('publish','draft','private','pending') AND post_content LIKE '%<a class=\"cfs-vinc-card\" href=%' ORDER BY ID" );
+		foreach ( $ids as $id ) {
+			$c = (string) get_post_field( 'post_content', $id ); $n = cfs_tr_a_referencia( $c );
+			if ( $n === $c ) { continue; }
+			if ( cfs_tr_pinta( $n ) !== $c ) { $no[] = (int) $id; continue; }
+			if ( '' === get_post_meta( $id, '_cfs_tr_antes', true ) ) { add_post_meta( $id, '_cfs_tr_antes', wp_slash( $c ), true ); }
+			$wpdb->update( $wpdb->posts, array( 'post_content' => $n ), array( 'ID' => (int) $id ) ); clean_post_cache( $id );
+			$hecho[] = (int) $id;
+		}
+		return array( 'migradas' => $hecho, 'no_identicas' => $no );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/tarjeta/deshacer', array( 'methods' => 'POST', 'permission_callback' => $master, 'callback' => function ( $q ) {
+		global $wpdb; $hecho = array(); $solo = (int) $q['solo'];
+		$ids = $solo ? array( $solo ) : $wpdb->get_col( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key='_cfs_tr_antes'" );
+		foreach ( $ids as $id ) { $a = get_post_meta( $id, '_cfs_tr_antes', true ); if ( '' === $a ) { continue; } if ( cfs_tr_pinta( (string) get_post_field( 'post_content', $id ) ) !== $a ) { continue; } $wpdb->update( $wpdb->posts, array( 'post_content' => $a ), array( 'ID' => (int) $id ) ); clean_post_cache( $id ); delete_post_meta( $id, '_cfs_tr_antes' ); $hecho[] = (int) $id; }
+		return array( 'deshechas' => $hecho );
+	} ) );
+	register_rest_route( 'cfs-comp/v1', '/tarjeta/comprobar', array( 'methods' => 'POST', 'permission_callback' => $master, 'callback' => function ( $q ) {
+		$ok = get_option( 'cfs_comp_comprobado', array() ); if ( ! is_array( $ok ) ) { $ok = array(); } $res = array(); $vis = sanitize_text_field( (string) $q['visual'] );
+		foreach ( (array) $q['ids'] as $id ) { $id = (int) $id; $c = (string) get_post_field( 'post_content', $id ); $a = get_post_meta( $id, '_cfs_tr_antes', true );
+			$sin = false === strpos( $c, '<a class="cfs-vinc-card" href=' ); $igual = ( '' !== $a ) ? ( cfs_tr_pinta( $c ) === $a ) : $sin;
+			if ( $igual && $sin ) { $ok['tarjeta-relacion'][ $id ] = array( 'h' => md5( $c ), 't' => current_time( 'Y-m-d H:i' ) . ( $vis ? ' · ' . $vis : '' ) ); }
+			$res[ $id ] = $igual && $sin; }
+		update_option( 'cfs_comp_comprobado', $ok, false );
+		if ( ! empty( $q['compartido'] ) ) { update_option( 'cfs_tr_compartido', sanitize_text_field( (string) $q['compartido'] ), false ); }
+		return $res;
+	} ) );
+} );
+add_action( 'cfs_componentes_panel_tarjeta-relacion', function () {
+	$fal = cfs_tr_cierre();
+	echo '<div class="notice ' . ( $fal ? 'notice-warning' : 'notice-success' ) . ' inline"><p>' . ( $fal ? esc_html( 'Estado: para pasar a comprobado falta: ' . implode( '; ', $fal ) . '.' ) : 'Estado: comprobado.' ) . '</p></div>';
+	echo '<h2>Tarjeta de relación</h2><p>Las tarjetas que enlazan una ficha con otra. Cada tarjeta guarda solo a qué ficha apunta y su frase; el título, el logo y la dirección salen siempre de la ficha de destino, así que si esa ficha cambia de nombre o de logo, todas sus tarjetas se ponen al día solas.</p>';
+	echo '<h3>Dónde se mantiene</h3><ul style="list-style:disc;margin-left:var(--ttk-espacio-16)"><li><strong>Título, logo y dirección</strong>: en la ficha de destino (su título y su imagen destacada).</li><li><strong>Frase y orden</strong>: en cada tarjeta, en su ficha.</li><li><strong>Aspecto</strong>: hoja de estilos global (tarjetas de relación).</li></ul>';
+	echo '<h3>Variantes</h3><ul style="list-style:disc;margin-left:var(--ttk-espacio-16)"><li>En el texto de la ficha: dentro de <code>&lt;div class="cfs-vinc"&gt;</code>.</li><li>Dentro del cuadro de un manual (fila «Relacionadas»): dentro de <code>&lt;div class="cfs-vinc cfs-vinc-caja"&gt;</code>.</li></ul>';
+	echo '<h3>Cómo se añade una tarjeta nueva</h3><pre>&lt;div class="cfs-vinc"&gt;&lt;a class="cfs-vinc-card" data-ficha="fennec"&gt;Es su puerta de entrada.&lt;/a&gt;&lt;/div&gt;</pre><p>En <code>data-ficha</code> va el nombre corto de la ficha (lo último de su dirección) o su número. La web pone el título, el logo y el enlace.</p>';
+} );

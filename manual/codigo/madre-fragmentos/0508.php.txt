@@ -1,0 +1,177 @@
+/* Reflejo en GitHub del fragmento 508 de Madre («[M3 Personas] fichero único de contactos de las fichas de empresa»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M3 Personas] Claude 10-11-2026 · Fichero único de contactos de las fichas de empresa.
+ * Frankie: «hazlo» (cada persona y cada buzón se guarda una sola vez y las fichas solo dicen quién va en ellas).
+ * - Cada persona o buzón de otra empresa es un registro privado «Persona de contacto» (no público, sin acceso por la API pública, solo lo edita Master).
+ * - En cada ficha queda solo el enlace a la persona y lo propio de esa relación: qué lleva con nosotros y hasta cuándo.
+ * - Al guardar los contactos de una ficha, las personas se crean o se actualizan solas (se reconocen por su enlace, su correo o su nombre).
+ * - Al leer los contactos de una ficha se rellenan con los datos de la persona, así las tarjetas, el chat y Show siguen igual.
+ * ISO 27001 (A.5.12, A.5.34, A.8.3) y RGPD (art. 5.1.c y 5.1.d: datos mínimos y exactos en un solo sitio).
+ * Revertir: desactivar este fragmento y volver a poner en cada ficha la copia guardada en «_cfs_contactos_copia».
+ */
+add_action( 'init', function () {
+	register_post_type( 'cfs_persona', array(
+		'labels'              => array( 'name' => 'Personas de contacto', 'singular_name' => 'Persona de contacto', 'menu_name' => 'Personas de contacto', 'edit_item' => 'Editar persona de contacto', 'search_items' => 'Buscar personas' ),
+		'public'              => false,
+		'publicly_queryable'  => false,
+		'exclude_from_search' => true,
+		'show_ui'             => true,
+		'show_in_menu'        => true,
+		'show_in_rest'        => false,
+		'menu_icon'           => 'dashicons-id',
+		'supports'            => array( 'title', 'thumbnail' ),
+		'capability_type'     => 'post',
+		'capabilities'        => array(
+			'edit_post' => 'manage_options', 'read_post' => 'manage_options', 'delete_post' => 'manage_options',
+			'edit_posts' => 'manage_options', 'edit_others_posts' => 'manage_options', 'publish_posts' => 'manage_options',
+			'read_private_posts' => 'manage_options', 'delete_posts' => 'manage_options', 'create_posts' => 'manage_options',
+		),
+		'map_meta_cap'        => false,
+	) );
+}, 5 );
+
+function cfs_pbd_campos() {
+	return array( 'cargo', 'area', 'soc', 'soc_orden', 'org', 'org_orden', 'orden', 'correo', 'li', 'foto_url', 'foto_fuente', 'buzon' );
+}
+function cfs_pbd_norm( $s ) {
+	$s = remove_accents( mb_strtolower( trim( (string) $s ), 'UTF-8' ) );
+	return preg_replace( '/\s+/', ' ', $s );
+}
+/* Busca la persona por enlace, correo o nombre (en ese orden). */
+function cfs_pbd_busca( $x ) {
+	if ( ! empty( $x['p'] ) && 'cfs_persona' === get_post_type( (int) $x['p'] ) ) { return (int) $x['p']; }
+	$c = isset( $x['correo'] ) ? strtolower( trim( (string) $x['correo'] ) ) : '';
+	if ( '' !== $c ) {
+		$q = get_posts( array( 'post_type' => 'cfs_persona', 'post_status' => 'any', 'numberposts' => 1, 'fields' => 'ids', 'meta_key' => '_cfs_p_correo', 'meta_value' => $c ) );
+		if ( $q ) { return (int) $q[0]; }
+	}
+	$n = cfs_pbd_norm( $x['n'] ?? '' );
+	if ( '' !== $n && '' === $c ) {
+		$q = get_posts( array( 'post_type' => 'cfs_persona', 'post_status' => 'any', 'numberposts' => 1, 'fields' => 'ids', 'meta_key' => '_cfs_p_nombre', 'meta_value' => $n ) );
+		if ( $q ) { return (int) $q[0]; }
+	}
+	return 0;
+}
+/* Crea o actualiza la persona con lo que traiga la ficha y devuelve su número. */
+function cfs_pbd_guarda( $x, $buzon ) {
+	$id = cfs_pbd_busca( $x );
+	$n  = trim( (string) ( $x['n'] ?? '' ) );
+	if ( ! $id ) {
+		if ( '' === $n ) { return 0; }
+		$id = wp_insert_post( array( 'post_type' => 'cfs_persona', 'post_status' => 'private', 'post_title' => $n ), true );
+		if ( is_wp_error( $id ) ) { return 0; }
+	} elseif ( '' !== $n && get_post_field( 'post_title', $id ) !== $n ) {
+		wp_update_post( array( 'ID' => $id, 'post_title' => $n ) );
+	}
+	$d = (array) get_post_meta( $id, '_cfs_p', true );
+	foreach ( cfs_pbd_campos() as $k ) {
+		if ( array_key_exists( $k, $x ) && null !== $x[ $k ] ) { $d[ $k ] = $x[ $k ]; }
+	}
+	if ( $buzon ) { $d['buzon'] = 1; }
+	update_post_meta( $id, '_cfs_p', $d );
+	update_post_meta( $id, '_cfs_p_correo', strtolower( trim( (string) ( $d['correo'] ?? '' ) ) ) );
+	update_post_meta( $id, '_cfs_p_nombre', cfs_pbd_norm( '' !== $n ? $n : get_post_field( 'post_title', $id ) ) );
+	if ( ! empty( $x['foto'] ) && wp_attachment_is_image( (int) $x['foto'] ) ) { set_post_thumbnail( $id, (int) $x['foto'] ); }
+	return (int) $id;
+}
+/* Rellena un enlace de la ficha con los datos de la persona. */
+function cfs_pbd_rellena( $x ) {
+	$id = (int) ( $x['p'] ?? 0 );
+	if ( ! $id || 'cfs_persona' !== get_post_type( $id ) || 'trash' === get_post_status( $id ) ) { return $x; }
+	$d = (array) get_post_meta( $id, '_cfs_p', true );
+	$o = array_merge( $d, $x );
+	$o['n'] = html_entity_decode( get_post_field( 'post_title', $id ), ENT_QUOTES, 'UTF-8' );
+	$t = (int) get_post_thumbnail_id( $id );
+	if ( $t ) { $o['foto'] = $t; $o['foto_url'] = wp_get_attachment_image_url( $t, 'thumbnail' ); }
+	return $o;
+}
+
+/* Al guardar: cada persona va a su registro y en la ficha queda solo el enlace. */
+add_filter( 'sanitize_post_meta__cfs_contactos', function ( $v ) {
+	if ( ! is_array( $v ) ) { return $v; }
+	foreach ( array( 'suyos' => 0, 'buzones' => 1 ) as $g => $buz ) {
+		if ( empty( $v[ $g ] ) || ! is_array( $v[ $g ] ) ) { continue; }
+		$out = array();
+		foreach ( $v[ $g ] as $x ) {
+			if ( ! is_array( $x ) ) { continue; }
+			$id = cfs_pbd_guarda( $x, $buz );
+			if ( ! $id ) { $out[] = $x; continue; }
+			$e = array( 'p' => $id );
+			foreach ( array( 'lleva', 'hasta' ) as $k ) { if ( ! empty( $x[ $k ] ) ) { $e[ $k ] = $x[ $k ]; } }
+			$out[] = $e;
+		}
+		$v[ $g ] = $out;
+	}
+	return $v;
+} );
+
+/* Al leer: la ficha recibe los datos completos de cada persona. */
+add_filter( 'get_post_metadata', function ( $r, $oid, $key, $single ) {
+	static $dentro = false;
+	if ( '_cfs_contactos' !== $key || $dentro ) { return $r; }
+	$dentro = true;
+	$v = get_post_meta( $oid, '_cfs_contactos', true );
+	$dentro = false;
+	if ( ! is_array( $v ) ) { return $r; }
+	foreach ( array( 'suyos', 'buzones' ) as $g ) {
+		if ( empty( $v[ $g ] ) || ! is_array( $v[ $g ] ) ) { continue; }
+		foreach ( $v[ $g ] as $i => $x ) { if ( is_array( $x ) ) { $v[ $g ][ $i ] = cfs_pbd_rellena( $x ); } }
+	}
+	return $single ? array( $v ) : array( $v );
+}, 10, 4 );
+
+/* Paso único: las fichas que ya tienen contactos pasan al fichero único (guardando antes una copia en la propia ficha). */
+add_action( 'init', function () {
+	if ( get_option( 'cfs_pbd_migrado' ) ) { return; }
+	global $wpdb;
+	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", '_cfs_contactos' ) );
+	foreach ( $ids as $pid ) {
+		$raw = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s LIMIT 1", $pid, '_cfs_contactos' ) );
+		$v = maybe_unserialize( $raw );
+		if ( ! is_array( $v ) ) { continue; }
+		if ( ! metadata_exists( 'post', $pid, '_cfs_contactos_copia' ) ) { add_post_meta( $pid, '_cfs_contactos_copia', array( 'fecha' => wp_date( 'd-m-Y H:i' ), 'datos' => $v ), true ); }
+		update_post_meta( $pid, '_cfs_contactos', $v );
+	}
+	update_option( 'cfs_pbd_migrado', time(), false );
+}, 30 );
+
+/* Ficha de la persona en el escritorio: sus datos y en qué fichas aparece. */
+add_action( 'add_meta_boxes_cfs_persona', function () {
+	add_meta_box( 'cfs_pbd', 'Datos de la persona', function ( $post ) {
+		$d = (array) get_post_meta( $post->ID, '_cfs_p', true );
+		wp_nonce_field( 'cfs_pbd', 'cfs_pbd_n' );
+		$f = array( 'cargo' => 'Cargo', 'soc' => 'Sociedad', 'org' => 'Área', 'correo' => 'Correo', 'li' => 'LinkedIn', 'foto_url' => 'Foto (dirección, si no hay imagen destacada)', 'soc_orden' => 'Orden de la sociedad', 'org_orden' => 'Orden del área', 'orden' => 'Orden por cargo' );
+		echo '<table class="form-table">';
+		foreach ( $f as $k => $l ) {
+			echo '<tr><th><label for="cfs_pbd_' . esc_attr( $k ) . '">' . esc_html( $l ) . '</label></th><td><input class="regular-text" id="cfs_pbd_' . esc_attr( $k ) . '" name="cfs_pbd[' . esc_attr( $k ) . ']" value="' . esc_attr( (string) ( $d[ $k ] ?? '' ) ) . '"></td></tr>';
+		}
+		echo '<tr><th>Buzón genérico</th><td><label><input type="checkbox" name="cfs_pbd[buzon]" value="1"' . checked( ! empty( $d['buzon'] ), true, false ) . '> Es un buzón, no una persona</label></td></tr>';
+		global $wpdb;
+		$en = array();
+		foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_cfs_contactos' AND meta_value LIKE %s", '%"p";i:' . (int) $post->ID . ';%' ) ) as $pid ) {
+			$en[] = '<a href="' . esc_url( get_permalink( $pid ) ) . '">' . esc_html( preg_replace( '/^(Privado|Protegido):\s*/u', '', get_the_title( $pid ) ) ) . '</a>';
+		}
+		echo '<tr><th>Aparece en</th><td>' . ( $en ? implode( ', ', $en ) : 'ninguna ficha' ) . '</td></tr></table>';
+	}, 'cfs_persona', 'normal', 'high' );
+} );
+add_action( 'save_post_cfs_persona', function ( $id ) {
+	if ( ! isset( $_POST['cfs_pbd_n'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['cfs_pbd_n'] ) ), 'cfs_pbd' ) || ! current_user_can( 'manage_options' ) ) { return; }
+	$in = isset( $_POST['cfs_pbd'] ) ? (array) wp_unslash( $_POST['cfs_pbd'] ) : array();
+	$d  = (array) get_post_meta( $id, '_cfs_p', true );
+	foreach ( array( 'cargo', 'soc', 'org', 'correo', 'li', 'foto_url' ) as $k ) { $d[ $k ] = sanitize_text_field( $in[ $k ] ?? '' ); }
+	foreach ( array( 'soc_orden', 'org_orden', 'orden' ) as $k ) { $d[ $k ] = (int) ( $in[ $k ] ?? 0 ); }
+	$d['buzon'] = empty( $in['buzon'] ) ? 0 : 1;
+	update_post_meta( $id, '_cfs_p', $d );
+	update_post_meta( $id, '_cfs_p_correo', strtolower( $d['correo'] ) );
+	update_post_meta( $id, '_cfs_p_nombre', cfs_pbd_norm( get_post_field( 'post_title', $id ) ) );
+} );
+add_filter( 'manage_cfs_persona_posts_columns', function ( $c ) {
+	return array( 'cb' => $c['cb'] ?? '', 'title' => 'Nombre', 'cfs_cargo' => 'Cargo', 'cfs_soc' => 'Sociedad y área', 'cfs_correo' => 'Correo' );
+} );
+add_action( 'manage_cfs_persona_posts_custom_column', function ( $col, $id ) {
+	$d = (array) get_post_meta( $id, '_cfs_p', true );
+	if ( 'cfs_cargo' === $col ) { echo esc_html( ! empty( $d['buzon'] ) ? 'Buzón' : (string) ( $d['cargo'] ?? '' ) ); }
+	if ( 'cfs_soc' === $col ) { echo esc_html( trim( ( $d['soc'] ?? '' ) . ( ! empty( $d['org'] ) ? ' · ' . $d['org'] : '' ) ) ); }
+	if ( 'cfs_correo' === $col ) { echo esc_html( (string) ( $d['correo'] ?? '' ) ); }
+}, 10, 2 );

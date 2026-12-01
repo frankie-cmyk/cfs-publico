@@ -1,0 +1,15 @@
+/* Reflejo en GitHub del fragmento 290 de Madre («[M29 Botones de las ventanas] Claude - botones centrados en Eat, Brunch, Show, Panic y Help»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M29 Botones de las ventanas] Claude 21-10-2026 · En las ventanas laterales de Madre (Eat, Brunch, Show, Panic y Help) los botones van centrados:
+ * uno solo, centrado; dos, en una fila; tres, en una fila (si no caben, bajan a la siguiente, también centrados).
+ * Pedido por Frankie: «en los popups de este estilo los botones en alineación central, si uno uno, si dos dos en una fila, si tres tres en una fila».
+ * Un solo sitio para esta regla en todas esas ventanas. No toca los botones de cada fila de una lista («Guardar», «Abrir», «Preparar») ni el de buscar de Panic.
+ * Revertir: desactivar este fragmento.
+ */
+add_action( 'wp_head', function () {
+	if ( is_admin() || ! is_user_logged_in() ) { return; }
+	echo '<style id="cfs-botones-ventanas">'
+		. '.cfs-eat .cfs-eat-pie,.cfs-br-sel,.cfs-show-pp,.cfs-hp-pes,.cfs-hp-pie,.cfs-hp-ok,.cfs-pn-pie{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:var(--ttk-espacio-8)}'
+		. '.cfs-eat .cfs-eat-pie .cfs-eat-err,.cfs-hp-pie p,.cfs-pn-pie p{flex-basis:100%;text-align:center}'
+		. '</style>';
+}, 99 );

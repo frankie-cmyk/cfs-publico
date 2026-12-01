@@ -1,0 +1,15 @@
+/* Reflejo en GitHub del fragmento 15 de Madre («[M4 Ficha] Claude - logo junto al titulo de la ficha (imagen destacada)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+add_filter('render_block_core/post-title', function($html,$block,$inst){
+  if(is_admin()||!is_singular('docs')) return $html;
+  $id = isset($inst->context['postId']) ? (int)$inst->context['postId'] : 0;
+  if($id !== (int)get_queried_object_id()) return $html;
+  $u = get_the_post_thumbnail_url($id,'medium');
+  if(!$u) return $html;
+  $img = '<img class="cfs-title-logo" src="'.esc_url($u).'" alt="" width="48" height="48">';
+  return preg_replace('/(<h[1-6][^>]*>)/', '$1'.$img, $html, 1);
+},10,3);
+add_action('wp_head', function(){
+  if(!is_singular('docs')) return;
+  echo '<style id="cfs-title-logo">.wp-block-post-title:has(.cfs-title-logo){display:flex;align-items:center;gap:var(--ttk-espacio-12)}.cfs-title-logo{width:1.2em;height:1.2em;object-fit:contain;flex:none;border:0;border-radius:0;box-shadow:none;background:transparent;margin:0}</style>';
+});

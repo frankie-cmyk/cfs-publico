@@ -1,0 +1,126 @@
+/* Reflejo en GitHub del fragmento 412 de Madre («[M33 Atlassian] Claude - Ajustes › Atlassian: acceso propio de Madre a Jira y Confluence (solo lectura)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M33 Atlassian] Claude 05-11-2026 · Acceso propio de Madre a Jira y Confluence (pedido por Frankie: «hay que hacer que entres desde Madre»).
+ * Ajustes > Atlassian: un administrador escribe el correo y la clave (API token) de la cuenta de Atlassian que usa Madre; se guardan cifrados y no se vuelven a mostrar.
+ * De momento solo lectura y solo esta pantalla (Master). Lo que Madre enseñe de Jira y Confluence irá en otros fragmentos que usen cfs_atl_get().
+ * Admite una cuenta de servicio de Atlassian (entra por api.atlassian.com con el identificador del sitio) o una cuenta normal (entra por la dirección del sitio).
+ * Revertir: desactivar este fragmento. Quitar los datos: botón «Quitar el acceso».
+ */
+
+function cfs_atl_clave() { return hash( 'sha256', wp_salt( 'auth' ) . '|cfs-atlassian', true ); }
+function cfs_atl_cifra( $txt ) { $iv = random_bytes( 16 ); return base64_encode( $iv . openssl_encrypt( (string) $txt, 'aes-256-cbc', cfs_atl_clave(), OPENSSL_RAW_DATA, $iv ) ); }
+function cfs_atl_descifra( $b64 ) { $r = base64_decode( (string) $b64, true ); if ( ! $r || strlen( $r ) < 17 ) { return ''; } $t = openssl_decrypt( substr( $r, 16 ), 'aes-256-cbc', cfs_atl_clave(), OPENSSL_RAW_DATA, substr( $r, 0, 16 ) ); return false === $t ? '' : $t; }
+
+function cfs_atl_cred() {
+	$o = get_option( 'cfs_atlassian_acceso' );
+	if ( ! is_array( $o ) || empty( $o['u'] ) || empty( $o['t'] ) ) { return null; }
+	return array(
+		'sitio' => ! empty( $o['sitio'] ) ? $o['sitio'] : 'https://confirmsign.atlassian.net',
+		'cloud' => ! empty( $o['cloud'] ) ? $o['cloud'] : '',
+		'modo'  => ! empty( $o['modo'] ) ? $o['modo'] : 'servicio',
+		'u'     => cfs_atl_descifra( $o['u'] ),
+		't'     => cfs_atl_descifra( $o['t'] ),
+	);
+}
+
+/* Lee de Atlassian. $producto: 'jira' o 'confluence'. $ruta: la ruta de la API tal cual (p. ej. '/rest/api/3/myself' o '/wiki/api/v2/spaces?limit=1'). Devuelve array( 'ok', 'codigo', 'datos' ). */
+function cfs_atl_get( $producto, $ruta ) {
+	$c = cfs_atl_cred();
+	if ( ! $c ) { return array( 'ok' => false, 'codigo' => 0, 'datos' => 'Sin acceso guardado.' ); }
+	if ( 'servicio' === $c['modo'] && $c['cloud'] ) {
+		$base = 'https://api.atlassian.com/ex/' . ( 'confluence' === $producto ? 'confluence' : 'jira' ) . '/' . rawurlencode( $c['cloud'] );
+	} else {
+		$base = untrailingslashit( $c['sitio'] );
+	}
+	/* Claude 05-11-2026 15:05: prueba primero la forma recordada (básica o portador) y, si Atlassian dice 401, la otra. */
+	$formas = ( 'bearer' === get_option( 'cfs_atlassian_forma' ) ) ? array( 'bearer', 'basic' ) : array( 'basic', 'bearer' );
+	$ult = null;
+	foreach ( $formas as $f ) {
+		$aut = 'bearer' === $f ? 'Bearer ' . $c['t'] : 'Basic ' . base64_encode( $c['u'] . ':' . $c['t'] );
+		$r = wp_remote_get( $base . $ruta, array( 'timeout' => 20, 'headers' => array( 'Authorization' => $aut, 'Accept' => 'application/json' ) ) );
+		if ( is_wp_error( $r ) ) { return array( 'ok' => false, 'codigo' => 0, 'datos' => $r->get_error_message() ); }
+		$cod = (int) wp_remote_retrieve_response_code( $r );
+		$cuerpo = wp_remote_retrieve_body( $r );
+		$ult = array( 'ok' => $cod >= 200 && $cod < 300, 'codigo' => $cod, 'datos' => json_decode( $cuerpo, true ), 'texto' => substr( wp_strip_all_tags( $cuerpo ), 0, 200 ), 'forma' => $f );
+		if ( 401 !== $cod ) { if ( $ult['ok'] ) { update_option( 'cfs_atlassian_forma', $f, false ); } return $ult; }
+	}
+	return $ult;
+}
+
+function cfs_atl_estado( $ok, $msg ) { update_option( 'cfs_atlassian_estado', array( 't' => time(), 'ok' => (bool) $ok, 'msg' => $msg ), false ); }
+
+/* Prueba: quién es, cuántos proyectos de Jira ve y cuántos espacios de Confluence. */
+function cfs_atl_probar() {
+	$yo = cfs_atl_get( 'jira', '/rest/api/3/myself' );
+	if ( ! $yo['ok'] ) { cfs_atl_estado( false, 'Jira no responde con este acceso (código ' . $yo['codigo'] . ( ! empty( $yo['texto'] ) ? ': ' . $yo['texto'] : '' ) . ').' ); return; }
+	$pr = cfs_atl_get( 'jira', '/rest/api/3/project/search?maxResults=100' );
+	$sp = cfs_atl_get( 'confluence', '/wiki/api/v2/spaces?limit=250' );
+	$np = $pr['ok'] && isset( $pr['datos']['total'] ) ? (int) $pr['datos']['total'] : null;
+	$ns = $sp['ok'] && isset( $sp['datos']['results'] ) ? count( $sp['datos']['results'] ) : null;
+	$nom = isset( $yo['datos']['displayName'] ) ? $yo['datos']['displayName'] : '';
+	$msg = 'Conectado como «' . $nom . '». Jira: ' . ( null === $np ? 'no se pudo leer la lista de proyectos (código ' . $pr['codigo'] . ')' : $np . ' proyectos' ) . '. Confluence: ' . ( null === $ns ? 'no responde (código ' . $sp['codigo'] . ')' : $ns . ' espacios' ) . '.';
+	cfs_atl_estado( null !== $np && null !== $ns, $msg );
+}
+
+add_action( 'admin_menu', function () { add_options_page( 'Atlassian', 'Atlassian', 'manage_options', 'cfs-atlassian', 'cfs_atl_pagina' ); } );
+
+function cfs_atl_pagina() {
+	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$o = get_option( 'cfs_atlassian_acceso' ); $c = cfs_atl_cred(); $st = get_option( 'cfs_atlassian_estado' );
+	$post = esc_url( admin_url( 'admin-post.php' ) );
+	$sitio = is_array( $o ) && ! empty( $o['sitio'] ) ? $o['sitio'] : 'https://confirmsign.atlassian.net';
+	$cloud = is_array( $o ) && ! empty( $o['cloud'] ) ? $o['cloud'] : '0fdb7259-4c2e-4d84-a9f0-e4fb519b6db5';
+	$modo  = is_array( $o ) && ! empty( $o['modo'] ) ? $o['modo'] : 'servicio';
+	echo '<div class="wrap"><h1>Atlassian</h1>';
+	echo '<p>Con este acceso Madre lee por su cuenta Jira y Confluence, sin depender de ningún ordenador. De momento solo lee. Usa una cuenta de servicio de Atlassian creada solo para Madre, con permiso de lectura.</p>';
+	echo '<p>La clave se guarda cifrada y no se vuelve a mostrar. Solo los administradores ven esta pantalla.</p>';
+	if ( is_array( $st ) ) {
+		echo '<div class="notice ' . ( $st['ok'] ? 'notice-success' : 'notice-error' ) . ' inline"><p><strong>Última prueba:</strong> ' . esc_html( wp_date( 'j \d\e F, H:i', $st['t'] ) ) . ' · ' . esc_html( $st['msg'] ) . '</p></div>';
+	}
+	echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="cfs_atl_guardar">' . wp_nonce_field( 'cfs_atl', '_cfsatl', true, false );
+	echo '<table class="form-table" role="presentation">';
+	echo '<tr><th scope="row">Tipo de cuenta</th><td><label><input type="radio" name="modo" value="servicio"' . checked( $modo, 'servicio', false ) . '> Cuenta de servicio (recomendada)</label><br><label><input type="radio" name="modo" value="usuario"' . checked( $modo, 'usuario', false ) . '> Cuenta de una persona</label></td></tr>';
+	echo '<tr><th scope="row"><label for="cfs-atl-s">Dirección del sitio</label></th><td><input id="cfs-atl-s" name="sitio" type="url" class="regular-text" value="' . esc_attr( $sitio ) . '"></td></tr>';
+	echo '<tr><th scope="row"><label for="cfs-atl-c">Identificador del sitio</label></th><td><input id="cfs-atl-c" name="cloud" type="text" class="regular-text" value="' . esc_attr( $cloud ) . '"><p class="description">Solo para la cuenta de servicio. Ya viene puesto el de Confirmsign.</p></td></tr>';
+	echo '<tr><th scope="row"><label for="cfs-atl-u">Correo de la cuenta</label></th><td><input id="cfs-atl-u" name="u" type="text" class="regular-text" autocomplete="off" value="' . esc_attr( $c ? $c['u'] : '' ) . '"></td></tr>';
+	echo '<tr><th scope="row"><label for="cfs-atl-t">Clave (API token)</label></th><td><input id="cfs-atl-t" name="t" type="password" class="regular-text" autocomplete="new-password" placeholder="' . esc_attr( $c ? 'Guardada. Déjala vacía para no cambiarla' : '' ) . '"></td></tr>';
+	echo '</table>';
+	submit_button( 'Guardar y probar' );
+	echo '</form>';
+	if ( $c ) {
+		echo '<form method="post" action="' . $post . '" style="display:inline-block;margin-right:var(--ttk-espacio-8)"><input type="hidden" name="action" value="cfs_atl_probar">' . wp_nonce_field( 'cfs_atl', '_cfsatl', true, false ) . '<button class="button">Probar conexión</button></form>';
+		echo '<form method="post" action="' . $post . '" style="display:inline-block" onsubmit="return confirm(\'¿Quitar el acceso a Atlassian? Madre dejará de leer Jira y Confluence.\')"><input type="hidden" name="action" value="cfs_atl_quitar">' . wp_nonce_field( 'cfs_atl', '_cfsatl', true, false ) . '<button class="button button-link-delete">Quitar el acceso</button></form>';
+	}
+	/* Apartados de lo que la web lee de Atlassian (fragmento 413, registro del SGSI). Claude 05-11-2026. */
+	do_action( 'cfs_atl_pagina_extra' );
+	echo '</div>';
+}
+
+function cfs_atl_volver() { wp_safe_redirect( admin_url( 'options-general.php?page=cfs-atlassian' ) ); exit; }
+
+add_action( 'admin_post_cfs_atl_guardar', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_atl', '_cfsatl' );
+	$old   = get_option( 'cfs_atlassian_acceso' );
+	$modo  = ( isset( $_POST['modo'] ) && 'usuario' === $_POST['modo'] ) ? 'usuario' : 'servicio';
+	$sitio = esc_url_raw( wp_unslash( $_POST['sitio'] ?? '' ) );
+	$cloud = preg_replace( '/[^a-f0-9\-]/i', '', (string) wp_unslash( $_POST['cloud'] ?? '' ) );
+	$u     = sanitize_text_field( wp_unslash( $_POST['u'] ?? '' ) );
+	$t     = trim( (string) wp_unslash( $_POST['t'] ?? '' ) );
+	if ( '' === $u ) { cfs_atl_estado( false, 'Falta el correo de la cuenta.' ); cfs_atl_volver(); }
+	$tc = '' !== $t ? cfs_atl_cifra( $t ) : ( is_array( $old ) && ! empty( $old['t'] ) ? $old['t'] : '' );
+	if ( '' === $tc ) { cfs_atl_estado( false, 'Falta la clave.' ); cfs_atl_volver(); }
+	update_option( 'cfs_atlassian_acceso', array( 'modo' => $modo, 'sitio' => $sitio, 'cloud' => $cloud, 'u' => cfs_atl_cifra( $u ), 't' => $tc ), false );
+	cfs_atl_probar();
+	cfs_atl_volver();
+} );
+
+add_action( 'admin_post_cfs_atl_probar', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_atl', '_cfsatl' );
+	cfs_atl_probar(); cfs_atl_volver();
+} );
+
+add_action( 'admin_post_cfs_atl_quitar', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_atl', '_cfsatl' );
+	delete_option( 'cfs_atlassian_acceso' ); cfs_atl_estado( false, 'Acceso quitado por un administrador.' ); cfs_atl_volver();
+} );

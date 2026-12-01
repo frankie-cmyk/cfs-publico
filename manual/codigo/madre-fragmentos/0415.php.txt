@@ -1,0 +1,145 @@
+/* Reflejo en GitHub del fragmento 415 de Madre («[M34 Atlassian] Claude - Lo que cambia en Jira y Confluence, dejado cada madrugada en Dropbox para el barrido de las auditorías»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M34 Atlassian] Claude 05-11-2026 · Lo que cambia en Jira y Confluence, dejado cada madrugada en Dropbox para el barrido de las auditorías.
+ * Pedido por Frankie (05-11-2026): «creo que debe barrer todo y mantenerse al día, piensa que es donde el auditor va a ver nuestro cumplimiento»;
+ * «si tiene acceso, ¿para qué necesita copiarlo?» → no se copia el contenido: solo un resumen (clave, título, estado, fechas y enlace al original);
+ * «ok, por Dropbox entonces». Norma 34 de Madre: se lee todo una vez y después solo lo que cambia.
+ * Qué hace: cada día hacia las 5:45 (hora de Madrid) la web pide a Atlassian, con su cuenta de servicio de solo lectura (fragmento 412),
+ * lo que ha cambiado desde la lectura anterior en todos los proyectos de Jira (menos TEST, que son resultados de pruebas automáticas)
+ * y en todos los espacios de Confluence (menos los personales). Va por tandas cortas para no cansar a la web.
+ * Deja en «MKT_Drop/99_cfs.us/Certificaciones/Auditorías (datos para la web)/Fuentes/Atlassian»:
+ *   «Atlassian - índice.json» (todo, resumido), «Cambios/AAAA-MM-DD HHMM Cambios en Atlassian.json» (lo de esa lectura, con el estado de antes)
+ *   y, la primera vez de cada mes, «zz_Versiones anteriores/AAAA-MM Atlassian - índice.json» (foto fija para las auditorías).
+ * De Confluence nunca se copia el texto: solo se marca si una página parece tener claves escritas en claro, para revisarla.
+ * Revertir: desactivar este fragmento (deja de leer; lo ya guardado en Dropbox se queda).
+ */
+
+define( 'CFS_ATLX_DIR', '/MKT_Drop/99_cfs.us/Certificaciones/Auditorías (datos para la web)/Fuentes/Atlassian' );
+
+function cfs_atlx_estado( $ok, $msg ) { update_option( 'cfs_atlx_estado', array( 't' => time(), 'ok' => (bool) $ok, 'msg' => $msg ), false ); }
+function cfs_atlx_sitio() { $c = function_exists( 'cfs_atl_cred' ) ? cfs_atl_cred() : null; return ( $c && ! empty( $c['sitio'] ) ) ? untrailingslashit( $c['sitio'] ) : 'https://confirmsign.atlassian.net'; }
+function cfs_atlx_idx() { $i = get_option( 'cfs_atlx_idx' ); return is_array( $i ) ? $i + array( 'j' => array(), 'c' => array() ) : array( 'j' => array(), 'c' => array() ); }
+
+function cfs_atlx_empieza( $completo = false ) {
+	$st = get_option( 'cfs_atlx_trabajo' );
+	if ( is_array( $st ) && ( time() - (int) $st['inicio'] ) < 3 * HOUR_IN_SECONDS ) { return false; }
+	$desde = $completo ? 0 : (int) get_option( 'cfs_atlx_desde', 0 );
+	update_option( 'cfs_atlx_trabajo', array( 'fase' => 'jira', 'tok' => '', 'cur' => '', 'esp' => array(), 'inicio' => time(), 'desde' => $desde, 'cj' => array(), 'cc' => array(), 'antes' => array(), 'nuevas' => array() ), false );
+	cfs_atlx_estado( true, 'Leyendo Atlassian…' );
+	cfs_atlx_paso();
+	return true;
+}
+
+function cfs_atlx_fila_j( $i, $sitio ) {
+	$f = $i['fields'];
+	return array(
+		'clave' => $i['key'], 'proyecto' => $f['project']['key'] ?? '', 'tipo' => $f['issuetype']['name'] ?? '', 'titulo' => (string) ( $f['summary'] ?? '' ),
+		'estado' => $f['status']['name'] ?? '', 'abierta' => ( $f['status']['statusCategory']['key'] ?? '' ) !== 'done', 'prioridad' => $f['priority']['name'] ?? '',
+		'responsable' => $f['assignee']['displayName'] ?? '', 'creada' => substr( (string) ( $f['created'] ?? '' ), 0, 10 ), 'actualizada' => substr( (string) ( $f['updated'] ?? '' ), 0, 10 ),
+		'resuelta' => substr( (string) ( $f['resolutiondate'] ?? '' ), 0, 10 ), 'etiquetas' => array_values( (array) ( $f['labels'] ?? array() ) ), 'url' => $sitio . '/browse/' . $i['key'],
+	);
+}
+
+function cfs_atlx_claves( $html ) {
+	$t = html_entity_decode( wp_strip_all_tags( str_replace( array( '<br', '</p>', '</td>', '</li>' ), array( "\n<br", "</p>\n", "</td>\n", "</li>\n" ), (string) $html ) ), ENT_QUOTES, 'UTF-8' );
+	/* Claude 05-11-2026 16:05: también «"password": "…"» (ejemplos JSON), «token de solo lectura: …», «?token=…» y tablas con la etiqueta en una celda y el valor solo en la siguiente. */
+	return (bool) ( preg_match( '/(contrase(ñ|n)a|password|passwd|pwd|clave|api[ _-]?key|token|secret)[^\n:=]{0,30}["\']?\s*[:=]\s*["\']?[^\s"\'<]{6,}/iu', $t ) || preg_match( '/(^|\n)\s*(contrase(ñ|n)a|password|passwd|pwd|clave|api[ _-]?key|token|secret)\s*:?\s*\n\s*[^\s]{6,}\s*(\n|$)/iu', $t ) );
+}
+
+function cfs_atlx_paso() {
+	$st = get_option( 'cfs_atlx_trabajo' ); if ( ! is_array( $st ) || ! function_exists( 'cfs_atl_get' ) ) { return; }
+	$idx = cfs_atlx_idx(); $sitio = cfs_atlx_sitio(); $fin = time() + 20; $err = '';
+	$campos = 'summary,issuetype,status,priority,resolution,resolutiondate,created,updated,assignee,labels,project';
+	while ( 'jira' === $st['fase'] && time() < $fin ) {
+		$jql = 'project not in (TEST)' . ( $st['desde'] ? ' AND updated >= -' . ( (int) ceil( ( time() - $st['desde'] ) / 60 ) + 60 ) . 'm ORDER BY updated ASC' : ' ORDER BY created ASC' );
+		$r = cfs_atl_get( 'jira', '/rest/api/3/search/jql?jql=' . rawurlencode( $jql ) . '&maxResults=100&fields=' . $campos . ( $st['tok'] ? '&nextPageToken=' . rawurlencode( $st['tok'] ) : '' ) );
+		if ( ! $r['ok'] || ! isset( $r['datos']['issues'] ) ) { $err = 'Jira no ha respondido (código ' . $r['codigo'] . ').'; break; }
+		foreach ( $r['datos']['issues'] as $i ) {
+			$fl = cfs_atlx_fila_j( $i, $sitio ); $k = $fl['clave'];
+			if ( isset( $idx['j'][ $k ] ) ) { if ( $idx['j'][ $k ]['estado'] !== $fl['estado'] ) { $st['antes'][ $k ] = $idx['j'][ $k ]['estado']; } } else { $st['nuevas'][ $k ] = 1; }
+			$idx['j'][ $k ] = $fl; $st['cj'][ $k ] = 1;
+		}
+		$st['tok'] = $r['datos']['nextPageToken'] ?? '';
+		if ( ! $st['tok'] ) { $st['fase'] = 'espacios'; }
+	}
+	if ( ! $err && 'espacios' === $st['fase'] ) {
+		$r = cfs_atl_get( 'confluence', '/wiki/api/v2/spaces?limit=250' );
+		if ( ! $r['ok'] || ! isset( $r['datos']['results'] ) ) { $err = 'Confluence no ha respondido (código ' . $r['codigo'] . ').'; }
+		else { foreach ( $r['datos']['results'] as $s ) { $st['esp'][ (string) $s['id'] ] = array( $s['key'] ?? '', $s['name'] ?? '', $s['type'] ?? '' ); } $st['fase'] = 'conf'; }
+	}
+	while ( ! $err && 'conf' === $st['fase'] && time() < $fin ) {
+		$ruta = $st['cur'] ? $st['cur'] : '/wiki/api/v2/pages?limit=50&status=current&sort=-modified-date&body-format=storage';
+		$r = cfs_atl_get( 'confluence', $ruta );
+		if ( ! $r['ok'] || ! isset( $r['datos']['results'] ) ) { $err = 'Confluence no ha respondido (código ' . $r['codigo'] . ').'; break; }
+		$parar = false;
+		foreach ( $r['datos']['results'] as $p ) {
+			$mod = (string) ( $p['version']['createdAt'] ?? '' );
+			if ( $st['desde'] && $mod && strtotime( $mod ) < $st['desde'] - HOUR_IN_SECONDS ) { $parar = true; break; }
+			$e = $st['esp'][ (string) ( $p['spaceId'] ?? '' ) ] ?? array( '', '', '' );
+			if ( 'personal' === $e[2] ) { continue; }
+			$id = (string) $p['id'];
+			$fl = array( 'id' => $id, 'espacio' => $e[0], 'nombre_espacio' => $e[1], 'titulo' => (string) ( $p['title'] ?? '' ), 'version' => (int) ( $p['version']['number'] ?? 0 ),
+				'creada' => substr( (string) ( $p['createdAt'] ?? '' ), 0, 10 ), 'actualizada' => substr( $mod, 0, 10 ),
+				'posibles_claves' => cfs_atlx_claves( $p['body']['storage']['value'] ?? '' ), 'url' => $sitio . '/wiki' . ( $p['_links']['webui'] ?? '' ) );
+			if ( ! isset( $idx['c'][ $id ] ) ) { $st['nuevas'][ 'c' . $id ] = 1; }
+			$idx['c'][ $id ] = $fl; $st['cc'][ $id ] = 1;
+		}
+		$sig = (string) ( $r['datos']['_links']['next'] ?? '' );
+		if ( $parar || ! $sig ) { $st['fase'] = 'fin'; } else { $st['cur'] = $sig; }
+	}
+	update_option( 'cfs_atlx_idx', $idx, false );
+	if ( $err ) { delete_option( 'cfs_atlx_trabajo' ); cfs_atlx_estado( false, $err . ' Se volverá a intentar en la próxima lectura.' ); return; }
+	if ( 'fin' !== $st['fase'] ) { update_option( 'cfs_atlx_trabajo', $st, false ); if ( ! wp_next_scheduled( 'cfs_atlx_paso_cron' ) ) { wp_schedule_single_event( time() + 30, 'cfs_atlx_paso_cron' ); } return; }
+	cfs_atlx_guarda( $st, $idx );
+}
+
+function cfs_atlx_guarda( $st, $idx ) {
+	if ( ! function_exists( 'cfs_ed_dbx_sube' ) ) { delete_option( 'cfs_atlx_trabajo' ); cfs_atlx_estado( false, 'Falta la conexión de la web con Dropbox (fragmentos 55 y 57).' ); return; }
+	$porp = array(); $abiertas = 0; foreach ( $idx['j'] as $f ) { $porp[ $f['proyecto'] ] = ( $porp[ $f['proyecto'] ] ?? 0 ) + 1; if ( $f['abierta'] ) { $abiertas++; } }
+	$pore = array(); $claves = 0; foreach ( $idx['c'] as $f ) { $pore[ $f['espacio'] ] = ( $pore[ $f['espacio'] ] ?? 0 ) + 1; if ( $f['posibles_claves'] ) { $claves++; } }
+	$nota = 'Resumen hecho por la web Madre (fragmentos 412 y 415) con la cuenta de servicio Madre_ de Atlassian, de solo lectura. No lleva el texto de las tareas ni de las páginas: la prueba es el original, en su enlace. Jira sin el proyecto TEST (pruebas automáticas); Confluence sin espacios personales. «posibles_claves» marca páginas que parecen tener claves escritas en claro (no se copian). No se edita a mano: se rehace ' . ( function_exists( 'cfs_cuando_txt' ) ? cfs_cuando_txt( '', 'cfs_atlx_cron' ) : '' ) . '.';
+	$indice = array( 'generado' => wp_date( 'c' ), 'nota' => $nota, 'jira' => array( 'total' => count( $idx['j'] ), 'abiertas' => $abiertas, 'por_proyecto' => $porp, 'tareas' => array_values( $idx['j'] ) ),
+		'confluence' => array( 'total' => count( $idx['c'] ), 'con_posibles_claves' => $claves, 'por_espacio' => $pore, 'paginas' => array_values( $idx['c'] ) ) );
+	$ok = cfs_ed_dbx_sube( CFS_ATLX_DIR . '/Atlassian - índice.json', wp_json_encode( $indice, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+	if ( is_wp_error( $ok ) ) { delete_option( 'cfs_atlx_trabajo' ); cfs_atlx_estado( false, 'Leído de Atlassian, pero Dropbox no lo guardó: ' . $ok->get_error_message() ); return; }
+	$primera = ! $st['desde'];
+	$cj = array(); foreach ( array_keys( $st['cj'] ) as $k ) { if ( isset( $idx['j'][ $k ] ) ) { $cj[] = $idx['j'][ $k ] + array( 'nueva' => isset( $st['nuevas'][ $k ] ), 'estado_antes' => $st['antes'][ $k ] ?? '' ); } }
+	$cc = array(); foreach ( array_keys( $st['cc'] ) as $k ) { if ( isset( $idx['c'][ $k ] ) ) { $cc[] = $idx['c'][ $k ] + array( 'nueva' => isset( $st['nuevas'][ 'c' . $k ] ) ); } }
+	$cambios = array( 'generado' => wp_date( 'c' ), 'desde' => $primera ? '' : wp_date( 'c', $st['desde'] ), 'primera_lectura' => $primera,
+		'nota' => $primera ? 'Primera lectura completa: todo está en «Atlassian - índice.json». A partir de aquí, cada archivo trae solo lo que ha cambiado.' : 'Lo que ha cambiado en Atlassian desde la lectura anterior. «estado_antes» solo aparece si cambió el estado.',
+		'jira' => $primera ? array() : $cj, 'confluence' => $primera ? array() : $cc, 'cuantas' => array( 'jira' => count( $cj ), 'confluence' => count( $cc ) ) );
+	$ok2 = cfs_ed_dbx_sube( CFS_ATLX_DIR . '/Cambios/' . wp_date( 'Y-m-d Hi' ) . ' Cambios en Atlassian.json', wp_json_encode( $cambios, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+	$mes = wp_date( 'Y-m' );
+	if ( get_option( 'cfs_atlx_mes' ) !== $mes ) {
+		$ok3 = cfs_ed_dbx_sube( CFS_ATLX_DIR . '/zz_Versiones anteriores/' . $mes . ' Atlassian - índice.json', wp_json_encode( $indice, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+		if ( ! is_wp_error( $ok3 ) ) { update_option( 'cfs_atlx_mes', $mes, false ); }
+	}
+	update_option( 'cfs_atlx_desde', (int) $st['inicio'], false );
+	delete_option( 'cfs_atlx_trabajo' );
+	cfs_atlx_estado( ! is_wp_error( $ok2 ), ( $primera ? 'Primera lectura completa: ' : 'Leído: ' ) . count( $cj ) . ' tareas de Jira y ' . count( $cc ) . ' páginas de Confluence ' . ( $primera ? 'en total' : 'cambiadas' ) . '. Índice: ' . count( $idx['j'] ) . ' tareas y ' . count( $idx['c'] ) . ' páginas (' . $claves . ' con posibles claves).' . ( is_wp_error( $ok2 ) ? ' El archivo de cambios no se guardó.' : ' Guardado en Dropbox.' ) );
+}
+
+add_action( 'cfs_atlx_paso_cron', 'cfs_atlx_paso' );
+add_action( 'cfs_atlx_cron', function () { cfs_atlx_empieza( false ); } );
+add_action( 'init', function () {
+	if ( ! wp_next_scheduled( 'cfs_atlx_cron' ) ) {
+		$z = wp_timezone(); $d = new DateTime( 'today 05:45', $z ); if ( $d->getTimestamp() <= time() ) { $d->modify( '+1 day' ); }
+		wp_schedule_event( $d->getTimestamp(), 'daily', 'cfs_atlx_cron' );
+	}
+} );
+
+add_action( 'cfs_atl_pagina_extra', function () {
+	$st = get_option( 'cfs_atlx_estado' ); $sig = wp_next_scheduled( 'cfs_atlx_cron' ); $tr = get_option( 'cfs_atlx_trabajo' );
+	echo '<h2>Atlassian para las auditorías</h2><p>' . ( function_exists( 'cfs_cuando_txt' ) ? ucfirst( cfs_cuando_txt( '', 'cfs_atlx_cron' ) ) : '' ) . ', la web deja en Dropbox (Certificaciones › Auditorías › Fuentes › Atlassian) un resumen de lo que ha cambiado en Jira y Confluence, con el enlace a cada original, para que el barrido de las auditorías lo tenga en cuenta.</p>';
+	if ( is_array( $tr ) ) { echo '<div class="notice notice-info inline"><p>Leyendo ahora, por tandas (' . count( $tr['cj'] ) . ' tareas y ' . count( $tr['cc'] ) . ' páginas hasta ahora).</p></div>'; }
+	if ( is_array( $st ) ) { echo '<div class="notice ' . ( $st['ok'] ? 'notice-success' : 'notice-error' ) . ' inline"><p><strong>Última lectura:</strong> ' . esc_html( wp_date( 'j \d\e F, H:i', $st['t'] ) ) . ' · ' . esc_html( $st['msg'] ) . '</p></div>'; }
+	if ( $sig ) { echo '<p>Próxima lectura: ' . esc_html( wp_date( 'j \d\e F, H:i', $sig ) ) . '.</p>'; }
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="cfs_atlx_ahora">' . wp_nonce_field( 'cfs_atlx', '_cfsatlx', true, false ) . '<button class="button">Leer lo nuevo ahora</button></form>';
+} );
+
+add_action( 'admin_post_cfs_atlx_ahora', function () {
+	if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Sin permiso' ); } check_admin_referer( 'cfs_atlx', '_cfsatlx' );
+	if ( ! cfs_atlx_empieza( ! empty( $_POST['completo'] ) ) ) { cfs_atlx_paso(); }
+	wp_safe_redirect( admin_url( 'options-general.php?page=cfs-atlassian' ) ); exit;
+} );

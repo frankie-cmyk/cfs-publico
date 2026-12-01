@@ -1,0 +1,19 @@
+/* Reflejo en GitHub del fragmento 429 de Madre («[M19 Slack] Claude - Madre manda un aviso por Slack a una persona (solo Master)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/* [M19 Slack] Claude 05-11-2026 (Frankie: «eso se lo mandas tu, madre»): una puerta para que Madre mande
+ * un mensaje privado por Slack a una persona, en su nombre y no en el de nadie del equipo.
+ * Solo la puede usar Master. El envío lo hace cfs_slack_dm, del fragmento 231. */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'cfs-slack/v1', '/aviso', array(
+		'methods'             => 'POST',
+		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+		'callback'            => function ( WP_REST_Request $r ) {
+			if ( ! function_exists( 'cfs_slack_dm' ) ) { return new WP_Error( 'cfs_slack', 'La conexion de Slack de Madre no esta cargada.', array( 'status' => 500 ) ); }
+			$correo = sanitize_email( (string) $r['correo'] );
+			$texto  = trim( (string) wp_unslash( $r['texto'] ) );
+			if ( '' === $correo || '' === $texto ) { return new WP_Error( 'cfs_slack', 'Faltan el correo o el texto.', array( 'status' => 400 ) ); }
+			$ok = cfs_slack_dm( $correo, $texto );
+			return array( 'ok' => (bool) $ok, 'correo' => $correo );
+		},
+	) );
+} );

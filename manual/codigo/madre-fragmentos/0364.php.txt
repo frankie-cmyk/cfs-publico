@@ -1,0 +1,17 @@
+/* Reflejo en GitHub del fragmento 364 de Madre («[M0 Acceso] Claude - Madre fuera de los buscadores»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+/*
+ * [M0 Acceso] Claude 22-10-2026 · Madre fuera de los buscadores (Frankie: «quiero que montes un inhibidor estricto de toda Madre a buscadores»).
+ * Cuatro cerrojos, en todas las páginas de Madre (también la de acceso, el escritorio y las respuestas internas):
+ *   1. robots.txt: ningún buscador ni robot puede recorrer nada (antes Google, Bing y MSN tenían paso libre). Lo sirve el servidor, así que va también como archivo robots.txt en la raíz de la web; este fragmento lo repite por si ese archivo faltara.
+ *   2. Cabecera «X-Robots-Tag» en cada respuesta: no indexar, no seguir enlaces, no guardar copia, no mostrar extractos ni imágenes.
+ *   3. Etiqueta robots en cada página con lo mismo, y WordPress en modo «disuadir a los motores de búsqueda».
+ *   4. Sin mapa del sitio para buscadores.
+ * Los archivos subidos (Medios) llevan la misma cabecera desde wp-content/uploads/.htaccess (bloque «Madre fuera de los buscadores»).
+ * Revertir: desactivar este fragmento, quitar ese bloque del .htaccess de uploads y apartar el archivo robots.txt de la raíz.
+ */
+if ( ! headers_sent() ) { header( 'X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex', true ); }
+add_filter( 'robots_txt', function () { return "User-agent: *\nDisallow: /\n"; }, PHP_INT_MAX );
+add_filter( 'pre_option_blog_public', function () { return '0'; } );
+add_filter( 'wp_robots', function () { return array( 'noindex' => true, 'nofollow' => true, 'noarchive' => true, 'nosnippet' => true, 'noimageindex' => true ); }, PHP_INT_MAX );
+add_filter( 'wp_sitemaps_enabled', '__return_false' );

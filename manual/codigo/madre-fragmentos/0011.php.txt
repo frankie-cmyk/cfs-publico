@@ -1,0 +1,52 @@
+/* Reflejo en GitHub del fragmento 11 de Madre («[M3 Tarjeta] Claude - relacionadas por etiqueta (fichas)»): la copia buena. Si su número está en LISTA.txt, Madre toma el fragmento de aquí al momento de subirlo; esta primera línea no se copia. */
+
+add_filter( 'the_content', function ( $content ) {
+	if ( ! is_singular( 'docs' ) ) { return $content; }
+	$id = get_queried_object_id();
+	if ( (int) get_the_ID() !== (int) $id || false !== strpos( $content, 'cfs-rel' ) ) { return $content; }
+	// Claude (15-10-2026): si la ficha trae tarjetas de relacion escritas a mano (div.cfs-vinc),
+	// se sacan del texto y se ponen al principio de «Relacionadas»; las fichas que ya salen en ellas no se repiten abajo.
+	$vinc  = '';
+	$hrefs = array();
+	if ( preg_match( '#<div class="cfs-vinc">.*?</div>#s', $content, $m ) ) {
+		$vinc    = $m[0];
+		$content = str_replace( $m[0], '', $content );
+		if ( preg_match_all( '#href="([^"]+)"#', $vinc, $hh ) ) {
+			foreach ( $hh[1] as $u ) { $hrefs[] = untrailingslashit( $u ); }
+		}
+	}
+	$rel  = array();
+	$tags = wp_get_post_terms( $id, 'doc_tag', array( 'fields' => 'ids' ) );
+	/* Claude 11-11-2026 (Frankie): las marcas de funcionamiento (grupo «sistema», p. ej. «Introducción de sección») no relacionan páginas. Revertir: quitar esta línea. */
+	if ( ! empty( $tags ) && ! is_wp_error( $tags ) && function_exists( 'cfs_tg_sistema_ids' ) ) { $tags = array_values( array_diff( array_map( 'intval', $tags ), cfs_tg_sistema_ids() ) ); }
+	if ( ! empty( $tags ) && ! is_wp_error( $tags ) ) {
+		$rel = get_posts( array(
+			'post_type' => 'docs', 'post_status' => 'publish', 'numberposts' => -1,
+			'post__not_in' => array( $id ), 'orderby' => 'title', 'order' => 'ASC',
+			'tax_query' => array( array( 'taxonomy' => 'doc_tag', 'field' => 'term_id', 'terms' => $tags ) ),
+		) );
+		if ( $hrefs ) {
+			$rel = array_values( array_filter( $rel, function ( $p ) use ( $hrefs ) {
+				return ! in_array( untrailingslashit( get_permalink( $p ) ), $hrefs, true );
+			} ) );
+		}
+		/* Claude 11-11-2026: con los temas automáticos una ficha comparte etiqueta con muchas; salen solo las que más etiquetas comparten (como mucho rel_max, de partida 6, en Opciones de componentes). Revertir: quitar este bloque. */
+		if ( $rel ) { $mx = function_exists( 'cfs_copc' ) ? (int) cfs_copc( 'rel_max' ) : 6; if ( $mx < 1 ) { $mx = 6; } $peso = array(); foreach ( $rel as $p ) { $peso[ $p->ID ] = count( array_intersect( array_map( 'intval', $tags ), array_map( 'intval', (array) wp_get_post_terms( $p->ID, 'doc_tag', array( 'fields' => 'ids' ) ) ) ) ); } usort( $rel, function ( $x, $y ) use ( $peso ) { $d = $peso[ $y->ID ] - $peso[ $x->ID ]; return $d ? $d : strcmp( $x->post_title, $y->post_title ); } ); $rel = array_slice( $rel, 0, $mx ); }
+	}
+	if ( empty( $rel ) && '' === $vinc ) { return $content; }
+	$h = '<div class="cfs-rel"><p class="cfs-rel-t">Relacionadas</p>' . $vinc;
+	if ( $rel ) {
+		$h .= '<div class="cfs-rel-l">';
+		foreach ( $rel as $p ) {
+			$img = get_the_post_thumbnail_url( $p, 'thumbnail' );
+			$h  .= '<a class="app-chip cfs-rel-i" href="' . esc_url( get_permalink( $p ) ) . '">';
+			if ( $img ) { $h .= '<img src="' . esc_url( $img ) . '" alt="" />'; }
+			$h  .= esc_html( get_the_title( $p ) ) . '</a>';
+		}
+		$h .= '</div>';
+	}
+	$h .= '</div>';
+	$pos = strpos( $content, '<div class="app-card app-admin"' );
+	if ( false !== $pos ) { return substr( $content, 0, $pos ) . $h . substr( $content, $pos ); }
+	return $content . $h;
+}, 20 );
