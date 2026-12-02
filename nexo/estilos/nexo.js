@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202p'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202q'; document.head.appendChild(l);
 })();
 
 
@@ -1120,14 +1120,15 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         '<div class="formulario-botones"><button type="submit" class="boton boton-enviar boton-grande">Enviar</button></div><div class="aviso-info nx-vr-acta-nota" hidden role="status"><p style="margin:0">En el nexo no se solicita el acta: tiene coste y la pide la plataforma.</p></div></form></article>';
       var adj = r.querySelectorAll('.bloque.adjuntos .item');
       if (adj.length) { h += '<ul class="adjuntos">' + [].map.call(adj, function (it) { var a = it.querySelector('a[href]'), nom = T(a) || T(it), pe = (/\(([^)]*B)\)/i.exec(T(it)) || [])[1] || ''; nom = nom.replace(/\s*\([^)]*B\)\s*$/i, ''); return '<li><a class="adjunto" href="' + esc(abs(a ? a.getAttribute('href') : '')) + '" target="_blank" rel="noopener">' + pdf + '<span class="adjunto-texto"><span class="adjunto-nombre">' + esc(nom) + '</span>' + (pe ? '<span class="adjunto-peso">' + esc(pe.replace('.', ',')) + '</span>' : '') + '</span></a></li>'; }).join('') + '</ul>'; }
+      /* El contenido: los datos del envío (De, Para, Fecha, Asunto) y las respuestas del destinatario, como los enseña Verify
+       * (la carta en sí la tiene oculta y no se enseña). */
       var hoja = r.querySelector('.bloque.mensaje .hoja');
       if (hoja) {
-        var filas = [];
-        [].forEach.call(hoja.querySelectorAll('tr'), function (tr) { var td = tr.querySelectorAll('td'); if (td.length === 2 && /^(De|Para|Fecha|Asunto)$/i.test(T(td[0]))) { filas.push([T(td[0]), T(td[1])]); tr.parentNode.removeChild(tr); } });
-        [].forEach.call(hoja.querySelectorAll('script,iframe,object,embed,form,link,meta'), function (x) { x.parentNode.removeChild(x); });
-        [].forEach.call(hoja.querySelectorAll('*'), function (x) { [].slice.call(x.attributes).forEach(function (at) { if (/^on/i.test(at.name)) { x.removeAttribute(at.name); } else if (/^(src|href)$/i.test(at.name)) { x.setAttribute(at.name, abs(at.value)); } }); });
-        var ic = { de: 'persona', para: 'persona', fecha: 'actualiza', asunto: 'info' };
-        h += '<div class="envio-contenido">' + (filas.length ? '<div class="cuadro-datos"><table><tbody>' + filas.map(function (f) { return '<tr><td><span class="cuadro-etiqueta" data-i="' + (ic[f[0].toLowerCase()] || 'info') + '">' + esc(f[0]) + '</span></td><td>' + esc(f[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') + '<div class="envio-carta">' + hoja.innerHTML + '</div></div>';
+        var ic = { de: 'persona', para: 'persona', fecha: 'actualiza', asunto: 'info' }, filas = '';
+        [].forEach.call(hoja.querySelectorAll('.datos .etiqueta'), function (et) { var dt = et.nextElementSibling; while (dt && !dt.classList.contains('dato')) { dt = dt.nextElementSibling; } var k = T(et); filas += '<tr><td><span class="cuadro-etiqueta" data-i="' + (ic[k.toLowerCase()] || 'info') + '">' + esc(k) + '</span></td><td>' + esc(T(dt).replace(/\s+-\s*$/, '')) + '</td></tr>'; });
+        var resp = '';
+        [].forEach.call(r.querySelectorAll('.bloque.mensaje .pregunta'), function (pq) { var q = T(pq.querySelector('.texto-pregunta')).replace(/\s*\*\s*$/, ''), v = pq.querySelector('.opciones-pregunta'), sin = v && v.querySelector('.disabled'); resp += '<tr><td><span class="cuadro-etiqueta" data-i="info">' + esc(q) + '</span></td><td>' + (sin ? '<span class="envio-sin-respuesta">' + esc(T(sin)) + '</span>' : esc(T(v))) + '</td></tr>'; });
+        h += '<div class="envio-contenido">' + (filas ? '<div class="cuadro-datos"><table><tbody>' + filas + '</tbody></table></div>' : '') + (resp ? '<div class="envio-carta"><p class="nx-vr-resp-tit">Respuestas del destinatario</p><div class="cuadro-datos"><table><tbody>' + resp + '</tbody></table></div></div>' : '') + '</div>';
       }
       var leg = r.querySelectorAll('.bloque.legal p');
       if (leg.length) { h += '<div class="aviso-info nx-vr-legal">' + [].map.call(leg, function (p, i) { return '<p' + (i === 0 ? ' class="aviso-cab"' : ' style="margin:0 0 var(--ttk-espacio-8)"') + '>' + esc(T(p)) + '</p>'; }).join('') + '</div>'; }
