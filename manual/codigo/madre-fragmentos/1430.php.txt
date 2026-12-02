@@ -391,7 +391,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
 		$o .= $filtro . $aviso_fichas;
 		if ( $filas || $total ) { $o .= '<div class="resultados"><span>' . esc_html( number_format_i18n( $filas ) ) . ( $total && $total !== $filas ? ' de ' . number_format_i18n( $total ) : '' ) . ' registros</span></div>'; }
-		$o .= '<div class="reticula"><div class="col-12">' . $cuerpo . '</div></div></main><!--cfs-tabla--></body></html>';
+		$o .= '<div class="reticula"><div class="col-12">' . $cuerpo . '</div></div></main>' . /* 02-12-2026 (Frankie: «en nexoRHN nos falta el footer»): el pie del manual, con los mismos enlaces que el de Madre. */ '<footer class="pie"><div class="pie-arriba"><nav aria-label="Pie"><div class="pie-columna"><h2>Nuestra Empresa</h2><a href="https://tatanka-sandbox.confirmsign.com/sobre-nosotros">Confirmsign Limited Society</a><a href="https://tatanka-sandbox.confirmsign.com/nuestros-productos">Nuestros productos</a><a href="https://tatanka-sandbox.confirmsign.com/unete">Oportunidades de empleo</a><a href="https://tatanka-sandbox.confirmsign.com/precios-y-planes">Precios y planes</a><a href="https://tatanka-sandbox.confirmsign.com/creadores">Creadores</a></div><div class="pie-columna"><h2>Legal</h2><a href="https://tatanka-sandbox.confirmsign.com/terminos-y-condiciones">Condiciones generales</a><a href="https://tatanka-sandbox.confirmsign.com/politica-de-privacidad">Política de privacidad</a><a href="https://tatanka-sandbox.confirmsign.com/cookies">Política de cookies</a><a href="https://tatanka-sandbox.confirmsign.com/aviso-legal">Aviso legal</a></div><div class="pie-columna"><h2>Ayuda</h2><a href="https://tatanka-sandbox.confirmsign.com/centro-de-ayuda">Centro de ayuda</a><a href="https://tatanka-sandbox.confirmsign.com/blog">Blog</a><a href="https://tatanka-sandbox.confirmsign.com/faqs">FAQs</a><a href="https://tatanka-sandbox.confirmsign.com/sitemap">Sitemap</a></div></nav><a class="pie-logo" href="https://tatanka-sandbox.confirmsign.com/"><img src="https://www.m-cfs.us/nexoTTK/estilos/logo-confirmsign-linea-blanco.png" alt="Confirmsign"></a></div><div class="pie-derechos">© 2009-2026 Confirmsign. Trademarks and brands are the property of Confirmsign Ltd.</div></footer>' . '<!--cfs-tabla--></body></html>';
 		return $o;
 	}
 	/* 02-12-2026 (Frankie, 16:49: «hay que usar solo el manual de github»): nexoRHN no lleva estilos propios; todo sale del manual. */
@@ -418,7 +418,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn51_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn52_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
