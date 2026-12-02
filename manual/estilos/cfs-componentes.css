@@ -520,7 +520,7 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .cifra-tarjeta-valor small{margin-left:6px;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-correcto)}
 .cifra-tarjeta-texto{display:block;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-style:normal;color:var(--ttk-color-texto-secundario)}
 .cifra-tarjeta.cifra-atender{border-left-color:var(--ttk-color-atencion)}
-.cifra-tarjeta.cifra-atender .cifra-tarjeta-valor{color:var(--ttk-color-atencion)}
+.cifra-tarjeta.cifra-atender .cifra-tarjeta-valor{color:var(--ttk-color-atencion-oscuro)}
 .cifra-tarjeta.cifra-mal{border-left-color:var(--ttk-color-error)}
 .cifra-tarjeta.cifra-neutra{border-left-color:var(--ttk-color-linea)}
 /* Cifra que gira: igual que la portada de Tatanka en nexoTTK (nexo.css, «Cifras de evidencias», aprobado por Frankie el 17-11-2026): Syne 56 negrita, noche-400; cada cifra da dos vueltas y para en su valor en 1,8 s, desenfocada al girar y con una ventana más alta que deja ver las cifras de arriba y abajo desvaneciéndose, que se cierra al pararse. Texto en 15 a 16 de la cifra; la frase final en 21, negrita, mayúsculas espaciadas. */
@@ -740,7 +740,7 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 /* Estado de un envío (Entrega, Lectura, Rehusado, Pendiente…): etiqueta pequeña. Verde: hecho; naranja: rehusado o con problema; lima: a medias; gris: sin dato. */
 .estado{display:inline-flex;align-items:center;box-sizing:border-box;min-height:var(--ttk-espacio-24);padding:0 var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;white-space:nowrap;background:var(--ttk-color-sin-dato-fondo);color:var(--ttk-color-sin-dato)}
 .estado-hecho{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}
-.estado-problema{background:var(--ttk-color-atencion-fondo);color:var(--ttk-color-atencion)}
+.estado-problema{background:var(--ttk-color-atencion-fondo);color:var(--ttk-color-atencion-oscuro)}
 .estado-parte{background:var(--ttk-color-acento-claro);color:var(--ttk-color-texto)}
 
 /* Resguardo de un canal (eMail, SMS, postal): cabecera con el canal y cuántos hay, los datos del canal y sus hitos (estado, fecha y hora, y hora GMT).
@@ -1129,3 +1129,5 @@ body:has(.franja-accion) main.contenedor + .pie{margin-top:calc(var(--ttk-espaci
 
 /* 02-12-2026 Claude (Frankie, CAMBIALO 21:57: «cada banda con su estructura de color»): cada franja, fondo vivo de su familia y botón principal oscuro. Franja de acción: fondo de acento y botón principal de la sección. Franja de selección: fondo de atención (naranja) y botón principal en atención oscuro (naranja 800, papel nuevo --ttk-color-atencion-oscuro; color ya en la paleta) con texto claro. */
 .franja-seleccion{--ttk-boton-principal-claro:var(--ttk-color-atencion-oscuro);--ttk-boton-principal-claro-texto:var(--ttk-color-texto-sobre-oscuro)}
+/* 02-12-2026 Claude (Frankie, AÑADELO y CAMBIALO 22:12): con la escala naranja nueva, los textos naranjas sobre fondo claro (etiqueta de problema, cifra a atender) van en atención oscuro para leerse bien; la franja de selección lleva el fondo en el naranja medio, el botón en el más oscuro y el borde de «Quitar selección» en el más oscuro. */
+.franja-seleccion .boton-secundario{border-color:var(--ttk-color-atencion-oscuro)}
