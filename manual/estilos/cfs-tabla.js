@@ -68,6 +68,10 @@
     });
     function limpia() { cabeceras(t).forEach(function (h) { h.classList.remove('tabla-soltar-antes', 'tabla-soltar-despues'); }); }
   }
-  function arranca() { Array.prototype.forEach.call(document.querySelectorAll('table.tabla[data-columnas]'), prepara); }
+  /* 02-12-2026 (Frankie: «en móvil y tablet esto no aplica»): solo en ordenador (desde 1025, con ratón). */
+  var escritorio = window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)');
+  function arranca() { if (!escritorio.matches) { return; }
+    var mira = function () { Array.prototype.forEach.call(document.querySelectorAll('table.tabla[data-columnas]:not([data-columnas-lista])'), function (t) { t.setAttribute('data-columnas-lista', ''); prepara(t); }); };
+    mira(); new MutationObserver(mira).observe(document.body, { childList: true, subtree: true }); }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', arranca); } else { arranca(); }
 })();

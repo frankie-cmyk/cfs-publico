@@ -1071,7 +1071,7 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla td:last-child .etiqueta-info::after,.tabla td:nth-last-child(2) .etiqueta-info::after{left:auto;right:0;transform:none}
 .tabla td:first-child .etiqueta-info::after,.tabla td:nth-child(2) .etiqueta-info::after{left:0;transform:none}
 .tabla tbody tr:first-child .etiqueta-info::after{bottom:auto;top:calc(100% + var(--ttk-espacio-4))}
-/* 02-12-2026 Claude (Frankie: «cada usuario pueda ordenar sus columnas como quiera»; «1»: arrastrando la cabecera): tabla con columnas movibles. Con <table class="tabla" data-columnas="…"> y el guion estilos/cfs-tabla.js, cada cabecera con nombre se arrastra y se suelta delante o detrás de otra; una raya del color de acento marca dónde caerá. El orden se guarda en la cuenta de cada persona; «Volver al orden de siempre» sale debajo si lo ha cambiado. */
+/* 02-12-2026 Claude (Frankie: «cada usuario pueda ordenar sus columnas como quiera»; «1»: arrastrando la cabecera): tabla con columnas movibles. Solo en ordenador (desde 1025, con ratón); en tableta y móvil no se mueven. Con <table class="tabla" data-columnas="…"> y el guion estilos/cfs-tabla.js, cada cabecera con nombre se arrastra y se suelta delante o detrás de otra; una raya del color de acento marca dónde caerá. El orden se guarda en la cuenta de cada persona; «Volver al orden de siempre» sale debajo si lo ha cambiado. */
 .tabla th.tabla-movible{cursor:grab}
 .tabla th.tabla-arrastrando{opacity:.5;cursor:grabbing}
 .tabla th.tabla-soltar-antes{box-shadow:inset var(--ttk-espacio-4) 0 0 var(--ttk-color-acento)}
