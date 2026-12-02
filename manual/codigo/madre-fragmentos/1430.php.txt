@@ -119,7 +119,9 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			$cur = isset( $_GET['ordenacion'] ) ? trim( wp_unslash( (string) $_GET['ordenacion'] ) ) : '';
 			$asc = $cur && $hu && $ord( $hu ) === $cur; $desc = $cur && $hd && $ord( $hd ) === $cur;
 			while ( $th->firstChild ) { $th->removeChild( $th->firstChild ); }
-			$a = $d->createElement( 'a' ); $a->setAttribute( 'class', 'tabla-orden' ); $a->setAttribute( 'href', $asc ? $hd : $hu ); $a->setAttribute( 'title', 'Ordenar por ' . $nom ); $a->appendChild( $d->createTextNode( $nom ) ); $th->appendChild( $a );
+			$a = $d->createElement( 'a' ); $a->setAttribute( 'class', 'tabla-orden' ); $a->setAttribute( 'href', $asc ? $hd : $hu ); $a->setAttribute( 'aria-label', 'Ordenar por ' . ( isset( $largo[ $nom ] ) ? $largo[ $nom ] : $nom ) );
+				/* 02-12-2026 (Frankie: «en las cabeceras también debe haber un tip que diga qué es, en rollover»): cada cabecera dice en su etiqueta de información qué es la columna. */
+				$et = $d->createElement( 'span' ); $et->setAttribute( 'class', 'etiqueta-info' ); $et->setAttribute( 'data-etiqueta', isset( $largo[ $nom ] ) ? $largo[ $nom ] : $nom ); $et->appendChild( $d->createTextNode( $nom ) ); $a->appendChild( $et ); $th->setAttribute( 'data-col', $nom ); $th->appendChild( $a );
 			if ( $asc ) { $th->setAttribute( 'aria-sort', 'ascending' ); } elseif ( $desc ) { $th->setAttribute( 'aria-sort', 'descending' ); }
 		}
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'img' ) ) as $im ) { $s = $im->getAttribute( 'src' ); if ( $s ) { $im->setAttribute( 'src', WP_Http::make_absolute_url( $s, $url ) ); } }
@@ -310,11 +312,14 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			$qcol = isset( $_GET['rhn_col'] ) ? (int) $_GET['rhn_col'] : -1; $qdir = ( isset( $_GET['rhn_dir'] ) && 'desc' === $_GET['rhn_dir'] ) ? 'desc' : 'asc';
 			$qs = array(); foreach ( (array) $_GET as $k => $v ) { if ( is_string( $v ) && ! in_array( $k, array( 'rhn_col', 'rhn_dir' ), true ) ) { $qs[ sanitize_key( $k ) ] = sanitize_text_field( wp_unslash( $v ) ); } }
 			$bs = home_url( '/nexoRHN/' . strtok( (string) $ruta, '?' ) );
+			$largo = array( 'ID' => 'Número de cliente (abre su ficha)', 'User' => 'Correo y teléfono', 'Alta' => 'Fecha de alta', 'Nombre / Empresa' => 'Nombre y empresa', 'Tipo' => 'Persona física o empresa', 'CIF / NIF' => 'CIF o NIF', 'Localidad / Provincia' => 'País, código postal, localidad y provincia', 'Est.' => 'Estado del cliente', 'Fact.' => 'Datos de facturación', 'Niv.' => 'Nivel', 'Cta.' => 'Cuenta', 'Tar.' => 'Tarifa', 'Pago' => 'Forma de pago', 'Disp.' => 'Consumo disponible', 'Cons.' => 'Consumo acumulado' );
 			foreach ( $ths as $i => $th ) {
 				$nom = trim( preg_replace( '/\s+/', ' ', $th->textContent ) ); if ( '' === $nom ) { continue; }
 				$on = $qcol === $i; $dir = ( $on && 'asc' === $qdir ) ? 'desc' : 'asc';
 				while ( $th->firstChild ) { $th->removeChild( $th->firstChild ); }
-				$a = $d->createElement( 'a' ); $a->setAttribute( 'class', 'tabla-orden' ); $a->setAttribute( 'href', add_query_arg( array_map( 'rawurlencode', array_merge( $qs, array( 'rhn_col' => (string) $i, 'rhn_dir' => $dir ) ) ), $bs ) ); $a->setAttribute( 'title', 'Ordenar por ' . $nom ); $a->appendChild( $d->createTextNode( $nom ) ); $th->appendChild( $a );
+				$a = $d->createElement( 'a' ); $a->setAttribute( 'class', 'tabla-orden' ); $a->setAttribute( 'href', add_query_arg( array_map( 'rawurlencode', array_merge( $qs, array( 'rhn_col' => (string) $i, 'rhn_dir' => $dir ) ) ), $bs ) ); $a->setAttribute( 'aria-label', 'Ordenar por ' . ( isset( $largo[ $nom ] ) ? $largo[ $nom ] : $nom ) );
+				/* 02-12-2026 (Frankie: «en las cabeceras también debe haber un tip que diga qué es, en rollover»): cada cabecera dice en su etiqueta de información qué es la columna. */
+				$et = $d->createElement( 'span' ); $et->setAttribute( 'class', 'etiqueta-info' ); $et->setAttribute( 'data-etiqueta', isset( $largo[ $nom ] ) ? $largo[ $nom ] : $nom ); $et->appendChild( $d->createTextNode( $nom ) ); $a->appendChild( $et ); $th->setAttribute( 'data-col', $nom ); $th->appendChild( $a );
 				$th->removeAttribute( 'aria-sort' ); if ( $on ) { $th->setAttribute( 'aria-sort', 'asc' === $qdir ? 'ascending' : 'descending' ); }
 			}
 			if ( $qcol >= 0 && isset( $ths[ $qcol ] ) ) {
@@ -411,7 +416,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn48_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn49_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }

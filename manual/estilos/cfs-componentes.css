@@ -1078,3 +1078,6 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla th.tabla-soltar-despues{box-shadow:inset calc(var(--ttk-espacio-4) * -1) 0 0 var(--ttk-color-acento)}
 .tabla-columnas{margin:var(--ttk-espacio-12) 0 0;display:flex;justify-content:flex-end}
 .tabla-columnas[hidden]{display:none}
+/* 02-12-2026 Claude (Frankie: «en las cabeceras también debe haber un tip que diga qué es»): en la cabecera de una tabla la etiqueta de información se abre hacia abajo, para no salirse del marco. */
+.tabla thead .etiqueta-info::after{bottom:auto;top:calc(100% + var(--ttk-espacio-8));text-transform:none;font-weight:normal}
+.tabla th:last-child .etiqueta-info::after,.tabla th:nth-last-child(2) .etiqueta-info::after{left:auto;right:0;transform:none}
