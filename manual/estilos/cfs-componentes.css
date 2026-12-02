@@ -248,7 +248,7 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 .pie-arriba nav{display:flex;gap:var(--ttk-espacio-24);flex-wrap:wrap}
 .pie-columna{min-width:210px;display:flex;flex-direction:column;gap:var(--ttk-espacio-12)}
 .pie .pie-columna h2{font-family:var(--ttk-font-titulos);margin:0 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto-sobre-oscuro-suave);text-transform:uppercase}
-.pie-logo img{height:var(--ttk-espacio-48);width:auto;display:block}
+.pie-logo img{height:var(--ttk-espacio-40);width:auto;display:block}
 .pie-derechos{border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 18%,transparent);padding-top:var(--ttk-espacio-32)}
 @media (max-width:600px){.pie{padding:var(--ttk-espacio-40) var(--ttk-espacio-16) var(--ttk-espacio-32)}.pie-columna{min-width:100%}.pie-arriba{padding-bottom:var(--ttk-espacio-40)}}
 
@@ -1025,3 +1025,5 @@ img.icono{object-fit:contain}
 body{margin:0}
 :where(a){color:var(--ttk-color-texto-suave);text-decoration:underline}
 :where(a):hover{text-decoration:none}
+/* 02-12-2026 (Frankie: «15», «40»): el logo de la cabecera se adelanta 15 a la izquierda del contenido y el del pie mide 40 de alto, como en Madre. */
+.cabecera-logo{margin-left:-15px}
