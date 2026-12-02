@@ -937,3 +937,6 @@ footer:has(.MainFooter-module__o_LRqG__homeFooterMain) a{color:var(--ttk-color-t
 @media (max-width:767px){.SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button:not(.Button-module__xDwtkW__carousel){flex:0 0 auto;width:auto;min-width:var(--ttk-boton-ancho-min)}}
 .SearchBar-module__goJ7oq__searchInput.SearchBar-module__goJ7oq__searchInput{font-weight:var(--ttk-peso-normal,400)}
 .SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button{line-height:var(--ttk-letra-pequena-alto)}
+/* 02-12-2026 (Frankie: «hazlo y comprueba que está hecho»): márgenes de la página de nexoTTK como la retícula del manual: 24 en tableta y 16 en el móvil (antes 20 en los dos). */
+@media (max-width:1024px){main.cfs-wrapper{margin-left:var(--ttk-ret-tableta-margen)!important;margin-right:var(--ttk-ret-tableta-margen)!important}}
+@media (max-width:599px){main.cfs-wrapper{margin-left:var(--ttk-ret-movil-margen)!important;margin-right:var(--ttk-ret-movil-margen)!important}}
