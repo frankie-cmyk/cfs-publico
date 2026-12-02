@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202c'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202d'; document.head.appendChild(l);
 })();
 
 
@@ -1014,12 +1014,14 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var U = '/nexo-motor/?a=%2Fuploads%2F';
     var tarjeta = function (t, ps) { return '<article class="seccion nx-verify-compulsa"><h3 class="seccion-cabeza">' + t + '</h3>' + ps.map(function (p) { return '<p class="seccion-texto">' + p + '</p>'; }).join('') + '</article>'; };
     main.innerHTML =
-      '<div class="nx-verify contenedor">' +
-        '<section class="banda-foto banda-foto-derecha nx-verify-banda"><img class="banda-foto-fondo" src="' + U + 'fondo_verify_mobile_d39dfbb627.png" alt="">' +
-          '<div class="banda-foto-contenido"><img class="banda-foto-logo" src="' + U + 'Logo_verify_034722cdfa.png" alt="Verify"><p class="banda-foto-antes">Verificación en línea</p>' +
-          '<h1>Comprueba tus evidencias y documentos al instante</h1>' +
-          '<p>Consulta el estado y las interacciones de tus comunicaciones desde tu área de usuario. En VERIFY también puedes comprobar la integridad de los documentos y solicitar una compulsa notarial.</p>' +
-          '<div class="banda-foto-botones sobre-oscuro"><a class="boton boton-principal" href="#verificar">Verificar ahora</a><a class="boton boton-secundario" href="#como-funciona">Cómo funciona</a></div></div></section>' +
+      '<div class="nx-verify">' +
+        /* Plantilla «Una portada de sección» del manual (Frankie 02-12-2026: «usemos la plantilla de seccion para verify»):
+         * 1 portada (con la herramienta debajo, como el buscador de la portada de Tatanka), 2 ¿cómo funciona?, 8 banda de API.
+         * Verify no tiene carruseles, ni servicios, ni su propia banda de Verify: esos bloques se quitan, el orden se mantiene. */
+        '<section class="portada-tatanka nx-verify-portada"><div class="portada-fondo" style="background-image:url(' + U + 'fondo_verify_mobile_d39dfbb627.png)"></div>' +
+          '<h1 class="portada-titulo">Verificación en línea</h1>' +
+          '<p>Comprueba tus evidencias y documentos al instante.</p>' +
+          '<p>Consulta el estado y las interacciones de tus comunicaciones desde tu área de usuario. En VERIFY también puedes comprobar la integridad de los documentos y solicitar una compulsa notarial.</p></section>' +
         '<div class="reticula nx-verify-ret" id="verificar">' +
           '<article class="texto-caja col-9 nx-verify-caja">' +
             '<h2 class="intro-titulo">Verificar</h2>' +
@@ -1059,6 +1061,9 @@ window.nxCarrusel = function (list, ant, sig, modo) {
           tarjeta('Compulsa por cfsData', ['En el momento del envío se estampa el CfsCode, una codificación única para cada comunicación generada, que responde, además de a la identificación del emisor, destinatario y datos máquina; al cómputo global de todos los procesos de la plataforma.', 'Para extraer el original, debes introducir el CfsCode, tal y como aparece en el documento CfsData y el sistema te devolverá el estado y contenidos de la comunicación que se corresponde con el envío concreto que estás verificando. Te incluirá todos los ficheros adjuntos y contenidos de la comunicación.']) +
           tarjeta('Compulsa CRC', ['Todos los ficheros adjuntos enviados a través de la plataforma Confirmsign quedan estampados con el código CRC que garantizan su posterior consulta (Código Universal) y permite saber si el fichero ha sido manipulado o no.', 'Para realizar la compulsa y comprobar si el fichero es el original, sube el fichero y el sistema te devolverá el código CRC del mismo. Comprueba que se corresponde con el código CRC que está impreso en el CfsData, esto significa que el fichero no ha sido manipulado y es el original enviado.']) +
         '</div></section>' +
+        '<section class="banda-foto nx-verify-api"><img class="banda-foto-fondo" src="' + U + 'shutterstock_2748144023_3_8e9b015cab.png" alt="">' +
+          '<div class="banda-foto-contenido"><h2>Integra tus comunicaciones certificadas en tus propios sistemas mediante API y webhooks</h2>' +
+          '<p>Envía comunicaciones, consulta su estado y accede a evidencias y documentos. Recibe automáticamente cada actualización.</p></div></section>' +
       '</div>';
     var Q = function (s, r) { return [].slice.call((r || main).querySelectorAll(s)); };
     var aviso = function (form, txt) { var r = form.querySelector('.nx-verify-resultado'); r.textContent = txt; r.hidden = false; };

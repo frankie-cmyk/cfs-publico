@@ -832,13 +832,15 @@ a.nx-ay-familia:hover{box-shadow:var(--ttk-sombra-flotante)}
 .TemplateCarouselSection-module__cTzPSG__section .DraftCarousel-module__Qyok7a__track.DraftCarousel-module__Qyok7a__track{margin:calc(-1 * var(--ttk-espacio-24)) calc(-1 * var(--ttk-espacio-16)) calc(-1 * var(--ttk-espacio-48))!important;padding:var(--ttk-espacio-24) var(--ttk-espacio-16) var(--ttk-espacio-48)!important;width:var(--nx-draft-carousel-track-ancho) !important;max-width:none!important;box-sizing:border-box}
 
 /* Página de Verify del nexo (Claude 02-12-2026, Frankie: «2», «hay que darle estilo nuevo»). Solo colocación: el aspecto es de las piezas del manual. */
+/* Va a la medida de la cabecera: el ancho lo da la caja de Tatanka (cfs-wrapper), como en el resto del nexo. */
 .nx-verify{display:flex;flex-direction:column;gap:var(--ttk-espacio-48);padding-top:var(--ttk-espacio-32);padding-bottom:var(--ttk-espacio-64)}
 .nx-verify-ret{align-items:start;scroll-margin-top:var(--ttk-espacio-24)}
-.nx-verify-caja .intro-titulo{margin-top:0}
-.nx-verify-pestanas{margin-bottom:var(--ttk-espacio-16)}
+.nx-verify-caja .intro-titulo{margin:0 0 var(--ttk-espacio-16)}
+.nx-verify-pestanas{margin-bottom:var(--ttk-espacio-24)}
 .nx-verify-panel{display:flex;flex-direction:column;gap:var(--ttk-espacio-16);max-width:var(--ttk-ventana-ancho)}
 .nx-verify-panel[hidden],.nx-verify-panel [hidden]{display:none!important}
-.nx-verify-cifras{display:grid;grid-template-columns:repeat(7,var(--ttk-campo-alto));gap:var(--ttk-espacio-8)}
+.nx-verify-cifras{display:grid;grid-template-columns:repeat(7,var(--ttk-espacio-48));gap:var(--ttk-espacio-8)}
+.nx-verify-cifras .campo{height:var(--ttk-espacio-48);font-size:var(--ttk-letra-h3)}
 .nx-verify-cifras .campo{width:100%;min-width:0;box-sizing:border-box;text-align:center;padding-left:0;padding-right:0}
 .nx-verify-necesitas,.nx-verify-compulsa{max-width:none}
 .nx-verify-como{scroll-margin-top:var(--ttk-espacio-24)}
@@ -849,4 +851,6 @@ a.nx-ay-familia:hover{box-shadow:var(--ttk-sombra-flotante)}
 html.nx-verify-pagina [class*="layout-module__"][class*="__aside"]{display:none!important}
 html.nx-verify-pagina [class*="layout-module__"][class*="__layout"]{display:block!important}
 html.nx-verify-pagina [class*="layout-module__"][class*="__content"],html.nx-verify-pagina [class*="FooterContentPage-module__"][class*="__page"],html.nx-verify-pagina main{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;grid-column:auto!important}
-html.nx-verify-pagina .nx-verify-banda h1{border-left:0!important;padding-left:0!important}
+html.nx-verify-pagina .nx-verify > section{margin-top:0!important}
+html.nx-verify-pagina .nx-verify .banda-foto{flex-direction:row}
+html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-texto-sobre-oscuro)!important;margin:0 0 var(--ttk-espacio-16)!important}
