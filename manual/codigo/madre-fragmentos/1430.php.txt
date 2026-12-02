@@ -226,6 +226,8 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 							else { $sp->setAttribute( 'class', $cl ); $ic = $d->createElement( 'span' ); $ic->setAttribute( 'class', 'icono' ); $ic->setAttribute( 'data-icono', $ico ); $ic->setAttribute( 'aria-hidden', 'true' ); $sp->appendChild( $ic ); }
 							$td->appendChild( $sp ); if ( '' !== $txt ) { $td->appendChild( $d->createTextNode( ' ' . $txt ) ); }
 						}
+					} elseif ( 'Localidad' === $cn && preg_match( '/^\W*provisional\W*$/i', $val ) ) {
+						/* 02-12-2026 (Frankie: «2»): Rhino pone «[PROVISIONAL]» en la localidad; no se enseña, y la etiqueta al pasar el ratón dice «Localidad provisional». */
 					} elseif ( 'País' === $cn && '' !== $val ) { $iso = cfs_rhn_iso( $val ); if ( $iso ) { $sp = $d->createElement( 'span' ); $sp->setAttribute( 'class', 'tabla-bandera' ); $sp->setAttribute( 'title', $val ); $sp->setAttribute( 'aria-label', $val ); $sp->setAttribute( 'data-orden', $val ); $sp->appendChild( $d->createTextNode( cfs_rhn_bandera( $iso ) ) ); $td->appendChild( $sp ); } else { $td->appendChild( $d->createTextNode( $val ) ); } }
 					else { $td->appendChild( $d->createTextNode( $val ) ); }
 					$tr->appendChild( $td ); } }
@@ -257,10 +259,10 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				/* 02-12-2026 (Frankie: «cada registro debe ser una sola línea, no dos»): nombre y empresa, y localidad y provincia, en una línea; si no caben se cortan con «…» y se leen enteros al pasar el ratón. */
 				$hs2 = iterator_to_array( $x->query( './/thead/tr/th', $tc ) ); $ir = array();
 				foreach ( $hs2 as $k => $h ) { if ( in_array( trim( $h->textContent ), array( 'Nombre / Empresa', 'Localidad / Provincia' ), true ) ) { $ir[] = $k; } }
-				foreach ( iterator_to_array( $x->query( './/tbody/tr', $tc ) ) as $tr ) { $tds = iterator_to_array( $x->query( './td', $tr ) );
+				foreach ( iterator_to_array( $x->query( './/tbody/tr', $tc ) ) as $n2 => $tr ) { $tds = iterator_to_array( $x->query( './td', $tr ) ); $lprov = isset( $datos[ $n2 ]['Localidad'] ) && preg_match( '/^\W*provisional\W*$/i', $datos[ $n2 ]['Localidad'] );
 					foreach ( $ir as $k ) { if ( ! isset( $tds[ $k ] ) ) { continue; } $c = $tds[ $k ]; $rc = $d->createElement( 'span' ); $rc->setAttribute( 'class', 'tabla-recorte' );
 						foreach ( iterator_to_array( $c->childNodes ) as $ch ) { if ( $ch instanceof DOMElement && false !== strpos( $ch->getAttribute( 'class' ), 'tabla-bandera' ) ) { continue; } $rc->appendChild( $ch ); }
-						$tx = trim( preg_replace( '/\s+/u', ' ', $rc->textContent ) ); if ( '' === $tx ) { continue; } $rc->setAttribute( 'title', $tx ); if ( $c->firstChild ) { $c->appendChild( $d->createTextNode( ' ' ) ); } $c->appendChild( $rc ); } }
+						$tx = trim( preg_replace( '/\s+/u', ' ', $rc->textContent ) ); if ( '' === $tx ) { continue; } $rc->setAttribute( 'title', ( $lprov && 'Localidad / Provincia' === trim( $hs2[ $k ]->textContent ) ) ? 'Localidad provisional · ' . $tx : $tx ); if ( $c->firstChild ) { $c->appendChild( $d->createTextNode( ' ' ) ); } $c->appendChild( $rc ); } }
 				/* 02-12-2026 (Frankie: «el user puede ser mail / telf, deben ser seguidos»): el teléfono va debajo del correo, en la misma celda. */
 				foreach ( $trs as $n => $tr ) { $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; if ( '' === $tel ) { continue; } foreach ( iterator_to_array( $x->query( './td', $tr ) ) as $tdu ) { if ( $x->query( './/a[contains(@href,"cliente/")]', $tdu )->length ) { $lu = $x->query( './/a[contains(@href,"cliente/")]', $tdu )->item( 0 ); $lu->setAttribute( 'title', trim( $lu->textContent ) ); $tdu->appendChild( $d->createElement( 'br' ) ); $tdu->appendChild( $d->createTextNode( $tel ) ); break; } } }
 				/* 02-12-2026 (Frankie: «hay que usar iconos siempre que sea posible»): el correo y el teléfono pasan a dos iconos (se pulsan para escribir o llamar; el dato sale al pasar el ratón) y el número de cliente lleva a su ficha, que antes iba en el correo. */
@@ -401,7 +403,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn38_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn39_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
