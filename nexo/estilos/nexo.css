@@ -930,3 +930,4 @@ html.nx-verify-pagina .nx-verify-salida section{margin-top:0!important}
 .MainHeader-module__v9kkkG__cfs-header_logoLink.MainHeader-module__v9kkkG__cfs-header_logoLink{transform:translate(-15px)}
 .MainFooter-module__o_LRqG__homeFooterLogo.MainFooter-module__o_LRqG__homeFooterLogo img{height:var(--ttk-espacio-40);width:auto;max-width:none}
 footer:has(.MainFooter-module__o_LRqG__homeFooterMain) a{color:var(--ttk-color-texto-sobre-oscuro-suave)}
+.SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button{min-height:var(--ttk-boton-alto,40px);height:var(--ttk-boton-alto,40px)}
