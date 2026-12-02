@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202g'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202h'; document.head.appendChild(l);
 })();
 
 
@@ -1029,14 +1029,13 @@ window.nxCarrusel = function (list, ant, sig, modo) {
           '<section class="aviso-info" role="status"><p class="aviso-cab">No se ha podido leer ahora el gestor de contenidos de Tatanka.</p></section>') +
         '<div class="reticula nx-verify-ret" id="verificar">' +
           '<article class="texto-caja col-12 nx-verify-caja">' +
-            '<h2 class="intro-titulo">Verificar</h2>' +
             '<div class="filtro-chips nx-verify-pestanas" role="tablist" aria-label="Qué quieres comprobar">' +
               '<button type="button" class="chip chip-elegida" role="tab" aria-pressed="true" aria-selected="true" data-p="cfs">CFScode</button>' +
               '<button type="button" class="chip" role="tab" aria-pressed="false" aria-selected="false" data-p="crc">CRC</button>' +
             '</div>' +
         '<form class="formulario nx-verify-panel" data-p="cfs" novalidate>' +
           '<div class="campo-grupo"><label class="campo-etiqueta" for="nx-v-code">Introduce el CFScode del CFSdata <span class="campo-obligatorio" aria-hidden="true">*</span></label>' +
-            '<input id="nx-v-code" class="campo" maxlength="40" autocomplete="off" aria-required="true" aria-describedby="nx-v-code-error">' +
+            '<input id="nx-v-code" class="campo campo-grande" maxlength="40" autocomplete="off" aria-required="true" aria-describedby="nx-v-code-error">' +
             '<p class="campo-error" id="nx-v-code-error" hidden>Es necesario cubrir el CFScode.</p></div>' +
           '<div class="campo-grupo nx-verify-clave"><span class="campo-etiqueta" id="nx-v-clave-et">Posiciones de la clave <span class="campo-obligatorio" aria-hidden="true">*</span></span>' +
             '<div class="clave-posiciones" role="group" aria-labelledby="nx-v-clave-et">' + casillas + '</div>' +

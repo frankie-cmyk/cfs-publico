@@ -835,8 +835,13 @@ a.nx-ay-familia:hover{box-shadow:var(--ttk-sombra-flotante)}
 /* Va a la medida de la cabecera: el ancho lo da la caja de Tatanka (cfs-wrapper), como en el resto del nexo. */
 .nx-verify{display:flex;flex-direction:column;gap:var(--ttk-espacio-48);padding-top:var(--ttk-espacio-32);padding-bottom:var(--ttk-espacio-64)}
 .nx-verify-ret{align-items:start;scroll-margin-top:var(--ttk-espacio-24)}
-.nx-verify-caja .intro-titulo{margin:0 0 var(--ttk-espacio-16)}
 .nx-verify-pestanas{margin-bottom:var(--ttk-espacio-24)}
+/* La caja de verificar, centrada (Frankie 02-12-2026: «alineación central», sin el título «Verificar», «usar las cajas de input grandes»). */
+.nx-verify-caja{display:flex;flex-direction:column;align-items:center;text-align:center}
+.nx-verify-caja .filtro-chips,.nx-verify-caja .formulario-botones,.nx-verify-caja .clave-posiciones{justify-content:center}
+.nx-verify-caja .nx-verify-panel{width:100%;align-items:center}
+.nx-verify-caja .campo-grupo{align-items:center}
+.nx-verify-caja .campo-etiqueta{justify-content:center}
 .nx-verify-panel{display:flex;flex-direction:column;gap:var(--ttk-espacio-16);max-width:var(--ttk-ventana-ancho)}
 .nx-verify-panel[hidden],.nx-verify-panel [hidden]{display:none!important}
 .nx-verify-necesitas,.nx-verify-compulsa{max-width:none}

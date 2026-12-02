@@ -666,7 +666,7 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .tarjeta-plantilla-pie .tarjeta-precio{font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto);letter-spacing:0}
 .tarjeta-plantilla-pie .boton{min-width:0}
 
-/* Posiciones de la clave (02-12-2026, plantilla de Verify): siete casillas cuadradas de una cifra; las que no se piden, con asterisco y sin tocar. «clave-posiciones» > «campo». */
-.clave-posiciones{display:grid;grid-template-columns:repeat(7,var(--ttk-espacio-48));gap:var(--ttk-espacio-8)}
-.clave-posiciones .campo{box-sizing:border-box;width:100%;min-width:0;height:var(--ttk-espacio-48);padding-left:0;padding-right:0;text-align:center;font-size:var(--ttk-letra-h3)}
+/* Posiciones de la clave (02-12-2026, plantilla de Verify): siete casillas cuadradas de una cifra, del alto de los campos grandes; las que no se piden, con asterisco y sin tocar. «clave-posiciones» > «campo». */
+.clave-posiciones{display:grid;grid-template-columns:repeat(7,var(--ttk-campo-alto-grande));gap:var(--ttk-espacio-8)}
+.clave-posiciones .campo{box-sizing:border-box;width:100%;min-width:0;height:var(--ttk-campo-alto-grande);padding-left:0;padding-right:0;text-align:center;font-size:var(--ttk-letra-h3)}
 @media (max-width:599px){.clave-posiciones{grid-template-columns:repeat(7,minmax(0,1fr))}}
