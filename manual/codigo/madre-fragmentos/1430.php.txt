@@ -194,7 +194,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			$trs = iterator_to_array( $x->query( './/tbody/tr', $tc ) ); $rutas = array();
 			foreach ( $trs as $n => $tr ) { foreach ( iterator_to_array( $x->query( './/a[@href]', $tr ) ) as $la ) { $h = $la->getAttribute( 'href' ); $pre = home_url( '/nexoRHN/' ); if ( 0 === strpos( $h, $pre ) && preg_match( '/cliente/i', $h ) ) { $rutas[ $n ] = html_entity_decode( substr( $h, strlen( $pre ) ) ); break; } } }
 			if ( $rutas ) {
-				$cols = array( 'Nombre', 'Empresa', 'Tipo', 'CIF / NIF', 'Teléfono', 'Localidad', 'Provincia', 'País', 'Estado', 'Nivel', 'Cuenta', 'Tarifa', 'Forma de pago', 'Consumo acumulado', 'Consumo disponible', 'Facturación' );
+				$cols = array( 'Nombre', 'Empresa', 'Tipo', 'CIF / NIF', 'Localidad', 'Provincia', 'País', 'Estado', 'Nivel', 'Cuenta', 'Tarifa', 'Forma de pago', 'Consumo acumulado', 'Consumo disponible', 'Facturación' );
 				$datos = count( $rutas ) <= 200 ? cfs_rhn_fichas( $rutas ) : array();
 				if ( count( $rutas ) > 200 ) { $aviso_fichas = '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Con más de 200 clientes a la vez no se leen los datos de sus fichas: elige un periodo más corto para verlos.</p></div>'; }
 				$hr = $x->query( './/thead/tr', $tc )->item( 0 ); if ( ! $hr ) { $hr = $x->query( './/tr[th]', $tc )->item( 0 ); }
@@ -214,6 +214,8 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 					else { $td->appendChild( $d->createTextNode( $val ) ); }
 					$tr->appendChild( $td ); } }
 				$tc->setAttribute( 'class', trim( $tc->getAttribute( 'class' ) . ' tabla-compacta' ) );
+				/* 02-12-2026 (Frankie: «el user puede ser mail / telf, deben ser seguidos»): el teléfono va debajo del correo, en la misma celda. */
+				foreach ( $trs as $n => $tr ) { $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; if ( '' === $tel ) { continue; } foreach ( iterator_to_array( $x->query( './td', $tr ) ) as $tdu ) { if ( $x->query( './/a[contains(@href,"cliente/")]', $tdu )->length ) { $tdu->appendChild( $d->createElement( 'br' ) ); $tdu->appendChild( $d->createTextNode( $tel ) ); break; } } }
 				if ( ! preg_match( '/tabla-marco/', (string) $tc->parentNode->getAttribute( 'class' ) ) ) { $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $tc->parentNode->replaceChild( $w, $tc ); $w->appendChild( $tc ); }
 			}
 		}
@@ -325,7 +327,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn26_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn27_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
