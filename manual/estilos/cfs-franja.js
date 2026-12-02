@@ -1,0 +1,20 @@
+/* Manual de Confirmsign · Franja de acción (02-12-2026, Frankie: «esa banda no funciona así»; sacada de la franja del editor de nexoTTK).
+   La franja va bajo la cabecera. Cuando al bajar por la página deja de verse, una copia sube y se queda fija abajo de la ventana; al volver arriba, la copia baja y se esconde.
+   Uso: <div class="franja-accion">…</div> y este guion (estilos/cfs-franja.js). */
+(function () {
+  'use strict';
+  function prepara(f) {
+    if (f.hasAttribute('data-franja-lista') || f.classList.contains('franja-accion-abajo')) { return; }
+    f.setAttribute('data-franja-lista', '');
+    var c = f.cloneNode(true); c.removeAttribute('data-franja-lista');
+    c.classList.add('franja-accion-abajo', 'franja-accion-oculta'); c.setAttribute('aria-hidden', 'true'); c.inert = true;
+    document.body.appendChild(c);
+    var ve = function (abajo) { c.classList.toggle('franja-accion-oculta', !abajo); c.inert = !abajo; if (abajo) { c.removeAttribute('aria-hidden'); } else { c.setAttribute('aria-hidden', 'true'); } };
+    new IntersectionObserver(function (e) { var r = e[0]; ve(!r.isIntersecting && r.boundingClientRect.top < 0); }).observe(f);
+  }
+  function arranca() {
+    var mira = function () { Array.prototype.forEach.call(document.querySelectorAll('.franja-accion'), prepara); };
+    mira(); new MutationObserver(mira).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', arranca); } else { arranca(); }
+})();

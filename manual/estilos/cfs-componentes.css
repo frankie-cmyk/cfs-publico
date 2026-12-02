@@ -1097,3 +1097,7 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .franja-accion-botones{display:flex;gap:var(--ttk-espacio-12);flex:0 0 auto}
 @media (max-width:1024px){.franja-accion-dentro{padding:var(--ttk-espacio-16) var(--ttk-espacio-24)}}
 @media (max-width:599px){.franja-accion-dentro{padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}.franja-accion-texto{display:none}.franja-accion-botones{width:100%}.franja-accion-botones .boton{flex:1;min-width:0}}.franja-accion + main,.franja-accion + .contenedor{padding-top:var(--ttk-espacio-64)}
+
+/* 02-12-2026 Claude (Frankie: «esa banda no funciona así»): como la del editor de nexoTTK, cuando la franja deja de verse al bajar, su copia se queda fija abajo de la ventana (con sombra flotante) y se esconde al volver arriba. Lo hace el guion estilos/cfs-franja.js. */
+.franja-accion-abajo{position:fixed;left:0;right:0;bottom:0;z-index:50;box-shadow:var(--ttk-sombra-flotante);transition:transform var(--ttk-tiempo-rapido) ease}
+.franja-accion-abajo.franja-accion-oculta{transform:translateY(110%)}
