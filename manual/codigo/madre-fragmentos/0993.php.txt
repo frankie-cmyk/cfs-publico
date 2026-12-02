@@ -9,7 +9,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { return; }
 /* 02-12-2026 (Frankie, CAMBIALO 21:30: «¿por qué hay una carga con una fuente distinta antes de que se muestre la definida?», «1»): las letras que se ven al abrir la página (Syne, Poppins normal y Poppins media) se piden lo primero, para que no salga antes la letra del sistema. */
-add_action( 'wp_head', function () { echo '<link rel="preload" href="/manual/estilos/fonts/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>'; }, 0 );
+add_action( 'wp_head', function () { echo '<link rel="preload" href="/manual/estilos/fonts/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>'; }, 0 );
 add_action( 'wp_head', function () {
 	echo '<link rel="stylesheet" id="cfs-componentes-css" href="' . esc_url( home_url( '/manual/estilos/cfs-componentes.css' ) ) . '?v=' . substr( md5( (string) get_option( 'cfs_manual_' . md5( 'estilos/cfs-componentes.css' ) . '_ult', '' ) ), 0, 8 ) /* cambia cuando cambia en GitHub */ . '">' . "\n";
 }, 2 );
