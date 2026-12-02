@@ -257,6 +257,7 @@ ICO["online"]="<g> <circle cx=\"12\" cy=\"12\" fill=\"none\" r=\"11.2\" stroke=\
   var ventCms = cms && cms.ventajas ? cms.ventajas.filter(function (v) { return v && v.ficha && v.active !== false; }).sort(function (x, y) { return (x.order || 0) - (y.order || 0); }) : [];
   function icoVentaja(t) {
     /* 19-11-2026, Frankie: «propaga en web y Sketch». Las ventajas siguen la misma norma de iconos. */
+    /* 02-12-2026: Tatanka ya no pone el título de cada ventaja en un h2 sino en un strong dentro de su caja «__title»; se lee de ahí si no hay h2. */
     var n = iconoPunto(t); if (n !== 'check') { return n; }
     t = t.toLowerCase();
     if (/validez|prueba/.test(t)) { return 'validez'; }
@@ -270,7 +271,7 @@ ICO["online"]="<g> <circle cx=\"12\" cy=\"12\" fill=\"none\" r=\"11.2\" stroke=\
     return '<li class="ventaja" data-icono="tatanka-icono-' + icoVentaja(t) + '"><span class="ventaja-ic">' + svg(icoVentaja(t), 32) + '</span><h2>' + esc(t) + '</h2><p>' + esc(verdad(v.ficha.content || '')) + '</p></li>';
   }).join('') + '</ul>' : feats.length ? '<ul aria-label="Ventajas de la plantilla" class="ventajas" style="grid-template-columns:repeat(' + feats.length + ',minmax(0,1fr))">' + feats.map(function (f) {
     var im = q1('img', f);
-    return '<li class="ventaja"><span class="ventaja-ic">' + (im ? '<img alt="" aria-hidden="true" src="' + esc(im.getAttribute('src')) + '" width="40" height="40">' : '') + '</span><h2>' + esc(tx(q1('h2', f))) + '</h2><p>' + esc(tx(q1('p', f))) + '</p></li>';
+    return '<li class="ventaja"><span class="ventaja-ic">' + (im ? '<img alt="" aria-hidden="true" src="' + esc(im.getAttribute('src')) + '" width="40" height="40">' : '') + '</span><h2>' + esc(tx(q1('h2', f) || q1('[class*="__title"]', f))) + '</h2><p>' + esc(tx(q1('p', f))) + '</p></li>';
   }).join('') + '</ul>' : '';
 
   /* Fotos de la ficha (17-11-2026): todas las que trae el visor de Tatanka, con su título y su texto alternativo; nexo-fotos.js las usa para ampliar y para el carrusel si hay más de una. */
