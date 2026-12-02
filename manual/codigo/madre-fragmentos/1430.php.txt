@@ -276,6 +276,12 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 						$ic = $d->createElement( 'span' ); $ic->setAttribute( 'class', 'icono' ); $ic->setAttribute( 'data-icono', $q[0] ); $ic->setAttribute( 'aria-hidden', 'true' ); $la->appendChild( $ic ); $sp->appendChild( $la );
 					}
 				}
+				/* 02-12-2026 (Frankie: «las fechas deben ser relativas: hoy, ayer y fecha»): la fecha de alta dice «Hoy», «Ayer» o la fecha; la fecha completa, al pasar el ratón. Rhino no da la hora del alta, por eso no sale «a las». */
+				$ifa = -1; foreach ( iterator_to_array( $x->query( './/thead/tr/th', $tc ) ) as $k => $h ) { if ( 'fecha alta' === strtolower( trim( $h->textContent ) ) ) { $ifa = $k; } }
+				if ( $ifa >= 0 ) { $hoy = current_time( 'd/m/Y' ); $ayer = wp_date( 'd/m/Y', current_time( 'timestamp', true ) - DAY_IN_SECONDS );
+					foreach ( iterator_to_array( $x->query( './/tbody/tr', $tc ) ) as $tr ) { $c = $x->query( './td', $tr )->item( $ifa ); if ( ! $c ) { continue; } $f = trim( $c->textContent ); if ( ! preg_match( '#^\d{2}/\d{2}/\d{4}$#', $f ) ) { continue; }
+						$rel = $f === $hoy ? 'Hoy' : ( $f === $ayer ? 'Ayer' : '' ); if ( '' === $rel ) { continue; }
+						while ( $c->firstChild ) { $c->removeChild( $c->firstChild ); } $sp = $d->createElement( 'span' ); $sp->setAttribute( 'data-orden', $f ); $sp->setAttribute( 'title', $f ); $sp->appendChild( $d->createTextNode( $rel ) ); $c->appendChild( $sp ); } }
 				/* 02-12-2026 (Frankie: «cada icono debe tener un label de info en rollover»): todo lo que dice su nombre al pasar el ratón usa la etiqueta de información del manual (etiqueta-info). */
 				foreach ( iterator_to_array( $x->query( './/tbody//*[@title]', $tc ) ) as $el ) {
 					$tt = $el->getAttribute( 'title' ); if ( '' === trim( $tt ) ) { continue; }
@@ -393,7 +399,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn35_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn36_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
