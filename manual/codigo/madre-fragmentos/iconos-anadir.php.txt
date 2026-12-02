@@ -1,0 +1,83 @@
+/* Reflejo en GitHub del fragmento de Madre «[M3 Iconos] Claude - botón «Añadir a la galería» del buscador de Hugeicons». Esta primera línea no se copia. */
+
+/* [M3 Iconos] Claude - botón «Añadir a la galería» del buscador de Hugeicons del manual.
+ * 02-12-2026 Claude (Frankie, 16:03 «2»: el botón lo añade al momento).
+ * Quien tiene la sesión de Master abierta pulsa «Añadir a la galería» en m-cfs.us/manual/#iconos: Madre trae el icono de Hugeicons (en vector),
+ * lo guarda en GitHub (cfs-publico: estilos del manual, lista de la galería y versión de la página) y deja la nueva versión ya puesta en Madre y nexo.
+ * Necesita una llave de GitHub que guarda Frankie en Ajustes › Iconos de la galería (Claude no la ve ni la escribe).
+ * Volver atrás: desactivar este fragmento (lo ya añadido se quita revirtiendo su cambio en GitHub). */
+if ( ! function_exists( 'cfs_icono_anadir' ) ) {
+	function cfs_icono_gh( $metodo, $ruta, $llave, $cuerpo = null ) {
+		$a = array( 'method' => $metodo, 'timeout' => 25, 'headers' => array( 'Authorization' => 'Bearer ' . $llave, 'Accept' => 'application/vnd.github+json', 'User-Agent' => 'm-cfs.us', 'X-GitHub-Api-Version' => '2022-11-28' ) );
+		if ( null !== $cuerpo ) { $a['body'] = wp_json_encode( $cuerpo ); $a['headers']['Content-Type'] = 'application/json'; }
+		$r = wp_remote_request( 'https://api.github.com/repos/frankie-cmyk/cfs-publico/contents/' . $ruta . ( 'GET' === $metodo ? '?ref=main' : '' ), $a );
+		if ( is_wp_error( $r ) ) { return $r; }
+		$c = (int) wp_remote_retrieve_response_code( $r ); $j = json_decode( wp_remote_retrieve_body( $r ), true );
+		if ( $c < 200 || $c > 299 ) { return new WP_Error( 'github', 'GitHub no lo ha aceptado (' . $c . ( isset( $j['message'] ) ? ': ' . $j['message'] : '' ) . ').' ); }
+		return $j;
+	}
+	function cfs_icono_lee( $ruta, $llave ) {
+		$j = cfs_icono_gh( 'GET', $ruta, $llave );
+		if ( is_wp_error( $j ) ) { return $j; }
+		return array( base64_decode( str_replace( "\n", '', (string) $j['content'] ) ), (string) $j['sha'] );
+	}
+	function cfs_icono_guarda( $ruta, $texto, $sha, $msg, $llave ) {
+		$j = cfs_icono_gh( 'PUT', $ruta, $llave, array( 'message' => $msg, 'content' => base64_encode( $texto ), 'sha' => $sha, 'branch' => 'main' ) );
+		if ( is_wp_error( $j ) ) { return $j; }
+		update_option( 'cfs_manual_' . md5( substr( $ruta, strlen( 'manual/' ) ) ) . '_ult', base64_encode( $texto ), false );
+		return isset( $j['commit']['sha'] ) ? (string) $j['commit']['sha'] : '';
+	}
+	function cfs_icono_url( $body ) {
+		$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' . str_replace( 'currentColor', '#000', $body ) . '</svg>';
+		return 'url("data:image/svg+xml,' . strtr( rawurlencode( $svg ), array( '%20' => ' ', '%3D' => '=', '%3A' => ':', '%2F' => '/', '%2C' => ',', '%3B' => ';', '%28' => '(', '%29' => ')' ) ) . '")';
+	}
+	function cfs_icono_anadir( $req ) {
+		$n = strtolower( trim( (string) $req->get_param( 'nombre' ) ) );
+		if ( ! preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $n ) ) { return new WP_Error( 'nombre', 'Ese nombre de icono no es válido.', array( 'status' => 400 ) ); }
+		$tit = sanitize_text_field( (string) $req->get_param( 'titulo' ) ); if ( '' === $tit ) { $tit = $n; }
+		$llave = (string) get_option( 'cfs_github_llave_iconos', '' );
+		if ( '' === $llave ) { return new WP_Error( 'llave', 'Falta guardar la llave de GitHub en Madre (Ajustes › Iconos de la galería).', array( 'status' => 400 ) ); }
+		$r = wp_remote_get( 'https://api.iconify.design/hugeicons/' . $n . '.svg', array( 'timeout' => 15 ) );
+		$svg = is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ? '' : (string) wp_remote_retrieve_body( $r );
+		if ( false === strpos( $svg, '<svg' ) || false === strpos( $svg, '</svg>' ) ) { return new WP_Error( 'hugeicons', 'No se ha encontrado «' . $n . '» en Hugeicons.', array( 'status' => 404 ) ); }
+		$body = preg_replace( '#^.*?<svg[^>]*>|</svg>\s*$#s', '', $svg );
+		$css = cfs_icono_lee( 'manual/estilos/cfs-componentes.css', $llave ); if ( is_wp_error( $css ) ) { return $css; }
+		if ( false !== strpos( $css[0], '--icono-' . $n . ':' ) ) { return array( 'ok' => true, 'ya' => true, 'mensaje' => '«' . $n . '» ya está en la galería.' ); }
+		$i = strpos( $css[0], ':root{--icono-' ); if ( false === $i ) { return new WP_Error( 'css', 'No encuentro la galería en los estilos del manual.' ); }
+		$j = strpos( $css[0], '}', $i ); $k = strpos( $css[0], "\n", $j );
+		$nuevo = substr( $css[0], 0, $j ) . ';--icono-' . $n . ':' . cfs_icono_url( $body ) . substr( $css[0], $j, $k + 1 - $j ) . '.icono[data-icono="' . $n . '"]{--icono-forma:var(--icono-' . $n . ')}' . "\n" . substr( $css[0], $k + 1 );
+		$js = cfs_icono_lee( 'manual/manual.js', $llave ); if ( is_wp_error( $js ) ) { return $js; }
+		if ( ! preg_match( '/^    var grupos = (\[\["Secciones y apartados de Madre".*\]);$/m', $js[0], $m, PREG_OFFSET_CAPTURE ) ) { return new WP_Error( 'js', 'No encuentro la lista de la galería en el manual.' ); }
+		$g = json_decode( $m[1][0], true ); if ( ! is_array( $g ) ) { return new WP_Error( 'js', 'No puedo leer la lista de la galería.' ); }
+		$gr = 'Añadidos desde el buscador'; $pos = -1;
+		foreach ( $g as $x => $grupo ) { if ( $grupo[0] === $gr ) { $pos = $x; } }
+		if ( $pos < 0 ) { $g[] = array( $gr, array() ); $pos = count( $g ) - 1; }
+		$u = wp_get_current_user();
+		$g[ $pos ][1][] = array( $n, $tit, 'Disponible (añadido por ' . $u->display_name . ' el ' . wp_date( 'd-m-Y' ) . ')' );
+		$jsn = substr( $js[0], 0, $m[1][1] ) . wp_json_encode( $g, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . substr( $js[0], $m[1][1] + strlen( $m[1][0] ) );
+		$ix = cfs_icono_lee( 'manual/index.html', $llave ); if ( is_wp_error( $ix ) ) { return $ix; }
+		$ixn = preg_replace_callback( '/(cfs-componentes\.css|manual\.js)\?v=(\d+)/', function ( $q ) { return $q[1] . '?v=' . ( (int) $q[2] + 1 ); }, $ix[0] );
+		$msg = 'Iconos: añadido «' . $n . '» (' . $tit . ') desde el buscador del manual (' . $u->display_name . ')';
+		$a = cfs_icono_guarda( 'manual/estilos/cfs-componentes.css', $nuevo, $css[1], $msg, $llave ); if ( is_wp_error( $a ) ) { return $a; }
+		$b = cfs_icono_guarda( 'manual/manual.js', $jsn, $js[1], $msg, $llave ); if ( is_wp_error( $b ) ) { return $b; }
+		$c = cfs_icono_guarda( 'manual/index.html', $ixn, $ix[1], $msg, $llave ); if ( is_wp_error( $c ) ) { return $c; }
+		return array( 'ok' => true, 'mensaje' => '«' . $n . '» ya está en la galería y se puede usar en Madre y nexo.', 'version' => $c );
+	}
+	add_action( 'rest_api_init', function () {
+		register_rest_route( 'cfs-madre/v1', '/icono-anadir', array( 'methods' => 'POST', 'callback' => 'cfs_icono_anadir', 'permission_callback' => function () { return current_user_can( 'manage_options' ); } ) );
+		register_rest_route( 'cfs-madre/v1', '/icono-anadir', array( 'methods' => 'GET', 'callback' => function () { return array( 'puede' => true, 'llave' => '' !== (string) get_option( 'cfs_github_llave_iconos', '' ) ); }, 'permission_callback' => function () { return current_user_can( 'manage_options' ); } ) );
+	} );
+	add_action( 'admin_menu', function () {
+		add_options_page( 'Iconos de la galería', 'Iconos de la galería', 'manage_options', 'cfs-iconos-llave', function () {
+			if ( ! current_user_can( 'manage_options' ) ) { return; }
+			if ( isset( $_POST['cfs_llave_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['cfs_llave_nonce'] ) ), 'cfs_llave' ) ) {
+				if ( ! empty( $_POST['borrar'] ) ) { delete_option( 'cfs_github_llave_iconos' ); echo '<div class="notice notice-success"><p>Llave borrada.</p></div>'; }
+				elseif ( ! empty( $_POST['llave'] ) ) { update_option( 'cfs_github_llave_iconos', trim( sanitize_text_field( wp_unslash( $_POST['llave'] ) ) ), false ); echo '<div class="notice notice-success"><p>Llave guardada.</p></div>'; }
+			}
+			$hay = '' !== (string) get_option( 'cfs_github_llave_iconos', '' );
+			echo '<div class="wrap"><h1>Iconos de la galería</h1><p>Para que el botón «Añadir a la galería» del manual guarde los iconos nuevos en GitHub, pega aquí una llave de GitHub con permiso solo para escribir en el repositorio cfs-publico.</p>';
+			echo '<p><b>Estado:</b> ' . ( $hay ? 'hay una llave guardada.' : 'no hay ninguna llave guardada.' ) . '</p>';
+			echo '<form method="post">' . wp_nonce_field( 'cfs_llave', 'cfs_llave_nonce', true, false ) . '<p><input type="password" name="llave" autocomplete="off" class="regular-text" placeholder="Pega aquí la llave"></p><p><button class="button button-primary">Guardar la llave</button> ' . ( $hay ? '<button class="button" name="borrar" value="1">Borrar la llave</button>' : '' ) . '</p></form></div>';
+		} );
+	} );
+}
