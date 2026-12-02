@@ -382,7 +382,7 @@ html.nx-buscador [class*="DraftPagination-module__"][class*="__pageSize"] select
 .nx-apagado{opacity:var(--ttk-boton-desactivado,.4);pointer-events:none}
 @media (max-width:767px){.nx-fila-plantilla{grid-template-columns:1fr;gap:0}.nx-fila-foto{min-height:var(--nx-fila-foto-alto-min-2)}.nx-fila-centro{padding:var(--ttk-espacio-16)}.nx-fila-lado{border-left:0;border-top:var(--ttk-borde) solid var(--ttk-color-linea)}}
 /* 02-12-2026 Claude (Frankie, CAMBIALO: «las bandas flotantes, ambas deben comportarse igual y tener los estilos oportunos a sus entornos»): la franja del editor es la «franja de acción» del manual (franja-accion…, cfs-franja.js); aquí solo queda lo propio del editor (título cortado, Ver metadatos, ojo, aviso de cambios). Copia anterior: Nexo_/zz_Versiones anteriores/2026-12-02 2118 nexo.css. */
-.nx-barra-linea .nx-ed-meta{font:inherit}
+.nx-barra-linea .nx-ed-meta{font:inherit;font-weight:var(--ttk-peso-negrita)}
 html.nx-edicion body{padding-bottom:var(--ttk-espacio-80)}
 
 /* Área de usuario (Claude 18-11-2026, Frankie: «ok»). Índice de las copias de las páginas de dentro de Tatanka; solo para quien ha entrado en m-cfs.us. Rejilla de 1360, filas como la fila de plantilla: nombre en Párrafo negrita, ruta y fecha en Pequeño gris, botón secundario a la derecha. Volver atrás: borrar este bloque. */
