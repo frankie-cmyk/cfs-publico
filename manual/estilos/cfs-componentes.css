@@ -680,10 +680,23 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .verificar-caja .formulario{width:100%;max-width:none;align-items:center}
 .verificar-caja .campo-grupo{align-items:center}
 .verificar-caja .campo-etiqueta{justify-content:center}
+.verificar-caja .filtro-chips{gap:var(--ttk-espacio-8);margin-bottom:var(--ttk-espacio-32)}
+.verificar-caja .formulario{gap:var(--ttk-espacio-32)}
+.verificar-caja .formulario-botones{gap:var(--ttk-espacio-16)}
+/* La ayuda y los errores, en su letra (la caja de texto agranda los párrafos) y centrados bajo su campo. */
+.verificar-caja .campo-ayuda,.verificar-caja .campo-error{max-width:none;font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto)}
+.verificar-caja .campo-error{justify-content:center}
+.verificar-caja .campo-ayuda{color:var(--ttk-campo-ayuda,var(--ttk-color-texto-secundario))}
+/* Las casillas de la clave llenan su columna, al mismo ancho que el CFScode. */
+.verificar-caja .clave-posiciones{width:100%;grid-template-columns:repeat(7,minmax(0,1fr))}
+/* «No tengo clave»: en el sitio de la clave, ¿quién eres? con dos botones del mismo tamaño. */
+.verificar-elegir{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ttk-espacio-8);width:100%}
+.verificar-elegir .boton{width:100%;min-width:0}
 .verificar-fila{display:grid;grid-template-columns:repeat(var(--ttk-ret-escritorio-columnas),minmax(0,1fr));column-gap:var(--ttk-ret-escritorio-hueco);row-gap:var(--ttk-espacio-16);width:100%}
 .verificar-fila>.campo-grupo{margin-top:0;width:auto;max-width:none;min-width:0}
 .verificar-fila>.campo-grupo:first-child{grid-column:2 / 7}
-.verificar-fila>.campo-grupo:nth-child(2){grid-column:7 / 12}
-@media (min-width:1025px){.verificar-fila .campo-ayuda{white-space:nowrap}}
-@media (max-width:1024px){.verificar-fila{grid-template-columns:repeat(var(--ttk-ret-tableta-columnas),minmax(0,1fr));column-gap:var(--ttk-ret-tableta-hueco)}.verificar-fila>.campo-grupo:first-child{grid-column:1 / 5}.verificar-fila>.campo-grupo:nth-child(2){grid-column:5 / 9}}
-@media (max-width:767px){.verificar-fila{grid-template-columns:minmax(0,1fr)}.verificar-fila>.campo-grupo:first-child,.verificar-fila>.campo-grupo:nth-child(2){grid-column:1 / -1}.verificar-caja{padding-left:var(--ttk-espacio-16);padding-right:var(--ttk-espacio-16)}}
+.verificar-fila>.campo-grupo:nth-child(n+2){grid-column:7 / 12}
+.verificar-fila-una>.campo-grupo:first-child{grid-column:4 / 10}
+.verificar-caja .archivo{max-width:none;min-height:var(--ttk-campo-alto-grande)}
+@media (max-width:1024px){.verificar-fila{grid-template-columns:repeat(var(--ttk-ret-tableta-columnas),minmax(0,1fr));column-gap:var(--ttk-ret-tableta-hueco)}.verificar-fila>.campo-grupo:first-child{grid-column:1 / 5}.verificar-fila>.campo-grupo:nth-child(n+2){grid-column:5 / 9}.verificar-fila-una>.campo-grupo:first-child{grid-column:2 / 8}}
+@media (max-width:767px){.verificar-fila{grid-template-columns:minmax(0,1fr)}.verificar-fila>.campo-grupo:first-child,.verificar-fila>.campo-grupo:nth-child(n+2),.verificar-fila-una>.campo-grupo:first-child{grid-column:1 / -1}.verificar-caja{padding-left:var(--ttk-espacio-16);padding-right:var(--ttk-espacio-16)}}

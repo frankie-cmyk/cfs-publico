@@ -536,14 +536,14 @@
     var pantalla =
       et(1, 'Hero: título, entradilla y foto de Verify (portada de Tatanka, de lado a lado; del gestor de contenidos)') +
       '<section class="portada-tatanka"><div class="portada-fondo" style="background-image:url(' + NX + 'fondo_verify_mobile_d39dfbb627.png)"></div><h1 class="portada-titulo">Verificación en línea</h1><p>Comprueba tus evidencias y documentos al instante.</p><p>Consulta el estado y las interacciones de tus comunicaciones desde tu área de usuario.</p></section>' +
-      et(2, 'La herramienta de verificar, centrada y sin título (ya se está en Verify): pestañas CFScode y CRC, el CFScode y las posiciones de la clave en campos grandes y en una sola fila (en el móvil, uno debajo del otro), y los botones (de la plataforma)') +
-      '<article class="texto-caja verificar-caja"><div class="filtro-chips" role="tablist" style="margin-bottom:var(--ttk-espacio-24)"><button type="button" class="chip chip-elegida" aria-pressed="true">CFScode</button><button type="button" class="chip" aria-pressed="false">CRC</button></div>' +
-        '<form class="formulario" style="display:flex;flex-direction:column;gap:var(--ttk-espacio-16)" onsubmit="return false">' +
+      et(2, 'La herramienta de verificar, centrada y sin título (ya se está en Verify): pestañas CFScode y CRC, el CFScode y las posiciones de la clave en campos grandes y en una sola fila (en el móvil, uno debajo del otro), y los botones grandes; «No tengo clave» pone en el sitio de la clave «¿Quién eres?» con Remitente y Destinatario (de la plataforma)') +
+      '<article class="texto-caja verificar-caja"><div class="filtro-chips" role="tablist"><button type="button" class="chip chip-elegida" aria-pressed="true">CFScode</button><button type="button" class="chip" aria-pressed="false">CRC</button></div>' +
+        '<form class="formulario" style="display:flex;flex-direction:column" onsubmit="return false">' +
           '<div class="verificar-fila">' +
           '<div class="campo-grupo"><label class="campo-etiqueta">Introduce el CFScode del CFSdata <span class="campo-obligatorio">*</span></label><input class="campo campo-grande"></div>' +
           '<div class="campo-grupo"><span class="campo-etiqueta">Posiciones de la clave <span class="campo-obligatorio">*</span></span><div class="clave-posiciones" role="group">' + casillas + '</div><p class="campo-ayuda">Escribe las cifras de tu clave que ocupan las posiciones 2, 4 y 6.</p></div>' +
           '</div>' +
-          '<div class="formulario-botones"><button type="submit" class="boton boton-principal">Verificar</button><button type="button" class="boton boton-secundario boton-pequeno">No tengo clave</button></div>' +
+          '<div class="formulario-botones"><button type="submit" class="boton boton-principal boton-grande">Verificar</button><button type="button" class="boton boton-secundario boton-grande">No tengo clave</button></div>' +
         '</form></article>' +
       et(3, 'Información: título y dos columnas (las dos compulsas; del gestor de contenidos)') +
       '<h2 class="titulo-bloque">Cómo funciona: compulsa por cfsData y compulsa CRC</h2><div class="reticula"><article class="seccion col-6"><p class="seccion-texto">Compulsa por cfsData. En el momento del envío se estampa el CfsCode, una codificación única para cada comunicación generada…</p></article><article class="seccion col-6"><p class="seccion-texto">Compulsa CRC. Todos los ficheros adjuntos enviados a través de la plataforma Confirmsign quedan estampados con el código CRC…</p></article></div>' +

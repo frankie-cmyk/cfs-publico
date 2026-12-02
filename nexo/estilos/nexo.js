@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202l'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202m'; document.head.appendChild(l);
 })();
 
 
@@ -1042,19 +1042,20 @@ window.nxCarrusel = function (list, ant, sig, modo) {
             '<div class="clave-posiciones" role="group" aria-labelledby="nx-v-clave-et">' + casillas + '</div>' +
             '<p class="campo-ayuda">Escribe las cifras de tu clave que ocupan las posiciones ' + nums.slice(0, 2).join(', ') + ' y ' + nums[2] + '.</p>' +
             '<p class="campo-error" id="nx-v-clave-error" hidden>Es necesario cubrir las posiciones de la clave.</p></div>' +
+          '<div class="campo-grupo nx-verify-pedir" hidden><span class="campo-etiqueta" id="nx-v-quien-et">¿Quién eres? <span class="campo-obligatorio" aria-hidden="true">*</span></span>' +
+            '<div class="verificar-elegir" role="group" aria-labelledby="nx-v-quien-et"><button type="button" class="boton boton-secundario boton-grande" data-quien="remitente">Remitente</button><button type="button" class="boton boton-secundario boton-grande" data-quien="destinatario">Destinatario</button></div>' +
+            '<p class="campo-ayuda">Introduce el CFScode y dinos quién eres para que podamos enviarte la clave correspondiente.</p></div>' +
           '</div>' +
-          '<div class="formulario-botones"><button type="submit" class="boton boton-principal">Verificar</button>' +
-            '<button type="button" class="boton boton-secundario boton-pequeno nx-verify-sinclave" aria-expanded="false">No tengo clave</button></div>' +
-          '<section class="aviso-info nx-verify-pedir" hidden><p class="aviso-cab">Introduce el CFScode y dinos quién eres para que podamos enviarte la clave correspondiente.</p>' +
-            '<div class="formulario-botones"><button type="button" class="boton boton-secundario" data-quien="remitente">Remitente</button><button type="button" class="boton boton-secundario" data-quien="destinatario">Destinatario</button></div></section>' +
+          '<div class="formulario-botones"><button type="submit" class="boton boton-principal boton-grande">Verificar</button>' +
+            '<button type="button" class="boton boton-secundario boton-grande nx-verify-sinclave" aria-expanded="false">No tengo clave</button></div>' +
           '<section class="aviso-info nx-verify-resultado" hidden role="status"></section>' +
         '</form>' +
         '<form class="formulario nx-verify-panel" data-p="crc" hidden novalidate>' +
-          '<div class="campo-grupo"><span class="campo-etiqueta">Sube el fichero del que quieres obtener el CRC <span class="campo-obligatorio" aria-hidden="true">*</span></span>' +
+          '<div class="verificar-fila verificar-fila-una"><div class="campo-grupo"><span class="campo-etiqueta">Sube el fichero del que quieres obtener el CRC <span class="campo-obligatorio" aria-hidden="true">*</span></span>' +
             '<label class="archivo"><input type="file" class="archivo-input" aria-describedby="nx-v-file-error"><span class="boton boton-secundario boton-pequeno archivo-boton">Elegir archivo</span><span class="archivo-nombre">Ningún archivo elegido</span></label>' +
-            '<p class="campo-error" id="nx-v-file-error" hidden>Es necesario subir un fichero.</p></div>' +
-          '<div class="formulario-botones"><button type="submit" class="boton boton-principal">Verificar</button>' +
-            '<a class="boton boton-secundario boton-pequeno" href="#como-funciona">¿Cómo funciona la consulta del código CRC?</a></div>' +
+            '<p class="campo-ayuda"><a href="#como-funciona">¿Cómo funciona la consulta del código CRC?</a></p>' +
+            '<p class="campo-error" id="nx-v-file-error" hidden>Es necesario subir un fichero.</p></div></div>' +
+          '<div class="formulario-botones"><button type="submit" class="boton boton-principal boton-grande">Verificar</button></div>' +
           '<section class="aviso-info nx-verify-resultado" hidden role="status"></section>' +
         '</form>' +
           '</article>' +
