@@ -68,7 +68,11 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'form' ) ) as $f ) {
 			$abs = WP_Http::make_absolute_url( $f->getAttribute( 'action' ) ? $f->getAttribute( 'action' ) : $url, $url ); $in = cfs_rhn_dentro( $abs );
 			if ( 'get' === strtolower( $f->getAttribute( 'method' ) ? $f->getAttribute( 'method' ) : 'get' ) && null !== $in && ! cfs_rhn_peligro( $in ) ) { $f->setAttribute( 'action', home_url( '/nexoRHN/' . strtok( $in, '?' ) ) ); }
-			else { $f->setAttribute( 'action', $abs ); $f->setAttribute( 'target', '_blank' ); $f->setAttribute( 'class', trim( $f->getAttribute( 'class' ) . ' rhn-accion' ) ); }
+			else {
+				/* Lo que cambia algo no se envía desde aquí: el formulario queda quieto y sus botones, apagados. */
+				$f->removeAttribute( 'action' ); $f->setAttribute( 'class', trim( $f->getAttribute( 'class' ) . ' rhn-accion' ) ); $f->setAttribute( 'data-rhn', 'solo-mirar' );
+				foreach ( iterator_to_array( $x->query( './/button | .//input[@type="submit" or @type="button" or @type="image" or @type="reset"]', $f ) ) as $bt ) { $bt->setAttribute( 'disabled', 'disabled' ); $bt->setAttribute( 'title', 'Esto se hace en el Rhino actual' ); }
+			}
 		}
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'input' ) ) as $e ) {
 			$t = strtolower( $e->getAttribute( 'type' ) ? $e->getAttribute( 'type' ) : 'text' );
@@ -77,7 +81,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			elseif ( ! in_array( $t, array( 'hidden', 'radio', 'file', 'image' ), true ) ) { $e->setAttribute( 'class', 'campo' ); }
 		}
 		foreach ( array( 'select', 'textarea' ) as $tg ) { foreach ( iterator_to_array( $cont->getElementsByTagName( $tg ) ) as $e ) { $e->setAttribute( 'class', 'campo' ); } }
-		foreach ( iterator_to_array( $cont->getElementsByTagName( 'button' ) ) as $e ) { $e->setAttribute( 'class', 'boton boton-secundario boton-pequeno' ); }
+		foreach ( iterator_to_array( $cont->getElementsByTagName( 'button' ) ) as $e ) { $e->setAttribute( 'class', 'boton boton-secundario boton-pequeno' ); if ( ! $x->query( 'ancestor::form', $e )->length ) { $e->setAttribute( 'disabled', 'disabled' ); $e->setAttribute( 'title', 'Esto se hace en el Rhino actual' ); } }
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'table' ) ) as $e ) { $e->setAttribute( 'class', 'tabla' ); $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $e->parentNode->replaceChild( $w, $e ); $w->appendChild( $e ); }
 		$cuerpo = ''; foreach ( iterator_to_array( $cont->childNodes ) as $c ) { $cuerpo .= $d->saveHTML( $c ); }
 		/* Menú: el de Rhino, tal cual, con los iconos de la galería. */
@@ -108,7 +112,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$o = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( ( $titulo ? $titulo . ' · ' : '' ) . 'nexoRHN · Rhino' ) . '</title>';
 		$o .= '<link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-tokens.css' ) ) . '?v=' . $v( 'cfs-tokens.css' ) . '"><link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-componentes.css' ) ) . '?v=' . $v( 'cfs-componentes.css' ) . '">';
 		$o .= '<style>' . cfs_rhn_css() . '</style></head><body class="rhn">';
-		$o .= '<p class="rhn-aviso">nexoRHN · Rhino de transición, leído en directo del Rhino real · solo para mirar: lo que cambia algo se abre en el Rhino actual · ' . esc_html( wp_date( 'd-m-Y H:i' ) ) . '</p>';
+		$o .= '<p class="rhn-aviso">nexoRHN · Rhino de transición, leído en directo del Rhino real · solo para mirar: lo que cambia algo se hace en el Rhino actual · ' . esc_html( wp_date( 'd-m-Y H:i' ) ) . '</p>';
 		$o .= '<header class="rhn-cab sobre-oscuro"><a class="rhn-marca" href="' . esc_url( home_url( '/nexoRHN/' ) ) . '">Confirmsign <span>Rhino</span></a><a class="boton boton-secundario boton-pequeno" href="' . esc_url( $real . $ruta ) . '" target="_blank" rel="noopener">Abrir en el Rhino actual</a></header>';
 		$o .= '<div class="rhn-cuerpo"><nav class="rhn-menu" aria-label="Menú de Rhino">' . $menu . '</nav><main class="rhn-pagina">';
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
@@ -134,7 +138,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		. '.rhn-pagina .campo{width:auto;min-width:160px;max-width:100%}.rhn-pagina textarea.campo{min-width:320px;min-height:90px}'
 		. '.rhn-pagina a{color:var(--ttk-color-texto)}.rhn-pagina img{max-width:100%;height:auto}'
 		. '.rhn-pagina .tabla th,.rhn-pagina .tabla td{padding:var(--ttk-espacio-8) var(--ttk-espacio-12);text-align:left;vertical-align:top}'
-		. '.rhn-accion .boton{opacity:.75}.rhn-accion .boton::after{content:" ↗"}'
+		. '.rhn-pagina .boton[disabled]{opacity:.45;cursor:not-allowed}'
 		. '.rhn-pagina .modal,.rhn-pagina .hide,.rhn-pagina [aria-hidden="true"].fade{display:none}'
 		. '@media (max-width:900px){.rhn-cuerpo{grid-template-columns:1fr}.rhn-menu{border-right:0;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea)}.rhn-pagina{padding:var(--ttk-espacio-16)}}';
 	}
