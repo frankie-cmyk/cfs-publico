@@ -501,13 +501,13 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .banda-foto-derecha .banda-foto-botones{justify-content:flex-end}
 .banda-foto-logo{width:min(34%,219px);height:auto;margin:0 0 var(--ttk-espacio-24)}
 .banda-foto .banda-foto-contenido .banda-foto-antes{margin:0 0 var(--ttk-espacio-8);font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;color:var(--ttk-color-antetitulo)}
-.banda-foto .banda-foto-contenido h2{margin:0 0 var(--ttk-espacio-16);font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h1);line-height:var(--ttk-letra-h1-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto-sobre-oscuro)}
-.banda-foto-derecha .banda-foto-contenido h2{font-size:var(--ttk-letra-portada);line-height:var(--ttk-letra-portada-alto)}
+.banda-foto .banda-foto-contenido :is(h1,h2){margin:0 0 var(--ttk-espacio-16);font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h1);line-height:var(--ttk-letra-h1-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto-sobre-oscuro)}
+.banda-foto-derecha .banda-foto-contenido :is(h1,h2){font-size:var(--ttk-letra-portada);line-height:var(--ttk-letra-portada-alto)}
 .banda-foto .banda-foto-contenido p{margin:0;font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto);color:var(--ttk-color-texto-sobre-oscuro)}
 .banda-foto-derecha .banda-foto-contenido p{font-weight:var(--ttk-peso-negrita)}
 .banda-foto-botones{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-12);margin-top:var(--ttk-espacio-24)}
 .banda-foto-botones .boton{min-width:185px}
-@media (max-width:767px){.banda-foto,.banda-foto-derecha{padding:var(--ttk-espacio-40) 28px}.banda-foto .banda-foto-contenido h2,.banda-foto-derecha .banda-foto-contenido h2{font-size:26px;line-height:30px}.banda-foto .banda-foto-contenido p{font-size:var(--ttk-letra-parrafo);line-height:22px}.banda-unete{gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16)}}
+@media (max-width:767px){.banda-foto,.banda-foto-derecha{padding:var(--ttk-espacio-40) 28px}.banda-foto .banda-foto-contenido :is(h1,h2),.banda-foto-derecha .banda-foto-contenido :is(h1,h2){font-size:26px;line-height:30px}.banda-foto .banda-foto-contenido p{font-size:var(--ttk-letra-parrafo);line-height:22px}.banda-unete{gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16)}}
 
 /* Cifra destacada: dos piezas. Cifra en tarjeta con raya de estado (Madre, En datos, fr. 492) y cifra grande que gira, sin caja (Tatanka, portada). */
 /* Cifra en tarjeta: medida en Madre, En datos (30-11-2026). Raya de 4 a la izquierda según el estado: verde bien, naranja atender (la cifra también naranja), rojo mal, gris sin estado. */

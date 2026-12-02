@@ -956,7 +956,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       fila.appendChild(x); fila.appendChild(b); li.appendChild(fila); li.appendChild(su); ul.appendChild(li);
     };
     var logo = document.querySelector('a[class*="logoLink"]');
-    var ver = document.createElement('a'); ver.className = P + 'cfsMobileVerifyLink'; ver.href = logo ? logo.href : '/'; ver.setAttribute('aria-label', 'Ir a Verify');
+    var ver = document.createElement('a'); ver.className = P + 'cfsMobileVerifyLink'; ver.href = '/nexoTTK/verify/'; /* 02-12-2026: Verify del nexo (Frankie: «2») */ ver.setAttribute('aria-label', 'Ir a Verify');
     ver.innerHTML = '<img src="https://tatanka-sandbox.confirmsign.com/verify-logo.png" alt="" width="102" height="33"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 5 5 5-5 5"></path></svg>';
     panel.appendChild(ver); caja.appendChild(panel);
     t.setAttribute('aria-controls', panel.id); t.setAttribute('aria-expanded', 'false');
@@ -978,4 +978,136 @@ window.nxCarrusel = function (list, ant, sig, modo) {
   };
   cambia(); if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', cambia); }
   var n = 0, r = setInterval(function () { cambia(); if (++n > 10) { clearInterval(r); } }, 500);
+})();
+
+/* Página de Verify en el nexo (Claude 02-12-2026, Frankie: «hay un banner en Tatanka que debe linkar a este servicio», «2»,
+ * «es solo el diseño y funcionamiento, no necesito que valide desde nexo»). Es la página de app.confirmsign.com/verify con
+ * las piezas del manual: pestañas CFScode y CRC, el CFScode, las posiciones de la clave (tres al azar, como en Verify),
+ * «No tengo clave» (remitente o destinatario), subir el fichero y las dos compulsas. Funciona igual que la de verdad
+ * (pestañas, saltar de casilla, avisos de lo que falta), pero no comprueba nada: eso lo hace la plataforma.
+ * El banner de Verify («Verificar ahora» y «Cómo funciona») y el enlace del menú del móvil llevan aquí. */
+(function () {
+  var d = document, V = '/nexoTTK/verify/';
+  function enlaces() {
+    var t = d.getElementById('verify-banner-42-title'); if (!t) { return; }
+    var c = t.closest('[class*="RegistrationBannerContent-module__"][class*="__content"]') || t.parentElement;
+    [].forEach.call(c.querySelectorAll('button, a'), function (b) {
+      var tx = b.textContent.trim();
+      if (/^Verificar ahora$/i.test(tx) && b.tagName === 'BUTTON') { var a = d.createElement('a'); a.className = b.className; a.href = V; a.innerHTML = b.innerHTML; b.parentNode.replaceChild(a, b); }
+      else if (/^Cómo funciona$/i.test(tx) && b.tagName === 'A') { b.setAttribute('href', V + '#como-funciona'); }
+    });
+  }
+  enlaces(); if (d.readyState === 'loading') { d.addEventListener('DOMContentLoaded', enlaces); } setTimeout(enlaces, 1500);
+  if (!/^\/nexoTTK\/verify\/?$/.test(location.pathname)) { return; }
+  function pinta() {
+    var main = d.querySelector('main'); if (!main || main.getAttribute('data-nx-verify')) { return; }
+    main.setAttribute('data-nx-verify', '1'); d.title = 'Verificación en línea · Confirmsign';
+    d.documentElement.classList.add('nx-verify-pagina');
+    /* Tres posiciones de la clave al azar, como hace Verify en cada visita. */
+    var pos = [0, 1, 2, 3, 4, 5, 6].sort(function () { return Math.random() - 0.5; }).slice(0, 3).sort();
+    var casillas = '';
+    for (var i = 0; i < 7; i++) {
+      var pide = pos.indexOf(i) > -1;
+      casillas += pide ? '<input class="campo nx-verify-cifra" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Posición ' + (i + 1) + ' de la clave" data-i="' + i + '">' : '<input class="campo nx-verify-cifra" value="*" disabled aria-label="Posición ' + (i + 1) + ': no se pide">';
+    }
+    var nums = pos.map(function (p) { return p + 1; });
+    var U = '/nexo-motor/?a=%2Fuploads%2F';
+    var tarjeta = function (t, ps) { return '<article class="seccion nx-verify-compulsa"><h3 class="seccion-cabeza">' + t + '</h3>' + ps.map(function (p) { return '<p class="seccion-texto">' + p + '</p>'; }).join('') + '</article>'; };
+    main.innerHTML =
+      '<div class="nx-verify contenedor">' +
+        '<section class="banda-foto banda-foto-derecha nx-verify-banda"><img class="banda-foto-fondo" src="' + U + 'fondo_verify_mobile_d39dfbb627.png" alt="">' +
+          '<div class="banda-foto-contenido"><img class="banda-foto-logo" src="' + U + 'Logo_verify_034722cdfa.png" alt="Verify"><p class="banda-foto-antes">Verificación en línea</p>' +
+          '<h1>Comprueba tus evidencias y documentos al instante</h1>' +
+          '<p>Consulta el estado y las interacciones de tus comunicaciones desde tu área de usuario. En VERIFY también puedes comprobar la integridad de los documentos y solicitar una compulsa notarial.</p>' +
+          '<div class="banda-foto-botones sobre-oscuro"><a class="boton boton-principal" href="#verificar">Verificar ahora</a><a class="boton boton-secundario" href="#como-funciona">Cómo funciona</a></div></div></section>' +
+        '<div class="reticula nx-verify-ret" id="verificar">' +
+          '<article class="texto-caja col-9 nx-verify-caja">' +
+            '<h2 class="intro-titulo">Verificar</h2>' +
+            '<div class="filtro-chips nx-verify-pestanas" role="tablist" aria-label="Qué quieres comprobar">' +
+              '<button type="button" class="chip chip-elegida" role="tab" aria-pressed="true" aria-selected="true" data-p="cfs">CFScode</button>' +
+              '<button type="button" class="chip" role="tab" aria-pressed="false" aria-selected="false" data-p="crc">CRC</button>' +
+            '</div>' +
+        '<form class="formulario nx-verify-panel" data-p="cfs" novalidate>' +
+          '<div class="campo-grupo"><label class="campo-etiqueta" for="nx-v-code">Introduce el CFScode del CFSdata <span class="campo-obligatorio" aria-hidden="true">*</span></label>' +
+            '<input id="nx-v-code" class="campo" maxlength="40" autocomplete="off" aria-required="true" aria-describedby="nx-v-code-error">' +
+            '<p class="campo-error" id="nx-v-code-error" hidden>Es necesario cubrir el CFScode.</p></div>' +
+          '<div class="campo-grupo nx-verify-clave"><span class="campo-etiqueta" id="nx-v-clave-et">Posiciones de la clave <span class="campo-obligatorio" aria-hidden="true">*</span></span>' +
+            '<div class="nx-verify-cifras" role="group" aria-labelledby="nx-v-clave-et">' + casillas + '</div>' +
+            '<p class="campo-ayuda">Escribe las cifras de tu clave que ocupan las posiciones ' + nums.slice(0, 2).join(', ') + ' y ' + nums[2] + '.</p>' +
+            '<p class="campo-error" id="nx-v-clave-error" hidden>Es necesario cubrir las posiciones de la clave.</p></div>' +
+          '<div class="formulario-botones"><button type="submit" class="boton boton-principal">Verificar</button>' +
+            '<button type="button" class="boton boton-secundario boton-pequeno nx-verify-sinclave" aria-expanded="false">No tengo clave</button></div>' +
+          '<section class="aviso-info nx-verify-pedir" hidden><p class="aviso-cab">Introduce el CFScode y dinos quién eres para que podamos enviarte la clave correspondiente.</p>' +
+            '<div class="formulario-botones"><button type="button" class="boton boton-secundario" data-quien="remitente">Remitente</button><button type="button" class="boton boton-secundario" data-quien="destinatario">Destinatario</button></div></section>' +
+          '<section class="aviso-info nx-verify-resultado" hidden role="status"></section>' +
+        '</form>' +
+        '<form class="formulario nx-verify-panel" data-p="crc" hidden novalidate>' +
+          '<div class="campo-grupo"><span class="campo-etiqueta">Sube el fichero del que quieres obtener el CRC <span class="campo-obligatorio" aria-hidden="true">*</span></span>' +
+            '<label class="archivo"><input type="file" class="archivo-input" aria-describedby="nx-v-file-error"><span class="boton boton-secundario boton-pequeno archivo-boton">Elegir archivo</span><span class="archivo-nombre">Ningún archivo elegido</span></label>' +
+            '<p class="campo-error" id="nx-v-file-error" hidden>Es necesario subir un fichero.</p></div>' +
+          '<div class="formulario-botones"><button type="submit" class="boton boton-principal">Verificar</button>' +
+            '<a class="boton boton-secundario boton-pequeno" href="#como-funciona">¿Cómo funciona la consulta del código CRC?</a></div>' +
+          '<section class="aviso-info nx-verify-resultado" hidden role="status"></section>' +
+        '</form>' +
+          '</article>' +
+          '<aside class="seccion col-3 nx-verify-necesitas"><h3 class="seccion-cabeza">Qué necesitas</h3>' +
+            '<p class="seccion-texto">El CFScode, tal y como aparece en el documento CfsData.</p>' +
+            '<p class="seccion-texto">Las cifras de tu clave que se piden. Si no la tienes, pídela como remitente o como destinatario.</p>' +
+            '<p class="seccion-texto">Para la compulsa CRC, el fichero que quieres comprobar.</p></aside>' +
+        '</div>' +
+        '<section class="nx-verify-como" id="como-funciona"><h2 class="titulo-bloque">Cómo funciona</h2><div class="nx-verify-compulsas">' +
+          tarjeta('Compulsa por cfsData', ['En el momento del envío se estampa el CfsCode, una codificación única para cada comunicación generada, que responde, además de a la identificación del emisor, destinatario y datos máquina; al cómputo global de todos los procesos de la plataforma.', 'Para extraer el original, debes introducir el CfsCode, tal y como aparece en el documento CfsData y el sistema te devolverá el estado y contenidos de la comunicación que se corresponde con el envío concreto que estás verificando. Te incluirá todos los ficheros adjuntos y contenidos de la comunicación.']) +
+          tarjeta('Compulsa CRC', ['Todos los ficheros adjuntos enviados a través de la plataforma Confirmsign quedan estampados con el código CRC que garantizan su posterior consulta (Código Universal) y permite saber si el fichero ha sido manipulado o no.', 'Para realizar la compulsa y comprobar si el fichero es el original, sube el fichero y el sistema te devolverá el código CRC del mismo. Comprueba que se corresponde con el código CRC que está impreso en el CfsData, esto significa que el fichero no ha sido manipulado y es el original enviado.']) +
+        '</div></section>' +
+      '</div>';
+    var Q = function (s, r) { return [].slice.call((r || main).querySelectorAll(s)); };
+    var aviso = function (form, txt) { var r = form.querySelector('.nx-verify-resultado'); r.textContent = txt; r.hidden = false; };
+    var nota = 'Esta página es la del nexo: aquí no se comprueba nada. En Tatanka, la plataforma de Verify mostraría aquí el resultado.';
+    /* Pestañas */
+    Q('.nx-verify-pestanas .chip').forEach(function (b) {
+      b.addEventListener('click', function () {
+        Q('.nx-verify-pestanas .chip').forEach(function (x) { var on = x === b; x.classList.toggle('chip-elegida', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        Q('.nx-verify-panel').forEach(function (p) { p.hidden = p.getAttribute('data-p') !== b.getAttribute('data-p'); });
+      });
+    });
+    /* Clave: al escribir una cifra se pasa a la siguiente casilla que se pide */
+    var cifras = Q('.nx-verify-cifra:not([disabled])');
+    cifras.forEach(function (c, k) {
+      c.addEventListener('input', function () { c.value = c.value.replace(/\s/g, '').slice(0, 1); if (c.value && cifras[k + 1]) { cifras[k + 1].focus(); } });
+      c.addEventListener('keydown', function (e) { if (e.key === 'Backspace' && !c.value && cifras[k - 1]) { cifras[k - 1].focus(); } });
+    });
+    var fc = main.querySelector('form[data-p="cfs"]'), code = d.getElementById('nx-v-code');
+    function marca(el, err, mal) { el.setAttribute('aria-invalid', mal ? 'true' : 'false'); d.getElementById(err).hidden = !mal; }
+    fc.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var faltaCode = !code.value.trim(), faltaClave = cifras.some(function (c) { return !c.value; });
+      marca(code, 'nx-v-code-error', faltaCode);
+      cifras.forEach(function (c) { c.setAttribute('aria-invalid', !c.value && faltaClave ? 'true' : 'false'); });
+      d.getElementById('nx-v-clave-error').hidden = !faltaClave;
+      fc.querySelector('.nx-verify-resultado').hidden = true;
+      if (faltaCode) { code.focus(); return; }
+      if (faltaClave) { (cifras.filter(function (c) { return !c.value; })[0] || code).focus(); return; }
+      aviso(fc, nota);
+    });
+    var sin = fc.querySelector('.nx-verify-sinclave'), pedir = fc.querySelector('.nx-verify-pedir'), clave = fc.querySelector('.nx-verify-clave');
+    sin.addEventListener('click', function () { var abre = pedir.hidden; pedir.hidden = !abre; clave.hidden = abre; sin.setAttribute('aria-expanded', abre ? 'true' : 'false'); sin.textContent = abre ? 'Tengo la clave' : 'No tengo clave'; d.getElementById('nx-v-clave-error').hidden = true; });
+    Q('[data-quien]', fc).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var falta = !code.value.trim(); marca(code, 'nx-v-code-error', falta);
+        if (falta) { code.focus(); return; }
+        aviso(fc, 'Esta página es la del nexo: no se envía ninguna clave. En Tatanka, la plataforma enviaría la clave al ' + b.getAttribute('data-quien') + ' de esa comunicación.');
+      });
+    });
+    var fr = main.querySelector('form[data-p="crc"]'), fi = fr.querySelector('.archivo-input');
+    fi.addEventListener('change', function () { fr.querySelector('.archivo-nombre').textContent = fi.files[0] ? fi.files[0].name : 'Ningún archivo elegido'; d.getElementById('nx-v-file-error').hidden = !!fi.files[0]; fr.querySelector('.archivo').setAttribute('aria-invalid', 'false'); });
+    fr.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var falta = !fi.files[0]; d.getElementById('nx-v-file-error').hidden = !falta; fr.querySelector('.archivo').setAttribute('aria-invalid', falta ? 'true' : 'false');
+      fr.querySelector('.nx-verify-resultado').hidden = true;
+      if (falta) { return; }
+      aviso(fr, nota);
+    });
+    if (location.hash === '#como-funciona') { d.getElementById('como-funciona').scrollIntoView(); }
+  }
+  pinta(); if (d.readyState === 'loading') { d.addEventListener('DOMContentLoaded', pinta); }
 })();

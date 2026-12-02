@@ -287,6 +287,8 @@ if ( preg_match( $ZONA, $p ) ) {
 }
 
 $origen = $p; /* v12: parte de usuario del nexo. Tatanka no la da sin sesión: Mis plantillas sale de su buscador (las plantillas de Confirmsign, más nuevas primero) y Editar sale de la ficha de la plantilla */
+/* 02-12-2026 (Frankie: «2»): /verify es la página de Verify del nexo; sale de una página sencilla de Tatanka y nexo.js pone dentro Verify con las piezas del manual. */
+if ( $p === '/verify' ) { $origen = '/terminos-y-condiciones'; }
 if ( preg_match( '#^/perfil/mis-plantillas/edit/([0-9]{1,6})$#', $p, $mm2 ) ) { $origen = '/plantilla/' . $mm2[1]; }
 elseif ( $p === '/perfil/mis-plantillas' ) { $pg = ( isset( $_GET['page'] ) && preg_match( '/^[0-9]{1,3}$/', (string) $_GET['page'] ) ) ? $_GET['page'] : '1'; $origen = '/search?pageSize=48&sort=newest&page=' . $pg; $p .= '?page=' . $pg; }
 $f = $DIR . 'p_' . md5( $p ) . '.html';

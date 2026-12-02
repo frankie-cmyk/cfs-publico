@@ -830,3 +830,18 @@ a.nx-ay-familia:hover{box-shadow:var(--ttk-sombra-flotante)}
 /* Tarjetas enteras en los carruseles a caja (Claude 01-12-2026, Frankie: «el carrousell no deja ver las tarjetas, ni en el scroll y menos en el roll over»). Con el nombre nuevo de Tatanka (TemplateCarouselSection) dejó de aplicarse el arreglo del 17-11: la pista cortaba el pie de las tarjetas y su sombra al pasar. Las mismas dos reglas de arriba con el nombre nuevo. Volver atrás: borrar este bloque. */
 .TemplateCarouselSection-module__cTzPSG__section .DraftCarousel-module__Qyok7a__region.DraftCarousel-module__Qyok7a__region{overflow:visible!important}
 .TemplateCarouselSection-module__cTzPSG__section .DraftCarousel-module__Qyok7a__track.DraftCarousel-module__Qyok7a__track{margin:calc(-1 * var(--ttk-espacio-24)) calc(-1 * var(--ttk-espacio-16)) calc(-1 * var(--ttk-espacio-48))!important;padding:var(--ttk-espacio-24) var(--ttk-espacio-16) var(--ttk-espacio-48)!important;width:var(--nx-draft-carousel-track-ancho) !important;max-width:none!important;box-sizing:border-box}
+
+/* Página de Verify del nexo (Claude 02-12-2026, Frankie: «2», «hay que darle estilo nuevo»). Solo colocación: el aspecto es de las piezas del manual. */
+.nx-verify{display:flex;flex-direction:column;gap:var(--ttk-espacio-48);padding-top:var(--ttk-espacio-32);padding-bottom:var(--ttk-espacio-64)}
+.nx-verify-ret{align-items:start;scroll-margin-top:var(--ttk-espacio-24)}
+.nx-verify-caja .intro-titulo{margin-top:0}
+.nx-verify-pestanas{margin-bottom:var(--ttk-espacio-16)}
+.nx-verify-panel{display:flex;flex-direction:column;gap:var(--ttk-espacio-16);max-width:var(--ttk-ventana-ancho)}
+.nx-verify-panel[hidden],.nx-verify-panel [hidden]{display:none!important}
+.nx-verify-cifras{display:grid;grid-template-columns:repeat(7,var(--ttk-campo-alto));gap:var(--ttk-espacio-8)}
+.nx-verify-cifras .campo{width:100%;min-width:0;box-sizing:border-box;text-align:center;padding-left:0;padding-right:0}
+.nx-verify-necesitas,.nx-verify-compulsa{max-width:none}
+.nx-verify-como{scroll-margin-top:var(--ttk-espacio-24)}
+.nx-verify-compulsas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ttk-espacio-24);margin-top:var(--ttk-espacio-24)}
+@media (max-width:1023px){.nx-verify-ret>*{grid-column:1 / -1}}
+@media (max-width:767px){.nx-verify-cifras{grid-template-columns:repeat(7,minmax(0,1fr))}.nx-verify-compulsas{grid-template-columns:minmax(0,1fr)}.nx-verify-caja{padding:var(--ttk-espacio-16)}}
