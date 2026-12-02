@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento de Madre «[M3 Iconos] Claude - botón «Añadir a la galería» del buscador de Hugeicons». Esta primera línea no se copia. */
+/* Reflejo en GitHub del fragmento 1429 de Madre «[M3 Iconos] Claude - botón «Añadir a la galería» del buscador de Hugeicons». Esta primera línea no se copia. */
 
 /* [M3 Iconos] Claude - botón «Añadir a la galería» del buscador de Hugeicons del manual.
  * 02-12-2026 Claude (Frankie, 16:03 «2»: el botón lo añade al momento).
