@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203e'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203f'; document.head.appendChild(l);
 })();
 
 
@@ -437,10 +437,10 @@ window.nxCarrusel = function (list, ant, sig, modo) {
   function edicion() {
     /* Maqueta de edición en su sitio (Frankie, 18-11-2026): una sola barra, bajo el menú al entrar y fija abajo al bajar; cada parte editable con contorno y lápiz; la columna derecha apagada. No guarda nada todavía. */
     d.documentElement.classList.add('nx-usuario', 'nx-edicion');
-    var LAPIZ = '<span class="nx-ed-lapiz" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></span>';
+    var LAPIZ = '<span class="nx-ed-lapiz" aria-hidden="true"><span class="icono" data-icono="pencil-edit-02"></span></span>';
     var hazBarra = function (arriba) {
       var b = d.createElement('div'); b.className = 'nx-barra-edicion nx-barra-lima' + (arriba ? ' nx-barra-arriba' : ' nx-barra-abajo nx-barra-oculta');
-      b.innerHTML = '<div class="nx-barra-edicion-dentro"><span class="nx-barra-edicion-texto"></span><span class="nx-barra-edicion-botones"><button type="button" class="boton boton-secundario nx-ed-guardar">GUARDAR</button><button type="button" class="boton boton-principal nx-ed-publicar">PUBLICAR</button><button type="button" class="nx-ed-ojo" title="Ver como la verá todo el mundo" aria-label="Ver como la verá todo el mundo"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g><ellipse fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10" cx="12" cy="12" rx="4.4" ry="4.5"/><ellipse fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10" cx="12" cy="12" rx="1.8" ry="1.9"/><path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10" d="M23.1,12C20.9,7.5,16.8,4.5,12,4.5C7.3,4.5,3.2,7.5,1,12c2.2,4.5,6.3,7.5,11.1,7.5C16.8,19.5,20.9,16.5,23.1,12z"/></g></svg></button></span></div>';
+      b.innerHTML = '<div class="nx-barra-edicion-dentro"><span class="nx-barra-edicion-texto"></span><span class="nx-barra-edicion-botones"><button type="button" class="boton boton-secundario nx-ed-guardar">GUARDAR</button><button type="button" class="boton boton-principal nx-ed-publicar">PUBLICAR</button><button type="button" class="nx-ed-ojo" title="Ver como la verá todo el mundo" aria-label="Ver como la verá todo el mundo"><span class="icono" data-icono="view" aria-hidden="true"></span></button></span></div>';
       return b;
     };
     var arriba = hazBarra(true), abajo = hazBarra(false);
@@ -915,7 +915,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var sec = Array.prototype.slice.call(document.querySelectorAll('a[class*="__cfsSecondaryNavItem"]'));
     if (!prim.length) { return; }
     var actual = prim.filter(function (a) { return a.getAttribute('aria-current'); })[0] || prim[0];
-    var flecha = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"></path></svg>';
+    var flecha = '<span class="icono" data-icono="arrow-down-01" aria-hidden="true"></span>';
     var panel = document.createElement('div'); panel.className = P + 'cfsMobileMenuPanel'; panel.hidden = true; panel.id = 'nx-menu-movil';
     var ul = document.createElement('ul'); ul.className = P + 'cfsMobilePrimaryNav';
     prim.forEach(function (a, i) {
@@ -957,7 +957,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     };
     var logo = document.querySelector('a[class*="logoLink"]');
     var ver = document.createElement('a'); ver.className = P + 'cfsMobileVerifyLink'; ver.href = '/nexoTTK/verify/'; /* 02-12-2026: Verify del nexo (Frankie: «2») */ ver.setAttribute('aria-label', 'Ir a Verify');
-    ver.innerHTML = '<img src="https://tatanka-sandbox.confirmsign.com/verify-logo.png" alt="" width="102" height="33"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 5 5 5-5 5"></path></svg>';
+    ver.innerHTML = '<img src="https://tatanka-sandbox.confirmsign.com/verify-logo.png" alt="" width="102" height="33"><span class="icono" data-icono="arrow-right-01" aria-hidden="true"></span>';
     panel.appendChild(ver); caja.appendChild(panel);
     t.setAttribute('aria-controls', panel.id); t.setAttribute('aria-expanded', 'false');
     var cierra = function () { t.setAttribute('aria-expanded', 'false'); panel.hidden = true; if (icono) { icono.classList.remove(P + 'cfsMobileMenuIconOpen'); } };
