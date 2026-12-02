@@ -140,8 +140,36 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				$chips .= '<a class="chip' . ( $todo ? ' chip-elegida' : '' ) . '" href="' . $en( array( 'rhn_todo' => '1' ) ) . '"' . ( $todo ? ' aria-current="true"' : '' ) . '>Todo</a>';
 				$ocultos = ''; foreach ( $keep as $k => $v ) { if ( is_string( $v ) ) { $ocultos .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">'; } }
 				$filtro = '<form class="resultados" method="get" action="' . esc_url( $base ) . '"><div class="filtro-chips">' . $chips . '</div><span>' . $ocultos . 'Desde <input class="campo" type="date" name="rhn_desde" value="' . esc_attr( $desde ) . '" max="' . esc_attr( $hoy ) . '" aria-label="Desde"> hasta <input class="campo" type="date" name="rhn_hasta" value="' . esc_attr( $hasta ) . '" max="' . esc_attr( $hoy ) . '" aria-label="Hasta"> <button class="boton boton-secundario" type="submit">Filtrar</button></span></form>';
-				/* Los enlaces de ordenar conservan las fechas elegidas. */
-				foreach ( iterator_to_array( $x->query( './/th/a[contains(@class,"tabla-orden")]', $tf ) ) as $ao ) { $ao->setAttribute( 'href', add_query_arg( $todo ? array( 'rhn_todo' => '1' ) : array( 'rhn_desde' => $desde, 'rhn_hasta' => $hasta ), $ao->getAttribute( 'href' ) ) ); }
+			}
+		}
+		/* 02-12-2026 (Frankie: «deben poder ordenarse todas las columnas»): todas las columnas con nombre se ordenan aquí mismo, de menor a mayor y al revés (fechas como fechas, números como números, el resto por orden alfabético), sobre lo que deja el filtro de fechas. */
+		$ts = $x->query( './/table[.//th]', $cont )->item( 0 );
+		if ( $ts ) {
+			$ths = iterator_to_array( $x->query( './/thead//th', $ts ) ); if ( ! $ths ) { $ths = iterator_to_array( $x->query( './/tr[1]/th', $ts ) ); }
+			$qcol = isset( $_GET['rhn_col'] ) ? (int) $_GET['rhn_col'] : -1; $qdir = ( isset( $_GET['rhn_dir'] ) && 'desc' === $_GET['rhn_dir'] ) ? 'desc' : 'asc';
+			$qs = array(); foreach ( (array) $_GET as $k => $v ) { if ( is_string( $v ) && ! in_array( $k, array( 'rhn_col', 'rhn_dir' ), true ) ) { $qs[ sanitize_key( $k ) ] = sanitize_text_field( wp_unslash( $v ) ); } }
+			$bs = home_url( '/nexoRHN/' . strtok( (string) $ruta, '?' ) );
+			foreach ( $ths as $i => $th ) {
+				$nom = trim( preg_replace( '/\s+/', ' ', $th->textContent ) ); if ( '' === $nom ) { continue; }
+				$on = $qcol === $i; $dir = ( $on && 'asc' === $qdir ) ? 'desc' : 'asc';
+				while ( $th->firstChild ) { $th->removeChild( $th->firstChild ); }
+				$a = $d->createElement( 'a' ); $a->setAttribute( 'class', 'tabla-orden' ); $a->setAttribute( 'href', add_query_arg( array_map( 'rawurlencode', array_merge( $qs, array( 'rhn_col' => (string) $i, 'rhn_dir' => $dir ) ) ), $bs ) ); $a->setAttribute( 'title', 'Ordenar por ' . $nom ); $a->appendChild( $d->createTextNode( $nom ) ); $th->appendChild( $a );
+				$th->removeAttribute( 'aria-sort' ); if ( $on ) { $th->setAttribute( 'aria-sort', 'asc' === $qdir ? 'ascending' : 'descending' ); }
+			}
+			if ( $qcol >= 0 && isset( $ths[ $qcol ] ) ) {
+				$tb = $x->query( './/tbody', $ts )->item( 0 );
+				if ( $tb ) {
+					$rows = array(); $n = 0;
+					foreach ( iterator_to_array( $x->query( './tr', $tb ) ) as $tr ) {
+						$c = $x->query( './td', $tr )->item( $qcol ); $t = $c ? trim( preg_replace( '/\s+/', ' ', $c->textContent ) ) : '';
+						if ( preg_match( '#^(\d{2})/(\d{2})/(\d{4})#', $t, $m ) ) { $k = array( 0, $m[3] . $m[2] . $m[1] ); }
+						elseif ( preg_match( '/^-?[\d.]+(,\d+)?$/', $t ) ) { $k = array( 1, (float) str_replace( array( '.', ',' ), array( '', '.' ), $t ) ); }
+						else { $k = array( 2, function_exists( 'remove_accents' ) ? strtolower( remove_accents( $t ) ) : strtolower( $t ) ); }
+						$rows[] = array( $k, $n++, $tr );
+					}
+					usort( $rows, function ( $a, $b ) use ( $qdir ) { $r = $a[0][0] <=> $b[0][0]; if ( ! $r ) { $r = $a[0][1] <=> $b[0][1]; } if ( 'desc' === $qdir ) { $r = -$r; } return $r ? $r : $a[1] <=> $b[1]; } );
+					foreach ( $rows as $r ) { $tb->appendChild( $r[2] ); }
+				}
 			}
 		}
 		$filas = 0; $t0 = $x->query( './/table', $cont )->item( 0 ); if ( $t0 ) { $filas = $x->query( './/tbody/tr', $t0 )->length; }
@@ -222,7 +250,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn18_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn19_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
