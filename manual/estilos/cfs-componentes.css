@@ -1049,6 +1049,8 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla.tabla-compacta th:has(>:is(button,a.tabla-orden)){padding:0!important}
 .tabla.tabla-compacta th>:is(button,a.tabla-orden){padding:var(--ttk-espacio-8)}
 .tabla.tabla-compacta td a{overflow-wrap:normal}
+/* 02-12-2026 Claude (Frankie: «cada registro debe ser una sola línea, no dos»): en la tabla compacta cada fila ocupa una línea; el texto largo se corta con «…» a 174 y se lee entero al pasar el ratón. */
+.tabla.tabla-compacta td{white-space:nowrap}.tabla.tabla-compacta td .tabla-recorte{display:inline-block;max-width:var(--ttk-boton-ancho-min);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .tabla.tabla-compacta .tabla-bandera{font-size:var(--ttk-letra-parrafo);line-height:1;cursor:default}
 .tabla.tabla-compacta th{font-size:var(--ttk-letra-nota)!important;line-height:var(--ttk-letra-minima-alto)!important}
 .tabla.tabla-compacta th>:is(button,a.tabla-orden){position:relative;gap:0}
