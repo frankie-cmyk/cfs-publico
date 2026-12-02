@@ -309,7 +309,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 						$fb = $d->createElement( 'b' ); $fb->setAttribute( 'data-seleccion-cuenta', '' ); $fb->setAttribute( 'data-uno', '1 cliente seleccionado' ); $fb->setAttribute( 'data-varios', '{n} clientes seleccionados' ); $fl->appendChild( $fb );
 						$fa = $d->createElement( 'span' ); $fa->setAttribute( 'class', 'franja-accion-aviso' ); $fa->appendChild( $d->createTextNode( 'Elige el gestor y pulsa Asignar a gestor.' ) ); $ft->appendChild( $fa );
 						$fbo = $d->createElement( 'span' ); $fbo->setAttribute( 'class', 'franja-accion-botones' ); $fd->appendChild( $fbo ); $fbo->appendChild( $gs );
-						$b1 = $d->createElement( 'button' ); $b1->setAttribute( 'type', 'button' ); $b1->setAttribute( 'class', 'boton boton-principal' ); $b1->setAttribute( 'disabled', 'disabled' ); $b1->setAttribute( 'title', 'Esto se hace en el Rhino actual' ); $b1->appendChild( $d->createTextNode( 'Asignar a gestor' ) ); $fbo->appendChild( $b1 );
+						/* 02-12-2026 (Frankie: «lo mismo que el azul pero en el naranja», «sí»): el botón se ve con su color entero, como «Crear nuevo cliente»; todavía no hace nada y su etiqueta lo dice. */ $b1 = $d->createElement( 'button' ); $b1->setAttribute( 'type', 'button' ); $b1->setAttribute( 'class', 'boton boton-principal' ); $b1->setAttribute( 'aria-label', 'Asignar a gestor: esto se hace en el Rhino actual' ); $b1->appendChild( $d->createTextNode( 'Asignar a gestor' ) ); $e1 = $d->createElement( 'span' ); $e1->setAttribute( 'class', 'etiqueta-info' ); $e1->setAttribute( 'data-etiqueta', 'Esto se hace en el Rhino actual' ); $e1->appendChild( $b1 ); $fbo->appendChild( $e1 );
 						$b2 = $d->createElement( 'button' ); $b2->setAttribute( 'type', 'button' ); $b2->setAttribute( 'class', 'boton boton-secundario' ); $b2->setAttribute( 'data-seleccion-quitar', '' ); $b2->appendChild( $d->createTextNode( 'Quitar selección' ) ); $fbo->appendChild( $b2 );
 						if ( $blq && 'div' === $blq->nodeName ) { $blq->parentNode->replaceChild( $fs, $blq ); } else { $frm->appendChild( $fs ); }
 					}
@@ -438,7 +438,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn55_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn56_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
