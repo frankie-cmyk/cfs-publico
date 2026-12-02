@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202r'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202s'; document.head.appendChild(l);
 })();
 
 
@@ -1137,15 +1137,17 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       var bd = salida.querySelector('.nx-vr-descargar'), ds = salida.querySelector('.nx-vr-descargas'), ba = salida.querySelector('.nx-vr-acta'), ac = salida.querySelector('.nx-vr-acta-caja');
       bd.addEventListener('click', function () { ds.hidden = !ds.hidden; bd.setAttribute('aria-expanded', ds.hidden ? 'false' : 'true'); if (ds.hidden) { ac.hidden = true; ba.setAttribute('aria-expanded', 'false'); } });
       ba.addEventListener('click', function () { ac.hidden = !ac.hidden; ba.setAttribute('aria-expanded', ac.hidden ? 'false' : 'true'); if (!ac.hidden) { ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
-      ac.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); ac.querySelector('.nx-vr-acta-nota').hidden = false; });
+      ac.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); var n = ac.querySelector('.nx-vr-acta-nota'); if (PRUEBAS) { n.innerHTML = '<p style="margin:0">Solicitud del acta notarial registrada (prueba). El notario la enviará según la copia elegida.</p>'; } n.hidden = false; });
       salida.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function consulta(cc, posiciones, valores) {
+      if (PRUEBAS) { pruebaCfs(cc, posiciones, valores); return; }
       cargando('Consultando el Verify de pruebas…');
       var f = new FormData(); f.append('cfscode', cc); f.append('posiciones', posiciones); f.append('valores', valores);
       fetch('/nexo-motor/?verify=cfscode', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(pintaCfs, function () { error('No se ha podido consultar ahora el Verify de pruebas. Vuelve a intentarlo.'); });
     }
     function consultaCrc(file) {
+      if (PRUEBAS) { pruebaCrc(file); return; }
       cargando('Calculando el CRC del fichero…');
       var f = new FormData(); f.append('file', file);
       fetch('/nexo-motor/?verify=crc', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(function (html) {
@@ -1156,29 +1158,62 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         salida.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, function () { error('No se ha podido consultar ahora el Verify de pruebas. Vuelve a intentarlo.'); });
     }
-    /* Ejemplo para enseñar (Frankie 02-12-2026: «un fake con placeholders para verlo en una presentación»): con ?muestra=1 la página sale
-     * con el resultado ya pintado y datos entre corchetes, para ver cómo debe quedar. Usa la misma respuesta que da Verify y las mismas piezas. */
-    function muestra() {
-      var hito = function (n, f, l, g, x) { return '<div class="hitobox"><span>' + n + '</span><span>' + f + '</span><span>' + l + '</span><span class="label_cfs">GMT</span><span class="dato">' + g + '</span>' + (x || '') + '</div>'; };
-      var fila = function (n, f, l, g) { return '<div class="fila hitofila"><div class="col estado">' + n + '</div><div class="col date">Fecha: ' + f + '</div><div class="col local">Local: ' + l + '</div><div class="col gmt">GMT: ' + g + '</div></div>'; };
-      var html = '<div id="hilo-container"><div id="tickets"><div class="base"><div class="cfscode">CfsCode: <span>[CfsCode del envío]</span></div><div class="resguardo"><div class="otp_message_wrapper"><span>El contenido de este mensaje está protegido con OTP</span></div>' +
-        '<div class="resguardo-bloque canal-email-wrapper"><div class="cabecera"><span>Resguardo de eMail:</span></div>' + fila('1ª Notificación', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + fila('2ª Notificación', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') +
-          hito('Entrega en buzón', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]', '<span class="label_cfs">IP Dest.:</span><span class="dato">[IP del destinatario]</span><span class="label_cfs">SO Dest.:</span><span class="dato">[sistema]</span>') + hito('Lectura', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + '</div>' +
-        '<div class="resguardo-bloque canal-sms-wrapper"><div class="cabecera"><span>Resguardo SMS</span></div><div class="sms">Tel.Remit: +34000000000 Tel.Dest: +34000000001</div>' + fila('Notificación', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + hito('Entrega', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + '</div>' +
-        '<div class="resguardo-bloque canal-postal-wrapper"><div class="cabecera"><span>Resguardo postal</span></div>' + fila('Impresión', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + hito('Rehusado', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + '</div>' +
-        '</div></div></div><div class="bloque botonera"><button onclick="window.open(\'#muestra\')">Imprimir</button></div>' +
-        '<div class="bloque cfsdata"><button onclick="window.open(\'#muestra\')">CfsData Técnico.</button><button onclick="window.open(\'#muestra\')">cfsData Completo.</button></div>' +
-        '<div class="bloque adjuntos"><div class="item"><a href="#muestra">[Nombre del adjunto 1].pdf</a> ([peso] KB)</div><div class="item"><a href="#muestra">[Nombre del adjunto 2].pdf</a> ([peso] KB)</div></div>' +
-        '<div class="bloque mensaje"><div class="hoja"><div class="contenido"><div class="datos"><div class="etiqueta">De</div><div class="dato">[correo del remitente]</div><div class="etiqueta">Para</div><div class="dato">[correo del destinatario]</div><div class="etiqueta">Fecha</div><div class="dato">[dd/mm/aaaa hh:mm:ss]</div><div class="etiqueta">Asunto</div><div class="dato">[Asunto del envío]</div></div></div></div>' +
-          '<div class="pregunta"><div class="texto-pregunta">[Pregunta del formulario 1] *</div><div class="opciones-pregunta"><div>[Respuesta del destinatario]</div></div></div><div class="pregunta"><div class="texto-pregunta">[Pregunta del formulario 2] *</div><div class="opciones-pregunta"><div><span class="disabled">No se ha introducido ninguna respuesta</span></div></div></div></div>' +
-        '<div class="bloque legal"><p>ADVERTENCIA</p><p>Cualquier correo a través de ConfirmSign es susceptible de ser solicitado NOTARIALMENTE a petición del emisor o receptor; en formato digital o en formato papel.</p><p>La solicitud del Acta está sujeta al coste de los aranceles Notariales vigentes.</p></div></div>';
-      pintaCfs(html);
-      Q('.nx-vr-todos', salida).forEach(function (b) { b.click(); }); salida.querySelector('.nx-vr-descargar').click();
-      salida.insertAdjacentHTML('afterbegin', '<div class="aviso-info nx-vr-muestra" role="note"><p class="aviso-cab" style="margin:0">Ejemplo con datos de muestra: así queda el resultado de una verificación. Los datos reales salen al verificar un CFScode.</p></div>');
-      salida.insertAdjacentHTML('beforeend', '<h3 class="titulo-bloque nx-vr-muestra-crc">Resultado del CRC</h3><div class="resultado-crc" role="status"><span class="resultado-crc-etiqueta">CRC del fichero</span><span class="resultado-crc-codigo">[código CRC del fichero]</span><button type="button" class="boton boton-secundario boton-pequeno">Copiar</button><p>Comprueba que se corresponde con el código CRC que está impreso en el CfsData: esto significa que el fichero no ha sido manipulado y es el original enviado.</p></div>' +
-        '<h3 class="titulo-bloque nx-vr-muestra-crc">Datos incorrectos</h3><div class="aviso-error" role="alert"><p>Los datos introducidos no son válidos.</p></div>');
-      code.value = '[CfsCode del envío]';
-      setTimeout(function () { window.scrollTo(0, 0); }, 50);
+    /* Modo de pruebas (Frankie 02-12-2026: «crea ejemplos con datos de pruebas para poder hacer los recorridos completos»): con ?pruebas=1
+     * la página trae una lista de envíos de prueba; se elige uno, se rellena y se hace el recorrido entero: verificar (bien o con la clave
+     * mal), ver todos los hitos, descargar, pedir el acta, pedir la clave y sacar el CRC de un fichero. Todo sale en el navegador, con la
+     * misma respuesta que da Verify y las mismas piezas; nada sale del nexo. Los datos son inventados y se ve que son de prueba. */
+    var PRUEBAS = /[?&](pruebas|muestra)=1\b/.test(location.search);
+    var CASOS = [
+      { t: 'eMail certificado leído y firmado', cc: '7300120260412_1001_11_5000001_a1b2c', k: 'K7P2M9Q', de: 'contratos@ejemplo-empresa.es - 910 000 000', para: 'lucia.prueba@ejemplo.es - +34 600 000 101', fe: '12/04/2026 10:15:20', as: 'Contrato de arrendamiento de vivienda', otp: true,
+        c: [['Resguardo de eMail:', '', [['f', '1ª Notificación', '12/04/2026', '10:15:22', '08:15:22'], ['b', 'Entrega en buzón', '12/04/2026', '10:15:40', '08:15:40', [['IP Dest.:', '203.0.113.24'], ['SO Dest.:', 'iOS 17'], ['Nav. Dest.:', 'Safari']]], ['b', 'Lectura', '12/04/2026', '11:02:05', '09:02:05'], ['b', 'Firmado', '12/04/2026', '11:06:48', '09:06:48']]]],
+        adj: [['Contrato de arrendamiento.pdf', '184.2 KB'], ['Inventario del piso.pdf', '52.7 KB']], r: [['Nombre y apellidos', 'Lucía Prueba Ejemplo'], ['DNI o NIE', '00000000T'], ['Acepto las condiciones', 'Sí']] },
+      { t: 'eMail y SMS rehusados', cc: '7300120260503_1001_11_5000002_d4e5f', k: 'R3X8B2N', de: 'cobros@ejemplo-empresa.es - 910 000 000', para: 'mario.prueba@ejemplo.es - +34 600 000 202', fe: '03/05/2026 09:00:12', as: 'Requerimiento de pago de la cuota de abril', otp: false,
+        c: [['Resguardo de eMail:', '', [['f', '1ª Notificación', '03/05/2026', '09:00:14', '07:00:14'], ['f', '2ª Notificación', '06/05/2026', '09:00:10', '07:00:10'], ['b', 'Entrega en buzón', '06/05/2026', '09:00:31', '07:00:31', [['IP Dest.:', '198.51.100.7']]], ['b', 'Rehusado', '07/05/2026', '18:44:02', '16:44:02']]],
+          ['Resguardo SMS', 'Tel.Remit: +34910000000 Tel.Dest: +34600000202', [['f', 'Notificación', '03/05/2026', '09:00:15', '07:00:15'], ['b', 'Entrega', '03/05/2026', '09:00:19', '07:00:19'], ['b', 'Rehusado', '07/05/2026', '18:44:02', '16:44:02']]]],
+        adj: [['Detalle de la deuda.pdf', '38.4 KB']], r: [['Motivo del rechazo', 'No estoy de acuerdo con el importe']] },
+      { t: 'Carta postal entregada', cc: '7300120260610_1001_11_5000003_g7h8i', k: 'P5C1L6W', de: 'administracion@ejemplo-empresa.es - 910 000 000', para: 'Comunidad de Propietarios Calle Ejemplo 1 - 15001 A Coruña', fe: '10/06/2026 12:30:00', as: 'Convocatoria de junta general', otp: false,
+        c: [['Resguardo postal', '', [['f', 'Impresión', '10/06/2026', '13:00:00', '11:00:00'], ['f', 'Admisión en oficina', '11/06/2026', '09:12:40', '07:12:40'], ['b', 'Entregado', '13/06/2026', '11:25:00', '09:25:00', [['Recibe:', 'Persona de prueba']]]]]],
+        adj: [['Orden del día.pdf', '21.0 KB']], r: [] }
+    ];
+    function casoHtml(o) {
+      var cb = function (cn) { return '<div class="resguardo-bloque"><div class="cabecera"><span>' + esc(cn[0]) + '</span></div>' + (cn[1] ? '<div class="sms">' + esc(cn[1]) + '</div>' : '') + cn[2].map(function (x) {
+        if (x[0] === 'f') { return '<div class="fila hitofila"><div class="col estado">' + esc(x[1]) + '</div><div class="col date">Fecha: ' + x[2] + '</div><div class="col local">Local: ' + x[3] + '</div><div class="col gmt">GMT: ' + x[4] + '</div></div>'; }
+        return '<div class="hitobox"><span>' + esc(x[1]) + '</span><span>' + x[2] + '</span><span>' + x[3] + '</span><span class="label_cfs">GMT</span><span class="dato">' + x[4] + '</span>' + (x[5] || []).map(function (e) { return '<span class="label_cfs">' + esc(e[0]) + '</span><span class="dato">' + esc(e[1]) + '</span>'; }).join('') + '</div>'; }).join('') + '</div>'; };
+      return '<div id="hilo-container"><div id="tickets"><div class="base"><div class="cfscode">CfsCode: <span>' + o.cc + '</span></div><div class="resguardo">' + (o.otp ? '<div class="otp_message_wrapper"><span>El contenido de este mensaje está protegido con OTP</span></div>' : '') + o.c.map(cb).join('') + '</div></div></div>' +
+        '<div class="bloque botonera"><button onclick="window.open(\'#prueba-imprimir\')">Imprimir</button></div><div class="bloque cfsdata"><button onclick="window.open(\'#prueba-tecnico\')">CfsData Técnico.</button><button onclick="window.open(\'#prueba-completo\')">cfsData Completo.</button></div>' +
+        '<div class="bloque adjuntos">' + o.adj.map(function (a) { return '<div class="item"><a href="#prueba-adjunto">' + esc(a[0]) + '</a> (' + a[1] + ')</div>'; }).join('') + '</div>' +
+        '<div class="bloque mensaje"><div class="hoja"><div class="contenido"><div class="datos"><div class="etiqueta">De</div><div class="dato">' + esc(o.de) + '</div><div class="etiqueta">Para</div><div class="dato">' + esc(o.para) + '</div><div class="etiqueta">Fecha</div><div class="dato">' + o.fe + '</div><div class="etiqueta">Asunto</div><div class="dato">' + esc(o.as) + '</div></div></div></div>' +
+        o.r.map(function (q) { return '<div class="pregunta"><div class="texto-pregunta">' + esc(q[0]) + ' *</div><div class="opciones-pregunta"><div>' + esc(q[1]) + '</div></div></div>'; }).join('') + '</div>' +
+        '<div class="bloque legal"><p>ADVERTENCIA</p><p>Cualquier correo a través de ConfirmSign es susceptible de ser solicitado NOTARIALMENTE a petición del emisor o receptor; en formato digital (la recibirás en tu buzón de correo directamente desde el Notario requerido) o en formato papel (en la dirección del contacto asociada a tu perfil).</p><p>La solicitud del Acta está sujeta al coste de los aranceles Notariales vigentes.</p></div></div>';
+    }
+    function pruebasPanel() {
+      var caja = d.createElement('section'); caja.className = 'aviso-info nx-vp-panel';
+      caja.innerHTML = '<p class="aviso-cab">Modo de pruebas: envíos inventados para hacer el recorrido completo. Elige uno y pulsa Verificar.</p>' +
+        '<div class="nx-vp-casos">' + CASOS.map(function (o, i) { return '<div class="nx-vp-caso"><b>' + esc(o.t) + '</b><span>CFScode: <code>' + o.cc + '</code></span><span>Clave: <code>' + o.k + '</code></span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="' + i + '">Rellenar</button></div>'; }).join('') +
+        '<div class="nx-vp-caso"><b>Clave equivocada</b><span>Cualquiera de arriba con otra clave: sale el aviso de error.</span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="mal">Rellenar</button></div>' +
+        '<div class="nx-vp-caso"><b>CRC</b><span>En la pestaña CRC, sube cualquier fichero: sale su código.</span></div></div>';
+      main.querySelector('.nx-verify-ret').insertAdjacentElement('beforebegin', caja);
+      Q('[data-caso]', caja).forEach(function (b) { b.addEventListener('click', function () {
+        var v = b.getAttribute('data-caso'), o = CASOS[v === 'mal' ? 0 : +v];
+        Q('.nx-verify-pestanas .chip[data-p="cfs"]')[0].click();
+        if (!pedir.hidden) { sin.click(); }
+        code.value = o.cc; cifras.forEach(function (c) { c.value = v === 'mal' ? 'X' : o.k.charAt(+c.getAttribute('data-i')); c.setAttribute('aria-invalid', 'false'); });
+        d.getElementById('nx-v-code-error').hidden = true; d.getElementById('nx-v-clave-error').hidden = true;
+        main.querySelector('.verificar-caja').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }); });
+    }
+    function pruebaCfs(cc, posiciones, valores) {
+      var o = CASOS.filter(function (x) { return x.cc === cc; })[0], ok = !!o && posiciones.split('').every(function (p, i) { return o.k.charAt(+p - 1).toLowerCase() === valores.charAt(i).toLowerCase(); });
+      cargando('Consultando…');
+      setTimeout(function () { if (ok) { pintaCfs(casoHtml(o)); } else { error('Los datos introducidos no son válidos.'); } }, 500);
+    }
+    function pruebaCrc(file) {
+      cargando('Calculando el CRC del fichero…');
+      file.arrayBuffer().then(function (b) { return crypto.subtle.digest('SHA-256', b); }).then(function (h) {
+        var hex = [].map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 32);
+        salida.innerHTML = '<div class="resultado-crc" role="status"><span class="resultado-crc-etiqueta">CRC del fichero «' + esc(file.name) + '»</span><span class="resultado-crc-codigo">' + hex + '</span><button type="button" class="boton boton-secundario boton-pequeno nx-vr-copiar">Copiar</button><p>Comprueba que se corresponde con el código CRC que está impreso en el CfsData: esto significa que el fichero no ha sido manipulado y es el original enviado.</p></div>';
+        var bc = salida.querySelector('.nx-vr-copiar'); bc.addEventListener('click', function () { try { navigator.clipboard.writeText(hex).then(function () { bc.textContent = 'Copiado'; }); } catch (e) {} });
+      });
     }
     var nota = 'Esta página es la del nexo: aquí no se comprueba nada. En Tatanka, la plataforma de Verify mostraría aquí el resultado.';
     /* Pestañas */
@@ -1213,6 +1248,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       b.addEventListener('click', function () {
         var falta = !code.value.trim(); marca(code, 'nx-v-code-error', falta);
         if (falta) { code.focus(); return; }
+        if (PRUEBAS) { var o = CASOS.filter(function (x) { return x.cc === code.value.trim(); })[0]; if (o) { salida.innerHTML = '<div class="aviso-info" role="status"><p class="aviso-cab" style="margin:0">Hemos enviado la clave de esta comunicación al ' + b.getAttribute('data-quien') + ' (' + esc((b.getAttribute('data-quien') === 'remitente' ? o.de : o.para).split(' - ')[0]) + '). Prueba: la clave es ' + o.k + '.</p></div>'; } else { error('Los datos introducidos no son válidos.'); } return; }
         aviso(fc, 'Esta página es la del nexo: no se envía ninguna clave. En Tatanka, la plataforma enviaría la clave al ' + b.getAttribute('data-quien') + ' de esa comunicación.');
       });
     });
@@ -1231,7 +1267,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       consultaCrc(fi.files[0]);
     });
     if (location.hash === '#como-funciona' && d.getElementById('como-funciona')) { d.getElementById('como-funciona').scrollIntoView(); }
-    if (/[?&]muestra=1\b/.test(location.search)) { muestra(); }
+    if (PRUEBAS) { pruebasPanel(); }
     }
     fetch(CMS + '/api/sub-homes?filters[name][$eq]=verify&populate[hero_banner][populate][mainBanner][populate]=*&populate[twoColText]=*&populate[banner_api][populate][banner][populate]=*', { credentials: 'omit' })
       .then(function (r) { return r.json(); }).then(function (j) { dibuja(j && j.data && j.data[0]); }, function () { dibuja(null); });

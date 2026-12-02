@@ -869,3 +869,8 @@ html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-t
 .nx-verify-salida .envio-carta img{max-width:100%;height:auto}
 .nx-vr-resp-tit{margin:0 0 var(--ttk-espacio-8);font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
 .nx-vr-muestra-crc{margin:var(--ttk-espacio-32) 0 0}
+.nx-vp-panel{margin-bottom:var(--ttk-espacio-24)}
+.nx-vp-casos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--ttk-espacio-12);margin-top:var(--ttk-espacio-12)}
+.nx-vp-caso{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ttk-espacio-4);padding:var(--ttk-espacio-12);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
+.nx-vp-caso code{font-family:inherit;font-weight:var(--ttk-peso-negrita);overflow-wrap:anywhere}
+.nx-vp-caso .boton{margin-top:auto}
