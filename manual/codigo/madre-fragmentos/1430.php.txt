@@ -149,10 +149,10 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		if ( $h1 ) { $titulo = trim( preg_replace( '/\s+/', ' ', $h1->textContent ) ); $h1->parentNode->removeChild( $h1 ); }
 		foreach ( iterator_to_array( $x->query( './/h2 | .//h3', $cont ) ) as $e ) { $e->setAttribute( 'class', 'titulo-bloque' ); }
 		/* La banda «Activa nuevos clientes…» de Rhino: su botón va a la barra de resultados, como en «Un listado» del manual. */
-		$accion = '';
+		$accion = ''; $accion_txt = '';
 		foreach ( iterator_to_array( $x->query( './/*[contains(@class,"hero-unit")]', $cont ) ) as $e ) {
 			$a = $x->query( './/a', $e )->item( 0 );
-			if ( $a ) { $a->setAttribute( 'class', 'boton boton-principal' ); $accion .= $d->saveHTML( $a ); }
+			if ( $a ) { $a->setAttribute( 'class', 'boton boton-principal' ); $accion .= $d->saveHTML( $a ); $accion_txt = trim( preg_replace( '/\s+/u', ' ', str_replace( $a->textContent, '', $e->textContent ) ) ); }
 			$e->parentNode->removeChild( $e );
 		}
 		/* 02-12-2026 (Frankie: «la tabla es intratable… cabecera de filtro; por defecto los últimos 30 días y poder seleccionar por fechas»). Si la tabla tiene una columna de fecha, se filtra por fechas; por defecto, los últimos 30 días. Piezas del manual: filtro-chips, chip, campo, boton. */
@@ -385,10 +385,12 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$o .= '</head><body class="rhn">';
 		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoRHN/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><img class="cabecera-avatar" src="' . esc_url( get_avatar_url( $u->ID, array( 'size' => 64 ) ) ) . '" alt=""><span>' . esc_html( $u->display_name ) . '</span></span></div>';
 		$o .= '<nav class="cabecera-menu" aria-label="Rhino">' . $menu . '</nav>' . '<nav class="cabecera-banda" aria-label="Apartados">' . $banda . '</nav>' . '</header>';
+		/* 02-12-2026 (Frankie: «crea una similar [a la franja del editor de Tatanka] para crear nuevo cliente»): la acción de la página va en la franja de acción del manual, de lado a lado bajo la cabecera, en el color de acento de Rhino. */
+		if ( $accion ) { $o .= '<div class="franja-accion"><div class="franja-accion-dentro"><span class="franja-accion-texto"><span class="franja-accion-linea"><b>Nuevo cliente</b></span>' . ( $accion_txt ? '<span class="franja-accion-aviso">' . esc_html( $accion_txt ) . '</span>' : '' ) . '</span><span class="franja-accion-botones">' . $accion . '</span></div></div>'; }
 		$o .= '<main class="contenedor">' . '' . $miga . '<h1 class="titulo-pagina">' . esc_html( $titulo ? $titulo : 'Rhino' ) . '</h1>' . ( $filas ? '<p class="titulo-pagina-cuenta">' . esc_html( number_format_i18n( $filas ) ) . ' registros' . ( $cortado ? ' (se enseñan los 300 primeros)' : '' ) . '</p>' : '' ) . $bus;
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
 		$o .= $filtro . $aviso_fichas;
-		if ( $filas || $accion || $total ) { $o .= '<div class="resultados"><span>' . esc_html( number_format_i18n( $filas ) ) . ( $total && $total !== $filas ? ' de ' . number_format_i18n( $total ) : '' ) . ' registros</span>' . $accion . '</div>'; }
+		if ( $filas || $total ) { $o .= '<div class="resultados"><span>' . esc_html( number_format_i18n( $filas ) ) . ( $total && $total !== $filas ? ' de ' . number_format_i18n( $total ) : '' ) . ' registros</span></div>'; }
 		$o .= '<div class="reticula"><div class="col-12">' . $cuerpo . '</div></div></main><!--cfs-tabla--></body></html>';
 		return $o;
 	}
@@ -416,7 +418,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn49_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn50_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }

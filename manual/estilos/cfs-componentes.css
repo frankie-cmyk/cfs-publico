@@ -1085,3 +1085,15 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla-marco{overflow:visible}
 .tabla{overflow:clip}
 .tabla:has(>tbody>tr:nth-child(11))>thead th{position:sticky;top:var(--wp-admin--admin-bar--height,0px);z-index:3}
+
+/* 02-12-2026 Claude (Frankie: «crea una similar para crear nuevo cliente», tomando la franja del editor de nexoTTK): franja de acción. De lado a lado de la ventana, bajo la cabecera, en el color de acento de la sección (lima; azul fósforo en Rhino). Por dentro, alineada con la página: a la izquierda qué se hace (una línea en letra pequeña con su parte en negrita y, debajo, una ayuda en letra mínima); a la derecha sus botones. En móvil se ve solo el botón, a lo ancho.
+   Uso: <div class="franja-accion"><div class="franja-accion-dentro"><span class="franja-accion-texto"><span class="franja-accion-linea"><b>Nuevo cliente</b></span><span class="franja-accion-aviso">Ayuda</span></span><span class="franja-accion-botones"><a class="boton boton-principal">Crear nuevo cliente</a></span></div></div> */
+.franja-accion{background:var(--ttk-color-acento);color:var(--ttk-color-texto)}
+.franja-accion-dentro{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16) max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2))}
+.franja-accion-texto{min-width:0;display:flex;flex-direction:column;font:var(--ttk-peso-normal) var(--ttk-letra-pequena)/var(--ttk-letra-pequena-alto) var(--ttk-font-textos)}
+.franja-accion-linea{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-4)}
+.franja-accion-linea b{font-weight:var(--ttk-peso-negrita)}
+.franja-accion-aviso{font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto)}
+.franja-accion-botones{display:flex;gap:var(--ttk-espacio-12);flex:0 0 auto}
+@media (max-width:1024px){.franja-accion-dentro{padding:var(--ttk-espacio-16) var(--ttk-espacio-24)}}
+@media (max-width:599px){.franja-accion-dentro{padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}.franja-accion-texto{display:none}.franja-accion-botones{width:100%}.franja-accion-botones .boton{flex:1;min-width:0}}
