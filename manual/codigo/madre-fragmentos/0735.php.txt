@@ -214,6 +214,8 @@ function nx_transforma( $html ) {
 	/* Estilos del Sketch (Tokens de Tatanka), después de los de Tatanka para que manden. Claude 16-11-2026 (Frankie: «podemos aplicarle los estilos del sketch a nexo?»). */
 	$v = is_file( $NEXO_EST = dirname( __DIR__ ) . '/nexoTTK/estilos/tatanka-tokens.css' ) ? filemtime( $NEXO_EST ) : 0;
 	if ( $v ) { $html = preg_replace( '#</head>#i', '<link rel="stylesheet" href="/nexoTTK/estilos/tatanka-tokens.css?v=' . $v . '"></head>', $html, 1 ); }
+	/* 02-12-2026 (Frankie, CAMBIALO 21:30: «¿por qué hay una carga con una fuente distinta antes de que se muestre la definida?», «1»): las letras que se ven al abrir la página (Syne, Poppins normal y Poppins media) se piden lo primero, para que no salga antes la letra del sistema. */
+	$html = preg_replace( '#<head><meta name="robots" content="noindex, nofollow">#i', '$0<link rel=\"preload\" href=\"/manual/estilos/fonts/syne-latin-wght-normal.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"preload\" href=\"/manual/estilos/fonts/poppins-latin-400-normal.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"preload\" href=\"/manual/estilos/fonts/poppins-latin-500-normal.woff2\" as=\"font\" type=\"font/woff2\" crossorigin>', $html, 1 );
 	/* Movimiento de la portada (carruseles y contadores), porque el código de Tatanka se quita. Claude 16-11-2026 (Frankie: «no funcionan los scroll de home ni la animacion de contadores»). */
 	$j = is_file( $NEXO_JS = dirname( __DIR__ ) . '/nexoTTK/estilos/nexo.js' ) ? filemtime( $NEXO_JS ) : 0;
 	if ( $j ) { $html = preg_replace( '#</body>#i', '<script src="/nexoTTK/estilos/nexo.js?v=' . $j . '" defer></script></body>', $html, 1 ); }

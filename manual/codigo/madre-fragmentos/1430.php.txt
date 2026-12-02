@@ -380,7 +380,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		}
 		$u = wp_get_current_user();
 		$v = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( 'estilos/' . $f ) . '_ult', '' ) ), 0, 8 ); };
-		$o = '<!doctype html><html lang="es" data-seccion="rhino"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( ( $titulo ? $titulo . ' · ' : '' ) . 'Rhino · nexoRHN' ) . '</title>';
+		$o = '<!doctype html><html lang="es" data-seccion="rhino"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="preload" href="/manual/estilos/fonts/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin><title>' . esc_html( ( $titulo ? $titulo . ' · ' : '' ) . 'Rhino · nexoRHN' ) . '</title>';
 		$o .= '<link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-tokens.css' ) ) . '?v=' . $v( 'cfs-tokens.css' ) . '"><link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-componentes.css' ) ) . '?v=' . $v( 'cfs-componentes.css' ) . '"><script defer src="' . esc_url( home_url( '/manual/estilos/cfs-tabla.js' ) ) . '?v=' . $v( 'cfs-tabla.js' ) . '"></script><script defer src="' . esc_url( home_url( '/manual/estilos/cfs-franja.js' ) ) . '?v=' . $v( 'cfs-franja.js' ) . '"></script>';
 		$o .= '</head><body class="rhn">';
 		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoRHN/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><img class="cabecera-avatar" src="' . esc_url( get_avatar_url( $u->ID, array( 'size' => 64 ) ) ) . '" alt=""><span>' . esc_html( $u->display_name ) . '</span></span></div>';
@@ -418,7 +418,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn52_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn53_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
