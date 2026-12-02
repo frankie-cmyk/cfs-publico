@@ -1121,12 +1121,17 @@ window.nxCarrusel = function (list, ant, sig, modo) {
        * a un lado el emisor (De, Fecha, Asunto); al otro el receptor (Para) y lo que contestó. */
       var hoja = r.querySelector('.bloque.mensaje .hoja');
       if (hoja) {
+        /* Los datos personales solo con su principio y su final (Frankie 02-12-2026: «aunque están en el CfsData, solo deben mostrarse los
+         * inicios y finales en esta ficha, a efectos de no tener todo abierto en todas partes»): nombre@ejemplo.com → nom•••@eje•••.com,
+         * +34600000000 → +34•••000. El dato entero está en el CfsData. */
+        var tapa = function (t) { return String(t || '').replace(/([A-Za-z0-9._%+-]+)@([A-Za-z0-9-]+)((?:\.[A-Za-z0-9-]+)*)(\.[A-Za-z]{2,})/g, function (m, u, dm, sub, tld) { return u.slice(0, 3) + '•••@' + dm.slice(0, 3) + '•••' + tld; }).replace(/\+?\d[\d ]{7,}\d/g, function (m) { var n = m.replace(/\s/g, ''); return n.slice(0, 3) + '•••' + n.slice(-3); }); };
+        var tapaResp = function (t) { t = String(t || ''); return t.length > 8 ? t.slice(0, 2) + '•••' + t.slice(-2) : t; };
         var dat = {}, fila = function (k, v, i) { return '<tr><td><span class="cuadro-etiqueta" data-i="' + i + '">' + esc(k) + '</span></td><td>' + v + '</td></tr>'; };
         [].forEach.call(hoja.querySelectorAll('.datos .etiqueta'), function (et) { var dt = et.nextElementSibling; while (dt && !dt.classList.contains('dato')) { dt = dt.nextElementSibling; } dat[T(et).toLowerCase()] = T(dt).replace(/\s+-\s*$/, ''); });
         var resp = '';
-        [].forEach.call(r.querySelectorAll('.bloque.mensaje .pregunta'), function (pq) { var q = T(pq.querySelector('.texto-pregunta')).replace(/\s*\*\s*$/, ''), v = pq.querySelector('.opciones-pregunta'), sin = v && v.querySelector('.disabled'); resp += fila(q, sin ? '<span class="envio-sin-respuesta">' + esc(T(sin)) + '</span>' : esc(T(v)), 'info'); });
-        var em = (dat.de ? fila('De', esc(dat.de), 'persona') : '') + (dat.fecha ? fila('Fecha de envío', esc(dat.fecha), 'actualiza') : '') + (dat.asunto ? fila('Asunto', esc(dat.asunto), 'info') : '');
-        var re = (dat.para ? fila('Para', esc(dat.para), 'persona') : '') + resp;
+        [].forEach.call(r.querySelectorAll('.bloque.mensaje .pregunta'), function (pq) { var q = T(pq.querySelector('.texto-pregunta')).replace(/\s*\*\s*$/, ''), v = pq.querySelector('.opciones-pregunta'), sin = v && v.querySelector('.disabled'); resp += fila(q, sin ? '<span class="envio-sin-respuesta">' + esc(T(sin)) + '</span>' : esc(tapaResp(T(v))), 'info'); });
+        var em = (dat.de ? fila('De', esc(tapa(dat.de)), 'persona') : '') + (dat.fecha ? fila('Fecha de envío', esc(dat.fecha), 'actualiza') : '') + (dat.asunto ? fila('Asunto', esc(dat.asunto), 'info') : '');
+        var re = (dat.para ? fila('Para', esc(tapa(dat.para)), 'persona') : '') + resp;
         if (em || re) { h += '<div class="nx-vr-partes">' + (em ? '<section class="envio-contenido"><h3 class="nx-vr-parte">Emisor</h3><div class="cuadro-datos"><table><tbody>' + em + '</tbody></table></div></section>' : '') + (re ? '<section class="envio-contenido"><h3 class="nx-vr-parte">Receptor</h3><div class="cuadro-datos"><table><tbody>' + re + '</tbody></table></div>' + (resp ? '' : '<p class="nx-vr-sin">No se le pidió ninguna respuesta.</p>') + '</section>' : '') + '</div>'; }
       }
       var leg = r.querySelectorAll('.bloque.legal p');
