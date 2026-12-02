@@ -859,3 +859,11 @@ html.nx-verify-pagina .nx-verify{padding-top:0}
 html.nx-verify-pagina .nx-verify-portada{width:100vw;max-width:none;margin-left:calc(50% - 50vw);min-height:485px;display:flex;flex-direction:column;justify-content:center;padding:var(--ttk-espacio-48) max(20px,calc((100vw - var(--ttk-ret-escritorio-contenedor)) / 2))}
 @media (max-width:767px){html.nx-verify-pagina .nx-verify-portada{min-height:0}}
 html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-texto-sobre-oscuro)!important;margin:0 0 var(--ttk-espacio-16)!important}
+
+/* Resultados de Verify en el nexo (02-12-2026): en directo del Verify de pruebas, con las piezas del manual; solo colocación. */
+.nx-verify-salida{display:flex;flex-direction:column;gap:var(--ttk-espacio-16);scroll-margin-top:var(--ttk-espacio-24)}
+.nx-verify-salida:empty{display:none}
+.nx-verify-salida .resguardo+.resguardo{margin-top:0}
+.nx-vr-botones{justify-content:center;gap:var(--ttk-espacio-16);margin:var(--ttk-espacio-8) 0}
+.nx-verify-salida .descargas[hidden],.nx-verify-salida [hidden]{display:none!important}
+.nx-verify-salida .envio-carta img{max-width:100%;height:auto}

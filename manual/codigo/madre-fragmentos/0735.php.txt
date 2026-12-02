@@ -218,6 +218,32 @@ function nx_transforma( $html ) {
 	return $html;
 }
 
+/* Verify de pruebas (Claude 02-12-2026, Frankie: «el nexo pregunta en directo al Verify de pruebas», «hazlo»). La página de Verify del nexo
+   pregunta aquí y esto lo pasa tal cual a sandbox.confirmsign.com/verify: el CFScode con las posiciones de la clave, o el fichero para su CRC.
+   Solo consulta: no pide claves (eso envía correos) ni solicita actas. Devuelve la respuesta de Verify; el nexo la pinta con las piezas del manual. */
+if ( isset( $_GET['verify'] ) ) {
+	header( 'Content-Type: text/html; charset=utf-8' ); header( 'Cache-Control: no-store' );
+	if ( 'POST' !== ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) || ! function_exists( 'curl_init' ) ) { http_response_code( 405 ); exit; }
+	$V = 'https://sandbox.confirmsign.com/verify/';
+	$q = (string) $_GET['verify']; $url = ''; $post = null;
+	if ( 'cfscode' === $q ) {
+		$cc = isset( $_POST['cfscode'] ) ? trim( (string) $_POST['cfscode'] ) : ''; $po = isset( $_POST['posiciones'] ) ? (string) $_POST['posiciones'] : ''; $va = isset( $_POST['valores'] ) ? (string) $_POST['valores'] : '';
+		if ( ! preg_match( '/^[A-Za-z0-9_]{6,80}$/', $cc ) || ! preg_match( '/^[1-7]{1,7}$/', $po ) || ! preg_match( '/^[A-Za-z0-9]{1,7}$/', $va ) || strlen( $po ) !== strlen( $va ) ) { http_response_code( 400 ); exit; }
+		$url = $V . 'verify_cfscode'; $post = http_build_query( array( 'cfscode' => $cc, 'posiciones' => $po, 'valores' => $va ) );
+	} elseif ( 'crc' === $q ) {
+		$fi = isset( $_FILES['file'] ) ? $_FILES['file'] : null;
+		if ( ! $fi || UPLOAD_ERR_OK !== (int) $fi['error'] || (int) $fi['size'] <= 0 || (int) $fi['size'] > 20 * 1024 * 1024 || ! is_uploaded_file( $fi['tmp_name'] ) ) { http_response_code( 400 ); exit; }
+		$url = $V . 'verify_file'; $post = array( 'file' => new CURLFile( $fi['tmp_name'], 'application/octet-stream', basename( (string) $fi['name'] ) ) );
+	} else { http_response_code( 404 ); exit; }
+	$jar = tempnam( sys_get_temp_dir(), 'nxv' );
+	$c = curl_init( $V ); curl_setopt_array( $c, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_USERAGENT => 'NexoMadre/1.0', CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar ) ); curl_exec( $c ); curl_close( $c );
+	$c = curl_init( $url );
+	curl_setopt_array( $c, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_USERAGENT => 'NexoMadre/1.0', CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $post, CURLOPT_HTTPHEADER => array( 'X-Requested-With: XMLHttpRequest', 'Referer: ' . $V ) ) );
+	$b = curl_exec( $c ); $code = (int) curl_getinfo( $c, CURLINFO_HTTP_CODE ); curl_close( $c ); @unlink( $jar );
+	if ( false === $b || $code < 200 || $code >= 400 ) { http_response_code( 502 ); exit; }
+	echo $b; exit;
+}
+
 /* Recursos: estilos, letras e imágenes de Tatanka, servidos desde aquí para que funcionen igual. */
 if ( isset( $_GET['a'] ) ) {
 	$a = nx_limpia( $_GET['a'] );

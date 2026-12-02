@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202o'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202p'; document.head.appendChild(l);
 })();
 
 
@@ -1069,6 +1069,92 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       '</div>';
     var Q = function (s, r) { return [].slice.call((r || main).querySelectorAll(s)); };
     var aviso = function (form, txt) { var r = form.querySelector('.nx-verify-resultado'); r.textContent = txt; r.hidden = false; };
+    /* El ciclo entero, en directo con el Verify de pruebas (Frankie 02-12-2026: «completa un ciclo entero», «hazlo»): el motor del nexo
+     * pasa la consulta a sandbox.confirmsign.com/verify y aquí se pinta la respuesta con las piezas del manual (resguardo, estado,
+     * descargas, adjuntos, contenido del envío, resultado del CRC, aviso de error). No se piden claves ni se solicitan actas desde el nexo. */
+    var VS = 'https://sandbox.confirmsign.com';
+    var salida = d.createElement('section'); salida.className = 'nx-verify-salida'; salida.id = 'resultado'; salida.setAttribute('aria-live', 'polite');
+    main.querySelector('.nx-verify-ret').insertAdjacentElement('afterend', salida);
+    var T = function (e) { return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    var abs = function (u) { return !u ? '' : /^https?:/i.test(u) ? u : VS + (u.charAt(0) === '/' ? '' : '/') + u; };
+    var abre = function (oc) { var m = /window\.open\(\s*['"]([^'"]+)['"]/.exec(oc || ''); return m ? abs(m[1]) : ''; };
+    var cargando = function (txt) { salida.innerHTML = '<div class="aviso-info" role="status"><p class="aviso-cab" style="margin:0">' + esc(txt) + '</p></div>'; };
+    var error = function (txt) { salida.innerHTML = '<div class="aviso-error" role="alert"><p>' + esc(txt) + '</p></div>'; salida.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    var pdf = '<svg class="adjunto-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M8.5 13h7M8.5 16.5h5"/></svg>';
+    function estado(t) { return /entreg|lectura|le[ií]d|acept|firm|respond/i.test(t) ? 'estado estado-hecho' : /rehus|rechaz|devuel|error|fall|caduc/i.test(t) ? 'estado estado-problema' : 'estado'; }
+    function hitos(b) {
+      var h = [];
+      [].forEach.call(b.querySelectorAll('.hitofila'), function (f) { var nom = T(f.querySelector('.estado')); h.push({ n: nom, f: T(f.querySelector('.date')).replace(/^Fecha:\s*/i, ''), l: T(f.querySelector('.local')).replace(/^Local:\s*/i, ''), g: T(f.querySelector('.gmt')).replace(/^GMT:\s*/i, ''), x: '' }); });
+      [].forEach.call(b.querySelectorAll('.hitobox'), function (x) {
+        var hojas = [].filter.call(x.querySelectorAll('*'), function (e) { return !e.children.length && T(e); });
+        var lab = [], g = '', sueltos = [];
+        for (var i = 0; i < hojas.length; i++) { var e = hojas[i]; if (/label_cfs/.test(e.className)) { var v = hojas[i + 1] && /dato/.test(hojas[i + 1].className) ? T(hojas[++i]) : ''; if (/^GMT$/i.test(T(e))) { g = v; } else if (v) { lab.push(T(e).replace(/:$/, '') + ': ' + v); } } else { sueltos.push(T(e)); } }
+        h.push({ n: sueltos[0] || '', f: sueltos[1] || '', l: sueltos[2] || '', g: g, x: lab.join(' · ') });
+      });
+      return h;
+    }
+    function pintaCfs(html) {
+      var doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html'), r = doc.body.firstChild;
+      if (!r.querySelector('#hilo-container')) { error(T(r) || 'Los datos introducidos no son válidos.'); return; }
+      var cod = T(r.querySelector('.cfscode span')), otp = T(r.querySelector('.otp_message_wrapper'));
+      var h = '<div class="cuadro-datos"><table><tbody><tr><td><span class="cuadro-etiqueta" data-i="info">CfsCode</span></td><td><b>' + esc(cod) + '</b></td></tr></tbody></table></div>';
+      if (otp) { h += '<div class="aviso-info nx-vr-otp"><p class="aviso-cab" style="margin:0">' + esc(otp.replace(/mensage/i, 'mensaje')) + '</p></div>'; }
+      [].forEach.call(r.querySelectorAll('.resguardo-bloque'), function (b, k) {
+        var tit = T(b.querySelector('.cabecera span')).replace(/:\s*$/, ''); if (!tit) { return; }
+        var hs = hitos(b); var sms = T(b.querySelector('.sms'));
+        var ult = hs.length - 1;
+        h += '<section class="resguardo"><div class="resguardo-cab"><h3>' + esc(tit) + '</h3><span class="resguardo-cuantos">' + hs.length + (hs.length === 1 ? ' hito' : ' hitos') + '</span>' + (hs.length > 1 ? '<button type="button" class="boton boton-secundario boton-pequeno nx-vr-todos" aria-expanded="false">Ver todos</button>' : '') + '</div>' +
+          (sms ? (function () { var n = sms.match(/\+?\d{9,15}/g) || []; return n.length ? '<p class="resguardo-datos"><span>Tel. remitente: ' + esc(n[0]) + '</span>' + (n[1] ? '<span>Tel. destinatario: ' + esc(n[1]) + '</span>' : '') + '</p>' : ''; })() : '') +
+          '<ul class="resguardo-hitos">' + hs.map(function (x, i) { return '<li class="resguardo-hito"' + (i === ult ? '' : ' hidden') + '><span class="' + estado(x.n) + '">' + esc(x.n.replace(/\s+el$/i, '')) + '</span><span>' + esc([x.f, x.l].filter(Boolean).join(' a las ')) + (x.x ? '<br><small>' + esc(x.x) + '</small>' : '') + '</span><span class="resguardo-gmt">' + (x.g ? 'GMT ' + esc(x.g) : '') + '</span></li>'; }).join('') + '</ul></section>';
+      });
+      var bot = r.querySelector('.bloque.botonera'), imp = bot ? abre((bot.querySelector('button') || {}).getAttribute && bot.querySelector('button').getAttribute('onclick')) : '';
+      var cf = r.querySelector('.bloque.cfsdata'), des = [];
+      if (cf) { [].forEach.call(cf.querySelectorAll('button'), function (b) { var u = abre(b.getAttribute('onclick')), t = T(b).replace(/\.$/, ''); if (u && !des.some(function (x) { return x[0] === t; })) { des.push([t, u]); } }); }
+      h += '<div class="formulario-botones nx-vr-botones">' + (imp ? '<a class="boton boton-secundario boton-grande" href="' + esc(imp) + '" target="_blank" rel="noopener">Imprimir</a>' : '') + '<button type="button" class="boton boton-principal boton-grande nx-vr-descargar" aria-expanded="false">Descargar CfsData</button></div>' +
+        '<div class="descargas nx-vr-descargas" hidden>' + des.map(function (x) { return '<div class="descarga"><a class="boton boton-secundario" href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[0]) + '</a></div>'; }).join('') +
+        '<div class="descarga"><button type="button" class="boton boton-secundario nx-vr-acta" aria-expanded="false">Acta notarial</button></div></div>' +
+        '<article class="texto-caja nx-vr-acta-caja" hidden><h3 class="intro-titulo" style="margin-top:0">Certificación del sistema de solicitud del acta notarial</h3><form class="formulario" novalidate style="display:flex;flex-direction:column;gap:var(--ttk-espacio-24);max-width:none"><div class="reticula" style="row-gap:var(--ttk-espacio-16)">' +
+        [['Persona física o jurídica', 'col-6'], ['CIF/NIF', 'col-6'], ['Dirección', 'col-12'], ['Localidad', 'col-4'], ['Provincia o estado', 'col-4'], ['Teléfono', 'col-4']].map(function (c) { return '<div class="campo-grupo ' + c[1] + '" style="margin-top:0;max-width:none"><label class="campo-etiqueta">' + c[0] + ' <span class="campo-obligatorio" aria-hidden="true">*</span></label><input class="campo campo-grande"></div>'; }).join('') + '</div>' +
+        '<div class="opciones" role="radiogroup"><p class="opciones-titulo">Copia</p><label class="opcion"><input type="radio" name="nx-acta-copia" checked>Copia digital</label><label class="opcion"><input type="radio" name="nx-acta-copia">Copia impresa</label></div>' +
+        '<div class="opciones" role="radiogroup"><p class="opciones-titulo">Adjuntos</p><label class="opcion"><input type="radio" name="nx-acta-adj" checked>Sin el contenido de los adjuntos</label><label class="opcion"><input type="radio" name="nx-acta-adj">Con el contenido de los adjuntos</label></div>' +
+        '<div class="formulario-botones"><button type="submit" class="boton boton-enviar boton-grande">Enviar</button></div><div class="aviso-info nx-vr-acta-nota" hidden role="status"><p style="margin:0">En el nexo no se solicita el acta: tiene coste y la pide la plataforma.</p></div></form></article>';
+      var adj = r.querySelectorAll('.bloque.adjuntos .item');
+      if (adj.length) { h += '<ul class="adjuntos">' + [].map.call(adj, function (it) { var a = it.querySelector('a[href]'), nom = T(a) || T(it), pe = (/\(([^)]*B)\)/i.exec(T(it)) || [])[1] || ''; nom = nom.replace(/\s*\([^)]*B\)\s*$/i, ''); return '<li><a class="adjunto" href="' + esc(abs(a ? a.getAttribute('href') : '')) + '" target="_blank" rel="noopener">' + pdf + '<span class="adjunto-texto"><span class="adjunto-nombre">' + esc(nom) + '</span>' + (pe ? '<span class="adjunto-peso">' + esc(pe.replace('.', ',')) + '</span>' : '') + '</span></a></li>'; }).join('') + '</ul>'; }
+      var hoja = r.querySelector('.bloque.mensaje .hoja');
+      if (hoja) {
+        var filas = [];
+        [].forEach.call(hoja.querySelectorAll('tr'), function (tr) { var td = tr.querySelectorAll('td'); if (td.length === 2 && /^(De|Para|Fecha|Asunto)$/i.test(T(td[0]))) { filas.push([T(td[0]), T(td[1])]); tr.parentNode.removeChild(tr); } });
+        [].forEach.call(hoja.querySelectorAll('script,iframe,object,embed,form,link,meta'), function (x) { x.parentNode.removeChild(x); });
+        [].forEach.call(hoja.querySelectorAll('*'), function (x) { [].slice.call(x.attributes).forEach(function (at) { if (/^on/i.test(at.name)) { x.removeAttribute(at.name); } else if (/^(src|href)$/i.test(at.name)) { x.setAttribute(at.name, abs(at.value)); } }); });
+        var ic = { de: 'persona', para: 'persona', fecha: 'actualiza', asunto: 'info' };
+        h += '<div class="envio-contenido">' + (filas.length ? '<div class="cuadro-datos"><table><tbody>' + filas.map(function (f) { return '<tr><td><span class="cuadro-etiqueta" data-i="' + (ic[f[0].toLowerCase()] || 'info') + '">' + esc(f[0]) + '</span></td><td>' + esc(f[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') + '<div class="envio-carta">' + hoja.innerHTML + '</div></div>';
+      }
+      var leg = r.querySelectorAll('.bloque.legal p');
+      if (leg.length) { h += '<div class="aviso-info nx-vr-legal">' + [].map.call(leg, function (p, i) { return '<p' + (i === 0 ? ' class="aviso-cab"' : ' style="margin:0 0 var(--ttk-espacio-8)"') + '>' + esc(T(p)) + '</p>'; }).join('') + '</div>'; }
+      salida.innerHTML = h;
+      Q('.nx-vr-todos', salida).forEach(function (b) { b.addEventListener('click', function () { var ab = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', ab ? 'true' : 'false'); b.textContent = ab ? 'Ver el último' : 'Ver todos'; var li = b.closest('.resguardo').querySelectorAll('.resguardo-hito'); [].forEach.call(li, function (x, i) { x.hidden = !ab && i !== li.length - 1; }); }); });
+      var bd = salida.querySelector('.nx-vr-descargar'), ds = salida.querySelector('.nx-vr-descargas'), ba = salida.querySelector('.nx-vr-acta'), ac = salida.querySelector('.nx-vr-acta-caja');
+      bd.addEventListener('click', function () { ds.hidden = !ds.hidden; bd.setAttribute('aria-expanded', ds.hidden ? 'false' : 'true'); if (ds.hidden) { ac.hidden = true; ba.setAttribute('aria-expanded', 'false'); } });
+      ba.addEventListener('click', function () { ac.hidden = !ac.hidden; ba.setAttribute('aria-expanded', ac.hidden ? 'false' : 'true'); if (!ac.hidden) { ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+      ac.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); ac.querySelector('.nx-vr-acta-nota').hidden = false; });
+      salida.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function consulta(cc, posiciones, valores) {
+      cargando('Consultando el Verify de pruebas…');
+      var f = new FormData(); f.append('cfscode', cc); f.append('posiciones', posiciones); f.append('valores', valores);
+      fetch('/nexo-motor/?verify=cfscode', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(pintaCfs, function () { error('No se ha podido consultar ahora el Verify de pruebas. Vuelve a intentarlo.'); });
+    }
+    function consultaCrc(file) {
+      cargando('Calculando el CRC del fichero…');
+      var f = new FormData(); f.append('file', file);
+      fetch('/nexo-motor/?verify=crc', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(function (html) {
+        var t = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.textContent.replace(/\s+/g, ' ').trim(), m = /CRC\s*:\s*([0-9a-f]{8,128})/i.exec(t);
+        if (!m) { error(t || 'No se ha podido obtener el CRC del fichero.'); return; }
+        salida.innerHTML = '<div class="resultado-crc" role="status"><span class="resultado-crc-etiqueta">CRC del fichero</span><span class="resultado-crc-codigo">' + esc(m[1]) + '</span><button type="button" class="boton boton-secundario boton-pequeno nx-vr-copiar">Copiar</button><p>Comprueba que se corresponde con el código CRC que está impreso en el CfsData: esto significa que el fichero no ha sido manipulado y es el original enviado.</p></div>';
+        var bc = salida.querySelector('.nx-vr-copiar'); bc.addEventListener('click', function () { try { navigator.clipboard.writeText(m[1]).then(function () { bc.textContent = 'Copiado'; }); } catch (e) {} });
+        salida.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, function () { error('No se ha podido consultar ahora el Verify de pruebas. Vuelve a intentarlo.'); });
+    }
     var nota = 'Esta página es la del nexo: aquí no se comprueba nada. En Tatanka, la plataforma de Verify mostraría aquí el resultado.';
     /* Pestañas */
     Q('.nx-verify-pestanas .chip').forEach(function (b) {
@@ -1094,7 +1180,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       fc.querySelector('.nx-verify-resultado').hidden = true;
       if (faltaCode) { code.focus(); return; }
       if (faltaClave) { (cifras.filter(function (c) { return !c.value; })[0] || code).focus(); return; }
-      aviso(fc, nota);
+      consulta(code.value.trim(), pos.map(function (p) { return p + 1; }).join(''), cifras.map(function (c) { return c.value; }).join(''));
     });
     var sin = fc.querySelector('.nx-verify-sinclave'), pedir = fc.querySelector('.nx-verify-pedir'), clave = fc.querySelector('.nx-verify-clave');
     sin.addEventListener('click', function () { var abre = pedir.hidden; pedir.hidden = !abre; clave.hidden = abre; fc.querySelector('button[type="submit"]').hidden = abre; fc.querySelector('.nx-verify-resultado').hidden = true; sin.setAttribute('aria-expanded', abre ? 'true' : 'false'); sin.textContent = abre ? 'Tengo la clave' : 'No tengo clave'; d.getElementById('nx-v-clave-error').hidden = true; });
@@ -1117,7 +1203,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       var falta = !fi.files[0]; d.getElementById('nx-v-file-error').hidden = !falta; fr.querySelector('.archivo-zona').setAttribute('aria-invalid', falta ? 'true' : 'false');
       fr.querySelector('.nx-verify-resultado').hidden = true;
       if (falta) { return; }
-      aviso(fr, nota);
+      consultaCrc(fi.files[0]);
     });
     if (location.hash === '#como-funciona' && d.getElementById('como-funciona')) { d.getElementById('como-funciona').scrollIntoView(); }
     }
