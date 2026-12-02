@@ -289,6 +289,7 @@
       '<li><b>Todo dice qué es al pasar el ratón.</b> Cada icono, cada texto cortado y cada cabecera llevan su etiqueta de información (etiqueta-info). Las cabeceras pueden ir abreviadas (Est., Fact.) porque su etiqueta dice el nombre entero.</li>' +
       '<li><b>Se ordena por cualquier columna.</b> Al pasar el ratón el nombre se subraya; la flecha sale solo en la columna ordenada.</li>' +
       '<li><b>Columnas movibles</b> (solo en ordenador): cada persona arrastra la cabecera adonde quiera; una raya del color de acento marca dónde caerá, el orden se guarda en su cuenta y debajo sale «Volver al orden de siempre». Con data-columnas en la tabla y el guion estilos/cfs-tabla.js. En este ejemplo se puede probar (aquí no se guarda).</li>' +
+      '<li><b>Cabecera fija.</b> Con más de 10 filas, la cabecera se queda arriba de la ventana al bajar por la tabla.</li>' +
       '<li><b>Datos que van juntos</b> pueden compartir celda (nombre · empresa); datos que hay que ordenar por separado van en columnas seguidas.</li></ul>' + ejemplo(c2, 'th aria-sort · icono · estado · etiqueta-info · tabla-recorte · tabla-num · tabla-icono · data-columnas');
   } };
 

@@ -1081,3 +1081,7 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 /* 02-12-2026 Claude (Frankie: «en las cabeceras también debe haber un tip que diga qué es»): en la cabecera de una tabla la etiqueta de información se abre hacia abajo, para no salirse del marco. */
 .tabla thead .etiqueta-info::after{bottom:auto;top:calc(100% + var(--ttk-espacio-8));text-transform:none;font-weight:normal}
 .tabla th:last-child .etiqueta-info::after,.tabla th:nth-last-child(2) .etiqueta-info::after{left:auto;right:0;transform:none}.tabla th:is(:hover,:focus-within) .etiqueta-info::after{opacity:1;visibility:visible}
+/* 02-12-2026 Claude (Frankie: «las tablas con más de 10 filas, la cabecera se queda fija en la ventana al hacer scroll»): con más de 10 filas, la cabecera se queda arriba de la ventana (debajo de la barra de WordPress si la hay) mientras se baja por la tabla. Para que funcione, ni la tabla ni su marco recortan con barra de desplazamiento (ninguna tabla se sale de su caja). */
+.tabla-marco{overflow:visible}
+.tabla{overflow:clip}
+.tabla:has(>tbody>tr:nth-child(11))>thead th{position:sticky;top:var(--wp-admin--admin-bar--height,0px);z-index:3}
