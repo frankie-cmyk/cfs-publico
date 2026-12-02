@@ -221,7 +221,7 @@ function nx_transforma( $html ) {
 if ( isset( $_GET['a'] ) ) {
 	$a = nx_limpia( $_GET['a'] );
 	if ( ! nx_asset_ok( $a ) ) { http_response_code( 404 ); exit; }
-	$f = $DIR . 'a_' . md5( $a . 'paleta5' . md5( serialize( nx_valores() ) ) ); /* paleta: copia nueva al cambiar los colores */
+	$f = $DIR . 'a_' . md5( $a . 'paleta6' . md5( serialize( nx_valores() ) ) ); /* paleta: copia nueva al cambiar los colores */
 	if ( ! is_file( $f ) || time() - filemtime( $f ) > 86400 ) {
 		list( $code, $body, $type ) = nx_get( $ORIG . $a );
 		if ( $code === 200 && $body !== '' ) {
