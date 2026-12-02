@@ -170,7 +170,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$q = (string) wp_parse_url( $uri, PHP_URL_QUERY );
 		$ruta = substr( $path, strlen( '/nexoRHN/' ) ); if ( '' === $ruta ) { $ruta = 'index.php'; }
 		$ruta .= '' !== $q ? '?' . $q : '';
-		if ( ! preg_match( '#^[A-Za-z0-9/_.\-]*(\?.*)?$#', $ruta ) || false !== strpos( $ruta, '..' ) ) { status_header( 404 ); exit; }
+		if ( ! preg_match( '#^[A-Za-z0-9/_.=+%\-]*(\?.*)?$#', $ruta ) || false !== strpos( $ruta, '..' ) ) { status_header( 404 ); exit; }
 		if ( cfs_rhn_peligro( $ruta ) ) { header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">Esto cambia algo en Rhino y en nexoRHN solo se mira. Si quieres hacerlo, ábrelo en el Rhino actual: <a href="' . esc_url( 'https://app.confirmsign.com/rh1no/' ) . '" target="_blank" rel="noopener">app.confirmsign.com/rh1no</a>.</p>'; exit; }
 		/* La única petición que se reenvía con datos es la búsqueda de usuarios (solo lee). */
 		if ( 'POST' === ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) ) {
@@ -181,7 +181,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn3_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn4_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
