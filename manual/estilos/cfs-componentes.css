@@ -1106,3 +1106,6 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 /* 02-12-2026 Claude (Frankie: «en nexoRHN nos falta el footer»): el pie alinea su contenido con la página por sí mismo (contenedor de 1360 en ordenador, como la cabecera) cuando va suelto en la página; en Madre lo alinea su plantilla. Medido igual que el de Madre: columnas desde 170 en una ventana de 1700. */
 @media (min-width:1025px){body>.pie{padding-left:max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2));padding-right:max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2))}}
 main.contenedor + .pie{margin-top:var(--ttk-espacio-64)}
+/* 02-12-2026 Claude (Frankie: «la banda, tanto en Tatanka como en Rhino, debe tener el botón grande y la fuente principal en el título»): los botones de la franja son grandes (55) y la línea del título va en la letra de títulos. */
+.franja-accion-botones .boton{min-height:var(--ttk-boton-alto-grande)}
+.franja-accion-linea{font-family:var(--ttk-font-titulos)}

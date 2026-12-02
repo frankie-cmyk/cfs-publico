@@ -949,3 +949,7 @@ header.MainHeader-module__v9kkkG__cfs-header.MainHeader-module__v9kkkG__cfs-head
 .MainHeader-module__v9kkkG__cfs-header_user.MainHeader-module__v9kkkG__cfs-header_user{margin-top:var(--ttk-espacio-24)}
 .Navbar-module__cRh5nW__cfsPrimaryNavItem.Navbar-module__cRh5nW__cfsPrimaryNavItem:hover{text-decoration:underline}
 .Navbar-module__cRh5nW__cfsSecondaryNavItem.Navbar-module__cRh5nW__cfsSecondaryNavItem:hover,.Navbar-module__cRh5nW__cfsSecondaryNavItemActive.Navbar-module__cRh5nW__cfsSecondaryNavItemActive{color:var(--ttk-color-texto-suave)!important}
+
+/* 02-12-2026 Claude (Frankie: «la banda, tanto en Tatanka como en Rhino, debe tener el botón grande y la fuente principal en el título»): como la franja de acción del manual. */
+.nx-barra-edicion .nx-barra-edicion-botones .boton{min-height:var(--ttk-boton-alto-grande)}
+.nx-barra-edicion .nx-barra-linea{font-family:var(--ttk-font-titulos)}
