@@ -200,7 +200,17 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				$hr = $x->query( './/thead/tr', $tc )->item( 0 ); if ( ! $hr ) { $hr = $x->query( './/tr[th]', $tc )->item( 0 ); }
 				foreach ( $cols as $cn ) { $th = $d->createElement( 'th' ); $th->appendChild( $d->createTextNode( $cn ) ); $hr->appendChild( $th ); }
 				foreach ( $trs as $n => $tr ) { foreach ( $cols as $cn ) { $td = $d->createElement( 'td' ); $val = isset( $datos[ $n ][ $cn ] ) ? $datos[ $n ][ $cn ] : '';
-					if ( 'País' === $cn && '' !== $val ) { $iso = cfs_rhn_iso( $val ); if ( $iso ) { $sp = $d->createElement( 'span' ); $sp->setAttribute( 'class', 'tabla-bandera' ); $sp->setAttribute( 'title', $val ); $sp->setAttribute( 'aria-label', $val ); $sp->setAttribute( 'data-orden', $val ); $sp->appendChild( $d->createTextNode( cfs_rhn_bandera( $iso ) ) ); $td->appendChild( $sp ); } else { $td->appendChild( $d->createTextNode( $val ) ); } }
+					if ( 'Estado' === $cn && '' !== $val ) {
+						/* 02-12-2026 (Frankie: «estado tiene que ser un icono»): Activo, Bloqueado o Baja como icono de la galería en su etiqueta de estado; el nombre, al pasar el ratón. */
+						$em = array( 'activo' => array( 'estado estado-hecho', 'checkmark-circle-02' ), 'bloqueado' => array( 'estado estado-problema', 'alert-02' ), 'baja' => array( 'estado', 'cancel-circle' ) );
+						$ek = strtolower( remove_accents( $val ) ); $ec = isset( $em[ $ek ] ) ? $em[ $ek ] : array( 'estado', 'help-circle' );
+						$sp = $d->createElement( 'span' ); $sp->setAttribute( 'class', $ec[0] ); $sp->setAttribute( 'title', $val ); $sp->setAttribute( 'aria-label', $val ); $sp->setAttribute( 'data-orden', $val );
+						$ic = $d->createElement( 'span' ); $ic->setAttribute( 'class', 'icono' ); $ic->setAttribute( 'data-icono', $ec[1] ); $ic->setAttribute( 'aria-hidden', 'true' ); $sp->appendChild( $ic ); $td->appendChild( $sp );
+					} elseif ( 'Tipo' === $cn && '' !== $val ) {
+						/* 02-12-2026 (Frankie: «tipo, empresa o persona, un icono»): persona o edificio, de la galería; el nombre, al pasar el ratón. */
+						$ti = preg_match( '/empresa/i', $val ) ? 'building-03' : 'user';
+						$sp = $d->createElement( 'span' ); $sp->setAttribute( 'class', 'icono' ); $sp->setAttribute( 'data-icono', $ti ); $sp->setAttribute( 'title', $val ); $sp->setAttribute( 'aria-label', $val ); $sp->setAttribute( 'role', 'img' ); $sp->setAttribute( 'data-orden', $val ); $td->appendChild( $sp );
+					} elseif ( 'País' === $cn && '' !== $val ) { $iso = cfs_rhn_iso( $val ); if ( $iso ) { $sp = $d->createElement( 'span' ); $sp->setAttribute( 'class', 'tabla-bandera' ); $sp->setAttribute( 'title', $val ); $sp->setAttribute( 'aria-label', $val ); $sp->setAttribute( 'data-orden', $val ); $sp->appendChild( $d->createTextNode( cfs_rhn_bandera( $iso ) ) ); $td->appendChild( $sp ); } else { $td->appendChild( $d->createTextNode( $val ) ); } }
 					else { $td->appendChild( $d->createTextNode( $val ) ); }
 					$tr->appendChild( $td ); } }
 				$tc->setAttribute( 'class', trim( $tc->getAttribute( 'class' ) . ' tabla-compacta' ) );
@@ -226,7 +236,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				if ( $tb ) {
 					$rows = array(); $n = 0;
 					foreach ( iterator_to_array( $x->query( './tr', $tb ) ) as $tr ) {
-						$c = $x->query( './td', $tr )->item( $qcol ); $t = $c ? trim( preg_replace( '/\s+/', ' ', $c->textContent ) ) : '';
+						$c = $x->query( './td', $tr )->item( $qcol ); $t = $c ? trim( preg_replace( '/\s+/', ' ', $c->textContent ) ) : ''; if ( $c ) { $do = $x->query( './/*[@data-orden]', $c )->item( 0 ); if ( $do ) { $t = $do->getAttribute( 'data-orden' ); } }
 						if ( preg_match( '#^(\d{2})/(\d{2})/(\d{4})#', $t, $m ) ) { $k = array( 0, $m[3] . $m[2] . $m[1] ); }
 						elseif ( preg_match( '/^-?[\d.]+(,\d+)?$/', $t ) ) { $k = array( 1, (float) str_replace( array( '.', ',' ), array( '', '.' ), $t ) ); }
 						else { $k = array( 2, function_exists( 'remove_accents' ) ? strtolower( remove_accents( $t ) ) : strtolower( $t ) ); }
@@ -315,7 +325,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn24_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn25_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
