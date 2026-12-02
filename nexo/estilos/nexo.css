@@ -910,3 +910,5 @@ html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-t
 .nx-vr-parte{margin:0;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border-bottom:var(--ttk-borde) solid var(--ttk-color-linea);font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h4);line-height:var(--ttk-letra-h4-alto);color:var(--ttk-color-texto)}
 .nx-vr-partes .cuadro-datos{--cuadro-etiqueta-ancho:150px;padding:var(--ttk-espacio-8) var(--ttk-espacio-16)}
 .nx-vr-sin{margin:0;padding:0 var(--ttk-espacio-16) var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-secundario)}
+html.nx-verify-pagina .nx-verify-salida section{margin-top:0!important}
+.nx-vr-partes{align-items:stretch}
