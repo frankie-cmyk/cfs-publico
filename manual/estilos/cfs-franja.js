@@ -17,8 +17,30 @@
     var apoya = function () { var ps = document.querySelectorAll('body > .pie, footer'), p = ps[ps.length - 1]; /* el pie de la página es el último; si va fijo detrás del contenido (como en nexoTTK), cuenta su hueco en la página */ for (var q = p; q && q !== document.body; q = q.parentElement) { if (getComputedStyle(q).position === 'fixed') { p = q.parentElement; } } var sobra = p ? Math.max(0, innerHeight - p.getBoundingClientRect().top) : 0; c.style.bottom = sobra + 'px'; };
     addEventListener('scroll', apoya, { passive: true }); addEventListener('resize', apoya); apoya();
   }
+  /* 02-12-2026 (Frankie, CAMBIALO 21:41): franja de selección. No se ve hasta que se marca alguna casilla de la tabla de su formulario; entonces sube y se queda fija abajo, encima de la franja de acción si está a la vista (sin taparla) y nunca encima del pie. Dice cuántos hay marcados y «Quitar selección» las desmarca. */
+  function seleccion(b) {
+    if (b.hasAttribute('data-franja-lista')) { return; }
+    b.setAttribute('data-franja-lista', '');
+    var zona = b.closest('form') || document, cuenta = b.querySelector('[data-seleccion-cuenta]');
+    var casillas = function () { return Array.prototype.slice.call(zona.querySelectorAll('tbody input[type="checkbox"]')); };
+    var pinta = function () {
+      var n = casillas().filter(function (c) { return c.checked; }).length;
+      if (cuenta) { cuenta.textContent = n === 1 ? (cuenta.getAttribute('data-uno') || '1') : (cuenta.getAttribute('data-varios') || '{n}').replace('{n}', n); }
+      b.classList.toggle('franja-accion-oculta', n === 0); b.inert = n === 0; if (n) { b.removeAttribute('aria-hidden'); } else { b.setAttribute('aria-hidden', 'true'); }
+      var ps = document.querySelectorAll('body > .pie, footer'), p = ps[ps.length - 1];
+      for (var q = p; q && q !== document.body; q = q.parentElement) { if (getComputedStyle(q).position === 'fixed') { p = q.parentElement; } }
+      var abajo = p ? Math.max(0, innerHeight - p.getBoundingClientRect().top) : 0;
+      Array.prototype.forEach.call(document.querySelectorAll('.franja-accion-abajo:not(.franja-seleccion):not(.franja-accion-oculta)'), function (o) { abajo = Math.max(abajo, innerHeight - o.getBoundingClientRect().top); });
+      b.style.bottom = abajo + 'px';
+    };
+    zona.addEventListener('change', pinta); addEventListener('scroll', pinta, { passive: true }); addEventListener('resize', pinta);
+    Array.prototype.forEach.call(document.querySelectorAll('.franja-accion-abajo:not(.franja-seleccion)'), function (o) { new MutationObserver(function () { setTimeout(pinta, 200); }).observe(o, { attributes: true, attributeFilter: ['class'] }); o.addEventListener('transitionend', pinta); });
+    var quita = b.querySelector('[data-seleccion-quitar]');
+    if (quita) { quita.addEventListener('click', function () { Array.prototype.forEach.call(zona.querySelectorAll('input[type="checkbox"]'), function (c) { c.checked = false; }); pinta(); }); }
+    pinta();
+  }
   function arranca() {
-    var mira = function () { Array.prototype.forEach.call(document.querySelectorAll('.franja-accion'), prepara); };
+    var mira = function () { Array.prototype.forEach.call(document.querySelectorAll('.franja-accion:not(.franja-seleccion)'), prepara); Array.prototype.forEach.call(document.querySelectorAll('.franja-seleccion'), seleccion); };
     mira(); new MutationObserver(mira).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', arranca); } else { arranca(); }

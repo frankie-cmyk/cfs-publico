@@ -294,6 +294,26 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 					$soloic[ $k ] = ( isset( $soloic[ $k ] ) ? $soloic[ $k ] : true ) && ( $es || '' === trim( $c->textContent ) );
 				} }
 				foreach ( $soloic as $k => $v ) { if ( $v && isset( $hs3[ $k ] ) && '' !== trim( $hs3[ $k ]->textContent ) ) { $hs3[ $k ]->setAttribute( 'class', trim( $hs3[ $k ]->getAttribute( 'class' ) . ' tabla-icono' ) ); } }
+				/* 02-12-2026 (Frankie, CAMBIALO 21:41): «Ver menos» no aporta nada y se quita; «Asignar a Gestor» pasa a la franja de selección del manual, que solo aparece al marcar clientes. El botón Asignar sigue apagado (nexoRHN solo mira) hasta que Frankie decida si asigna en Rhino desde aquí. */
+				$frm = $tc->parentNode; while ( $frm && 'form' !== $frm->nodeName ) { $frm = $frm->parentNode; }
+				if ( $frm ) {
+					$va = $x->query( './/*[@id="divViewAll"]', $frm )->item( 0 ); if ( $va ) { $va->parentNode->removeChild( $va ); }
+					$gs = $x->query( './/select[@name="gestorcod"]', $frm )->item( 0 );
+					if ( $gs ) {
+						$blq = $gs->parentNode; while ( $blq && $blq->parentNode && 'div' !== $blq->nodeName ) { $blq = $blq->parentNode; }
+						$gs->parentNode->removeChild( $gs ); $gs->setAttribute( 'class', 'campo' ); $gs->setAttribute( 'aria-label', 'Gestor' ); $gs->removeAttribute( 'disabled' );
+						$fs = $d->createElement( 'div' ); $fs->setAttribute( 'class', 'franja-accion franja-accion-abajo franja-accion-oculta franja-seleccion sobre-oscuro' ); $fs->setAttribute( 'aria-hidden', 'true' );
+						$fd = $d->createElement( 'div' ); $fd->setAttribute( 'class', 'franja-accion-dentro' ); $fs->appendChild( $fd );
+						$ft = $d->createElement( 'span' ); $ft->setAttribute( 'class', 'franja-accion-texto' ); $fd->appendChild( $ft );
+						$fl = $d->createElement( 'span' ); $fl->setAttribute( 'class', 'franja-accion-linea' ); $ft->appendChild( $fl );
+						$fb = $d->createElement( 'b' ); $fb->setAttribute( 'data-seleccion-cuenta', '' ); $fb->setAttribute( 'data-uno', '1 cliente seleccionado' ); $fb->setAttribute( 'data-varios', '{n} clientes seleccionados' ); $fl->appendChild( $fb );
+						$fa = $d->createElement( 'span' ); $fa->setAttribute( 'class', 'franja-accion-aviso' ); $fa->appendChild( $d->createTextNode( 'Elige el gestor y pulsa Asignar a gestor.' ) ); $ft->appendChild( $fa );
+						$fbo = $d->createElement( 'span' ); $fbo->setAttribute( 'class', 'franja-accion-botones' ); $fd->appendChild( $fbo ); $fbo->appendChild( $gs );
+						$b1 = $d->createElement( 'button' ); $b1->setAttribute( 'type', 'button' ); $b1->setAttribute( 'class', 'boton boton-principal' ); $b1->setAttribute( 'disabled', 'disabled' ); $b1->setAttribute( 'title', 'Esto se hace en el Rhino actual' ); $b1->appendChild( $d->createTextNode( 'Asignar a gestor' ) ); $fbo->appendChild( $b1 );
+						$b2 = $d->createElement( 'button' ); $b2->setAttribute( 'type', 'button' ); $b2->setAttribute( 'class', 'boton boton-secundario' ); $b2->setAttribute( 'data-seleccion-quitar', '' ); $b2->appendChild( $d->createTextNode( 'Quitar selección' ) ); $fbo->appendChild( $b2 );
+						if ( $blq && 'div' === $blq->nodeName ) { $blq->parentNode->replaceChild( $fs, $blq ); } else { $frm->appendChild( $fs ); }
+					}
+				}
 				/* 02-12-2026 (Frankie: «cada icono debe tener un label de info en rollover»): todo lo que dice su nombre al pasar el ratón usa la etiqueta de información del manual (etiqueta-info). */
 				foreach ( iterator_to_array( $x->query( './/tbody//*[@title]', $tc ) ) as $el ) {
 					$tt = $el->getAttribute( 'title' ); if ( '' === trim( $tt ) ) { continue; }
@@ -418,7 +438,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn53_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn54_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
