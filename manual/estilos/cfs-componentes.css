@@ -712,3 +712,63 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .archivo-zona-boton{position:relative;cursor:pointer}
 .archivo-zona-boton:focus-within{outline:2px solid var(--ttk-campo-borde-activo);outline-offset:2px}
 .archivo-zona .archivo-nombre{margin:0;font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-campo-ayuda,var(--ttk-color-texto-secundario))}
+
+/* ===== Resultados de Verify (02-12-2026, Frankie: «tenemos que crear estos nuevos componentes, todas las opciones que suceden»).
+ * Sacados de las pantallas reales del Verify de pruebas (sandbox.confirmsign.com/verify). Solo colores de la paleta, por sus papeles. */
+
+/* Aviso de error de un formulario entero («Los datos introducidos no son válidos.»): como el aviso de información, en el fondo de error. */
+.aviso-error{box-sizing:border-box;width:100%;padding:var(--ttk-espacio-16);background:var(--ttk-color-error-fondo);border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-color-error);border-radius:var(--ttk-radio-grande);color:var(--ttk-color-texto);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
+.aviso-error p{margin:0}
+
+/* Estado de un envío (Entrega, Lectura, Rehusado, Pendiente…): etiqueta pequeña. Verde: hecho; naranja: rehusado o con problema; lima: a medias; gris: sin dato. */
+.estado{display:inline-flex;align-items:center;box-sizing:border-box;min-height:var(--ttk-espacio-24);padding:0 var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;white-space:nowrap;background:var(--ttk-color-sin-dato-fondo);color:var(--ttk-color-sin-dato)}
+.estado-hecho{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}
+.estado-problema{background:var(--ttk-color-atencion-fondo);color:var(--ttk-color-atencion)}
+.estado-parte{background:var(--ttk-color-acento-claro);color:var(--ttk-color-texto)}
+
+/* Resguardo de un canal (eMail, SMS, postal): cabecera con el canal y cuántos hay, los datos del canal y sus hitos (estado, fecha y hora, y hora GMT).
+ * Se ve el último; «Ver todos» despliega el resto. «resguardo» > «resguardo-cab» (h3, «resguardo-cuantos», botón) · «resguardo-datos» · «resguardo-hito» (estado, texto, «resguardo-gmt»). */
+.resguardo{box-sizing:border-box;width:100%;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);overflow:hidden;background:var(--ttk-color-fondo);font-family:var(--ttk-font-textos)}
+.resguardo+.resguardo{margin-top:var(--ttk-espacio-16)}
+.resguardo-cab{display:flex;align-items:center;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro)}
+.resguardo-cab h3{flex:1 1 auto;margin:0;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h4);line-height:var(--ttk-letra-h4-alto);color:inherit}
+.resguardo-cuantos{font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-color-texto-sobre-oscuro-suave)}
+.resguardo-cab .boton{min-width:0}
+.resguardo-datos{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--ttk-espacio-4) var(--ttk-espacio-16);margin:0;padding:var(--ttk-espacio-12) var(--ttk-espacio-16) 0;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-color-texto-suave)}
+.resguardo-hitos{list-style:none;margin:0;padding:var(--ttk-espacio-8) var(--ttk-espacio-16) var(--ttk-espacio-12)}
+.resguardo-hito{display:flex;align-items:center;gap:var(--ttk-espacio-12);padding:var(--ttk-espacio-8) 0;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-color-texto)}
+.resguardo-hito+.resguardo-hito{border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.resguardo-hito .estado{flex:none}
+.resguardo-hito span:nth-child(2){flex:1 1 auto;min-width:0}
+.resguardo-gmt{flex:none;color:var(--ttk-color-texto-secundario);font-variant-numeric:tabular-nums}
+.resguardo-hito[hidden]{display:none}
+@media (max-width:599px){.resguardo-hito{flex-wrap:wrap}.resguardo-gmt{width:100%;padding-left:0}}
+
+/* Opciones de descarga del CfsData: tres tarjetas iguales, cada una con su botón y «Más información». «descargas» > «descarga» (boton, campo-ayuda con enlace). */
+.descargas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ttk-ret-escritorio-hueco);width:100%}
+.descarga{display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-8);box-sizing:border-box;padding:var(--ttk-espacio-16);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);text-align:center;font-family:var(--ttk-font-textos)}
+.descarga .boton{width:100%;min-width:0}
+.descarga p{margin:0;font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-color-texto-secundario)}
+.descarga a{color:inherit;text-decoration:underline}
+@media (max-width:767px){.descargas{grid-template-columns:minmax(0,1fr);gap:var(--ttk-espacio-12)}}
+
+/* Adjuntos de un envío: lista de ficheros con su icono, nombre y peso; cada uno se descarga. «adjuntos» > «adjunto» (a) > «adjunto-icono» · «adjunto-nombre» · «adjunto-peso». */
+.adjuntos{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-12);margin:0;padding:0;list-style:none;font-family:var(--ttk-font-textos)}
+.adjunto{display:flex;align-items:center;gap:var(--ttk-espacio-12);box-sizing:border-box;min-width:0;max-width:100%;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);color:var(--ttk-color-texto);text-decoration:none}
+.adjunto:hover{background:var(--ttk-color-fondo-al-pasar-claro);border-color:var(--ttk-color-control-borde-activo)}
+.adjunto-icono{flex:none;width:var(--ttk-icono,24px);height:var(--ttk-icono,24px);color:var(--ttk-color-texto)}
+.adjunto-texto{display:flex;flex-direction:column;min-width:0}
+.adjunto-nombre{font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adjunto-peso{font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-color-texto-secundario)}
+
+/* El contenido de un envío: sus datos (De, Para, Fecha, Asunto, con el «cuadro de datos») y, debajo, la carta tal como se envió, en su marco. «envio-contenido» > cuadro-datos · «envio-carta». */
+.envio-contenido{box-sizing:border-box;width:100%;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);overflow:hidden}
+.envio-contenido>.cuadro-datos{padding:var(--ttk-espacio-8) var(--ttk-espacio-16)}
+.envio-carta{border-top:var(--ttk-borde) solid var(--ttk-color-linea);padding:var(--ttk-espacio-24);background:var(--ttk-color-fondo-suave);overflow:auto}
+.envio-sin-respuesta{font-style:italic;color:var(--ttk-color-sin-dato)}
+
+/* Resultado del CRC: el código del fichero, grande y en una línea que se puede copiar, y qué hacer con él. «resultado-crc» > «resultado-crc-etiqueta» · «resultado-crc-codigo» · boton · p. */
+.resultado-crc{display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-12);box-sizing:border-box;width:100%;padding:var(--ttk-espacio-24);border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-color-acento);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);text-align:center;font-family:var(--ttk-font-textos)}
+.resultado-crc-etiqueta{font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;color:var(--ttk-color-texto-secundario)}
+.resultado-crc-codigo{max-width:100%;font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto);font-weight:var(--ttk-peso-negrita);letter-spacing:.04em;font-variant-numeric:tabular-nums;color:var(--ttk-color-texto);overflow-wrap:anywhere;user-select:all}
+.resultado-crc p{margin:0;max-width:var(--ttk-ret-texto-ancho,664px);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--ttk-color-texto-suave)}
