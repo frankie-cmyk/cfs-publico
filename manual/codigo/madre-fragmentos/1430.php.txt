@@ -239,7 +239,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 						$tds = iterator_to_array( $x->query( './td', $tr ) ); if ( ! isset( $tds[ $ia ], $tds[ $ib ] ) ) { continue; }
 						$ca = $tds[ $ia ]; $cb = $tds[ $ib ];
 						if ( $delante ) { $ref = $ca->firstChild; while ( $cb->firstChild ) { $ca->insertBefore( $cb->firstChild, $ref ); } if ( $ref ) { $ca->insertBefore( $d->createTextNode( ' ' ), $ref ); } }
-						elseif ( $cb->firstChild ) { if ( $ca->firstChild ) { $ca->appendChild( $enlinea ? $d->createTextNode( true === $enlinea ? "\u{00A0}\u{00A0}" : $enlinea ) : $d->createElement( 'br' ) ); } while ( $cb->firstChild ) { $ca->appendChild( $cb->firstChild ); } }
+						elseif ( '' !== trim( $cb->textContent ) || $x->query( './/*', $cb )->length ) { if ( '' !== trim( $ca->textContent ) || $x->query( './/*', $ca )->length ) { $ca->appendChild( $enlinea ? $d->createTextNode( true === $enlinea ? "\u{00A0}\u{00A0}" : $enlinea ) : $d->createElement( 'br' ) ); } while ( $cb->firstChild ) { $ca->appendChild( $cb->firstChild ); } }
 						$cb->parentNode->removeChild( $cb );
 					}
 					$ha = $hs[ $ia ]; while ( $ha->firstChild ) { $ha->removeChild( $ha->firstChild ); } $ha->appendChild( $d->createTextNode( $titulo ) );
@@ -256,7 +256,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				foreach ( iterator_to_array( $x->query( './/tbody/tr', $tc ) ) as $tr ) { $tds = iterator_to_array( $x->query( './td', $tr ) );
 					foreach ( $ir as $k ) { if ( ! isset( $tds[ $k ] ) ) { continue; } $c = $tds[ $k ]; $rc = $d->createElement( 'span' ); $rc->setAttribute( 'class', 'tabla-recorte' );
 						foreach ( iterator_to_array( $c->childNodes ) as $ch ) { if ( $ch instanceof DOMElement && false !== strpos( $ch->getAttribute( 'class' ), 'tabla-bandera' ) ) { continue; } $rc->appendChild( $ch ); }
-						$tx = trim( preg_replace( '/\s+/u', ' ', $rc->textContent ) ); if ( '' === $tx ) { continue; } $rc->setAttribute( 'title', $tx ); $c->appendChild( $rc ); } }
+						$tx = trim( preg_replace( '/\s+/u', ' ', $rc->textContent ) ); if ( '' === $tx ) { continue; } $rc->setAttribute( 'title', $tx ); if ( $c->firstChild ) { $c->appendChild( $d->createTextNode( ' ' ) ); } $c->appendChild( $rc ); } }
 				/* 02-12-2026 (Frankie: «el user puede ser mail / telf, deben ser seguidos»): el teléfono va debajo del correo, en la misma celda. */
 				foreach ( $trs as $n => $tr ) { $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; if ( '' === $tel ) { continue; } foreach ( iterator_to_array( $x->query( './td', $tr ) ) as $tdu ) { if ( $x->query( './/a[contains(@href,"cliente/")]', $tdu )->length ) { $lu = $x->query( './/a[contains(@href,"cliente/")]', $tdu )->item( 0 ); $lu->setAttribute( 'title', trim( $lu->textContent ) ); $tdu->appendChild( $d->createElement( 'br' ) ); $tdu->appendChild( $d->createTextNode( $tel ) ); break; } } }
 				/* 02-12-2026 (Frankie: «hay que usar iconos siempre que sea posible»): el correo y el teléfono pasan a dos iconos (se pulsan para escribir o llamar; el dato sale al pasar el ratón) y el número de cliente lleva a su ficha, que antes iba en el correo. */
@@ -273,6 +273,12 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 						$la = $d->createElement( 'a' ); $la->setAttribute( 'href', $q[1] ); $la->setAttribute( 'title', $q[2] ); $la->setAttribute( 'aria-label', $q[2] );
 						$ic = $d->createElement( 'span' ); $ic->setAttribute( 'class', 'icono' ); $ic->setAttribute( 'data-icono', $q[0] ); $ic->setAttribute( 'aria-hidden', 'true' ); $la->appendChild( $ic ); $sp->appendChild( $la );
 					}
+				}
+				/* 02-12-2026 (Frankie: «cada icono debe tener un label de info en rollover»): todo lo que dice su nombre al pasar el ratón usa la etiqueta de información del manual (etiqueta-info). */
+				foreach ( iterator_to_array( $x->query( './/tbody//*[@title]', $tc ) ) as $el ) {
+					$tt = $el->getAttribute( 'title' ); if ( '' === trim( $tt ) ) { continue; }
+					$w2 = $d->createElement( 'span' ); $w2->setAttribute( 'class', 'etiqueta-info' ); $w2->setAttribute( 'data-etiqueta', $tt );
+					$el->parentNode->replaceChild( $w2, $el ); $w2->appendChild( $el ); $el->removeAttribute( 'title' ); if ( ! $el->hasAttribute( 'aria-label' ) && 'a' === $el->nodeName ) { $el->setAttribute( 'aria-label', $tt ); }
 				}
 				if ( ! preg_match( '/tabla-marco/', (string) $tc->parentNode->getAttribute( 'class' ) ) ) { $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $tc->parentNode->replaceChild( $w, $tc ); $w->appendChild( $tc ); }
 			}
@@ -385,7 +391,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn33_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn34_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }

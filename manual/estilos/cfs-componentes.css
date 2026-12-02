@@ -1060,3 +1060,11 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla.tabla-compacta td .estado{min-height:var(--ttk-espacio-24);padding:0 var(--ttk-espacio-4)}
 /* En la tabla compacta, un enlace largo (un correo) se corta con «…» a 174 y se lee entero al pasar el ratón. */
 .tabla.tabla-compacta td a{display:inline-block;max-width:var(--ttk-boton-ancho-min);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+
+/* 02-12-2026 Claude (Frankie: «cada icono debe tener un label de info en rollover»): etiqueta de información al pasar el ratón (o al llegar con el teclado). Uso: <span class="etiqueta-info" data-etiqueta="Activo">…icono…</span>. Fondo oscuro y letra clara del manual, letra mínima, radio pequeño; sale encima, centrada (en la última columna de una tabla, alineada a la derecha para no salirse). */
+.etiqueta-info{position:relative;display:inline-flex;align-items:center;vertical-align:middle}
+.etiqueta-info::after{content:attr(data-etiqueta);position:absolute;bottom:calc(100% + var(--ttk-espacio-4));left:50%;transform:translateX(-50%);z-index:20;padding:var(--ttk-espacio-4) var(--ttk-espacio-8);border-radius:var(--ttk-radio-pequeno);background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);font-weight:normal;text-transform:none;letter-spacing:normal;white-space:nowrap;box-shadow:var(--ttk-sombra-flotante);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .15s}
+.etiqueta-info:hover::after,.etiqueta-info:focus-within::after{opacity:1;visibility:visible}
+.tabla td:last-child .etiqueta-info::after,.tabla td:nth-last-child(2) .etiqueta-info::after{left:auto;right:0;transform:none}
+.tabla td:first-child .etiqueta-info::after,.tabla td:nth-child(2) .etiqueta-info::after{left:0;transform:none}
+.tabla.tabla-compacta tbody tr:first-child .etiqueta-info::after{bottom:auto;top:calc(100% + var(--ttk-espacio-4))}
