@@ -184,7 +184,7 @@ add_action( 'wp_head', function () {
 	$d = function_exists( 'cfs_gw_diseno' ) ? cfs_gw_diseno() : array(); $va = (array) ( $d['pieza']['tarjeta']['enlace-pie'] ?? array() );
 	$tam = ( isset( $va['tam'] ) && is_numeric( $va['tam'] ) ) ? $va['tam'] . 'px' : 'var(--cfs-letra-normal,16px)';
 	$peso = in_array( (string) ( $va['peso'] ?? '' ), array( '600', '700' ), true ) ? (string) $va['peso'] : '700';
-	$col = ( ! empty( $va['texto'] ) && function_exists( 'cfs_gw_color' ) ) ? cfs_gw_color( $va['texto'] ) : ''; if ( '' === $col ) { $col = 'var(--cfs-c-rojo,#e63539)'; }
+	$col = ( ! empty( $va['texto'] ) && function_exists( 'cfs_gw_color' ) ) ? cfs_gw_color( $va['texto'] ) : ''; if ( '' === $col ) { $col = 'var(--ttk-color-enlace-destacado)'; /* 02-12-2026: papel del manual, no color a mano */ }
 	$v = 'font-size:' . $tam . '!important;font-weight:' . $peso . '!important;color:' . $col . '!important;line-height:1.3!important;';
 	echo '<style id="cfs-enlace-tarjeta">html body .cfs-sec-more,html body .cfs-ent-mas,html body .cfs-sub-ver,html body .cfs-ps-norma-m{display:block!important;width:auto!important;margin-left:auto!important;text-align:right!important;align-self:stretch!important;' . $v . 'text-decoration:none!important;letter-spacing:0!important;text-transform:none!important}html body .betterdocs-archive-list-shqtgue .betterdocs-title-excerpt-list::after{content:"Ver la ficha →"!important;' . $v . 'right:var(--ttk-espacio-24)!important;left:auto!important;text-align:right!important;justify-self:end!important}</style>';
 }, 99 );

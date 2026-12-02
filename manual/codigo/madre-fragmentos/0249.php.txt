@@ -9,8 +9,8 @@
  */
 function cfs_campo_archivo_css() {
 	return <<<'CSS'
-body input[type=file]{box-sizing:border-box;height:auto;max-width:100%;min-width:0;border:1px dashed #ccd0d3;border-radius:12px;padding:4px 5px;background:#f9efe3;font:var(--cfs-letra-peque,14px)/1.4 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:#66737c;cursor:pointer;transition:border-color .15s,background .15s}
-body input[type=file]:hover{border-color:var(--cfs-noir,#001524);background:#fdfbf8}
+body input[type=file]{box-sizing:border-box;height:auto;max-width:100%;min-width:0;border:1px dashed var(--ttk-color-linea);border-radius:12px;padding:4px 5px;background:var(--ttk-color-fondo-suave);font:var(--cfs-letra-peque,14px)/1.4 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto-secundario);cursor:pointer;transition:border-color .15s,background .15s}
+body input[type=file]:hover{border-color:var(--ttk-color-control-borde-activo);background:var(--ttk-color-fondo)}
 body input[type=file]:focus-visible{outline:2px solid var(--cfs-noir,var(--ttk-color-control-borde-activo));outline-offset:2px}
 body input[type=file]::file-selector-button{margin:0 10px 0 0;border:0;border-radius:999px;background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--cfs-letra-peque,14px)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);padding:8px 14px;cursor:pointer;transition:background .15s,color .15s}
 body input[type=file]:hover::file-selector-button,body input[type=file]:focus-visible::file-selector-button{background:var(--cfs-lime,var(--ttk-color-acento));color:var(--cfs-noir,var(--ttk-color-texto))}
