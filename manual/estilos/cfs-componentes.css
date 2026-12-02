@@ -1054,9 +1054,7 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla.tabla-compacta td{white-space:nowrap}.tabla.tabla-compacta td .tabla-recorte{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .tabla.tabla-compacta .tabla-bandera{font-size:var(--ttk-letra-parrafo);line-height:1;cursor:default}
 .tabla.tabla-compacta th,.tabla.tabla-compacta th>a.tabla-orden{white-space:normal!important}
-.tabla.tabla-compacta th>:is(button,a.tabla-orden){position:relative;gap:0}
-.tabla.tabla-compacta th>:is(button,a.tabla-orden)::after{position:absolute;right:0;top:50%;transform:translateY(-50%);width:var(--ttk-espacio-12);height:var(--ttk-espacio-12);opacity:0}
-.tabla.tabla-compacta th>:is(button,a.tabla-orden):hover::after,.tabla.tabla-compacta th[aria-sort]>:is(button,a.tabla-orden)::after{opacity:1}
+/* 02-12-2026 Claude (Frankie: «¿esto lo tienes como el componente de tablas?»): la flecha de ordenar es la de la tabla normal (16, detrás del nombre, siempre a media luz); la compacta ya no la cambia. */
 .tabla.tabla-compacta td .icono{--icono-tam:var(--ttk-icono)}
 .tabla.tabla-compacta td .estado{min-height:var(--ttk-espacio-24);padding:0 var(--ttk-espacio-4)}
 /* En la tabla compacta, un enlace largo (un correo) se corta con «…» a 174 y se lee entero al pasar el ratón. */
