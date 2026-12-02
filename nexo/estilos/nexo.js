@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202n'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202o'; document.head.appendChild(l);
 })();
 
 
@@ -1052,7 +1052,9 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         '</form>' +
         '<form class="formulario nx-verify-panel" data-p="crc" hidden novalidate>' +
           '<div class="verificar-fila verificar-fila-una"><div class="campo-grupo"><span class="campo-etiqueta">Sube el fichero del que quieres obtener el CRC <span class="campo-obligatorio" aria-hidden="true">*</span></span>' +
-            '<label class="archivo"><input type="file" class="archivo-input" aria-describedby="nx-v-file-error"><span class="boton boton-secundario boton-pequeno archivo-boton">Elegir archivo</span><span class="archivo-nombre">Ningún archivo elegido</span></label>' +
+            '<div class="archivo-zona"><p class="archivo-zona-texto">Arrastra tu fichero aquí</p>' +
+            '<label class="boton boton-secundario boton-grande archivo-zona-boton">Subir fichero<input type="file" class="archivo-input" aria-describedby="nx-v-file-error"></label>' +
+            '<p class="archivo-nombre">Ningún fichero elegido</p></div>' +
             '<p class="campo-ayuda"><a href="#como-funciona">¿Cómo funciona la consulta del código CRC?</a></p>' +
             '<p class="campo-error" id="nx-v-file-error" hidden>Es necesario subir un fichero.</p></div></div>' +
           '<div class="formulario-botones"><button type="submit" class="boton boton-principal boton-grande">Verificar</button></div>' +
@@ -1104,10 +1106,15 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       });
     });
     var fr = main.querySelector('form[data-p="crc"]'), fi = fr.querySelector('.archivo-input');
-    fi.addEventListener('change', function () { fr.querySelector('.archivo-nombre').textContent = fi.files[0] ? fi.files[0].name : 'Ningún archivo elegido'; d.getElementById('nx-v-file-error').hidden = !!fi.files[0]; fr.querySelector('.archivo').setAttribute('aria-invalid', 'false'); });
+    fi.addEventListener('change', function () { fr.querySelector('.archivo-nombre').textContent = fi.files[0] ? fi.files[0].name : 'Ningún fichero elegido'; d.getElementById('nx-v-file-error').hidden = !!fi.files[0]; fr.querySelector('.archivo-zona').setAttribute('aria-invalid', 'false'); });
+    /* Arrastrar el fichero a la zona, como en los adjuntos de Fennec. */
+    var zona = fr.querySelector('.archivo-zona');
+    ['dragenter', 'dragover'].forEach(function (t) { zona.addEventListener(t, function (e) { e.preventDefault(); zona.classList.add('archivo-zona-encima'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { zona.addEventListener(t, function (e) { e.preventDefault(); zona.classList.remove('archivo-zona-encima'); }); });
+    zona.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { fi.files = e.dataTransfer.files; fi.dispatchEvent(new Event('change')); } });
     fr.addEventListener('submit', function (e) {
       e.preventDefault();
-      var falta = !fi.files[0]; d.getElementById('nx-v-file-error').hidden = !falta; fr.querySelector('.archivo').setAttribute('aria-invalid', falta ? 'true' : 'false');
+      var falta = !fi.files[0]; d.getElementById('nx-v-file-error').hidden = !falta; fr.querySelector('.archivo-zona').setAttribute('aria-invalid', falta ? 'true' : 'false');
       fr.querySelector('.nx-verify-resultado').hidden = true;
       if (falta) { return; }
       aviso(fr, nota);

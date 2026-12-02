@@ -701,3 +701,14 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .verificar-caja .campo-ayuda a{color:inherit;text-decoration:underline}
 @media (max-width:1024px){.verificar-fila{grid-template-columns:repeat(var(--ttk-ret-tableta-columnas),minmax(0,1fr));column-gap:var(--ttk-ret-tableta-hueco)}.verificar-fila>.campo-grupo:first-child{grid-column:1 / 5}.verificar-fila>.campo-grupo:nth-child(n+2){grid-column:5 / 9}.verificar-fila-una>.campo-grupo:first-child{grid-column:2 / 8}}
 @media (max-width:767px){.verificar-fila{grid-template-columns:minmax(0,1fr)}.verificar-fila>.campo-grupo:first-child,.verificar-fila>.campo-grupo:nth-child(n+2),.verificar-fila-una>.campo-grupo:first-child{grid-column:1 / -1}.verificar-caja{padding-left:var(--ttk-espacio-16);padding-right:var(--ttk-espacio-16)}}
+
+/* Zona para subir un fichero, como los adjuntos de Fennec (02-12-2026, Frankie: «debe ser más parecido a los upload de Fennec»): marco de
+ * trazos, «Arrastra tu fichero aquí», el botón de subir y el nombre del fichero elegido. Al pasar un fichero por encima, el marco se marca.
+ * «archivo-zona» > «archivo-zona-texto» · «archivo-zona-boton» (botón con el «archivo-input» dentro) · «archivo-nombre». */
+.archivo-zona{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-12);box-sizing:border-box;width:100%;padding:var(--ttk-espacio-24);border:2px dashed var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);font-family:var(--ttk-font-textos);text-align:center;transition:border-color .15s ease,background-color .15s ease}
+.archivo-zona-encima{border-color:var(--ttk-campo-borde-activo);background:var(--ttk-color-fondo-al-pasar-claro)}
+.archivo-zona[aria-invalid="true"]{border-color:var(--ttk-color-error-campo)}
+.archivo-zona .archivo-zona-texto{margin:0;font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto);color:var(--ttk-color-texto)}
+.archivo-zona-boton{position:relative;cursor:pointer}
+.archivo-zona-boton:focus-within{outline:2px solid var(--ttk-campo-borde-activo);outline-offset:2px}
+.archivo-zona .archivo-nombre{margin:0;font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-campo-ayuda,var(--ttk-color-texto-secundario))}
