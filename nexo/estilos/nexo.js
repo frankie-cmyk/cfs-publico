@@ -1026,7 +1026,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         /* Plantilla «Una portada de sección» del manual: 1 hero, (la herramienta), 4 información, 8 banda de API. */
         (h ? '<section class="portada-tatanka nx-verify-portada"><div class="portada-fondo" style="background-image:url(' + esc(img(h.imagenFondo)) + ')"></div>' +
           '<h1 class="portada-titulo">' + esc(h.titulo) + '</h1>' + parrafos(h.texto) + '</section>' :
-          '<section class="aviso-info" role="status"><p class="aviso-cab">No se ha podido leer ahora el gestor de contenidos de Tatanka.</p></section>') +
+          '<div class="aviso-linea aviso-error" role="alert"><svg class="aviso-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg><p><b>Error.</b> No se ha podido leer ahora el gestor de contenidos de Tatanka.</p></div>') +
         '<div class="reticula nx-verify-ret" id="verificar">' +
           '<article class="texto-caja col-12 verificar-caja nx-verify-caja">' +
             '<div class="filtro-chips nx-verify-pestanas" role="tablist" aria-label="Qué quieres comprobar">' +
@@ -1048,7 +1048,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
           '</div>' +
           '<div class="formulario-botones"><button type="submit" class="boton boton-principal boton-grande">Verificar</button>' +
             '<button type="button" class="boton boton-secundario boton-grande nx-verify-sinclave" aria-expanded="false">No tengo clave</button></div>' +
-          '<section class="aviso-info nx-verify-resultado" hidden role="status"></section>' +
+          '<div class="aviso-linea aviso-informacion nx-verify-resultado" hidden role="status"><p></p></div>' +
         '</form>' +
         '<form class="formulario nx-verify-panel" data-p="crc" hidden novalidate>' +
           '<div class="verificar-fila verificar-fila-una"><div class="campo-grupo"><span class="campo-etiqueta">Sube el fichero del que quieres obtener el CRC <span class="campo-obligatorio" aria-hidden="true">*</span></span>' +
@@ -1058,7 +1058,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
             '<p class="campo-ayuda"><a href="#como-funciona">¿Cómo funciona la consulta del código CRC?</a></p>' +
             '<p class="campo-error" id="nx-v-file-error" hidden>Es necesario subir un fichero.</p></div></div>' +
           '<div class="formulario-botones"><button type="submit" class="boton boton-principal boton-grande">Verificar</button></div>' +
-          '<section class="aviso-info nx-verify-resultado" hidden role="status"></section>' +
+          '<div class="aviso-linea aviso-informacion nx-verify-resultado" hidden role="status"><p></p></div>' +
         '</form>' +
           '</article>' +
         '</div>' +
@@ -1068,7 +1068,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
           '<div class="banda-foto-contenido"><h2>' + esc(sinMd(api.title)) + '</h2><p>' + esc(api.content) + '</p></div></section>' : '') +
       '</div>';
     var Q = function (s, r) { return [].slice.call((r || main).querySelectorAll(s)); };
-    var aviso = function (form, txt) { var r = form.querySelector('.nx-verify-resultado'); r.textContent = txt; r.hidden = false; };
+    var aviso = function (form, txt) { var r = form.querySelector('.nx-verify-resultado'); r.outerHTML = avisoLinea('informacion', txt, '', 'nx-verify-resultado'); };
     /* El ciclo entero, en directo con el Verify de pruebas (Frankie 02-12-2026: «completa un ciclo entero», «hazlo»): el motor del nexo
      * pasa la consulta a sandbox.confirmsign.com/verify y aquí se pinta la respuesta con las piezas del manual (resguardo, estado,
      * descargas, adjuntos, contenido del envío, resultado del CRC, aviso de error). No se piden claves ni se solicitan actas desde el nexo. */
@@ -1078,11 +1078,15 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var T = function (e) { return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
     var abs = function (u) { return !u ? '' : /^(https?:|#)/i.test(u) ? u : VS + (u.charAt(0) === '/' ? '' : '/') + u; };
     var abre = function (oc) { var m = /window\.open\(\s*['"]([^'"]+)['"]/.exec(oc || ''); return m ? abs(m[1]) : ''; };
+    // Avisos en una línea del manual (pieza «Aviso en una línea»): tipo exito | informacion | advertencia | error.
+    var ICO = { exito: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>', informacion: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/>', advertencia: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.3v.2"/>', error: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>' };
+    var INI = { exito: 'Hecho', informacion: 'Información', advertencia: 'Advertencia', error: 'Error' };
+    var avisoLinea = function (tipo, txt, ini, extra) { return '<div class="aviso-linea aviso-' + tipo + (extra ? ' ' + extra : '') + '" role="' + (tipo === 'error' ? 'alert' : 'status') + '"><svg class="aviso-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[tipo] + '</svg><p><b>' + esc(ini || INI[tipo]) + '.</b> ' + esc(txt) + '</p></div>'; };
     // Esqueleto de carga (pieza «esqueleto» del manual) con la forma del resultado: cabecera, hoja del CfsData y las dos cajas Emisor / Receptor.
     var esqHoja = '<div class="nx-vr-esq-hoja"><span class="esqueleto nx-vr-esq-pagina"></span></div>';
     var esqCaja = '<div class="nx-vr-esq-caja"><span class="esqueleto esqueleto-subtitulo"></span><span class="esqueleto esqueleto-linea"></span><span class="esqueleto esqueleto-linea esqueleto-corta"></span><span class="esqueleto esqueleto-linea"></span></div>';
     var cargando = function (txt, corto) { salida.innerHTML = '<div class="nx-vr-esq" role="status" aria-busy="true"><span class="nx-vr-oculto">' + esc(txt) + '</span><span class="esqueleto esqueleto-titulo"></span>' + (corto ? '<span class="esqueleto esqueleto-linea"></span><span class="esqueleto esqueleto-linea esqueleto-corta"></span>' : esqHoja + '<div class="nx-vr-esq-partes">' + esqCaja + esqCaja + '</div>') + '</div>'; };
-    var error = function (txt) { salida.innerHTML = '<div class="aviso-linea aviso-error" role="alert"><svg class="aviso-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg><p><b>Error.</b> ' + esc(txt) + '</p></div>'; salida.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    var error = function (txt) { salida.innerHTML = avisoLinea('error', txt); salida.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     var pdf = '<svg class="adjunto-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M8.5 13h7M8.5 16.5h5"/></svg>';
     function estado(t) { return /entreg|lectura|le[ií]d|acept|firm|respond/i.test(t) ? 'estado estado-hecho' : /rehus|rechaz|devuel|error|fall|caduc/i.test(t) ? 'estado estado-problema' : 'estado'; }
     function hitos(b) {
@@ -1101,7 +1105,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       if (!r.querySelector('#hilo-container')) { error(T(r) || 'Los datos introducidos no son válidos.'); return; }
       var cod = T(r.querySelector('.cfscode span')), otp = T(r.querySelector('.otp_message_wrapper'));
       var h = '<div class="cuadro-datos"><table><tbody><tr><td><span class="cuadro-etiqueta" data-i="info">CfsCode</span></td><td><b>' + esc(cod) + '</b></td></tr></tbody></table></div>';
-      if (otp) { h += '<div class="aviso-info nx-vr-otp"><p class="aviso-cab" style="margin:0">' + esc(otp.replace(/mensage/i, 'mensaje')) + '</p></div>'; }
+      if (otp) { h += avisoLinea('informacion', otp.replace(/mensage/i, 'mensaje').replace(/\.?\s*$/, '.'), '', 'nx-vr-otp'); }
       /* Como el Verify de ahora (Frankie 02-12-2026: «revisa de nuevo la estructura y opciones que da Verify antiguo»), en su orden:
        * el CfsData de la comunicación (el de verdad, el que da la plataforma, pintado en blanco: «el fondo oscuro es malo, fondo blanco»),
        * Imprimir y Descargar CfsData (técnico, completo y acta notarial, cada uno con su «Más información»), los adjuntos, el mensaje
@@ -1117,7 +1121,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         [['Persona física o jurídica', 'col-6'], ['CIF/NIF', 'col-6'], ['Dirección', 'col-12'], ['Localidad', 'col-4'], ['Provincia o estado', 'col-4'], ['Teléfono', 'col-4']].map(function (c) { return '<div class="campo-grupo ' + c[1] + '" style="margin-top:0;max-width:none"><label class="campo-etiqueta">' + c[0] + ' <span class="campo-obligatorio" aria-hidden="true">*</span></label><input class="campo campo-grande"></div>'; }).join('') + '</div>' +
         '<div class="opciones" role="radiogroup"><p class="opciones-titulo">Copia</p><label class="opcion"><input type="radio" name="nx-acta-copia" checked>Copia digital</label><label class="opcion"><input type="radio" name="nx-acta-copia">Copia impresa</label></div>' +
         '<div class="opciones" role="radiogroup"><p class="opciones-titulo">Adjuntos</p><label class="opcion"><input type="radio" name="nx-acta-adj" checked>Sin el contenido de los adjuntos</label><label class="opcion"><input type="radio" name="nx-acta-adj">Con el contenido de los adjuntos</label></div>' +
-        '<div class="formulario-botones"><button type="submit" class="boton boton-enviar boton-grande">Enviar</button></div><div class="aviso-info nx-vr-acta-nota" hidden role="status"><p style="margin:0">En el nexo no se solicita el acta: tiene coste y la pide la plataforma.</p></div></form></article>';
+        '<div class="formulario-botones"><button type="submit" class="boton boton-enviar boton-grande">Enviar</button></div>' + avisoLinea('informacion', 'En el nexo no se solicita el acta: tiene coste y la pide la plataforma.', '', 'nx-vr-acta-nota').replace('<div ', '<div hidden ') + '</form></article>';
       var adj = r.querySelectorAll('.bloque.adjuntos .item');
       if (adj.length) { h += '<ul class="adjuntos">' + [].map.call(adj, function (it) { var a = it.querySelector('a[href]'), nom = T(a) || T(it), pe = (/\(([^)]*B)\)/i.exec(T(it)) || [])[1] || ''; nom = nom.replace(/\s*\([^)]*B\)\s*$/i, ''); return '<li><a class="adjunto" href="' + esc(abs(a ? a.getAttribute('href') : '')) + '" target="_blank" rel="noopener">' + pdf + '<span class="adjunto-texto"><span class="adjunto-nombre">' + esc(nom) + '</span>' + (pe ? '<span class="adjunto-peso">' + esc(pe.replace('.', ',')) + '</span>' : '') + '</span></a></li>'; }).join('') + '</ul>'; }
       /* El mensaje, dividido entre quien lo envía y quien lo recibe (Frankie 02-12-2026: «este cuadro debe dividirse entre emisor y receptor»):
@@ -1137,14 +1141,14 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         if (em || re) { h += '<div class="nx-vr-partes">' + (em ? '<section class="envio-contenido"><h3 class="nx-vr-parte">Emisor</h3><div class="cuadro-datos"><table><tbody>' + em + '</tbody></table></div></section>' : '') + (re ? '<section class="envio-contenido"><h3 class="nx-vr-parte">Receptor</h3><div class="cuadro-datos"><table><tbody>' + re + '</tbody></table></div>' + (resp ? '' : '<p class="nx-vr-sin">No se le pidió ninguna respuesta.</p>') + '</section>' : '') + '</div>'; }
       }
       var leg = r.querySelectorAll('.bloque.legal p');
-      if (leg.length) { h += '<div class="aviso-info nx-vr-legal">' + [].map.call(leg, function (p, i) { return '<p' + (i === 0 ? ' class="aviso-cab"' : ' style="margin:0 0 var(--ttk-espacio-8)"') + '>' + esc(T(p)) + '</p>'; }).join('') + '</div>'; }
+      if (leg.length) { var lt = [].map.call(leg, function (p) { return T(p); }), li = /^advertencia$/i.test(lt[0]) ? lt.shift() : 'Advertencia'; h += avisoLinea('informacion', lt.join(' '), li.charAt(0).toUpperCase() + li.slice(1).toLowerCase(), 'nx-vr-legal'); }
       salida.innerHTML = h;
       var bd = salida.querySelector('.nx-vr-descargar'), ds = salida.querySelector('.nx-vr-descargas'), ba = salida.querySelector('.nx-vr-acta'), ac = salida.querySelector('.nx-vr-acta-caja');
       if (bd) { bd.addEventListener('click', function () { ds.hidden = !ds.hidden; bd.setAttribute('aria-expanded', ds.hidden ? 'false' : 'true'); if (ds.hidden) { ac.hidden = true; if (ba) { ba.setAttribute('aria-expanded', 'false'); } } }); }
       if (ba) { ba.addEventListener('click', function () { ac.hidden = !ac.hidden; ba.setAttribute('aria-expanded', ac.hidden ? 'false' : 'true'); if (!ac.hidden) { ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }); }
       Q('.nx-vr-info', salida).forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); var t = a.parentNode.nextElementSibling, abre2 = t.hidden; t.hidden = !abre2; a.setAttribute('aria-expanded', abre2 ? 'true' : 'false'); a.textContent = abre2 ? 'Menos información' : 'Más información'; }); });
       var pg = salida.querySelector('.nx-vr-paginas'); if (pg) { pintaPdf(pg); }
-      ac.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); var n = ac.querySelector('.nx-vr-acta-nota'); if (PRUEBAS) { n.innerHTML = '<p style="margin:0">Solicitud del acta notarial registrada (prueba). El notario la enviará según la copia elegida.</p>'; } n.hidden = false; });
+      ac.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); var n = ac.querySelector('.nx-vr-acta-nota'); if (PRUEBAS) { var nn = d.createElement('div'); nn.innerHTML = avisoLinea('exito', 'Solicitud del acta notarial registrada (prueba). El notario la enviará según la copia elegida.', '', 'nx-vr-acta-nota'); nn = nn.firstChild; n.parentNode.replaceChild(nn, n); n = nn; } n.hidden = false; });
       salida.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     /* El CfsData en blanco: se pide el PDF al motor y se pintan sus páginas con PDF.js, una debajo de otra. */
@@ -1282,7 +1286,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         fetch('/nexo-motor/?verify=clave', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(function (html) {
           var t = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
           if (!t || /no son v[aá]lidos|error|no existe/i.test(t)) { error(t || 'No se ha podido pedir la clave.'); return; }
-          salida.innerHTML = '<div class="aviso-info" role="status"><p class="aviso-cab" style="margin:0">' + esc(t) + '</p></div>';
+          salida.innerHTML = avisoLinea('exito', t, 'Clave pedida');
         }, function () { error('No se ha podido pedir ahora la clave. Vuelve a intentarlo.'); });
       });
     });

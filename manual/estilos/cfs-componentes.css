@@ -724,6 +724,7 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .aviso-advertencia{--aviso-color:var(--ttk-paleta-naranja-800);background:var(--ttk-color-atencion-fondo);border-left-color:var(--ttk-color-atencion)}
 .aviso-error{--aviso-color:var(--ttk-paleta-rojo-800);background:var(--ttk-color-error-fondo);border-left-color:var(--ttk-color-error)}
 .aviso-linea p,.aviso-error p{margin:0;flex:1 1 auto;min-width:0;color:inherit;font-size:inherit;line-height:inherit}
+.aviso-linea[hidden],.aviso-error[hidden]{display:none}
 .aviso-linea b,.aviso-error b{font-weight:var(--ttk-peso-negrita);margin-right:var(--ttk-espacio-4)}
 .aviso-icono{width:var(--ttk-espacio-24);height:var(--ttk-espacio-24);flex:none;color:var(--aviso-color)}
 .aviso-acciones{flex:none;display:flex;align-items:center;gap:var(--ttk-espacio-8)}
