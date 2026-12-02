@@ -186,7 +186,8 @@ function nx_url( $u ) {
 		return $s;
 	}
 	$path = strtok( $u, '?#' );
-	if ( nx_asset_ok( $path ) ) { return '/nexo-motor/?a=' . rawurlencode( $path ); }
+	/* 02-12-2026: los estilos llevan «&v=2» para que los navegadores dejen la copia vieja (letras sin cargar). */
+	if ( nx_asset_ok( $path ) ) { return '/nexo-motor/?a=' . rawurlencode( $path ) . ( substr( $path, -4 ) === '.css' ? '&v=2' : '' ); }
 	$hash = strpos( $u, '#' ) !== false ? substr( $u, strpos( $u, '#' ) ) : '';
 	$q = (string) parse_url( $u, PHP_URL_QUERY );
 	if ( $path === '/' ) { return '/nexoTTK/' . ( $q ? '?' . $q : '' ) . $hash; }
