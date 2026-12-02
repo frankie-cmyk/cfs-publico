@@ -936,3 +936,4 @@ footer:has(.MainFooter-module__o_LRqG__homeFooterMain) a{color:var(--ttk-color-t
 .SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button:not(.Button-module__xDwtkW__carousel){flex:0 0 316px;width:316px}
 @media (max-width:767px){.SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button:not(.Button-module__xDwtkW__carousel){flex:0 0 auto;width:auto}}
 .SearchBar-module__goJ7oq__searchInput.SearchBar-module__goJ7oq__searchInput{font-weight:var(--ttk-peso-normal,400)}
+.SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button{line-height:var(--ttk-letra-pequena-alto)}
