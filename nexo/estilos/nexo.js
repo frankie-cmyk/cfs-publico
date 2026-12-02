@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202y'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202z'; document.head.appendChild(l);
 })();
 
 
@@ -1173,7 +1173,15 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     function pruebasPanel(casos) {
       /* Discreto, para no confundir al equipo de diseño (Frankie 02-12-2026): no es parte de la página; es una pestañita en la esquina
        * que abre una lista pequeña. Rellenar pone el CFScode y la clave; luego se pulsa Verificar. */
-      if (!casos || !casos.length) { return; }
+      if (!casos || !casos.length) {
+        /* Sin haber entrado en Madre, la pestañita sale igual y dice cómo verlas (Frankie: «¿dónde?»). Las claves no salen. */
+        var w0 = d.createElement('div'); w0.className = 'nx-vp';
+        w0.innerHTML = '<button type="button" class="nx-vp-abre" aria-expanded="false">Pruebas</button><div class="nx-vp-lista" hidden><p class="nx-vp-nota">Los envíos de prueba solo se ven después de entrar en Madre con tu usuario, en este mismo navegador.</p><p class="nx-vp-nota"><a href="/wp-login.php?redirect_to=' + encodeURIComponent(location.href) + '">Entrar en Madre</a></p></div>';
+        d.body.appendChild(w0);
+        var a0 = w0.querySelector('.nx-vp-abre'), l0 = w0.querySelector('.nx-vp-lista');
+        a0.addEventListener('click', function () { l0.hidden = !l0.hidden; a0.setAttribute('aria-expanded', l0.hidden ? 'false' : 'true'); });
+        return;
+      }
       var w = d.createElement('div'); w.className = 'nx-vp'; w.setAttribute('data-nx-solo-pruebas', '');
       w.innerHTML = '<button type="button" class="nx-vp-abre" aria-expanded="false">Pruebas</button><div class="nx-vp-lista" hidden><p class="nx-vp-nota">Solo para pruebas (no es parte del diseño).</p><ul>' +
         casos.map(function (o, i) { return '<li><span>' + esc(o.t) + '</span><button type="button" data-caso="' + i + '">Probar</button></li>'; }).join('') +
@@ -1205,9 +1213,9 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     }
     function buscaPruebas() {
       fetch('/wp-admin/admin-ajax.php?action=rest-nonce', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (n) {
-        if (!n || n === '0' || n.length > 20) { return; }
+        if (!n || n === '0' || n.length > 20) { pruebasPanel([]); return; }
         return fetch('/wp-json/cfs-nexo/v1/verify-pruebas', { credentials: 'same-origin', headers: { 'X-WP-Nonce': n } }).then(function (r) { return r.ok ? r.json() : []; }).then(pruebasPanel);
-      }).catch(function () {});
+      }).catch(function () { pruebasPanel([]); });
     }
     var nota = 'Esta página es la del nexo: aquí no se comprueba nada. En Tatanka, la plataforma de Verify mostraría aquí el resultado.';
     /* Pestañas */

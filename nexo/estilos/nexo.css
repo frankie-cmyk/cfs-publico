@@ -888,3 +888,5 @@ html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-t
 .nx-vp li button{flex:none;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .nx-vp-nota{margin:0}
 .nx-vp p.nx-vp-nota,.nx-vp li span{font-size:var(--ttk-letra-minima)!important;line-height:var(--ttk-letra-minima-alto)!important;color:var(--ttk-color-texto-secundario)!important}
+.nx-vp-abre{opacity:1;font-weight:var(--ttk-peso-negrita)}
+.nx-vp a{color:inherit;text-decoration:underline}
