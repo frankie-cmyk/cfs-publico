@@ -1100,4 +1100,5 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 
 /* 02-12-2026 Claude (Frankie: «esa banda no funciona así»): como la del editor de nexoTTK, cuando la franja deja de verse al bajar, su copia se queda fija abajo de la ventana (con sombra flotante) y se esconde al volver arriba. Lo hace el guion estilos/cfs-franja.js. */
 .franja-accion-abajo{position:fixed;left:0;right:0;bottom:0;z-index:50;box-shadow:var(--ttk-sombra-flotante);transition:transform var(--ttk-tiempo-rapido) ease}
-.franja-accion-abajo.franja-accion-oculta{transform:translateY(110%)}
+.franja-accion-abajo.franja-accion-oculta{transform:translateY(110%)}/* 02-12-2026 Claude (Frankie: «la de arriba tiene que ir pegada a la cabecera, sin espacio»): si la cabecera va seguida de una franja de acción y su banda de apartados está vacía, la banda no se pinta y la franja queda pegada al menú. */
+.cabecera:has(+ .franja-accion) .cabecera-banda:not(:has(a,button)){display:none}
