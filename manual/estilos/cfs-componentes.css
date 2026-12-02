@@ -1042,3 +1042,11 @@ body{margin:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);fon
 /* 02-12-2026: un chip que es un enlace no se subraya (la regla de enlaces del texto no le toca). */
 a.chip{text-decoration:none}
 a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
+/* 02-12-2026 (Frankie: «reducir el ancho de las columnas para que entre en el ancho de ventana»): tabla compacta, para listados con muchas columnas: letra mínima (12), 8 de relleno a los lados y la tabla siempre al ancho de la caja. */
+.tabla.tabla-compacta{width:100%;table-layout:auto}
+.tabla.tabla-compacta th,.tabla.tabla-compacta td{padding-left:var(--ttk-espacio-8)!important;padding-right:var(--ttk-espacio-8)!important}
+.tabla.tabla-compacta td{font-size:var(--ttk-letra-minima)!important;line-height:var(--ttk-letra-minima-alto)!important}
+.tabla.tabla-compacta th:has(>:is(button,a.tabla-orden)){padding:0!important}
+.tabla.tabla-compacta th>:is(button,a.tabla-orden){padding:var(--ttk-espacio-8)}
+.tabla.tabla-compacta td a{overflow-wrap:anywhere}
+.tabla.tabla-compacta .tabla-bandera{font-size:var(--ttk-letra-parrafo);line-height:1;cursor:default}

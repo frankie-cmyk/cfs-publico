@@ -30,6 +30,13 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		}
 		return $out;
 	}
+	/* País (como lo escribe Rhino, en castellano o en inglés) → código de dos letras, y su bandera. */
+	function cfs_rhn_iso( $p ) {
+		$k = strtolower( remove_accents( trim( $p ) ) );
+		$m = array( 'espana'=>'ES','spain'=>'ES','portugal'=>'PT','francia'=>'FR','france'=>'FR','alemania'=>'DE','germany'=>'DE','italia'=>'IT','italy'=>'IT','reino unido'=>'GB','united kingdom'=>'GB','irlanda'=>'IE','ireland'=>'IE','andorra'=>'AD','belgica'=>'BE','belgium'=>'BE','paises bajos'=>'NL','holanda'=>'NL','netherlands'=>'NL','suiza'=>'CH','switzerland'=>'CH','austria'=>'AT','polonia'=>'PL','poland'=>'PL','suecia'=>'SE','sweden'=>'SE','noruega'=>'NO','norway'=>'NO','dinamarca'=>'DK','denmark'=>'DK','finlandia'=>'FI','finland'=>'FI','grecia'=>'GR','greece'=>'GR','rumania'=>'RO','romania'=>'RO','bulgaria'=>'BG','luxemburgo'=>'LU','luxembourg'=>'LU','malta'=>'MT','gibraltar'=>'GI','marruecos'=>'MA','morocco'=>'MA','argelia'=>'DZ','estados unidos'=>'US','united states'=>'US','canada'=>'CA','mexico'=>'MX','argentina'=>'AR','chile'=>'CL','colombia'=>'CO','peru'=>'PE','venezuela'=>'VE','ecuador'=>'EC','uruguay'=>'UY','paraguay'=>'PY','bolivia'=>'BO','brasil'=>'BR','brazil'=>'BR','cuba'=>'CU','republica dominicana'=>'DO','dominican republic'=>'DO','puerto rico'=>'PR','panama'=>'PA','costa rica'=>'CR','guatemala'=>'GT','honduras'=>'HN','el salvador'=>'SV','nicaragua'=>'NI','china'=>'CN','japon'=>'JP','japan'=>'JP','india'=>'IN','pakistan'=>'PK','filipinas'=>'PH','philippines'=>'PH','corea del sur'=>'KR','south korea'=>'KR','korea, republic of'=>'KR','rusia'=>'RU','russia'=>'RU','ucrania'=>'UA','ukraine'=>'UA','turquia'=>'TR','turkey'=>'TR','israel'=>'IL','emiratos arabes unidos'=>'AE','united arab emirates'=>'AE','arabia saudi'=>'SA','saudi arabia'=>'SA','australia'=>'AU','nueva zelanda'=>'NZ','new zealand'=>'NZ','sudafrica'=>'ZA','south africa'=>'ZA','nigeria'=>'NG','egipto'=>'EG','egypt'=>'EG','senegal'=>'SN','sao tome and principe'=>'ST','guinea ecuatorial'=>'GQ','equatorial guinea'=>'GQ' );
+		return isset( $m[ $k ] ) ? $m[ $k ] : '';
+	}
+	function cfs_rhn_bandera( $iso ) { $o = ''; foreach ( str_split( strtoupper( $iso ) ) as $c ) { $o .= mb_chr( 0x1F1E6 + ord( $c ) - 65, 'UTF-8' ); } return $o; }
 	function cfs_rhn_ficha_datos( $html ) {
 		$d = new DOMDocument(); libxml_use_internal_errors( true ); $d->loadHTML( '<?xml encoding="utf-8"?>' . $html ); libxml_clear_errors(); $x = new DOMXPath( $d );
 		$v = function ( $n ) use ( $x ) { $e = $x->query( '//input[@name="' . $n . '"]' )->item( 0 ); return $e ? trim( $e->getAttribute( 'value' ) ) : ''; };
@@ -192,7 +199,11 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				if ( count( $rutas ) > 200 ) { $aviso_fichas = '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Con más de 200 clientes a la vez no se leen los datos de sus fichas: elige un periodo más corto para verlos.</p></div>'; }
 				$hr = $x->query( './/thead/tr', $tc )->item( 0 ); if ( ! $hr ) { $hr = $x->query( './/tr[th]', $tc )->item( 0 ); }
 				foreach ( $cols as $cn ) { $th = $d->createElement( 'th' ); $th->appendChild( $d->createTextNode( $cn ) ); $hr->appendChild( $th ); }
-				foreach ( $trs as $n => $tr ) { foreach ( $cols as $cn ) { $td = $d->createElement( 'td' ); $td->appendChild( $d->createTextNode( isset( $datos[ $n ][ $cn ] ) ? $datos[ $n ][ $cn ] : '' ) ); $tr->appendChild( $td ); } }
+				foreach ( $trs as $n => $tr ) { foreach ( $cols as $cn ) { $td = $d->createElement( 'td' ); $val = isset( $datos[ $n ][ $cn ] ) ? $datos[ $n ][ $cn ] : '';
+					if ( 'País' === $cn && '' !== $val ) { $iso = cfs_rhn_iso( $val ); if ( $iso ) { $sp = $d->createElement( 'span' ); $sp->setAttribute( 'class', 'tabla-bandera' ); $sp->setAttribute( 'title', $val ); $sp->setAttribute( 'aria-label', $val ); $sp->setAttribute( 'data-orden', $val ); $sp->appendChild( $d->createTextNode( cfs_rhn_bandera( $iso ) ) ); $td->appendChild( $sp ); } else { $td->appendChild( $d->createTextNode( $val ) ); } }
+					else { $td->appendChild( $d->createTextNode( $val ) ); }
+					$tr->appendChild( $td ); } }
+				$tc->setAttribute( 'class', trim( $tc->getAttribute( 'class' ) . ' tabla-compacta' ) );
 				if ( ! preg_match( '/tabla-marco/', (string) $tc->parentNode->getAttribute( 'class' ) ) ) { $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $tc->parentNode->replaceChild( $w, $tc ); $w->appendChild( $tc ); }
 			}
 		}
@@ -304,7 +315,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn21_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn22_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
