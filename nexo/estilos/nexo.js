@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202f'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202g'; document.head.appendChild(l);
 })();
 
 
@@ -1039,7 +1039,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
             '<input id="nx-v-code" class="campo" maxlength="40" autocomplete="off" aria-required="true" aria-describedby="nx-v-code-error">' +
             '<p class="campo-error" id="nx-v-code-error" hidden>Es necesario cubrir el CFScode.</p></div>' +
           '<div class="campo-grupo nx-verify-clave"><span class="campo-etiqueta" id="nx-v-clave-et">Posiciones de la clave <span class="campo-obligatorio" aria-hidden="true">*</span></span>' +
-            '<div class="nx-verify-cifras" role="group" aria-labelledby="nx-v-clave-et">' + casillas + '</div>' +
+            '<div class="clave-posiciones" role="group" aria-labelledby="nx-v-clave-et">' + casillas + '</div>' +
             '<p class="campo-ayuda">Escribe las cifras de tu clave que ocupan las posiciones ' + nums.slice(0, 2).join(', ') + ' y ' + nums[2] + '.</p>' +
             '<p class="campo-error" id="nx-v-clave-error" hidden>Es necesario cubrir las posiciones de la clave.</p></div>' +
           '<div class="formulario-botones"><button type="submit" class="boton boton-principal">Verificar</button>' +

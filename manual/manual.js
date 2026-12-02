@@ -479,6 +479,7 @@
       ['Ficha', 'Una ficha (solo la de Madre)', 'Ficha de Madre; de empresa (fr. 502); de persona (fr. 20); de manual (fr. 31)', 'Ficha de plantilla', 'propia-falta'],
       ['Formulario', 'Un formulario', 'Help, vacaciones y permisos', 'Edición de la ficha y registro', 'comun'],
       ['Página de texto', 'Una página de texto', 'Normas e instrucciones (fr. 260, 420)', 'Páginas legales, Sobre nosotros, Únete', 'comun'],
+      ['Verify', 'Una página de Verify', 'No tiene', 'Verify (nexoTTK)', 'tatanka'],
       ['Preguntas frecuentes', '—', 'No tiene', 'Preguntas frecuentes', 'tatanka-falta'],
       ['Ayuda', '—', 'No tiene', 'Centro de ayuda (Herramientas)', 'tatanka-falta'],
       ['Área de usuario', '— (ninguna de las dos)', 'Escritorio y accesos (fr. 371, 373)', 'Mis plantillas', 'propia-falta'],
@@ -528,7 +529,29 @@
       pantalla,
       'portada de Tatanka, esqueleto (bloques que faltan), cabecera de carrusel, tarjetas de plantilla, banda de Verify, banda de API');
   })();
-  var orden = ['inicio', 'inventario', 'cambios', 'colorcomp', 'graficas', 'tipografia', 'reticula', 'espacios', 'radios', 'sombras', 'boton', 'icono', 'campo', 'casilla', 'chip', 'opciones', 'buscador', 'filtrochips', 'menu', 'pestana', 'acento', 'carrusel', 'tarjeta', 'tabla', 'ventana', 'aviso', 'seccion', 'ultimos', 'tarjetaficha', 'indice', 'apartado', 'cuadrodatos', 'volver', 'bandaunete', 'bandaverify', 'bandaapi', 'cifratarjeta', 'cifragiro', 'esqueleto', 'documento', 'vistamodelo', 'visorfotos', 'cabecera', 'portada', 'portadatatanka', 'titulo', 'titulobloque', 'cabeceraficha', 'pie', 'menumovil', 'ejficha', 'ejformulario', 'ejlistado', 'ejtexto', 'ejportada'];
+  /* 02-12-2026 (Frankie: «Verify tiene su propia plantilla», «la vamos a crear ahora»): la página de Verify, sacada de la de nexoTTK. */
+  (function () {
+    var et = function (n, t) { return '<p class="m-nota" style="margin:var(--ttk-espacio-32) 0 var(--ttk-espacio-8)"><b>' + n + ' · ' + t + '</b></p>'; };
+    var casillas = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return [1, 3, 5].indexOf(i) > -1 ? '<input class="campo" inputmode="numeric" maxlength="1" aria-label="Posición ' + (i + 1) + ' de la clave">' : '<input class="campo" value="*" disabled aria-label="Posición ' + (i + 1) + ': no se pide">'; }).join('');
+    var pantalla =
+      et(1, 'Hero: título, entradilla y foto de Verify (portada de Tatanka, de lado a lado; del gestor de contenidos)') +
+      '<section class="portada-tatanka"><div class="portada-fondo" style="background-image:url(' + NX + 'fondo_verify_mobile_d39dfbb627.png)"></div><h1 class="portada-titulo">Verificación en línea</h1><p>Comprueba tus evidencias y documentos al instante.</p><p>Consulta el estado y las interacciones de tus comunicaciones desde tu área de usuario.</p></section>' +
+      et(2, 'La herramienta de verificar: pestañas CFScode y CRC, el CFScode, las posiciones de la clave y los botones (de la plataforma)') +
+      '<article class="texto-caja"><h2 class="intro-titulo" style="margin-top:0">Verificar</h2><div class="filtro-chips" role="tablist" style="margin-bottom:var(--ttk-espacio-24)"><button type="button" class="chip chip-elegida" aria-pressed="true">CFScode</button><button type="button" class="chip" aria-pressed="false">CRC</button></div>' +
+        '<form class="formulario" style="display:flex;flex-direction:column;gap:var(--ttk-espacio-16);max-width:var(--ttk-ventana-ancho)" onsubmit="return false">' +
+          '<div class="campo-grupo"><label class="campo-etiqueta">Introduce el CFScode del CFSdata <span class="campo-obligatorio">*</span></label><input class="campo"></div>' +
+          '<div class="campo-grupo"><span class="campo-etiqueta">Posiciones de la clave <span class="campo-obligatorio">*</span></span><div class="clave-posiciones" role="group">' + casillas + '</div><p class="campo-ayuda">Escribe las cifras de tu clave que ocupan las posiciones 2, 4 y 6.</p></div>' +
+          '<div class="formulario-botones"><button type="submit" class="boton boton-principal">Verificar</button><button type="button" class="boton boton-secundario boton-pequeno">No tengo clave</button></div>' +
+        '</form></article>' +
+      et(3, 'Información: título y dos columnas (las dos compulsas; del gestor de contenidos)') +
+      '<h2 class="titulo-bloque">Cómo funciona: compulsa por cfsData y compulsa CRC</h2><div class="reticula"><article class="seccion col-6"><p class="seccion-texto">Compulsa por cfsData. En el momento del envío se estampa el CfsCode, una codificación única para cada comunicación generada…</p></article><article class="seccion col-6"><p class="seccion-texto">Compulsa CRC. Todos los ficheros adjuntos enviados a través de la plataforma Confirmsign quedan estampados con el código CRC…</p></article></div>' +
+      et(4, 'Banda de API (la misma entrada del gestor que la de Inicio y los canales)') +
+      '<section class="banda-foto"><img class="banda-foto-fondo" src="' + NX + 'shutterstock_2748144023_3_8e9b015cab.png" alt=""><div class="banda-foto-contenido"><h2>Integra tus comunicaciones certificadas en tus propios sistemas mediante API y webhooks</h2><p>Envía comunicaciones, consulta su estado y accede a evidencias y documentos. Recibe automáticamente cada actualización.</p></div></section>';
+    completo('ejverify', 'Una página de Verify', 'La página de Verify, la de comprobar comunicaciones y documentos (Frankie, 02-12-2026: «Verify tiene su propia plantilla»). Cuatro bloques, en este orden: 1 hero de lado a lado, pegado al menú; 2 la herramienta de verificar, con sus pestañas CFScode y CRC; 3 información en dos columnas; 4 banda de API. El hero, la información y la banda salen del gestor de contenidos de Tatanka (página «verify»); la herramienta es de la plataforma. Las posiciones de la clave son tres al azar en cada visita; las que no se piden salen con un asterisco y no se pueden tocar. En el móvil va todo en una columna. Los textos de aquí son de muestra: en la web salen del gestor.',
+      pantalla,
+      'portada de Tatanka, pestañas (filtro de chips), campo, posiciones de la clave, botones, título de bloque, tarjetas de sección, banda de API');
+  })();
+  var orden = ['inicio', 'inventario', 'cambios', 'colorcomp', 'graficas', 'tipografia', 'reticula', 'espacios', 'radios', 'sombras', 'boton', 'icono', 'campo', 'casilla', 'chip', 'opciones', 'buscador', 'filtrochips', 'menu', 'pestana', 'acento', 'carrusel', 'tarjeta', 'tabla', 'ventana', 'aviso', 'seccion', 'ultimos', 'tarjetaficha', 'indice', 'apartado', 'cuadrodatos', 'volver', 'bandaunete', 'bandaverify', 'bandaapi', 'cifratarjeta', 'cifragiro', 'esqueleto', 'documento', 'vistamodelo', 'visorfotos', 'cabecera', 'portada', 'portadatatanka', 'titulo', 'titulobloque', 'cabeceraficha', 'pie', 'menumovil', 'ejficha', 'ejformulario', 'ejlistado', 'ejtexto', 'ejportada', 'ejverify'];
   var menu = document.getElementById('m-menu'), pagina = document.getElementById('m-pagina');
 
   function pintaMenu(actual) {
