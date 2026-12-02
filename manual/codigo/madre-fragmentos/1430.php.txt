@@ -1,6 +1,6 @@
 /* Reflejo en GitHub del fragmento 1430 de Madre «[M64 nexoRHN] Claude - m-cfs.us/nexoRHN: Rhino con los estilos del manual, en directo y solo para mirar». Esta primera línea no se copia. */
 
-/* [M64 nexoRHN] Claude - m-cfs.us/nexoRHN: Rhino con los estilos del manual, leído en directo del Rhino real, solo para mirar.
+/* [M64 nexoRHN] Claude - m-cfs.us/nexoRHN: Rhino con los estilos del manual, leído en directo del Rhino real, solo para mirar. 02-12-2026 16:37 (Frankie: «si» a la imagen): montado con las piezas comunes de Madre y Tatanka (cabecera, miga, título de página, buscador, tabla).
  * 02-12-2026 Claude (Frankie, 16:22 «un nuevo espacio /nexoRHN para crear un rhino con los nuevos estilos … lo más conectado posible con el actual»; 16:25 «2»).
  * Cómo funciona: solo Master (sesión de Madre). Cada página se pide en ese momento al Rhino real con el acceso guardado en Ajustes › Datos de Rhino
  * (fragmento 50), se toman su menú y su contenido tal cual y se pintan con el manual. Nada se escribe en Rhino: lo que cambia algo (guardar, borrar,
@@ -83,64 +83,79 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		foreach ( array( 'select', 'textarea' ) as $tg ) { foreach ( iterator_to_array( $cont->getElementsByTagName( $tg ) ) as $e ) { $e->setAttribute( 'class', 'campo' ); } }
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'button' ) ) as $e ) { $e->setAttribute( 'class', 'boton boton-secundario boton-pequeno' ); if ( ! $x->query( 'ancestor::form', $e )->length ) { $e->setAttribute( 'disabled', 'disabled' ); $e->setAttribute( 'title', 'Esto se hace en el Rhino actual' ); } }
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'table' ) ) as $e ) { $e->setAttribute( 'class', 'tabla' ); $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $e->parentNode->replaceChild( $w, $e ); $w->appendChild( $e ); }
+		/* Título de la página: el primer título de Rhino pasa a ser el «Título de página» común; el resto, títulos de bloque. */
+		$titulo = ''; $h1 = $x->query( './/h1 | .//h2', $cont )->item( 0 );
+		if ( $h1 ) { $titulo = trim( preg_replace( '/\s+/', ' ', $h1->textContent ) ); $h1->parentNode->removeChild( $h1 ); }
+		foreach ( iterator_to_array( $x->query( './/h2 | .//h3', $cont ) ) as $e ) { $e->setAttribute( 'class', 'titulo-bloque' ); }
+		/* La banda «Activa nuevos clientes…» de Rhino: solo queda su botón, como botón principal. */
+		foreach ( iterator_to_array( $x->query( './/*[contains(@class,"hero-unit")]', $cont ) ) as $e ) {
+			$a = $x->query( './/a', $e )->item( 0 ); $n = $d->createElement( 'div' ); $n->setAttribute( 'class', 'rhn-acciones' );
+			if ( $a ) { $a->setAttribute( 'class', 'boton boton-principal boton-pequeno' ); $n->appendChild( $a ); }
+			$e->parentNode->replaceChild( $n, $e );
+		}
+		$filas = 0; $t0 = $x->query( './/table', $cont )->item( 0 ); if ( $t0 ) { $filas = $x->query( './/tbody/tr', $t0 )->length; }
 		$cuerpo = ''; foreach ( iterator_to_array( $cont->childNodes ) as $c ) { $cuerpo .= $d->saveHTML( $c ); }
-		/* Menú: el de Rhino, tal cual, con los iconos de la galería. */
-		$ico = array( 'Escritorio' => 'home-01', 'Operador' => 'dashboard-circle', 'Gestión de Clientes' => 'user-group', 'Informes y Estadísticas' => 'analytics-01', 'Incidencias' => 'alert-02', 'Developments' => 'labs', 'Gestores' => 'user' );
-		$menu = ''; $aqui = strtok( $ruta, '?' );
+		/* Menú de Rhino en la cabecera común: secciones arriba y sus apartados en la banda crema. */
+		$aqui = strtok( $ruta, '?' ); $secs = array(); $actual = 0;
 		if ( $nav ) {
 			foreach ( $x->query( './ul/li', $nav ) as $li ) {
 				$a0 = $x->query( './a', $li )->item( 0 ); if ( ! $a0 ) { continue; }
-				$tit = trim( preg_replace( '/\s+/', ' ', $a0->textContent ) ); $subs = $x->query( './/ul//a', $li );
-				$i = isset( $ico[ $tit ] ) ? $ico[ $tit ] : 'more-horizontal';
-				$items = array();
-				if ( $subs->length ) { foreach ( $subs as $sa ) { $items[] = $sa; } } else { $items[] = $a0; }
-				$menu .= '<p class="rhn-menu-grupo"><span class="icono" data-icono="' . esc_attr( $i ) . '" aria-hidden="true"></span>' . esc_html( $tit ) . '</p><ul>';
-				foreach ( $items as $sa ) {
-					$st = trim( preg_replace( '/\s+/', ' ', $sa->textContent ) ); if ( $st === $tit && count( $items ) > 1 ) { continue; }
+				$tit = trim( preg_replace( '/\s+/', ' ', $a0->textContent ) ); $hijos = array();
+				foreach ( $x->query( './/ul//a', $li ) as $sa ) {
+					$st = trim( preg_replace( '/\s+/', ' ', $sa->textContent ) ); if ( $st === $tit ) { continue; }
 					$in = cfs_rhn_dentro( WP_Http::make_absolute_url( $sa->getAttribute( 'href' ), $url ) );
-					$peli = null === $in || cfs_rhn_peligro( $in );
-					$href = $peli ? WP_Http::make_absolute_url( $sa->getAttribute( 'href' ), $url ) : home_url( '/nexoRHN/' . $in );
-					$on = ! $peli && strtok( $in, '?' ) === $aqui;
-					$menu .= '<li><a class="rhn-menu-op' . ( $on ? ' rhn-menu-on' : '' ) . '" href="' . esc_url( $href ) . '"' . ( $peli ? ' target="_blank" rel="noopener" title="No se abre aquí: va al Rhino actual"' : '' ) . '>' . esc_html( $st ) . ( $peli ? ' <span class="rhn-fuera">Rhino actual</span>' : '' ) . '</a></li>';
+					$hijos[] = array( $st, $in, null === $in || cfs_rhn_peligro( $in ), WP_Http::make_absolute_url( $sa->getAttribute( 'href' ), $url ) );
 				}
-				$menu .= '</ul>';
+				$in0 = cfs_rhn_dentro( WP_Http::make_absolute_url( $a0->getAttribute( 'href' ), $url ) );
+				$secs[] = array( $tit, $in0, $hijos );
+				foreach ( $hijos as $hh ) { if ( ! $hh[2] && strtok( $hh[1], '?' ) === $aqui ) { $actual = count( $secs ) - 1; } }
 			}
 		}
+		$enlace = function ( $in, $peli, $abs ) { return $peli ? ' href="' . esc_url( $abs ) . '" target="_blank" rel="noopener" title="Se abre en el Rhino actual"' : ' href="' . esc_url( home_url( '/nexoRHN/' . $in ) ) . '"'; };
+		$menu = ''; $banda = ''; $miga = '<nav class="miga"><a href="' . esc_url( home_url( '/nexoRHN/' ) ) . '">Rhino</a>';
+		foreach ( $secs as $k => $sc ) {
+			$der = in_array( $sc[0], array( 'Gestores' ), true ) ? ' cabecera-derecha' : '';
+			$dest = $sc[2] ? $sc[2][0] : array( $sc[0], $sc[1], false, '' );
+			$menu .= '<a class="cabecera-opcion' . $der . '"' . $enlace( $dest[1], $dest[2], $dest[3] ) . ( $k === $actual ? ' aria-current="page"' : '' ) . '>' . esc_html( $sc[0] ) . '</a>';
+		}
+		if ( isset( $secs[ $actual ] ) ) {
+			$miga .= '<a href="' . esc_url( home_url( '/nexoRHN/' . ( $secs[ $actual ][1] ? $secs[ $actual ][1] : '' ) ) ) . '">' . esc_html( $secs[ $actual ][0] ) . '</a>';
+			foreach ( $secs[ $actual ][2] as $hh ) { $on = ! $hh[2] && strtok( $hh[1], '?' ) === $aqui; $banda .= '<a class="cabecera-banda-opcion"' . $enlace( $hh[1], $hh[2], $hh[3] ) . ( $on ? ' aria-current="page"' : '' ) . '>' . esc_html( $hh[0] ) . '</a>'; }
+		}
+		$miga .= '<span>' . esc_html( $titulo ? $titulo : 'Escritorio' ) . '</span></nav>';
+		/* Buscador de usuarios de Rhino, con la pieza «Buscador» común. */
+		$bus = ''; $bf = $x->query( '//div[@id="divBuscadorGeneralLayout"]//form' )->item( 0 );
+		if ( $bf ) {
+			$bi = $x->query( './/input[@type="text" or not(@type)]', $bf )->item( 0 );
+			$babs = WP_Http::make_absolute_url( $bf->getAttribute( 'action' ) ? $bf->getAttribute( 'action' ) : 'index.php', $url ); $bin = cfs_rhn_dentro( $babs );
+			if ( $bi && null !== $bin && ! cfs_rhn_peligro( $bin ) && 'post' !== strtolower( $bf->getAttribute( 'method' ) ) ) {
+				$bus = '<form class="buscador" method="get" action="' . esc_url( home_url( '/nexoRHN/' . strtok( $bin, '?' ) ) ) . '"><input class="campo" type="search" name="' . esc_attr( $bi->getAttribute( 'name' ) ) . '" placeholder="Buscar usuario…" aria-label="Buscar usuario"><button class="boton boton-principal" type="submit">Buscar</button></form>';
+			}
+		}
+		$u = wp_get_current_user();
 		$v = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( 'estilos/' . $f ) . '_ult', '' ) ), 0, 8 ); };
-		$titulo = '';
-		$h1 = $x->query( './/h1 | .//h2', $cont )->item( 0 ); if ( $h1 ) { $titulo = trim( preg_replace( '/\s+/', ' ', $h1->textContent ) ); }
-		$o = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( ( $titulo ? $titulo . ' · ' : '' ) . 'nexoRHN · Rhino' ) . '</title>';
+		$o = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( ( $titulo ? $titulo . ' · ' : '' ) . 'Rhino · nexoRHN' ) . '</title>';
 		$o .= '<link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-tokens.css' ) ) . '?v=' . $v( 'cfs-tokens.css' ) . '"><link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-componentes.css' ) ) . '?v=' . $v( 'cfs-componentes.css' ) . '">';
 		$o .= '<style>' . cfs_rhn_css() . '</style></head><body class="rhn">';
-		$o .= '<p class="rhn-aviso">nexoRHN · Rhino de transición, leído en directo del Rhino real · solo para mirar: lo que cambia algo se hace en el Rhino actual · ' . esc_html( wp_date( 'd-m-Y H:i' ) ) . '</p>';
-		$o .= '<header class="rhn-cab sobre-oscuro"><a class="rhn-marca" href="' . esc_url( home_url( '/nexoRHN/' ) ) . '">Confirmsign <span>Rhino</span></a><a class="boton boton-secundario boton-pequeno" href="' . esc_url( $real . $ruta ) . '" target="_blank" rel="noopener">Abrir en el Rhino actual</a></header>';
-		$o .= '<div class="rhn-cuerpo"><nav class="rhn-menu" aria-label="Menú de Rhino">' . $menu . '</nav><main class="rhn-pagina">';
+		$o .= '<p class="rhn-nexo">nexoRHN · Rhino de transición, leído en directo de Rhino · solo para mirar: lo que cambia algo se hace en el Rhino actual · ' . esc_html( wp_date( 'd-m-Y H:i' ) ) . ' · <a href="' . esc_url( $real . $ruta ) . '" target="_blank" rel="noopener">Abrir esta página en el Rhino actual</a></p>';
+		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoRHN/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><i class="cabecera-avatar"></i><span>' . esc_html( $u->display_name ) . '</span></span></div>';
+		$o .= '<nav class="cabecera-menu" aria-label="Rhino">' . $menu . '</nav>' . ( $banda ? '<nav class="cabecera-banda">' . $banda . '</nav>' : '' ) . '</header>';
+		$o .= '<main class="contenedor rhn-pagina">' . $miga . '<h1 class="titulo-pagina">' . esc_html( $titulo ? $titulo : 'Rhino' ) . '</h1>' . ( $filas ? '<p class="titulo-pagina-cuenta">' . esc_html( number_format_i18n( $filas ) ) . ' registros' . ( $cortado ? ' (se enseñan los 300 primeros)' : '' ) . '</p>' : '' ) . $bus;
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
-		$o .= $cuerpo . '</main></div></body></html>';
+		$o .= '<div class="rhn-contenido">' . $cuerpo . '</div></main></body></html>';
 		return $o;
 	}
+	/* Lo mínimo propio de nexoRHN; todo lo demás es del manual (cabecera, miga, título de página, buscador, tabla, campo, botón, aviso). */
 	function cfs_rhn_css() {
-		return 'body.rhn{margin:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}'
-		. '.rhn-aviso{margin:0;padding:var(--ttk-espacio-4) var(--ttk-espacio-16);background:var(--ttk-color-fondo-acento-suave);font-size:var(--ttk-letra-minima)}'
-		. '.rhn-cab{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-16) var(--ttk-espacio-24);background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro)}'
-		. '.rhn-cab .boton{color:var(--ttk-color-texto-sobre-oscuro);border-color:var(--ttk-color-texto-sobre-oscuro);background:transparent}'
-		. '.rhn-marca{color:inherit;text-decoration:none;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h4);font-weight:var(--ttk-peso-negrita)}.rhn-marca span{color:var(--ttk-acento-color)}'
-		. '.rhn-cuerpo{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:calc(100vh - 100px)}'
-		. '.rhn-menu{padding:var(--ttk-espacio-16);border-right:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo-suave)}'
-		. '.rhn-menu ul{list-style:none;margin:0 0 var(--ttk-espacio-12);padding:0}'
-		. '.rhn-menu-grupo{display:flex;align-items:center;gap:var(--ttk-espacio-8);margin:var(--ttk-espacio-12) 0 var(--ttk-espacio-4);font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-minima);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas);color:var(--ttk-color-texto-secundario)}.rhn-menu-grupo .icono{--icono-tam:16px}'
-		. '.rhn-menu-op{display:block;padding:6px var(--ttk-espacio-8);border-radius:var(--ttk-radio-pequeno);color:var(--ttk-color-texto);text-decoration:none}.rhn-menu-op:hover{background:var(--ttk-color-fondo)}'
-		. '.rhn-menu-on{background:var(--ttk-paleta-noche-800);color:var(--ttk-color-texto-sobre-oscuro)}.rhn-fuera{font-size:10px;color:var(--ttk-color-texto-secundario)}'
-		. '.rhn-pagina{min-width:0;padding:var(--ttk-espacio-24) var(--ttk-espacio-32);display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}'
-		. '.rhn-pagina h1,.rhn-pagina h2{margin:var(--ttk-espacio-8) 0 0;padding-left:var(--ttk-acento-aire);border-left:var(--ttk-acento-fino) solid var(--ttk-acento-color);font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h3);line-height:1.25}'
-		. '.rhn-pagina h3,.rhn-pagina h4,.rhn-pagina legend{margin:var(--ttk-espacio-8) 0 0;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-h4)}'
-		. '.rhn-pagina form{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8) var(--ttk-espacio-16);align-items:flex-end}.rhn-pagina label{font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-minima)}'
-		. '.rhn-pagina .campo{width:auto;min-width:160px;max-width:100%}.rhn-pagina textarea.campo{min-width:320px;min-height:90px}'
-		. '.rhn-pagina a{color:var(--ttk-color-texto)}.rhn-pagina img{max-width:100%;height:auto}'
-		. '.rhn-pagina .tabla th,.rhn-pagina .tabla td{padding:var(--ttk-espacio-8) var(--ttk-espacio-12);text-align:left;vertical-align:top}'
-		. '.rhn-pagina .boton[disabled]{opacity:.45;cursor:not-allowed}'
-		. '.rhn-pagina .modal,.rhn-pagina .hide,.rhn-pagina [aria-hidden="true"].fade{display:none}'
-		. '@media (max-width:900px){.rhn-cuerpo{grid-template-columns:1fr}.rhn-menu{border-right:0;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea)}.rhn-pagina{padding:var(--ttk-espacio-16)}}';
+		return 'body.rhn{margin:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);font-family:var(--ttk-font-textos)}'
+		. '.rhn-nexo{margin:0;padding:var(--ttk-espacio-4) var(--ttk-espacio-16);background:var(--ttk-color-fondo-acento-suave);font-size:var(--ttk-letra-minima)}.rhn-nexo a{color:var(--ttk-color-texto)}'
+		. '.rhn-pagina{padding-top:var(--ttk-espacio-32);padding-bottom:var(--ttk-espacio-48)}.rhn-pagina .buscador{margin:var(--ttk-espacio-24) 0}'
+		. '.rhn-contenido{display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}.rhn-acciones{display:flex;justify-content:flex-end;gap:var(--ttk-espacio-8)}'
+		. '.rhn-contenido form{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8) var(--ttk-espacio-16);align-items:flex-end}.rhn-contenido label{font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-minima)}'
+		. '.rhn-contenido .campo{width:auto;min-width:160px;max-width:100%}.rhn-contenido textarea.campo{min-width:320px;min-height:90px}'
+		. '.rhn-contenido .tabla a,.rhn-contenido a{color:var(--ttk-color-texto)}.rhn-contenido img{max-width:100%;height:auto}'
+		. '.rhn-contenido .boton[disabled]{opacity:.45;cursor:not-allowed}'
+		. '.rhn-contenido .modal,.rhn-contenido .hide{display:none}';
 	}
 	function cfs_rhn_servir() {
 		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
@@ -155,7 +170,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$ruta .= '' !== $q ? '?' . $q : '';
 		if ( ! preg_match( '#^[A-Za-z0-9/_.\-]*(\?.*)?$#', $ruta ) || false !== strpos( $ruta, '..' ) ) { status_header( 404 ); exit; }
 		if ( cfs_rhn_peligro( $ruta ) ) { header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">Esto cambia algo en Rhino y en nexoRHN solo se mira. Si quieres hacerlo, ábrelo en el Rhino actual: <a href="' . esc_url( 'https://app.confirmsign.com/rh1no/' ) . '" target="_blank" rel="noopener">app.confirmsign.com/rh1no</a>.</p>'; exit; }
-		$k = 'cfs_rhn_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn2_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
