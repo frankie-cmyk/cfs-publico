@@ -8,6 +8,44 @@
  * Volver atrás: desactivar este fragmento. */
 if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 	function cfs_rhn_peligro( $ruta ) { return (bool) preg_match( '#(salir|logout|login|developments|herramientas_admin|borrar|eliminar|delete|baja|forzar|bloquear|regulariz|password)#i', (string) $ruta ); }
+	/* 02-12-2026 (Frankie: «crea la tabla con todo»): datos de la ficha de cada cliente, leídos de Rhino a la vez (en paralelo) y guardados 12 horas. Solo lee. */
+	function cfs_rhn_fichas( $rutas ) {
+		$out = array(); $faltan = array();
+		foreach ( $rutas as $k => $r ) { $c = get_transient( 'cfs_rhn_cli_' . md5( $r ) ); if ( is_array( $c ) ) { $out[ $k ] = $c; } else { $faltan[ $k ] = $r; } }
+		if ( ! $faltan ) { return $out; }
+		$cls = class_exists( '\WpOrg\Requests\Requests' ) ? '\WpOrg\Requests\Requests' : ( class_exists( 'Requests' ) ? 'Requests' : '' );
+		if ( ! $cls ) { return $out; }
+		for ( $intento = 0; $intento < 2 && $faltan; $intento++ ) {
+			$g = json_decode( (string) cfs_rh_descifra( (string) get_option( 'cfs_rhino_sesion', '' ) ), true );
+			$ck = array(); if ( is_array( $g ) ) { foreach ( $g as $cn => $cv ) { $ck[] = $cn . '=' . $cv; } }
+			$reqs = array(); foreach ( $faltan as $k => $r ) { $reqs[ $k ] = array( 'url' => 'https://app.confirmsign.com/rh1no/' . $r, 'headers' => array( 'Cookie' => implode( '; ', $ck ) ), 'type' => 'GET' ); }
+			$res = array(); foreach ( array_chunk( $reqs, 20, true ) as $lote ) { $res += call_user_func( array( $cls, 'request_multiple' ), $lote, array( 'timeout' => 30, 'connect_timeout' => 10 ) ); }
+			$caducada = false;
+			foreach ( $res as $k => $rp ) {
+				if ( ! is_object( $rp ) || empty( $rp->body ) ) { continue; }
+				if ( false !== strpos( $rp->body, 'name="sena"' ) ) { $caducada = true; continue; }
+				$dat = cfs_rhn_ficha_datos( $rp->body ); if ( $dat ) { $out[ $k ] = $dat; set_transient( 'cfs_rhn_cli_' . md5( $faltan[ $k ] ), $dat, 12 * HOUR_IN_SECONDS ); unset( $faltan[ $k ] ); }
+			}
+			if ( $caducada && $faltan ) { cfs_rhn_pide( reset( $faltan ) ); } else { break; }
+		}
+		return $out;
+	}
+	function cfs_rhn_ficha_datos( $html ) {
+		$d = new DOMDocument(); libxml_use_internal_errors( true ); $d->loadHTML( '<?xml encoding="utf-8"?>' . $html ); libxml_clear_errors(); $x = new DOMXPath( $d );
+		$v = function ( $n ) use ( $x ) { $e = $x->query( '//input[@name="' . $n . '"]' )->item( 0 ); return $e ? trim( $e->getAttribute( 'value' ) ) : ''; };
+		$s = function ( $n ) use ( $x ) { $o = $x->query( '//select[@name="' . $n . '"]/option[@selected]' )->item( 0 ); if ( ! $o ) { $o = $x->query( '//select[@name="' . $n . '"]/option' )->item( 0 ); } return $o ? trim( preg_replace( '/\s+/', ' ', $o->textContent ) ) : ''; };
+		$t = preg_replace( '/\s+/', ' ', $d->textContent );
+		$con = function ( $et ) use ( $t ) { return preg_match( '/' . preg_quote( $et, '/' ) . '\s*([\-\d.,]+\s*(?:€|EUR|MB|créditos)?)/iu', $t, $m ) ? trim( $m[1] ) : ''; };
+		$prov = $s( 'provincia' ); if ( '' === $prov ) { $prov = $v( 'provincia_no_spain' ); }
+		if ( '' === $v( 'email' ) && '' === $v( 'nombre' ) ) { return array(); }
+		return array(
+			'Nombre' => trim( $v( 'nombre' ) . ' ' . $v( 'apellidos' ) ), 'Empresa' => $v( 'empresa' ), 'Tipo' => $s( 'tipo' ), 'CIF / NIF' => $v( 'cifnif' ), 'Teléfono' => $v( 'telefono' ),
+			'Localidad' => $v( 'localidad' ), 'Provincia' => $prov, 'País' => $s( 'pais' ),
+			'Estado' => $s( 'estadocliente' ), 'Nivel' => $s( 'nivel' ), 'Cuenta' => $s( 'cuenta' ), 'Tarifa' => $s( 'descuento' ), 'Forma de pago' => $s( 'formapagocod' ),
+			'Consumo acumulado' => $con( 'Consumo acumulado:' ), 'Consumo disponible' => $con( 'Consumo disponible:' ),
+			'Facturación' => ( false !== stripos( $t, 'datos de facturaci' ) && false !== stripos( $t, 'no estan completos' ) ) ? 'Incompleta' : 'Completa',
+		);
+	}
 	function cfs_rhn_pide( $ruta, $post = null ) {
 		if ( ! function_exists( 'cfs_rh_ir' ) || ! function_exists( 'cfs_rh_cred' ) ) { return new WP_Error( 'rhn', 'Falta el fragmento 50 (acceso a Rhino).' ); }
 		$B = 'https://app.confirmsign.com'; $jar = array();
@@ -142,6 +180,22 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				$filtro = '<form class="resultados" method="get" action="' . esc_url( $base ) . '"><div class="filtro-chips">' . $chips . '</div><span>' . $ocultos . 'Desde <input class="campo" type="date" name="rhn_desde" value="' . esc_attr( $desde ) . '" max="' . esc_attr( $hoy ) . '" aria-label="Desde"> hasta <input class="campo" type="date" name="rhn_hasta" value="' . esc_attr( $hasta ) . '" max="' . esc_attr( $hoy ) . '" aria-label="Hasta"> <button class="boton boton-secundario" type="submit">Filtrar</button></span></form>';
 			}
 		}
+		/* 02-12-2026 (Frankie: «crea la tabla con todo»): en el listado de clientes, las columnas de la ficha de cada cliente (hasta 200 filas a la vez; con más, se pide un periodo más corto). */
+		$aviso_fichas = '';
+		$tc = $x->query( './/table[.//th]', $cont )->item( 0 );
+		if ( $tc && preg_match( '/user/i', $tc->textContent ) ) {
+			$trs = iterator_to_array( $x->query( './/tbody/tr', $tc ) ); $rutas = array();
+			foreach ( $trs as $n => $tr ) { foreach ( iterator_to_array( $x->query( './/a[@href]', $tr ) ) as $la ) { $h = $la->getAttribute( 'href' ); $pre = home_url( '/nexoRHN/' ); if ( 0 === strpos( $h, $pre ) && preg_match( '/cliente/i', $h ) ) { $rutas[ $n ] = html_entity_decode( substr( $h, strlen( $pre ) ) ); break; } } }
+			if ( $rutas ) {
+				$cols = array( 'Nombre', 'Empresa', 'Tipo', 'CIF / NIF', 'Teléfono', 'Localidad', 'Provincia', 'País', 'Estado', 'Nivel', 'Cuenta', 'Tarifa', 'Forma de pago', 'Consumo acumulado', 'Consumo disponible', 'Facturación' );
+				$datos = count( $rutas ) <= 200 ? cfs_rhn_fichas( $rutas ) : array();
+				if ( count( $rutas ) > 200 ) { $aviso_fichas = '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Con más de 200 clientes a la vez no se leen los datos de sus fichas: elige un periodo más corto para verlos.</p></div>'; }
+				$hr = $x->query( './/thead/tr', $tc )->item( 0 ); if ( ! $hr ) { $hr = $x->query( './/tr[th]', $tc )->item( 0 ); }
+				foreach ( $cols as $cn ) { $th = $d->createElement( 'th' ); $th->appendChild( $d->createTextNode( $cn ) ); $hr->appendChild( $th ); }
+				foreach ( $trs as $n => $tr ) { foreach ( $cols as $cn ) { $td = $d->createElement( 'td' ); $td->appendChild( $d->createTextNode( isset( $datos[ $n ][ $cn ] ) ? $datos[ $n ][ $cn ] : '' ) ); $tr->appendChild( $td ); } }
+				if ( ! preg_match( '/tabla-marco/', (string) $tc->parentNode->getAttribute( 'class' ) ) ) { $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $tc->parentNode->replaceChild( $w, $tc ); $w->appendChild( $tc ); }
+			}
+		}
 		/* 02-12-2026 (Frankie: «deben poder ordenarse todas las columnas»): todas las columnas con nombre se ordenan aquí mismo, de menor a mayor y al revés (fechas como fechas, números como números, el resto por orden alfabético), sobre lo que deja el filtro de fechas. */
 		$ts = $x->query( './/table[.//th]', $cont )->item( 0 );
 		if ( $ts ) {
@@ -221,7 +275,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$o .= '<nav class="cabecera-menu" aria-label="Rhino">' . $menu . '</nav>' . '<nav class="cabecera-banda" aria-label="Apartados">' . $banda . '</nav>' . '</header>';
 		$o .= '<main class="contenedor">' . '' . $miga . '<h1 class="titulo-pagina">' . esc_html( $titulo ? $titulo : 'Rhino' ) . '</h1>' . ( $filas ? '<p class="titulo-pagina-cuenta">' . esc_html( number_format_i18n( $filas ) ) . ' registros' . ( $cortado ? ' (se enseñan los 300 primeros)' : '' ) . '</p>' : '' ) . $bus;
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
-		$o .= $filtro;
+		$o .= $filtro . $aviso_fichas;
 		if ( $filas || $accion || $total ) { $o .= '<div class="resultados"><span>' . esc_html( number_format_i18n( $filas ) ) . ( $total && $total !== $filas ? ' de ' . number_format_i18n( $total ) : '' ) . ' registros</span>' . $accion . '</div>'; }
 		$o .= '<div class="reticula"><div class="col-12">' . $cuerpo . '</div></div></main></body></html>';
 		return $o;
@@ -250,7 +304,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn19_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn20_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
