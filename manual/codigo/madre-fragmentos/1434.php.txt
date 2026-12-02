@@ -12,7 +12,7 @@ add_action( 'wp_footer', function () {
 		. 'html body form.buscador' . $x . ' input.campo:hover{border-color:var(--ttk-color-control-borde-activo)!important}'
 		. 'html body form.buscador' . $x . ' input.campo:focus{border-color:var(--ttk-color-control-borde-activo)!important}'
 		. 'html body form.buscador' . $x . ' input.campo::placeholder{color:var(--ttk-color-texto-secundario)!important;opacity:1!important}'
-		. 'html body form.buscador' . $x . ' button.boton{flex:0 0 316px!important;width:316px!important;height:var(--ttk-boton-alto-grande)!important;min-height:var(--ttk-boton-alto-grande)!important;margin:0!important}'
+		. 'html body form.buscador' . $x . ' button.boton{flex:0 0 316px!important;width:316px!important;text-transform:uppercase!important;height:var(--ttk-boton-alto-grande)!important;min-height:var(--ttk-boton-alto-grande)!important;margin:0!important}'
 		. '@media (max-width:767px){html body form.buscador' . $x . ' button.boton{flex:0 0 auto!important;width:auto!important}}'
 		. 'html body form.cfs-cf-busca.buscador' . $x . '{padding:0!important;background:none!important}';
 	echo '<style id="cfs-buscador-manual">' . $css . '</style>';
