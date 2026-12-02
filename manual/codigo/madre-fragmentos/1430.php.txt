@@ -67,6 +67,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		}
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'img' ) ) as $im ) { $s = $im->getAttribute( 'src' ); if ( $s ) { $im->setAttribute( 'src', WP_Http::make_absolute_url( $s, $url ) ); } }
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'form' ) ) as $f ) {
+			if ( ! $f->getElementsByTagName( 'table' )->length ) { $f->setAttribute( 'class', trim( $f->getAttribute( 'class' ) . ' formulario' ) ); }
 			$abs = WP_Http::make_absolute_url( $f->getAttribute( 'action' ) ? $f->getAttribute( 'action' ) : $url, $url ); $in = cfs_rhn_dentro( $abs );
 			if ( 'get' === strtolower( $f->getAttribute( 'method' ) ? $f->getAttribute( 'method' ) : 'get' ) && null !== $in && ! cfs_rhn_peligro( $in ) ) { $f->setAttribute( 'action', home_url( '/nexoRHN/' . strtok( $in, '?' ) ) ); }
 			else {
@@ -90,7 +91,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		foreach ( iterator_to_array( $x->query( './/h2 | .//h3', $cont ) ) as $e ) { $e->setAttribute( 'class', 'titulo-bloque' ); }
 		/* La banda «Activa nuevos clientes…» de Rhino: solo queda su botón, como botón principal. */
 		foreach ( iterator_to_array( $x->query( './/*[contains(@class,"hero-unit")]', $cont ) ) as $e ) {
-			$a = $x->query( './/a', $e )->item( 0 ); $n = $d->createElement( 'div' ); $n->setAttribute( 'class', 'rhn-acciones' );
+			$a = $x->query( './/a', $e )->item( 0 ); $n = $d->createElement( 'div' ); $n->setAttribute( 'class', 'formulario-botones' );
 			if ( $a ) { $a->setAttribute( 'class', 'boton boton-principal boton-pequeno' ); $n->appendChild( $a ); }
 			$e->parentNode->replaceChild( $n, $e );
 		}
@@ -138,29 +139,16 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$v = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( 'estilos/' . $f ) . '_ult', '' ) ), 0, 8 ); };
 		$o = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( ( $titulo ? $titulo . ' · ' : '' ) . 'Rhino · nexoRHN' ) . '</title>';
 		$o .= '<link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-tokens.css' ) ) . '?v=' . $v( 'cfs-tokens.css' ) . '"><link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-componentes.css' ) ) . '?v=' . $v( 'cfs-componentes.css' ) . '">';
-		$o .= '<style>' . cfs_rhn_css() . '</style></head><body class="rhn">';
-		$o .= '<p class="rhn-nexo">nexoRHN · Rhino de transición, leído en directo de Rhino · solo para mirar: lo que cambia algo se hace en el Rhino actual · ' . esc_html( wp_date( 'd-m-Y H:i' ) ) . ' · <a href="' . esc_url( $real . $ruta ) . '" target="_blank" rel="noopener">Abrir esta página en el Rhino actual</a></p>';
+		$o .= '</head><body class="rhn">';
 		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoRHN/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><i class="cabecera-avatar"></i><span>' . esc_html( $u->display_name ) . '</span></span></div>';
 		$o .= '<nav class="cabecera-menu" aria-label="Rhino">' . $menu . '</nav>' . ( $banda ? '<nav class="cabecera-banda">' . $banda . '</nav>' : '' ) . '</header>';
-		$o .= '<main class="contenedor rhn-pagina">' . $miga . '<h1 class="titulo-pagina">' . esc_html( $titulo ? $titulo : 'Rhino' ) . '</h1>' . ( $filas ? '<p class="titulo-pagina-cuenta">' . esc_html( number_format_i18n( $filas ) ) . ' registros' . ( $cortado ? ' (se enseñan los 300 primeros)' : '' ) . '</p>' : '' ) . $bus;
+		$o .= '<main class="contenedor">' . '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>nexoRHN.</b> Rhino leído en directo y solo para mirar: lo que cambia algo se hace en el Rhino actual (' . esc_html( wp_date( 'd-m-Y H:i' ) ) . ').</p><div class="aviso-acciones"><a class="boton boton-secundario boton-pequeno" href="' . esc_url( $real . $ruta ) . '" target="_blank" rel="noopener">Abrir en el Rhino actual</a></div></div>' . $miga . '<h1 class="titulo-pagina">' . esc_html( $titulo ? $titulo : 'Rhino' ) . '</h1>' . ( $filas ? '<p class="titulo-pagina-cuenta">' . esc_html( number_format_i18n( $filas ) ) . ' registros' . ( $cortado ? ' (se enseñan los 300 primeros)' : '' ) . '</p>' : '' ) . $bus;
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
-		$o .= '<div class="reticula"><div class="col-12 rhn-contenido">' . $cuerpo . '</div></div></main></body></html>';
+		$o .= '<div class="reticula"><div class="col-12">' . $cuerpo . '</div></div></main></body></html>';
 		return $o;
 	}
-	/* Lo mínimo propio de nexoRHN; todo lo demás es del manual (cabecera, miga, título de página, buscador, tabla, campo, botón, aviso). */
-	function cfs_rhn_css() {
-		return 'body.rhn{margin:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);font-family:var(--ttk-font-textos)}'
-		. '.rhn-nexo{margin:0;padding:var(--ttk-espacio-4) var(--ttk-espacio-16);background:var(--ttk-color-fondo-acento-suave);font-size:var(--ttk-letra-minima)}.rhn-nexo a{color:var(--ttk-color-texto)}'
-		/* La cabecera común, con su contenido sobre la retícula común (como en nexoTTK): logo, menú y banda empiezan donde empieza la columna 1. */
-		. '.rhn .cabecera-arriba,.rhn .cabecera-menu,.rhn .cabecera-banda{padding-left:max(var(--ttk-ret-escritorio-margen),calc((100% - var(--ttk-ret-escritorio-contenedor)) / 2));padding-right:max(var(--ttk-ret-escritorio-margen),calc((100% - var(--ttk-ret-escritorio-contenedor)) / 2))}'
-		. '.rhn-pagina{padding-top:var(--ttk-espacio-32);padding-bottom:var(--ttk-espacio-48)}.rhn-pagina .buscador{margin:var(--ttk-espacio-24) 0}'
-		. '.rhn-contenido{display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}.rhn-acciones{display:flex;justify-content:flex-end;gap:var(--ttk-espacio-8)}'
-		. '.rhn-contenido form:not(:has(table)){display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8) var(--ttk-espacio-16);align-items:flex-end}.rhn-contenido label{font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-minima)}'
-		. '.rhn-contenido .campo{width:auto;min-width:160px;max-width:100%}.rhn-contenido textarea.campo{min-width:320px;min-height:90px}'
-		. '.rhn-contenido .tabla a,.rhn-contenido a{color:var(--ttk-color-texto)}.rhn-contenido img{max-width:100%;height:auto}'
-		. '.rhn-contenido .boton[disabled]{opacity:.45;cursor:not-allowed}'
-		. '.rhn-contenido .modal,.rhn-contenido .hide{display:none}';
-	}
+	/* 02-12-2026 (Frankie, 16:49: «hay que usar solo el manual de github»): nexoRHN no lleva estilos propios; todo sale del manual. */
+	function cfs_rhn_css() { return ''; }
 	function cfs_rhn_servir() {
 		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
@@ -183,7 +171,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn5_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn6_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
