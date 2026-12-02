@@ -934,6 +934,6 @@ footer:has(.MainFooter-module__o_LRqG__homeFooterMain) a{color:var(--ttk-color-t
 [class*="FooterContentPage-module__"][class*="__draftSection"]:has(h1){margin-top:var(--ttk-espacio-64)!important;padding-top:0!important}
 /* 02-12-2026 (Frankie: «hazlo y comprueba que está hecho»): el buscador de nexoTTK igual que la pieza «Buscador» del manual: botón de 316 (en el móvil, a su medida) y letra del campo normal, no fina. */
 .SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button:not(.Button-module__xDwtkW__carousel){flex:0 0 316px;width:316px}
-@media (max-width:767px){.SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button:not(.Button-module__xDwtkW__carousel){flex:0 0 auto;width:auto}}
+@media (max-width:767px){.SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button:not(.Button-module__xDwtkW__carousel){flex:0 0 auto;width:auto;min-width:var(--ttk-boton-ancho-min)}}
 .SearchBar-module__goJ7oq__searchInput.SearchBar-module__goJ7oq__searchInput{font-weight:var(--ttk-peso-normal,400)}
 .SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button{line-height:var(--ttk-letra-pequena-alto)}
