@@ -726,7 +726,7 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .aviso-linea p,.aviso-error p{margin:0;flex:1 1 auto;min-width:0;color:inherit;font-size:inherit;line-height:inherit}
 .aviso-linea[hidden],.aviso-error[hidden]{display:none}
 .aviso-linea b,.aviso-error b{font-weight:var(--ttk-peso-negrita);margin-right:var(--ttk-espacio-4)}
-.aviso-icono{width:var(--ttk-espacio-24);height:var(--ttk-espacio-24);flex:none;color:var(--aviso-color)}
+.aviso-icono{width:var(--ttk-espacio-24);height:var(--ttk-espacio-24);flex:none;align-self:flex-start;margin-top:calc((var(--ttk-letra-parrafo-alto) - var(--ttk-espacio-24)) / 2);color:var(--aviso-color)}
 .aviso-acciones{flex:none;display:flex;align-items:center;gap:var(--ttk-espacio-8)}
 .aviso-acciones .boton{background:transparent;border:var(--ttk-borde) solid var(--aviso-color);color:var(--aviso-color);box-shadow:none}
 .aviso-acciones .boton-principal{background:var(--aviso-color);color:var(--ttk-color-texto-sobre-oscuro)}
