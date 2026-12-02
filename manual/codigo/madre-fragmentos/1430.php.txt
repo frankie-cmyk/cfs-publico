@@ -210,12 +210,28 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 						/* 02-12-2026 (Frankie: «tipo, empresa o persona, un icono»): persona o edificio, de la galería; el nombre, al pasar el ratón. */
 						$ti = preg_match( '/empresa/i', $val ) ? 'building-03' : 'user';
 						$sp = $d->createElement( 'span' ); $sp->setAttribute( 'class', 'icono' ); $sp->setAttribute( 'data-icono', $ti ); $sp->setAttribute( 'title', $val ); $sp->setAttribute( 'aria-label', $val ); $sp->setAttribute( 'role', 'img' ); $sp->setAttribute( 'data-orden', $val ); $td->appendChild( $sp );
+					} elseif ( in_array( $cn, array( 'Nivel', 'Cuenta', 'Forma de pago', 'Tarifa', 'Facturación', 'Consumo acumulado', 'Consumo disponible' ), true ) ) {
+						/* 02-12-2026 (Frankie: «hay que usar iconos siempre que sea posible en las columnas»): nivel, cuenta, forma de pago, tarifa, facturación y consumo como iconos de la galería; el nombre, al pasar el ratón. */
+						$vk = strtolower( remove_accents( $val ) ); $ico = ''; $tit = $val; $cl = 'icono'; $txt = '';
+						if ( 'Nivel' === $cn ) { $mp = array( 'rookie' => 'circle', 'experience' => 'star', 'production' => 'layers-01', 'analytics' => 'analytics-01', 'pro' => 'award-01', 'automatico' => 'refresh-01' ); $ico = isset( $mp[ $vk ] ) ? $mp[ $vk ] : ''; }
+						elseif ( 'Cuenta' === $cn ) { $ico = false !== strpos( $vk, 'consult' ) ? 'customer-support' : ( '' !== $vk ? 'globe-02' : '' ); }
+						elseif ( 'Forma de pago' === $cn ) { if ( '' === $vk ) { $ico = 'unavailable'; $tit = 'Sin forma de pago'; } elseif ( false !== strpos( $vk, 'domicili' ) ) { $ico = 'euro-receive'; } elseif ( false !== strpos( $vk, 'transfer' ) ) { $ico = 'sent'; } elseif ( false !== strpos( $vk, 'paypal' ) ) { $ico = 'credit-card'; } }
+						elseif ( 'Tarifa' === $cn && '' !== $vk ) { $ico = 0 === strpos( $vk, 'general' ) ? 'tag-01' : 'gift'; }
+						elseif ( 'Facturación' === $cn && '' !== $vk ) { $ico = 'completa' === $vk ? 'checkmark-circle-02' : 'alert-02'; $cl = 'completa' === $vk ? 'estado estado-hecho' : 'estado estado-problema'; }
+						elseif ( 0 === strpos( $cn, 'Consumo' ) && '' !== $vk ) { if ( (float) str_replace( ',', '.', $val ) <= 0 ) { $ico = 'circle-dashed'; $tit = ( 'Consumo acumulado' === $cn ? 'Sin consumo' : 'Nada disponible' ) . ' (' . $val . ')'; } elseif ( 'Consumo acumulado' === $cn ) { $ico = 'flash'; $tit = 'Consumo acumulado'; $txt = $val; } }
+						if ( '' === $ico ) { $td->appendChild( $d->createTextNode( $val ) ); }
+						else {
+							$sp = $d->createElement( 'span' ); $sp->setAttribute( 'title', $tit ); $sp->setAttribute( 'aria-label', $tit ); $sp->setAttribute( 'data-orden', $val );
+							if ( 'icono' === $cl ) { $sp->setAttribute( 'class', 'icono' ); $sp->setAttribute( 'data-icono', $ico ); $sp->setAttribute( 'role', 'img' ); }
+							else { $sp->setAttribute( 'class', $cl ); $ic = $d->createElement( 'span' ); $ic->setAttribute( 'class', 'icono' ); $ic->setAttribute( 'data-icono', $ico ); $ic->setAttribute( 'aria-hidden', 'true' ); $sp->appendChild( $ic ); }
+							$td->appendChild( $sp ); if ( '' !== $txt ) { $td->appendChild( $d->createTextNode( ' ' . $txt ) ); }
+						}
 					} elseif ( 'País' === $cn && '' !== $val ) { $iso = cfs_rhn_iso( $val ); if ( $iso ) { $sp = $d->createElement( 'span' ); $sp->setAttribute( 'class', 'tabla-bandera' ); $sp->setAttribute( 'title', $val ); $sp->setAttribute( 'aria-label', $val ); $sp->setAttribute( 'data-orden', $val ); $sp->appendChild( $d->createTextNode( cfs_rhn_bandera( $iso ) ) ); $td->appendChild( $sp ); } else { $td->appendChild( $d->createTextNode( $val ) ); } }
 					else { $td->appendChild( $d->createTextNode( $val ) ); }
 					$tr->appendChild( $td ); } }
 				$tc->setAttribute( 'class', trim( $tc->getAttribute( 'class' ) . ' tabla-compacta' ) );
 				/* 02-12-2026 (Frankie: «la tabla es inoperable»): para que quepa en la ventana, los datos que van de la mano comparten celda: nombre y empresa, bandera con localidad y provincia, nivel y cuenta, y los dos consumos. */
-				$junta = function ( $a, $b, $titulo, $delante = false ) use ( $x, $tc, $d ) {
+				$junta = function ( $a, $b, $titulo, $delante = false, $enlinea = false ) use ( $x, $tc, $d ) {
 					$hs = iterator_to_array( $x->query( './/thead/tr/th', $tc ) ); $ia = -1; $ib = -1;
 					foreach ( $hs as $k => $h ) { $tx = trim( $h->textContent ); if ( $tx === $a ) { $ia = $k; } if ( $tx === $b ) { $ib = $k; } }
 					if ( $ia < 0 || $ib < 0 ) { return; }
@@ -223,7 +239,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 						$tds = iterator_to_array( $x->query( './td', $tr ) ); if ( ! isset( $tds[ $ia ], $tds[ $ib ] ) ) { continue; }
 						$ca = $tds[ $ia ]; $cb = $tds[ $ib ];
 						if ( $delante ) { $ref = $ca->firstChild; while ( $cb->firstChild ) { $ca->insertBefore( $cb->firstChild, $ref ); } if ( $ref ) { $ca->insertBefore( $d->createTextNode( ' ' ), $ref ); } }
-						elseif ( '' !== trim( $cb->textContent ) ) { if ( '' !== trim( $ca->textContent ) ) { $ca->appendChild( $d->createElement( 'br' ) ); } while ( $cb->firstChild ) { $ca->appendChild( $cb->firstChild ); } }
+						elseif ( $cb->firstChild ) { if ( $ca->firstChild ) { $ca->appendChild( $enlinea ? $d->createTextNode( ' ' ) : $d->createElement( 'br' ) ); } while ( $cb->firstChild ) { $ca->appendChild( $cb->firstChild ); } }
 						$cb->parentNode->removeChild( $cb );
 					}
 					$ha = $hs[ $ia ]; while ( $ha->firstChild ) { $ha->removeChild( $ha->firstChild ); } $ha->appendChild( $d->createTextNode( $titulo ) );
@@ -232,10 +248,25 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				$junta( 'Nombre', 'Empresa', 'Nombre / Empresa' );
 				$junta( 'Localidad', 'Provincia', 'Localidad / Provincia' );
 				$junta( 'Localidad / Provincia', 'País', 'Localidad / Provincia', true );
-				$junta( 'Nivel', 'Cuenta', 'Nivel / Cuenta' );
+				$junta( 'Nivel', 'Cuenta', 'Nivel / Cuenta', false, true );
 				$junta( 'Consumo acumulado', 'Consumo disponible', 'Consumo / Disponible' );
 				/* 02-12-2026 (Frankie: «el user puede ser mail / telf, deben ser seguidos»): el teléfono va debajo del correo, en la misma celda. */
 				foreach ( $trs as $n => $tr ) { $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; if ( '' === $tel ) { continue; } foreach ( iterator_to_array( $x->query( './td', $tr ) ) as $tdu ) { if ( $x->query( './/a[contains(@href,"cliente/")]', $tdu )->length ) { $lu = $x->query( './/a[contains(@href,"cliente/")]', $tdu )->item( 0 ); $lu->setAttribute( 'title', trim( $lu->textContent ) ); $tdu->appendChild( $d->createElement( 'br' ) ); $tdu->appendChild( $d->createTextNode( $tel ) ); break; } } }
+				/* 02-12-2026 (Frankie: «hay que usar iconos siempre que sea posible»): el correo y el teléfono pasan a dos iconos (se pulsan para escribir o llamar; el dato sale al pasar el ratón) y el número de cliente lleva a su ficha, que antes iba en el correo. */
+				foreach ( $trs as $n => $tr ) {
+					$tds = iterator_to_array( $x->query( './td', $tr ) ); $lu = null; $iu = -1;
+					foreach ( $tds as $k => $tdu ) { $q = $x->query( './/a[contains(@href,"cliente/")]', $tdu ); if ( $q->length ) { $lu = $q->item( 0 ); $iu = $k; break; } }
+					if ( ! $lu || $iu < 1 ) { continue; }
+					$mail = trim( $lu->textContent ); $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; $href = $lu->getAttribute( 'href' );
+					$tdi = $tds[ $iu - 1 ]; $num = trim( $tdi->textContent ); if ( '' !== $num && ! $x->query( './/a', $tdi )->length ) { while ( $tdi->firstChild ) { $tdi->removeChild( $tdi->firstChild ); } $la = $d->createElement( 'a' ); $la->setAttribute( 'href', $href ); $la->setAttribute( 'title', 'Abrir la ficha del cliente ' . $num ); $la->appendChild( $d->createTextNode( $num ) ); $tdi->appendChild( $la ); }
+					$tdu = $tds[ $iu ]; while ( $tdu->firstChild ) { $tdu->removeChild( $tdu->firstChild ); }
+					$sp = $d->createElement( 'span' ); $sp->setAttribute( 'data-orden', $mail ); $tdu->appendChild( $sp );
+					foreach ( array( array( 'mail-01', 'mailto:' . $mail, $mail ), array( 'call-02', 'tel:' . preg_replace( '/[^0-9+]/', '', $tel ), $tel ) ) as $q ) {
+						if ( '' === $q[2] ) { continue; } if ( $sp->firstChild ) { $sp->appendChild( $d->createTextNode( ' ' ) ); }
+						$la = $d->createElement( 'a' ); $la->setAttribute( 'href', $q[1] ); $la->setAttribute( 'title', $q[2] ); $la->setAttribute( 'aria-label', $q[2] );
+						$ic = $d->createElement( 'span' ); $ic->setAttribute( 'class', 'icono' ); $ic->setAttribute( 'data-icono', $q[0] ); $ic->setAttribute( 'aria-hidden', 'true' ); $la->appendChild( $ic ); $sp->appendChild( $la );
+					}
+				}
 				if ( ! preg_match( '/tabla-marco/', (string) $tc->parentNode->getAttribute( 'class' ) ) ) { $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $tc->parentNode->replaceChild( $w, $tc ); $w->appendChild( $tc ); }
 			}
 		}
@@ -347,7 +378,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn29_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn30_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
