@@ -386,7 +386,7 @@ var D;try{D=JSON.parse(g.getAttribute("data-g"));}catch(e){return;}
 var O=D.o||{},P=D.p,ns=D.n.length,id="cfsg"+(++cuenta);
 var lz=g.querySelector(".cfs-graf-lienzo"),tip=g.querySelector(".cfs-graf-tip"),tit=g.querySelector("h3"),chips=g.querySelector(".cfs-graf-chips");
 var titulo0=tit?tit.textContent:"",orden=(O.orden&&O.orden.length===ns)?O.orden:D.n.map(function(_,j){return j;});
-var arriba=orden.slice().reverse();var S9=D.n.map(function(_,j){var t=0;(P||[]).forEach(function(p){var x=+((p.v||[])[j]);if(x>0)t+=x;});return t;});var R9=(window.cfsManual&&cfsManual.orden)?cfsManual.orden(D.n,S9):D.n.map(function(_,j){return j;}).sort(function(a,b){return S9[b]-S9[a]||a-b;});var G9=D.gama&&D.gama.length?D.gama:null;if(G9)D.c=D.n.map(function(_,j){return G9[R9.indexOf(j)%G9.length];});
+var arriba=orden.slice().reverse();var S9=D.n.map(function(_,j){var t=0;(P||[]).forEach(function(p){var x=+((p.v||[])[j]);if(x>0)t+=x;});return t;});var R9=(window.cfsManual&&cfsManual.orden)?cfsManual.orden(D.n,S9):D.n.map(function(_,j){return j;}).sort(function(a,b){return S9[b]-S9[a]||a-b;});var G9=D.gama&&D.gama.length?D.gama:null;/* 02-12-2026 (Frankie: CAMBIALO 19:21): los tonos se reparten por toda la escala de 20 según cuántas series haya. */var T9=function(r,n){var L=G9.length;if(window.cfsManual&&cfsManual.tono)return cfsManual.tono(G9,r,n);if(n<=1)return G9[0];if(n>=L)return G9[r%L];return G9[Math.round(r*(L-1)/(n-1))];};if(G9)D.c=D.n.map(function(_,j){return T9(R9.indexOf(j),D.n.length);});
 var serie=function(j){return P.map(function(p){return p.v[j];});};
 var tot=P.map(function(p){return suma(p.v);});
 var conTotal=O.apilado||O.total;
