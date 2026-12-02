@@ -1050,7 +1050,7 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla td .icono{--icono-tam:var(--ttk-icono)}
 .tabla td .estado{min-height:var(--ttk-espacio-24);padding:0 var(--ttk-espacio-4)}
 .tabla .tabla-bandera{font-size:var(--ttk-letra-parrafo);line-height:1;cursor:default}
-.tabla td:has(.tabla-recorte){max-width:0;width:50%;white-space:nowrap}
+.tabla td:has(.tabla-recorte){max-width:0;min-width:var(--ttk-boton-ancho-min);width:50%;white-space:nowrap}
 .tabla td .etiqueta-info:has(>.tabla-recorte){max-width:calc(100% - var(--ttk-espacio-24))}
 .tabla .tabla-recorte{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .tabla td:has(>.etiqueta-info),.tabla td:has(>span>.etiqueta-info){white-space:nowrap}
