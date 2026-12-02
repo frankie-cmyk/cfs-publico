@@ -868,3 +868,4 @@ html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-t
 .nx-verify-salida .descargas[hidden],.nx-verify-salida [hidden]{display:none!important}
 .nx-verify-salida .envio-carta img{max-width:100%;height:auto}
 .nx-vr-resp-tit{margin:0 0 var(--ttk-espacio-8);font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
+.nx-vr-muestra-crc{margin:var(--ttk-espacio-32) 0 0}

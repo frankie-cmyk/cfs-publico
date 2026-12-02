@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202q'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202r'; document.head.appendChild(l);
 })();
 
 
@@ -1076,7 +1076,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var salida = d.createElement('section'); salida.className = 'nx-verify-salida'; salida.id = 'resultado'; salida.setAttribute('aria-live', 'polite');
     main.querySelector('.nx-verify-ret').insertAdjacentElement('afterend', salida);
     var T = function (e) { return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
-    var abs = function (u) { return !u ? '' : /^https?:/i.test(u) ? u : VS + (u.charAt(0) === '/' ? '' : '/') + u; };
+    var abs = function (u) { return !u ? '' : /^(https?:|#)/i.test(u) ? u : VS + (u.charAt(0) === '/' ? '' : '/') + u; };
     var abre = function (oc) { var m = /window\.open\(\s*['"]([^'"]+)['"]/.exec(oc || ''); return m ? abs(m[1]) : ''; };
     var cargando = function (txt) { salida.innerHTML = '<div class="aviso-info" role="status"><p class="aviso-cab" style="margin:0">' + esc(txt) + '</p></div>'; };
     var error = function (txt) { salida.innerHTML = '<div class="aviso-error" role="alert"><p>' + esc(txt) + '</p></div>'; salida.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
@@ -1156,6 +1156,29 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         salida.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, function () { error('No se ha podido consultar ahora el Verify de pruebas. Vuelve a intentarlo.'); });
     }
+    /* Ejemplo para enseñar (Frankie 02-12-2026: «un fake con placeholders para verlo en una presentación»): con ?muestra=1 la página sale
+     * con el resultado ya pintado y datos entre corchetes, para ver cómo debe quedar. Usa la misma respuesta que da Verify y las mismas piezas. */
+    function muestra() {
+      var hito = function (n, f, l, g, x) { return '<div class="hitobox"><span>' + n + '</span><span>' + f + '</span><span>' + l + '</span><span class="label_cfs">GMT</span><span class="dato">' + g + '</span>' + (x || '') + '</div>'; };
+      var fila = function (n, f, l, g) { return '<div class="fila hitofila"><div class="col estado">' + n + '</div><div class="col date">Fecha: ' + f + '</div><div class="col local">Local: ' + l + '</div><div class="col gmt">GMT: ' + g + '</div></div>'; };
+      var html = '<div id="hilo-container"><div id="tickets"><div class="base"><div class="cfscode">CfsCode: <span>[CfsCode del envío]</span></div><div class="resguardo"><div class="otp_message_wrapper"><span>El contenido de este mensaje está protegido con OTP</span></div>' +
+        '<div class="resguardo-bloque canal-email-wrapper"><div class="cabecera"><span>Resguardo de eMail:</span></div>' + fila('1ª Notificación', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + fila('2ª Notificación', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') +
+          hito('Entrega en buzón', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]', '<span class="label_cfs">IP Dest.:</span><span class="dato">[IP del destinatario]</span><span class="label_cfs">SO Dest.:</span><span class="dato">[sistema]</span>') + hito('Lectura', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + '</div>' +
+        '<div class="resguardo-bloque canal-sms-wrapper"><div class="cabecera"><span>Resguardo SMS</span></div><div class="sms">Tel.Remit: +34000000000 Tel.Dest: +34000000001</div>' + fila('Notificación', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + hito('Entrega', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + '</div>' +
+        '<div class="resguardo-bloque canal-postal-wrapper"><div class="cabecera"><span>Resguardo postal</span></div>' + fila('Impresión', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + hito('Rehusado', '[dd/mm/aaaa]', '[hh:mm:ss]', '[hh:mm:ss]') + '</div>' +
+        '</div></div></div><div class="bloque botonera"><button onclick="window.open(\'#muestra\')">Imprimir</button></div>' +
+        '<div class="bloque cfsdata"><button onclick="window.open(\'#muestra\')">CfsData Técnico.</button><button onclick="window.open(\'#muestra\')">cfsData Completo.</button></div>' +
+        '<div class="bloque adjuntos"><div class="item"><a href="#muestra">[Nombre del adjunto 1].pdf</a> ([peso] KB)</div><div class="item"><a href="#muestra">[Nombre del adjunto 2].pdf</a> ([peso] KB)</div></div>' +
+        '<div class="bloque mensaje"><div class="hoja"><div class="contenido"><div class="datos"><div class="etiqueta">De</div><div class="dato">[correo del remitente]</div><div class="etiqueta">Para</div><div class="dato">[correo del destinatario]</div><div class="etiqueta">Fecha</div><div class="dato">[dd/mm/aaaa hh:mm:ss]</div><div class="etiqueta">Asunto</div><div class="dato">[Asunto del envío]</div></div></div></div>' +
+          '<div class="pregunta"><div class="texto-pregunta">[Pregunta del formulario 1] *</div><div class="opciones-pregunta"><div>[Respuesta del destinatario]</div></div></div><div class="pregunta"><div class="texto-pregunta">[Pregunta del formulario 2] *</div><div class="opciones-pregunta"><div><span class="disabled">No se ha introducido ninguna respuesta</span></div></div></div></div>' +
+        '<div class="bloque legal"><p>ADVERTENCIA</p><p>Cualquier correo a través de ConfirmSign es susceptible de ser solicitado NOTARIALMENTE a petición del emisor o receptor; en formato digital o en formato papel.</p><p>La solicitud del Acta está sujeta al coste de los aranceles Notariales vigentes.</p></div></div>';
+      pintaCfs(html);
+      salida.insertAdjacentHTML('afterbegin', '<div class="aviso-info nx-vr-muestra" role="note"><p class="aviso-cab" style="margin:0">Ejemplo con datos de muestra: así queda el resultado de una verificación. Los datos reales salen al verificar un CFScode.</p></div>');
+      salida.insertAdjacentHTML('beforeend', '<h3 class="titulo-bloque nx-vr-muestra-crc">Resultado del CRC</h3><div class="resultado-crc" role="status"><span class="resultado-crc-etiqueta">CRC del fichero</span><span class="resultado-crc-codigo">[código CRC del fichero]</span><button type="button" class="boton boton-secundario boton-pequeno">Copiar</button><p>Comprueba que se corresponde con el código CRC que está impreso en el CfsData: esto significa que el fichero no ha sido manipulado y es el original enviado.</p></div>' +
+        '<h3 class="titulo-bloque nx-vr-muestra-crc">Datos incorrectos</h3><div class="aviso-error" role="alert"><p>Los datos introducidos no son válidos.</p></div>');
+      code.value = '[CfsCode del envío]';
+      setTimeout(function () { window.scrollTo(0, 0); }, 50);
+    }
     var nota = 'Esta página es la del nexo: aquí no se comprueba nada. En Tatanka, la plataforma de Verify mostraría aquí el resultado.';
     /* Pestañas */
     Q('.nx-verify-pestanas .chip').forEach(function (b) {
@@ -1207,6 +1230,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       consultaCrc(fi.files[0]);
     });
     if (location.hash === '#como-funciona' && d.getElementById('como-funciona')) { d.getElementById('como-funciona').scrollIntoView(); }
+    if (/[?&]muestra=1\b/.test(location.search)) { muestra(); }
     }
     fetch(CMS + '/api/sub-homes?filters[name][$eq]=verify&populate[hero_banner][populate][mainBanner][populate]=*&populate[twoColText]=*&populate[banner_api][populate][banner][populate]=*', { credentials: 'omit' })
       .then(function (r) { return r.json(); }).then(function (j) { dibuja(j && j.data && j.data[0]); }, function () { dibuja(null); });
