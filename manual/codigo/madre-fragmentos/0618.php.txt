@@ -397,7 +397,7 @@ function cfs_fd_desk() {
 		}
 		return $h . '</div>';
 	};
-	$svg = function ( $d ) { return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>'; };
+	$svg = function ( $d ) { return '<svg width="16" height="16" viewBox="0 0 24 24" class="icono" data-icono="' . esc_attr( $d ) . '" style="--icono-tam:16px" aria-hidden="true"></svg>'; }; /* 02-12-2026: iconos de la galería del manual por su nombre */
 	$ic_emp = function ( $k ) use ( $svg ) {
 		$id = cfs_fd_ficha_de( $k );
 		if ( $id ) {
@@ -406,16 +406,16 @@ function cfs_fd_desk() {
 			return array( $i, '<a href="' . esc_url( get_permalink( $id ) ) . '">' . esc_html( $nom ) . '</a>' );
 		}
 		$stem = preg_replace( '/\..*$/', '', preg_replace( '/^(www|externos|mail|correo)\./', '', mb_strtolower( $k ) ) );
-		return array( '' === $k || 'sin empresa' === $k ? $svg( '<circle cx="12" cy="12" r="10" stroke-dasharray="3 3"/>' ) : esc_html( mb_strtoupper( mb_substr( $stem, 0, 2 ) ) ), esc_html( $k ) );
+		return array( '' === $k || 'sin empresa' === $k ? $svg( 'circle-dashed' ) : esc_html( mb_strtoupper( mb_substr( $stem, 0, 2 ) ) ), esc_html( $k ) );
 	};
 	$ic_tipo = function ( $k ) use ( $svg ) {
 		$l = mb_strtolower( $k );
-		if ( false !== strpos( $l, 'pregunta' ) ) { $d = '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>'; }
-		elseif ( false !== strpos( $l, 'inoperante' ) ) { $d = '<polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>'; }
-		elseif ( false !== strpos( $l, 'fallo' ) || false !== strpos( $l, 'incidencia' ) ) { $d = '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'; }
-		elseif ( false !== strpos( $l, 'petici' ) ) { $d = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>'; }
-		elseif ( 'sin tipo' === $l ) { $d = '<circle cx="12" cy="12" r="10" stroke-dasharray="3 3"/>'; }
-		else { $d = '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'; }
+		if ( false !== strpos( $l, 'pregunta' ) ) { $d = 'help-circle'; }
+		elseif ( false !== strpos( $l, 'inoperante' ) ) { $d = 'octagon-x'; }
+		elseif ( false !== strpos( $l, 'fallo' ) || false !== strpos( $l, 'incidencia' ) ) { $d = 'alert-02'; }
+		elseif ( false !== strpos( $l, 'petici' ) ) { $d = 'file-01'; }
+		elseif ( 'sin tipo' === $l ) { $d = 'circle-dashed'; }
+		else { $d = 'tag-01'; }
 		return array( $svg( $d ), esc_html( $k ) );
 	};
 	$rt = 0; $rl = array(); foreach ( $rui as $x ) { $rt += (int) $x['n']; $rl[] = esc_html( cfs_fd_aviso_txt( $x['aviso'] ) ) . ' ' . number_format_i18n( (int) $x['n'] ); }
@@ -470,8 +470,8 @@ function cfs_fd_cliente_html( $nombre ) {
 		elseif ( 'cerrado' === $x['estado'] ) { $col = '#357a38'; }
 		else { $col = '#dbe64c'; }
 		$ico = $ab
-			? '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="' . $col . '" stroke-width="2.4"/></svg>'
-			: '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="' . $col . '"/><path d="M4.6 8.3l2.1 2.1 4.6-4.7" fill="none" stroke="#fdfbf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+			? '<svg width="14" height="14" viewBox="0 0 24 24" class="icono" data-icono="circle" style="--icono-tam:14px;color:' . $col . '" aria-hidden="true"></svg>'
+			: '<svg width="14" height="14" viewBox="0 0 24 24" class="icono" data-icono="checkmark-circle-02" style="--icono-tam:14px;color:' . $col . '" aria-hidden="true"></svg>';
 		$asu = (string) $x['asunto'];
 		if ( mb_strlen( $asu ) > 74 ) { $asu = mb_substr( $asu, 0, 74 ); $sp = mb_strrpos( $asu, ' ' ); if ( $sp > 40 ) { $asu = mb_substr( $asu, 0, $sp ); } $asu .= '…'; }
 		$url = $dom_fd ? 'https://' . $dom_fd . '/a/tickets/' . (int) $x['id'] : '';

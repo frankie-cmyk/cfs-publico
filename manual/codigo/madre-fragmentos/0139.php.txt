@@ -8,8 +8,8 @@
  */
 add_action( 'wp_head', function () {
 	if ( is_admin() ) { return; }
-	$ico = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E\")";
-	$ok = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E\")";
+	$ico = "var(--icono-link-01)";
+	$ok = "var(--icono-tick-02)";
 	echo '<style id="cfs-ancla">:root{--m139-betterdocs-anchor-ancho:30px;--m139-betterdocs-anchor-alto:30px;--m139-betterdocs-anchor-ancho-2:18px;--m139-betterdocs-anchor-alto-2:18px}'
 		. 'body .betterdocs-content a.batterdocs-anchor,body .betterdocs-content a.betterdocs-anchor,a.batterdocs-anchor,a.betterdocs-anchor{display:inline-flex!important;align-items:center;justify-content:center;width:var(--m139-betterdocs-anchor-ancho);height:var(--m139-betterdocs-anchor-alto);margin-left:var(--ttk-espacio-4);vertical-align:middle;border-radius:var(--ttk-radio-grande);font-size:0!important;line-height:0;color:var(--ttk-color-texto-debil)!important;text-decoration:none!important;opacity:0;transition:opacity var(--ttk-tiempo-rapido),color var(--ttk-tiempo-rapido),background-color var(--ttk-tiempo-rapido)}'
 		. 'a.batterdocs-anchor::before,a.betterdocs-anchor::before{content:"";display:block;flex:none;width:var(--m139-betterdocs-anchor-ancho-2);height:var(--m139-betterdocs-anchor-alto-2);background:currentColor;-webkit-mask:' . $ico . ' center/contain no-repeat;mask:' . $ico . ' center/contain no-repeat}'
