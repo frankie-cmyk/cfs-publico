@@ -1026,7 +1026,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         /* Plantilla «Una portada de sección» del manual: 1 hero, (la herramienta), 4 información, 8 banda de API. */
         (h ? '<section class="portada-tatanka nx-verify-portada"><div class="portada-fondo" style="background-image:url(' + esc(img(h.imagenFondo)) + ')"></div>' +
           '<h1 class="portada-titulo">' + esc(h.titulo) + '</h1>' + parrafos(h.texto) + '</section>' :
-          '<div class="aviso-linea aviso-error" role="alert"><svg class="aviso-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg><p><b>Error.</b> No se ha podido leer ahora el gestor de contenidos de Tatanka.</p></div>') +
+          '<div class="aviso-linea aviso-error" role="alert"><span class="aviso-icono" aria-hidden="true"></span><p><b>Error.</b> No se ha podido leer ahora el gestor de contenidos de Tatanka.</p></div>') +
         '<div class="reticula nx-verify-ret" id="verificar">' +
           '<article class="texto-caja col-12 verificar-caja nx-verify-caja">' +
             '<div class="filtro-chips nx-verify-pestanas" role="tablist" aria-label="Qué quieres comprobar">' +
@@ -1079,16 +1079,15 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var abs = function (u) { return !u ? '' : /^(https?:|#)/i.test(u) ? u : VS + (u.charAt(0) === '/' ? '' : '/') + u; };
     var abre = function (oc) { var m = /window\.open\(\s*['"]([^'"]+)['"]/.exec(oc || ''); return m ? abs(m[1]) : ''; };
     // Avisos en una línea del manual (pieza «Aviso en una línea»): tipo exito | informacion | advertencia | error.
-    var ICO = { exito: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>', informacion: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/>', advertencia: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.3v.2"/>', error: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>' };
     var INI = { exito: 'Hecho', informacion: 'Información', advertencia: 'Advertencia', error: 'Error' };
-    var avisoLinea = function (tipo, txt, ini, extra) { return '<div class="aviso-linea aviso-' + tipo + (extra ? ' ' + extra : '') + '" role="' + (tipo === 'error' ? 'alert' : 'status') + '"><svg class="aviso-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[tipo] + '</svg><p><b>' + esc(ini || INI[tipo]) + '.</b> ' + esc(txt) + '</p></div>'; };
+    var avisoLinea = function (tipo, txt, ini, extra) { return '<div class="aviso-linea aviso-' + tipo + (extra ? ' ' + extra : '') + '" role="' + (tipo === 'error' ? 'alert' : 'status') + '"><span class="aviso-icono" aria-hidden="true"></span><p><b>' + esc(ini || INI[tipo]) + '.</b> ' + esc(txt) + '</p></div>'; };
     // Esqueleto de carga (pieza «esqueleto» del manual) con la forma del resultado: cabecera, hoja del CfsData y las dos cajas Emisor / Receptor.
     var esqHoja = '<div class="nx-vr-esq-hoja"><span class="esqueleto nx-vr-esq-pagina"></span></div>';
     var esqCaja = '<div class="nx-vr-esq-caja"><span class="esqueleto esqueleto-subtitulo"></span><span class="esqueleto esqueleto-linea"></span><span class="esqueleto esqueleto-linea esqueleto-corta"></span><span class="esqueleto esqueleto-linea"></span></div>';
     var cargando = function (txt, corto) { salida.innerHTML = '<div class="nx-vr-esq" role="status" aria-busy="true"><span class="nx-vr-oculto">' + esc(txt) + '</span><span class="esqueleto esqueleto-titulo"></span>' + (corto ? '<span class="esqueleto esqueleto-linea"></span><span class="esqueleto esqueleto-linea esqueleto-corta"></span>' : esqHoja + '<div class="nx-vr-esq-partes">' + esqCaja + esqCaja + '</div>') + '</div>'; };
     var error = function (txt) { salida.innerHTML = avisoLinea('error', txt); salida.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     // Icono de adjunto (pieza «Adjuntos» del manual): fichero con su extensión en una pastilla.
-    var pdf = function (nom) { var ex = (/\.([a-z0-9]{1,5})$/i.exec(nom || '') || [])[1] || ''; return '<span class="adjunto-tipo"><svg class="adjunto-icono" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M20 2H6a2 2 0 0 0-2 2v28a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V10z"/><path d="M20 2v8h8"/></svg>' + (ex ? '<span class="adjunto-ext">' + esc(ex) + '</span>' : '') + '</span>'; };
+    var pdf = function (nom) { var ex = ((/\.([a-z0-9]{1,5})$/i.exec(nom || '') || [])[1] || '').toLowerCase(); return '<span class="doc-icono-caja" data-ext="' + esc(ex) + '" aria-hidden="true"><span class="doc-icono" data-ext="' + esc(ex) + '"></span></span>'; };
     function estado(t) { return /entreg|lectura|le[ií]d|acept|firm|respond/i.test(t) ? 'estado estado-hecho' : /rehus|rechaz|devuel|error|fall|caduc/i.test(t) ? 'estado estado-problema' : 'estado'; }
     function hitos(b) {
       var h = [];
