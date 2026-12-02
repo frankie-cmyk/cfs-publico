@@ -880,3 +880,4 @@ html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-t
 .nx-vr-paginas{display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-24) var(--ttk-espacio-16);background:var(--ttk-color-fondo)}
 .nx-vr-pagina{display:block;max-width:100%;height:auto;background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea-suave);box-shadow:var(--ttk-sombra-pequena,none)}
 .nx-vr-cargando{margin:0;color:var(--ttk-color-texto-secundario);font-size:var(--ttk-letra-pequena)}
+.nx-vr-cfsdata .documento-paginas{max-height:min(1000px,80vh);overflow:auto}
