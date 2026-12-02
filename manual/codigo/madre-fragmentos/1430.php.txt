@@ -1,4 +1,4 @@
-/* Reflejo en GitHub del fragmento de Madre «[M64 nexoRHN] Claude - m-cfs.us/nexoRHN: Rhino con los estilos del manual, en directo y solo para mirar». Esta primera línea no se copia. */
+/* Reflejo en GitHub del fragmento 1430 de Madre «[M64 nexoRHN] Claude - m-cfs.us/nexoRHN: Rhino con los estilos del manual, en directo y solo para mirar». Esta primera línea no se copia. */
 
 /* [M64 nexoRHN] Claude - m-cfs.us/nexoRHN: Rhino con los estilos del manual, leído en directo del Rhino real, solo para mirar.
  * 02-12-2026 Claude (Frankie, 16:22 «un nuevo espacio /nexoRHN para crear un rhino con los nuevos estilos … lo más conectado posible con el actual»; 16:25 «2»).
@@ -53,6 +53,9 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		foreach ( iterator_to_array( $x->query( './/i[contains(@class,"fa") or contains(@class,"icon") or contains(@class,"glyph")] | .//span[contains(@class,"glyphicon")]', $cont ) ) as $e ) { $e->parentNode->removeChild( $e ); }
 		foreach ( iterator_to_array( $x->query( './/*[@class="side-note"] | .//*[contains(@class,"side-note")]', $cont ) ) as $e ) { $e->parentNode->removeChild( $e ); }
 		$real = 'https://app.confirmsign.com/rh1no/';
+		/* Sin programas de Rhino: fuera todos los on…= (clic, cambio…), para que nada pueda ejecutar una acción desde aquí. */
+		foreach ( iterator_to_array( $x->query( './/*[@*[starts-with(name(),"on")]]', $cont ) ) as $e ) { foreach ( iterator_to_array( $e->attributes ) as $at ) { if ( 0 === stripos( $at->name, 'on' ) ) { $e->removeAttribute( $at->name ); } } }
+		foreach ( iterator_to_array( $x->query( './/*[@formaction]', $cont ) ) as $e ) { $e->removeAttribute( 'formaction' ); }
 		foreach ( iterator_to_array( $x->query( './/*[@style]', $cont ) ) as $e ) { if ( false === stripos( $e->getAttribute( 'style' ), 'display' ) ) { $e->removeAttribute( 'style' ); } }
 		foreach ( iterator_to_array( $x->query( './/*[@bgcolor or @color or @align or @width or @border or @cellpadding or @cellspacing]', $cont ) ) as $e ) { foreach ( array( 'bgcolor', 'color', 'align', 'width', 'border', 'cellpadding', 'cellspacing' ) as $at ) { $e->removeAttribute( $at ); } }
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'a' ) ) as $a ) {
@@ -147,7 +150,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$ruta = substr( $path, strlen( '/nexoRHN/' ) ); if ( '' === $ruta ) { $ruta = 'index.php'; }
 		$ruta .= '' !== $q ? '?' . $q : '';
 		if ( ! preg_match( '#^[A-Za-z0-9/_.\-]*(\?.*)?$#', $ruta ) || false !== strpos( $ruta, '..' ) ) { status_header( 404 ); exit; }
-		if ( cfs_rhn_peligro( $ruta ) ) { wp_redirect( 'https://app.confirmsign.com/rh1no/' . $ruta ); exit; }
+		if ( cfs_rhn_peligro( $ruta ) ) { header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">Esto cambia algo en Rhino y en nexoRHN solo se mira. Si quieres hacerlo, ábrelo en el Rhino actual: <a href="' . esc_url( 'https://app.confirmsign.com/rh1no/' ) . '" target="_blank" rel="noopener">app.confirmsign.com/rh1no</a>.</p>'; exit; }
 		$k = 'cfs_rhn_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
