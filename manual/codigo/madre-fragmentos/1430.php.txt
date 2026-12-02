@@ -194,7 +194,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			$trs = iterator_to_array( $x->query( './/tbody/tr', $tc ) ); $rutas = array();
 			foreach ( $trs as $n => $tr ) { foreach ( iterator_to_array( $x->query( './/a[@href]', $tr ) ) as $la ) { $h = $la->getAttribute( 'href' ); $pre = home_url( '/nexoRHN/' ); if ( 0 === strpos( $h, $pre ) && preg_match( '/cliente/i', $h ) ) { $rutas[ $n ] = html_entity_decode( substr( $h, strlen( $pre ) ) ); break; } } }
 			if ( $rutas ) {
-				$cols = array( 'Nombre', 'Empresa', 'Tipo', 'CIF / NIF', 'Localidad', 'Provincia', 'País', 'Estado', 'Facturación', 'Nivel', 'Cuenta', 'Tarifa', 'Forma de pago', 'Consumo acumulado', 'Consumo disponible' );
+				$cols = array( 'Nombre', 'Empresa', 'Tipo', 'CIF / NIF', 'Localidad', 'Provincia', 'País', 'Estado', 'Facturación', 'Nivel', 'Cuenta', 'Tarifa', 'Forma de pago', 'Consumo disponible', 'Consumo acumulado' ); /* 02-12-2026 (Frankie: «disponible y consumido deben estar en orden inverso»). */
 				$datos = count( $rutas ) <= 200 ? cfs_rhn_fichas( $rutas ) : array();
 				if ( count( $rutas ) > 200 ) { $aviso_fichas = '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Con más de 200 clientes a la vez no se leen los datos de sus fichas: elige un periodo más corto para verlos.</p></div>'; }
 				$hr = $x->query( './/thead/tr', $tc )->item( 0 ); if ( ! $hr ) { $hr = $x->query( './/tr[th]', $tc )->item( 0 ); }
@@ -409,7 +409,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn46_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn47_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
