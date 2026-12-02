@@ -225,6 +225,8 @@ if ( isset( $_GET['a'] ) ) {
 	if ( ! is_file( $f ) || time() - filemtime( $f ) > 86400 ) {
 		list( $code, $body, $type ) = nx_get( $ORIG . $a );
 		if ( $code === 200 && $body !== '' ) {
+			/* 02-12-2026 (Frankie, CAMBIALO 11:01): Tatanka escribe ahora las fuentes con dirección relativa (url(../media/…)); se pasan a dirección completa de Tatanka antes de pasarlas por el motor, para que las letras carguen. */
+			if ( substr( $a, -4 ) === '.css' ) { $base = rtrim( dirname( $a ), '/' ) . '/'; $body = preg_replace_callback( '#url\(([\'"]?)(?!data:|https?:|/|\#)([^)\'"]+)\1\)#', function ( $m ) use ( $base ) { $p = explode( '/', $base . $m[2] ); $o = array(); foreach ( $p as $x ) { if ( '..' === $x ) { array_pop( $o ); } elseif ( '.' !== $x && '' !== $x ) { $o[] = $x; } } return 'url(' . $m[1] . '/' . implode( '/', $o ) . $m[1] . ')'; }, $body ); }
 			if ( substr( $a, -4 ) === '.css' ) { $body = preg_replace_callback( '#url\(([\'"]?)(/[^)\'"]+)\1\)#', function ( $m ) { return 'url(' . $m[1] . nx_url( $m[2] ) . $m[1] . ')'; }, $body ); }
 			if ( substr( $a, -4 ) === '.css' ) { $body = nx_paleta( $body ); }
 			file_put_contents( $f, $body ); file_put_contents( $f . '.t', $type );
