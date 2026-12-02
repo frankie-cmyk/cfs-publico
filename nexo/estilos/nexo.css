@@ -943,5 +943,9 @@ footer:has(.MainFooter-module__o_LRqG__homeFooterMain) a{color:var(--ttk-color-t
 /* 02-12-2026: la letra se dibuja como en Madre y nexoRHN (Tatanka la afinaba en el Mac y los botones salían más finos). */
 html body{-webkit-font-smoothing:auto;-moz-osx-font-smoothing:auto}
 /* 02-12-2026 (Frankie: «todos los elementos se comporten igual»): menú de la cabecera como la pieza del manual: al pasar, subrayado a 4; en la banda crema, al pasar o si es la página, en noche. */
-.Navbar-module__cRh5nW__cfsPrimaryNavItem.Navbar-module__cRh5nW__cfsPrimaryNavItem:hover{text-decoration:underline;text-underline-offset:var(--ttk-espacio-4)}
-.Navbar-module__cRh5nW__cfsSecondaryNavItem.Navbar-module__cRh5nW__cfsSecondaryNavItem:hover,.Navbar-module__cRh5nW__cfsSecondaryNavItemActive.Navbar-module__cRh5nW__cfsSecondaryNavItemActive{color:var(--ttk-color-texto)!important}
+/* 02-12-2026 19:15 (Frankie: «pon todas las cabeceras como estaba la de Madre antes»): la cabecera de nexoTTK con las medidas de la de Madre: 60 de noche hasta la fila del logo, fila de 96, usuario 12 por debajo del centro, banda a 215; al pasar, menú subrayado y banda en noche suave. */
+header.MainHeader-module__v9kkkG__cfs-header.MainHeader-module__v9kkkG__cfs-header{padding-top:calc(var(--ttk-espacio-48) + var(--ttk-espacio-12))!important}
+.MainHeader-module__v9kkkG__cfs-header_container.MainHeader-module__v9kkkG__cfs-header_container{min-height:calc(2 * var(--ttk-espacio-48))}
+.MainHeader-module__v9kkkG__cfs-header_user.MainHeader-module__v9kkkG__cfs-header_user{margin-top:var(--ttk-espacio-24)}
+.Navbar-module__cRh5nW__cfsPrimaryNavItem.Navbar-module__cRh5nW__cfsPrimaryNavItem:hover{text-decoration:underline}
+.Navbar-module__cRh5nW__cfsSecondaryNavItem.Navbar-module__cRh5nW__cfsSecondaryNavItem:hover,.Navbar-module__cRh5nW__cfsSecondaryNavItemActive.Navbar-module__cRh5nW__cfsSecondaryNavItemActive{color:var(--ttk-color-texto-suave)!important}

@@ -1031,3 +1031,9 @@ body{margin:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);fon
 .cabecera + main,.cabecera + .contenedor{padding-top:var(--ttk-espacio-64)}
 /* 02-12-2026 (Frankie: «todos los elementos se comporten igual»): entre el logo y el menú van 8, como en Madre y nexoTTK (la banda crema empieza a 165 en los tres). */
 .cabecera-menu{margin-top:var(--ttk-espacio-8)}
+/* 02-12-2026 19:15 (Frankie: «pon todas las cabeceras como estaba la de Madre antes»): la cabecera común con las medidas de la de Madre: 60 de noche hasta la fila del logo, fila de 96, usuario 12 por debajo del centro, menú a 164 y banda a 215; al pasar, menú subrayado sin separación y banda en noche suave (la de la página, en negrita). */
+.cabecera{padding-top:calc(var(--ttk-espacio-48) + var(--ttk-espacio-12))}
+.cabecera-arriba{min-height:calc(2 * var(--ttk-espacio-48))}
+.cabecera-usuario{margin-top:var(--ttk-espacio-24)}
+.cabecera-opcion:hover{text-underline-offset:auto}
+.cabecera-banda-opcion:hover,.cabecera-banda-opcion[aria-current]{color:var(--ttk-color-texto-suave)!important}
