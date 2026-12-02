@@ -65,6 +65,17 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			if ( null !== $in && ! cfs_rhn_peligro( $in ) ) { $a->setAttribute( 'href', home_url( '/nexoRHN/' . $in ) ); }
 			else { $a->setAttribute( 'href', $abs ); $a->setAttribute( 'target', '_blank' ); $a->setAttribute( 'rel', 'noopener' ); $a->setAttribute( 'title', 'Se abre en el Rhino actual' ); }
 		}
+		/* 02-12-2026 (Frankie: «las flechas son una mierda, hazlo bien»): las flechas-imagen de ordenar de Rhino pasan a ser la cabecera ordenable de la tabla del manual: un enlace con el nombre de la columna y su icono de la galería. */
+		$aqui_rhn = home_url( '/nexoRHN/' . ltrim( (string) $ruta, '/' ) );
+		foreach ( iterator_to_array( $x->query( './/th[.//a[contains(@class,"datatable_up")]]', $cont ) ) as $th ) {
+			$up = $x->query( './/a[contains(@class,"datatable_up")]', $th )->item( 0 ); $dn = $x->query( './/a[contains(@class,"datatable_down")]', $th )->item( 0 );
+			$nom = ''; foreach ( iterator_to_array( $x->query( './/text()[not(ancestor::a)]', $th ) ) as $t ) { $nom .= $t->nodeValue; } $nom = trim( preg_replace( '/\s+/', ' ', $nom ) );
+			$hu = $up ? $up->getAttribute( 'href' ) : ''; $hd = $dn ? $dn->getAttribute( 'href' ) : $hu;
+			$asc = $hu && rtrim( $hu, '/' ) === rtrim( $aqui_rhn, '/' ); $desc = $hd && rtrim( $hd, '/' ) === rtrim( $aqui_rhn, '/' );
+			while ( $th->firstChild ) { $th->removeChild( $th->firstChild ); }
+			$a = $d->createElement( 'a' ); $a->setAttribute( 'class', 'tabla-orden' ); $a->setAttribute( 'href', $asc ? $hd : $hu ); $a->setAttribute( 'title', 'Ordenar por ' . $nom ); $a->appendChild( $d->createTextNode( $nom ) ); $th->appendChild( $a );
+			if ( $asc ) { $th->setAttribute( 'aria-sort', 'ascending' ); } elseif ( $desc ) { $th->setAttribute( 'aria-sort', 'descending' ); }
+		}
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'img' ) ) as $im ) { $s = $im->getAttribute( 'src' ); if ( $s ) { $im->setAttribute( 'src', WP_Http::make_absolute_url( $s, $url ) ); } }
 		foreach ( iterator_to_array( $cont->getElementsByTagName( 'form' ) ) as $f ) {
 			if ( ! $f->getElementsByTagName( 'table' )->length ) { $f->setAttribute( 'class', trim( $f->getAttribute( 'class' ) . ' formulario' ) ); }
@@ -173,7 +184,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn14_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn15_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
