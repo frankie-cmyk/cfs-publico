@@ -1110,7 +1110,9 @@ main.contenedor + .pie{margin-top:var(--ttk-espacio-64)}
 .franja-accion-botones .boton{min-height:var(--ttk-boton-alto-grande)}
 .franja-accion-linea{font-family:var(--ttk-font-titulos)}
 /* 02-12-2026 Claude (Frankie: «crece la primera línea y usa la segunda fuente, Georgia, para la segunda línea»): título de la franja en letra h3 (18/24); la ayuda en la letra de acento (Georgia). */
-.franja-accion-linea{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto)}
+/* 02-12-2026 Claude (Frankie, CAMBIALO 21:27: «quiero que los textos de la izquierda sean más grandes»): título a h2 (21/27) y ayuda a letra pequeña (14/20). */
+.franja-accion-linea{font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-h2-alto)}
+.franja-accion-aviso{font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
 .franja-accion-aviso{font-family:var(--ttk-font-acento);font-style:italic;font-weight:400} /* como .ttk-acento del manual: Georgia siempre en cursiva *//* Con franja de acción, antes del pie se deja además el alto de la franja, para que su copia apoyada sobre el pie no tape lo último de la página. */
 body:has(.franja-accion) main.contenedor + .pie{margin-top:calc(var(--ttk-espacio-64) + var(--ttk-boton-alto-grande) + 2 * var(--ttk-espacio-16))}
 
