@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202w'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202x'; document.head.appendChild(l);
 })();
 
 
@@ -1171,21 +1171,23 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     /* Envíos de prueba para hacer cada recorrido (Frankie 02-12-2026: «pon unas claves de cada asunto para que se muestre cada cosa»).
      * Los da Madre solo a quien ha entrado (fragmento privado 1348): aquí no hay ningún código ni clave. */
     function pruebasPanel(casos) {
+      /* Discreto, para no confundir al equipo de diseño (Frankie 02-12-2026): no es parte de la página; es una pestañita en la esquina
+       * que abre una lista pequeña. Rellenar pone el CFScode y la clave; luego se pulsa Verificar. */
       if (!casos || !casos.length) { return; }
-      var caja = d.createElement('section'); caja.className = 'aviso-info nx-vp-panel';
-      caja.innerHTML = '<p class="aviso-cab">Envíos de prueba (solo lo ves porque has entrado en Madre). Pulsa Rellenar y luego Verificar.</p><div class="nx-vp-casos">' +
-        casos.map(function (o, i) { return '<div class="nx-vp-caso"><b>' + esc(o.t) + '</b><span>CFScode: <code>' + esc(o.cc) + '</code></span><span>Clave: <code>' + esc(o.k) + '</code></span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="' + i + '">Rellenar</button></div>'; }).join('') +
-        '<div class="nx-vp-caso"><b>Clave equivocada</b><span>El primero con otra clave: sale el aviso de error.</span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="mal">Rellenar</button></div>' +
-        '<div class="nx-vp-caso"><b>No tengo clave</b><span>Rellena uno, pulsa «No tengo clave» y elige remitente o destinatario: la plataforma envía la clave a su correo.</span></div>' +
-        '<div class="nx-vp-caso"><b>Acta notarial</b><span>Tras verificar, Descargar CfsData → Acta notarial: se ve el formulario; en el nexo no se envía (tiene coste).</span></div>' +
-        '<div class="nx-vp-caso"><b>CRC</b><span>En la pestaña CRC, sube cualquier fichero: el Verify de pruebas da su código.</span></div></div>';
-      main.querySelector('.nx-verify-ret').insertAdjacentElement('beforebegin', caja);
-      Q('[data-caso]', caja).forEach(function (b) { b.addEventListener('click', function () {
+      var w = d.createElement('div'); w.className = 'nx-vp'; w.setAttribute('data-nx-solo-pruebas', '');
+      w.innerHTML = '<button type="button" class="nx-vp-abre" aria-expanded="false">Pruebas</button><div class="nx-vp-lista" hidden><p class="nx-vp-nota">Solo para pruebas (no es parte del diseño). Rellena y pulsa Verificar.</p><ul>' +
+        casos.map(function (o, i) { return '<li><span>' + esc(o.t) + '</span><button type="button" data-caso="' + i + '">Rellenar</button></li>'; }).join('') +
+        '<li><span>Clave equivocada</span><button type="button" data-caso="mal">Rellenar</button></li></ul><p class="nx-vp-nota">No tengo clave: rellena uno y elige remitente o destinatario (la plataforma envía la clave a su correo). Acta: tras verificar, en Descargar CfsData (no se envía). CRC: sube cualquier fichero.</p></div>';
+      d.body.appendChild(w);
+      var ab = w.querySelector('.nx-vp-abre'), li = w.querySelector('.nx-vp-lista');
+      ab.addEventListener('click', function () { li.hidden = !li.hidden; ab.setAttribute('aria-expanded', li.hidden ? 'false' : 'true'); });
+      Q('[data-caso]', w).forEach(function (b) { b.addEventListener('click', function () {
         var v = b.getAttribute('data-caso'), o = casos[v === 'mal' ? 0 : +v];
         Q('.nx-verify-pestanas .chip[data-p="cfs"]')[0].click();
         if (!pedir.hidden) { sin.click(); }
         code.value = o.cc; cifras.forEach(function (c) { c.value = v === 'mal' ? 'X' : o.k.charAt(+c.getAttribute('data-i')); c.setAttribute('aria-invalid', 'false'); });
         d.getElementById('nx-v-code-error').hidden = true; d.getElementById('nx-v-clave-error').hidden = true;
+        li.hidden = true; ab.setAttribute('aria-expanded', 'false');
         main.querySelector('.verificar-caja').scrollIntoView({ behavior: 'smooth', block: 'center' });
       }); });
     }
