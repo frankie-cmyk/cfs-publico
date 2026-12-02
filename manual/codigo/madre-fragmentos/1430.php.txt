@@ -142,7 +142,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$o .= '</head><body class="rhn">';
 		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoRHN/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><i class="cabecera-avatar"></i><span>' . esc_html( $u->display_name ) . '</span></span></div>';
 		$o .= '<nav class="cabecera-menu" aria-label="Rhino">' . $menu . '</nav>' . ( $banda ? '<nav class="cabecera-banda">' . $banda . '</nav>' : '' ) . '</header>';
-		$o .= '<main class="contenedor">' . '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>nexoRHN.</b> Rhino leído en directo y solo para mirar: lo que cambia algo se hace en el Rhino actual (' . esc_html( wp_date( 'd-m-Y H:i' ) ) . ').</p><div class="aviso-acciones"><a class="boton boton-secundario boton-pequeno" href="' . esc_url( $real . $ruta ) . '" target="_blank" rel="noopener">Abrir en el Rhino actual</a></div></div>' . $miga . '<h1 class="titulo-pagina">' . esc_html( $titulo ? $titulo : 'Rhino' ) . '</h1>' . ( $filas ? '<p class="titulo-pagina-cuenta">' . esc_html( number_format_i18n( $filas ) ) . ' registros' . ( $cortado ? ' (se enseñan los 300 primeros)' : '' ) . '</p>' : '' ) . $bus;
+		$o .= '<main class="contenedor">' . '' . $miga . '<h1 class="titulo-pagina">' . esc_html( $titulo ? $titulo : 'Rhino' ) . '</h1>' . ( $filas ? '<p class="titulo-pagina-cuenta">' . esc_html( number_format_i18n( $filas ) ) . ' registros' . ( $cortado ? ' (se enseñan los 300 primeros)' : '' ) . '</p>' : '' ) . $bus;
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
 		$o .= '<div class="reticula"><div class="col-12">' . $cuerpo . '</div></div></main></body></html>';
 		return $o;
@@ -171,7 +171,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn6_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn7_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
