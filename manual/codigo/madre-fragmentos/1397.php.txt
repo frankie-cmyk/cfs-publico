@@ -1,0 +1,46 @@
+/* Reflejo en GitHub del fragmento 1397 de Madre («[M3 Iconos] Claude - iconos de las secciones de Madre desde la galería del manual (vector) en lugar de PNG»). Esta primera línea no se copia. */
+
+/* [M3 Iconos] Claude - los iconos de las secciones y apartados de Madre salen de la galería «Iconos» del manual (Hugeicons, en vector) en lugar de las imágenes PNG.
+ * 02-12-2026 Claude (Frankie, 15:37 «CAMBIALO»). Las imágenes siguen en la biblioteca, sin borrar: solo dejan de pintarse.
+ * Cómo funciona: al servir cada página, la etiqueta <img> de un icono conocido se queda (con sus clases y su tamaño) pero su dibujo pasa a ser el icono vectorial
+ * de la galería (clase «icono» + data-icono), que toma el color del texto. Si el icono no está en la lista, sigue la imagen de siempre.
+ * Volver atrás: desactivar este fragmento. */
+if ( ! function_exists( 'cfs_iconos_galeria_mapa' ) ) {
+	function cfs_iconos_galeria_mapa() {
+		return array(
+			'58' => 'waving-hand-01', '67' => 'notification-02', '65' => 'message-circle-more', 'equipos-de-la-empresa' => 'computer-phone-sync', '64' => 'mail-reply-01',
+			'779' => 'car-01', '773' => 'handshake', '774' => 'shield-key', '775' => 'mail-01', 'certificaciones' => 'certificate-01', 'eidas-y-ley-6-2020' => 'checkmark-badge-01',
+			'esquema-nacional-de-seguridad' => 'security-lock', 'iso-22301' => 'cloud-saving-done-01', 'iso-27001' => 'security-check', 'nis2' => 'firewall',
+			'proteccion-de-datos' => 'database-locked', 'aud-interna' => 'check-list', 'aud-capital-intelectual' => 'brain', 'aud-circularizacion' => 'mail-open-01',
+			'aud-dd-2014' => 'folder-search', 'facturacion' => 'euro-receive', 'facturacion-mes' => 'invoice-01', 'cuadro-financiero' => 'analytics-01',
+			'icono-valoraciones' => 'balance-scale', 'competidores' => 'chess-knight', 'flujo' => 'flowchart-01', 'pruebas-continuidad' => 'database-restore',
+			'pruebas-iso' => 'security-check', 'pruebas-signicat' => 'id-verified', 'pruebas-cfs4' => 'check-list', 'consultas' => 'database', 'icono-glosario' => 'book-a',
+			'normas' => 'legal-document-01', 'clientes' => 'building-03', 'historia-en-los-datos' => 'analytics-up', 'numeros-del-equipo' => 'pie-chart-01', '869' => 'user-group',
+			'868' => 'checkmark-badge-01', 'si-se-pierde-o-rompe' => 'laptop-issue', '69' => 'computer-desk-01', '66' => 'beach', '867' => 'dashboard-circle', '870' => 'briefcase-01',
+			'776' => 'key-01', 'equipos' => 'laptop-phone-sync', '771' => 'laptop', '778' => 'road', 'socios' => 'pie-chart', 'auditorias' => 'audit-01',
+			'aud-homologacion' => 'document-validation', 'aud-cuentas' => 'calculator-01', 'aud-due-diligence' => 'file-search', 'modelos-de-valoracion' => 'balance-scale',
+			'pruebas' => 'labs', 'pruebas-regresion' => 'repeat', 'facturacion-ano' => 'calendar-03', '871' => 'layers-01',
+			'pruebas-fallos' => 'bug-01', 'arbol-fennec' => 'hierarchy', 'noticia' => 'news-01', 'noticia-completo' => 'news-01', 'hito-completo' => 'agreement-02',
+		);
+	}
+	function cfs_iconos_galeria_img( $m ) {
+		$tag = $m[0];
+		if ( ! preg_match( '#\ssrc=(["\'])([^"\']+)\1#i', $tag, $s ) ) { return $tag; }
+		if ( ! preg_match( '#/wp-content/uploads/\d{4}/\d{2}/(?:icono-hugeicons-)?([a-z0-9-]+?)(?:-\d+x\d+)?\.png$#i', $s[2], $f ) ) { return $tag; }
+		$mapa = cfs_iconos_galeria_mapa(); $k = strtolower( $f[1] );
+		if ( ! isset( $mapa[ $k ] ) ) { return $tag; }
+		$t = preg_replace( '#\s(srcset|sizes)=(["\'])[^"\']*\2#i', '', $tag );
+		$t = str_replace( $s[0], ' src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22/%3E" data-icono="' . esc_attr( $mapa[ $k ] ) . '"', $t );
+		if ( preg_match( '#\sclass=(["\'])([^"\']*)\1#i', $t, $c ) ) { $t = str_replace( $c[0], ' class="' . esc_attr( trim( $c[2] . ' icono' ) ) . '"', $t ); }
+		else { $t = preg_replace( '#^<img#i', '<img class="icono"', $t ); }
+		return $t;
+	}
+	function cfs_iconos_galeria_html( $html ) {
+		if ( false === strpos( $html, '.png' ) ) { return $html; }
+		return preg_replace_callback( '#<img\b[^>]*>#i', 'cfs_iconos_galeria_img', $html );
+	}
+	add_action( 'template_redirect', function () {
+		if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || is_feed() ) { return; }
+		ob_start( 'cfs_iconos_galeria_html' );
+	}, 1 );
+}
