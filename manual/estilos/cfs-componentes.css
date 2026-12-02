@@ -86,7 +86,7 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 .tabla tbody tr:last-child td{border-bottom:0!important}
 .tabla tbody tr:hover td{background:var(--ttk-color-fondo-suave)!important}
 .tabla td b,.tabla td strong{font-weight:var(--ttk-peso-negrita)}
-.tabla .tabla-num,.tabla th.tabla-num>button{text-align:right!important;justify-content:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tabla .tabla-num,.tabla th.tabla-num>:is(button,a.tabla-orden){text-align:right!important;justify-content:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tabla tbody th{background:transparent!important;text-transform:none!important;letter-spacing:0!important;font-size:var(--ttk-letra-pequena)!important;line-height:var(--ttk-letra-pequena-alto)!important;font-weight:var(--ttk-peso-negrita)!important;color:var(--ttk-color-texto,var(--ttk-color-texto))!important;vertical-align:middle!important;padding:var(--ttk-espacio-12) var(--ttk-espacio-16)!important;border-bottom:var(--ttk-borde) solid var(--ttk-color-linea)!important}
 .tabla tbody tr:last-child th{border-bottom:0!important}
 .tabla:not(:has(thead)) td:first-child{color:var(--ttk-color-texto-secundario)!important;width:1%;white-space:nowrap}
@@ -1042,23 +1042,18 @@ body{margin:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);fon
 /* 02-12-2026: un chip que es un enlace no se subraya (la regla de enlaces del texto no le toca). */
 a.chip{text-decoration:none}
 a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
-/* 02-12-2026 (Frankie: «reducir el ancho de las columnas para que entre en el ancho de ventana»): tabla compacta, para listados con muchas columnas: letra mínima (12), 8 de relleno a los lados y la tabla siempre al ancho de la caja. */
-.tabla.tabla-compacta{width:100%;table-layout:auto}
-.tabla.tabla-compacta th,.tabla.tabla-compacta td{padding-left:var(--ttk-espacio-8)!important;padding-right:var(--ttk-espacio-8)!important}
-.tabla.tabla-compacta th:has(>:is(button,a.tabla-orden)){padding:0!important}
-.tabla.tabla-compacta th>:is(button,a.tabla-orden){padding:var(--ttk-espacio-8)}
-.tabla.tabla-compacta td a{overflow-wrap:normal}
-/* 02-12-2026 Claude (Frankie: «cada registro debe ser una sola línea, no dos»): en la tabla compacta cada fila ocupa una línea; el texto largo se corta con «…» a 174 y se lee entero al pasar el ratón. */
-/* 02-12-2026 Claude (Frankie: «hay mucho espacio perdido en las columnas y el texto de las filas no es del registro de estilos»): la tabla compacta usa la letra de la tabla normal (filas en letra pequeña, cabecera en letra mínima); solo cambia el relleno lateral. Las celdas con texto cortable se reparten el sitio que sobra y cortan con «…» solo si no cabe. */
-.tabla.tabla-compacta td:has(.tabla-recorte){max-width:0;width:50%}.tabla.tabla-compacta td .etiqueta-info:has(>.tabla-recorte){max-width:calc(100% - var(--ttk-espacio-24))}
-.tabla.tabla-compacta td{white-space:nowrap}.tabla.tabla-compacta td .tabla-recorte{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
-.tabla.tabla-compacta .tabla-bandera{font-size:var(--ttk-letra-parrafo);line-height:1;cursor:default}
-.tabla.tabla-compacta th,.tabla.tabla-compacta th>a.tabla-orden{white-space:normal!important}
-/* 02-12-2026 Claude (Frankie: «¿esto lo tienes como el componente de tablas?»): la flecha de ordenar es la de la tabla normal (16, detrás del nombre, siempre a media luz); la compacta ya no la cambia. */
-.tabla.tabla-compacta td .icono{--icono-tam:var(--ttk-icono)}
-.tabla.tabla-compacta td .estado{min-height:var(--ttk-espacio-24);padding:0 var(--ttk-espacio-4)}
-/* En la tabla compacta, un enlace largo (un correo) se corta con «…» a 174 y se lee entero al pasar el ratón. */
-.tabla.tabla-compacta td a{display:inline-block;max-width:var(--ttk-boton-ancho-min);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+/* 02-12-2026 Claude (Frankie, CAMBIALO: «cada tabla tendrá sus columnas y filas, pero todas deben comportarse igual»): una sola tabla; se quita la «tabla compacta». Lo que cualquier tabla puede llevar en sus celdas:
+   · icono de la galería (16) y etiqueta de estado (alto 24) dentro de la fila;
+   · bandera de país (.tabla-bandera);
+   · texto que se corta con «…» si no cabe (.tabla-recorte): esas celdas van en una línea y se reparten el sitio que sobra;
+   · etiqueta de información al pasar el ratón (.etiqueta-info, más abajo). */
+.tabla td .icono{--icono-tam:var(--ttk-icono)}
+.tabla td .estado{min-height:var(--ttk-espacio-24);padding:0 var(--ttk-espacio-4)}
+.tabla .tabla-bandera{font-size:var(--ttk-letra-parrafo);line-height:1;cursor:default}
+.tabla td:has(.tabla-recorte){max-width:0;width:50%;white-space:nowrap}
+.tabla td .etiqueta-info:has(>.tabla-recorte){max-width:calc(100% - var(--ttk-espacio-24))}
+.tabla .tabla-recorte{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.tabla td:has(>.etiqueta-info),.tabla td:has(>span>.etiqueta-info){white-space:nowrap}
 
 /* 02-12-2026 Claude (Frankie: «cada icono debe tener un label de info en rollover»): etiqueta de información al pasar el ratón (o al llegar con el teclado). Uso: <span class="etiqueta-info" data-etiqueta="Activo">…icono…</span>. Fondo oscuro y letra clara del manual, letra mínima, radio pequeño; sale encima, centrada (en la última columna de una tabla, alineada a la derecha para no salirse). */
 .etiqueta-info{position:relative;display:inline-flex;align-items:center;vertical-align:middle}
@@ -1066,4 +1061,4 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .etiqueta-info:hover::after,.etiqueta-info:focus-within::after{opacity:1;visibility:visible}
 .tabla td:last-child .etiqueta-info::after,.tabla td:nth-last-child(2) .etiqueta-info::after{left:auto;right:0;transform:none}
 .tabla td:first-child .etiqueta-info::after,.tabla td:nth-child(2) .etiqueta-info::after{left:0;transform:none}
-.tabla.tabla-compacta tbody tr:first-child .etiqueta-info::after{bottom:auto;top:calc(100% + var(--ttk-espacio-4))}
+.tabla tbody tr:first-child .etiqueta-info::after{bottom:auto;top:calc(100% + var(--ttk-espacio-4))}
