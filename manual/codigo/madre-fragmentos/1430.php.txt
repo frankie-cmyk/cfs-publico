@@ -298,6 +298,8 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 					$w2 = $d->createElement( 'span' ); $w2->setAttribute( 'class', 'etiqueta-info' ); $w2->setAttribute( 'data-etiqueta', $tt );
 					$el->parentNode->replaceChild( $w2, $el ); $w2->appendChild( $el ); $el->removeAttribute( 'title' ); if ( ! $el->hasAttribute( 'aria-label' ) && 'a' === $el->nodeName ) { $el->setAttribute( 'aria-label', $tt ); }
 				}
+				/* 02-12-2026 (Frankie: «cada usuario pueda ordenar sus columnas como quiera», «1»): columnas movibles del manual (arrastrando la cabecera). */
+				$tc->setAttribute( 'data-columnas', 'rhn-' . substr( md5( strtok( (string) $ruta, '?' ) ), 0, 10 ) );
 				if ( ! preg_match( '/tabla-marco/', (string) $tc->parentNode->getAttribute( 'class' ) ) ) { $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $tc->parentNode->replaceChild( $w, $tc ); $w->appendChild( $tc ); }
 			}
 		}
@@ -374,7 +376,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$u = wp_get_current_user();
 		$v = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( 'estilos/' . $f ) . '_ult', '' ) ), 0, 8 ); };
 		$o = '<!doctype html><html lang="es" data-seccion="rhino"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( ( $titulo ? $titulo . ' · ' : '' ) . 'Rhino · nexoRHN' ) . '</title>';
-		$o .= '<link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-tokens.css' ) ) . '?v=' . $v( 'cfs-tokens.css' ) . '"><link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-componentes.css' ) ) . '?v=' . $v( 'cfs-componentes.css' ) . '">';
+		$o .= '<link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-tokens.css' ) ) . '?v=' . $v( 'cfs-tokens.css' ) . '"><link rel="stylesheet" href="' . esc_url( home_url( '/manual/estilos/cfs-componentes.css' ) ) . '?v=' . $v( 'cfs-componentes.css' ) . '"><script defer src="' . esc_url( home_url( '/manual/estilos/cfs-tabla.js' ) ) . '?v=' . $v( 'cfs-tabla.js' ) . '"></script>';
 		$o .= '</head><body class="rhn">';
 		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoRHN/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><img class="cabecera-avatar" src="' . esc_url( get_avatar_url( $u->ID, array( 'size' => 64 ) ) ) . '" alt=""><span>' . esc_html( $u->display_name ) . '</span></span></div>';
 		$o .= '<nav class="cabecera-menu" aria-label="Rhino">' . $menu . '</nav>' . '<nav class="cabecera-banda" aria-label="Apartados">' . $banda . '</nav>' . '</header>';
@@ -382,7 +384,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
 		$o .= $filtro . $aviso_fichas;
 		if ( $filas || $accion || $total ) { $o .= '<div class="resultados"><span>' . esc_html( number_format_i18n( $filas ) ) . ( $total && $total !== $filas ? ' de ' . number_format_i18n( $total ) : '' ) . ' registros</span>' . $accion . '</div>'; }
-		$o .= '<div class="reticula"><div class="col-12">' . $cuerpo . '</div></div></main></body></html>';
+		$o .= '<div class="reticula"><div class="col-12">' . $cuerpo . '</div></div></main><!--cfs-tabla--></body></html>';
 		return $o;
 	}
 	/* 02-12-2026 (Frankie, 16:49: «hay que usar solo el manual de github»): nexoRHN no lleva estilos propios; todo sale del manual. */
@@ -409,7 +411,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn47_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn48_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
@@ -417,7 +419,21 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			$c = cfs_rhn_pinta( $h, $r['url'], $ruta, $cut );
 			set_transient( $k, $c, 120 );
 		}
+		/* El orden de columnas de cada persona se pone al servir la página (la copia guardada es la misma para todos). */
+		$tab = array( 'guardar' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'cfs_tabla_columnas' ), 'orden' => (object) array_filter( (array) get_user_meta( get_current_user_id(), 'cfs_tabla_columnas', true ) ) );
+		$c = str_replace( '<!--cfs-tabla-->', '<script>window.cfsTabla=' . wp_json_encode( $tab ) . ';</script>', $c );
 		header( 'Content-Type: text/html; charset=utf-8' ); echo $c; exit;
 	}
+	/* 02-12-2026 (Frankie: «cada usuario pueda ordenar sus columnas como quiera»): guarda en la cuenta de cada persona el orden de columnas de cada tabla (o lo borra con «Volver al orden de siempre»). */
+	function cfs_tabla_columnas_guarda() {
+		if ( ! is_user_logged_in() || ! check_ajax_referer( 'cfs_tabla_columnas', 'nonce', false ) ) { wp_send_json_error( null, 403 ); }
+		$t = isset( $_POST['tabla'] ) ? sanitize_key( wp_unslash( $_POST['tabla'] ) ) : ''; if ( '' === $t ) { wp_send_json_error( null, 400 ); }
+		$o = isset( $_POST['orden'] ) ? json_decode( wp_unslash( $_POST['orden'] ), true ) : null;
+		$m = (array) get_user_meta( get_current_user_id(), 'cfs_tabla_columnas', true );
+		if ( is_array( $o ) && $o ) { $m[ $t ] = array_slice( array_values( array_map( 'sanitize_text_field', array_filter( $o, 'is_string' ) ) ), 0, 60 ); } else { unset( $m[ $t ] ); }
+		update_user_meta( get_current_user_id(), 'cfs_tabla_columnas', array_filter( $m ) );
+		wp_send_json_success();
+	}
+	add_action( 'wp_ajax_cfs_tabla_columnas', 'cfs_tabla_columnas_guarda' );
 	add_action( 'init', 'cfs_rhn_servir', 1 );
 }
