@@ -260,7 +260,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 					$mail = trim( $lu->textContent ); $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; $href = $lu->getAttribute( 'href' );
 					$tdi = $tds[ $iu - 1 ]; $num = trim( $tdi->textContent ); if ( '' !== $num && ! $x->query( './/a', $tdi )->length ) { while ( $tdi->firstChild ) { $tdi->removeChild( $tdi->firstChild ); } $la = $d->createElement( 'a' ); $la->setAttribute( 'href', $href ); $la->setAttribute( 'title', 'Abrir la ficha del cliente ' . $num ); $la->appendChild( $d->createTextNode( $num ) ); $tdi->appendChild( $la ); }
 					$tdu = $tds[ $iu ]; while ( $tdu->firstChild ) { $tdu->removeChild( $tdu->firstChild ); }
-					$sp = $d->createElement( 'span' ); $sp->setAttribute( 'data-orden', $mail ); $tdu->appendChild( $sp );
+					$sp = $d->createElement( 'span' ); $sp->setAttribute( 'data-orden', $mail ); $sp->setAttribute( 'style', 'white-space:nowrap' ); $tdu->appendChild( $sp );
 					foreach ( array( array( 'mail-01', 'mailto:' . $mail, $mail ), array( 'call-02', 'tel:' . preg_replace( '/[^0-9+]/', '', $tel ), $tel ) ) as $q ) {
 						if ( '' === $q[2] ) { continue; } if ( $sp->firstChild ) { $sp->appendChild( $d->createTextNode( "\u{00A0}\u{00A0}" ) ); }
 						$la = $d->createElement( 'a' ); $la->setAttribute( 'href', $q[1] ); $la->setAttribute( 'title', $q[2] ); $la->setAttribute( 'aria-label', $q[2] );
@@ -378,7 +378,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn31_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn32_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
