@@ -1111,4 +1111,5 @@ main.contenedor + .pie{margin-top:var(--ttk-espacio-64)}
 .franja-accion-linea{font-family:var(--ttk-font-titulos)}
 /* 02-12-2026 Claude (Frankie: «crece la primera línea y usa la segunda fuente, Georgia, para la segunda línea»): título de la franja en letra h3 (18/24); la ayuda en la letra de acento (Georgia). */
 .franja-accion-linea{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto)}
-.franja-accion-aviso{font-family:var(--ttk-font-acento)}
+.franja-accion-aviso{font-family:var(--ttk-font-acento)}/* Con franja de acción, antes del pie se deja además el alto de la franja, para que su copia apoyada sobre el pie no tape lo último de la página. */
+body:has(.franja-accion) main.contenedor + .pie{margin-top:calc(var(--ttk-espacio-64) + var(--ttk-boton-alto-grande) + 2 * var(--ttk-espacio-16))}
