@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202zf'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202zg'; document.head.appendChild(l);
 })();
 
 
@@ -485,6 +485,9 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       abajo.querySelector('.nx-barra-edicion-texto').innerHTML = '<span class="nx-barra-linea"><span class="nx-barra-tit">Editando · ' + esc(tit) + '</span><span class="nx-barra-sep">·</span><button type="button" class="nx-ed-meta nx-ed-meta-link">Ver metadatos</button></span>';
       var cab = d.querySelector('header'); if (cab && !arriba.parentNode) { cab.insertAdjacentElement('afterend', arriba); }
       if ('IntersectionObserver' in window) { new IntersectionObserver(function (e) { abajo.classList.toggle('nx-barra-oculta', e[0].isIntersecting); }).observe(arriba); } else { abajo.classList.remove('nx-barra-oculta'); }
+      /* 02-12-2026 (Frankie: «esta banda se queda siempre por encima del footer, nunca lo tapa»): como la franja de acción del manual. */
+      var apoya = function () { var p = document.querySelector('footer'); var sobra = p ? Math.max(0, innerHeight - p.getBoundingClientRect().top) : 0; abajo.style.bottom = sobra + 'px'; };
+      addEventListener('scroll', apoya, { passive: true }); addEventListener('resize', apoya); apoya();
       Q('.nx-ed-guardar').forEach(function (b) { b.addEventListener('click', function () { aviso('Esto es una maqueta: todavía no guarda en Tatanka.'); }); });
       /* Datos para Google, cada uno junto a lo que refleja (Frankie, 18-11-2026): el título de Google bajo el título de la plantilla y el texto de Google bajo la entradilla. La dirección y la dirección principal las pone Confirmsign: se ven, no se cambian. METADATOS de la barra lleva hasta el primero. */
       var metaV = null;

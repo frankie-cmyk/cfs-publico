@@ -1,5 +1,6 @@
 /* Manual de Confirmsign · Franja de acción (02-12-2026, Frankie: «esa banda no funciona así»; sacada de la franja del editor de nexoTTK).
    La franja va bajo la cabecera. Cuando al bajar por la página deja de verse, una copia sube y se queda fija abajo de la ventana; al volver arriba, la copia baja y se esconde.
+   Nunca tapa el pie: cuando el pie entra en la ventana, la copia se apoya encima de él.
    Uso: <div class="franja-accion">…</div> y este guion (estilos/cfs-franja.js). */
 (function () {
   'use strict';
@@ -11,6 +12,9 @@
     document.body.appendChild(c);
     var ve = function (abajo) { c.classList.toggle('franja-accion-oculta', !abajo); c.inert = !abajo; if (abajo) { c.removeAttribute('aria-hidden'); } else { c.setAttribute('aria-hidden', 'true'); } };
     new IntersectionObserver(function (e) { var r = e[0]; ve(!r.isIntersecting && r.boundingClientRect.top < 0); }).observe(f);
+    /* 02-12-2026 (Frankie: «esta banda se queda siempre por encima del footer, nunca lo tapa»): cuando el pie entra en la ventana, la copia sube con él y se apoya encima. */
+    var apoya = function () { var p = document.querySelector('.pie, footer'); var sobra = p ? Math.max(0, innerHeight - p.getBoundingClientRect().top) : 0; c.style.bottom = sobra + 'px'; };
+    addEventListener('scroll', apoya, { passive: true }); addEventListener('resize', apoya); apoya();
   }
   function arranca() {
     var mira = function () { Array.prototype.forEach.call(document.querySelectorAll('.franja-accion'), prepara); };
