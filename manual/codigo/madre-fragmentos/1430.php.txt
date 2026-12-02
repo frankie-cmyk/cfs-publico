@@ -410,7 +410,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		/* 02-12-2026 (Frankie: «crea una similar [a la franja del editor de Tatanka] para crear nuevo cliente»): la acción de la página va en la franja de acción del manual, de lado a lado bajo la cabecera, en el color de acento de Rhino. */
 		if ( $accion ) { $o .= '<div class="franja-accion"><div class="franja-accion-dentro"><span class="franja-accion-texto"><span class="franja-accion-linea"><b>Nuevo cliente</b></span>' . ( $accion_txt ? '<span class="franja-accion-aviso">' . esc_html( $accion_txt ) . '</span>' : '' ) . '</span><span class="franja-accion-botones">' . $accion . '</span></div></div>'; }
 		/* 02-12-2026 (Frankie, CAMBIALO 22:37: «pon esta gráfica en la home de Rhino»): en la portada de nexoRHN, encima del buscador y de la lista, el mismo bloque «Actividad de la plataforma» de la portada de Madre (misma pieza: cfs_act_diferida, fragmento 80). Solo lo ve Master, como todo nexoRHN. */
-		$act = ( 'index.php' === strtok( (string) $ruta, '?' ) && function_exists( 'cfs_act_diferida' ) ) ? '<div class="rhn-actividad">' . cfs_act_diferida() . '</div>' : '';
+		$act = ( 'index.php' === strtok( (string) $ruta, '?' ) && function_exists( 'cfs_act_diferida' ) ) ? '<div class="rhn-actividad">' . cfs_act_diferida() . '</div><script>(function(){var f=document.querySelector(".rhn-actividad iframe");if(!f)return;var p=function(){try{f.contentDocument.documentElement.setAttribute("data-seccion","rhino")}catch(e){}};f.addEventListener("load",p);p();})();</script>' : ''; /* el bloque se pinta como sección Rhino: el acento es el azul de Rhino, nunca el lima */
 		$o .= '<main class="contenedor">' . '' . $miga . '<h1 class="titulo-pagina">' . esc_html( $titulo ? $titulo : 'Rhino' ) . '</h1>' . ( $filas ? '<p class="titulo-pagina-cuenta">' . esc_html( number_format_i18n( $filas ) ) . ' registros' . ( $cortado ? ' (se enseñan los 300 primeros)' : '' ) . '</p>' : '' ) . $act . $bus;
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
 		$o .= $filtro . $aviso_fichas;
@@ -443,7 +443,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn58_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn59_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }

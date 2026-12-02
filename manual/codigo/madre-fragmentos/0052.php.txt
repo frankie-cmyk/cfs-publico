@@ -217,19 +217,20 @@ function cfs_graf_caja( $titulo, $nota, $kpis, $cuerpo, $variante = '' ) {
    Lo propio de cada variante (márgenes, tamaño de la cifra, columnas en el móvil) sigue en su regla. Copia anterior: fragmento 72. */
 if ( ! function_exists( 'cfs_caja_estilo' ) ) { function cfs_caja_estilo() {
 	return array(
-		'@@caja_fondo@@'      => '#fdfbf8',
-		'@@caja_borde@@'      => '1px solid #ccd0d3',
+		/* 02-12-2026 (Frankie: «no quiero más hardcodeado por todos lados»): la caja de cifras usa papeles del manual, no colores a mano; la raya de cada cifra es el acento de la sección (lima en Madre, azul en Rhino). */
+		'@@caja_fondo@@'      => 'var(--ttk-color-fondo)',
+		'@@caja_borde@@'      => '1px solid var(--ttk-color-linea)',
 		'@@caja_radio@@'      => '14px',
 		'@@caja_relleno@@'    => '20px 22px',
 		'@@cab@@'             => 'display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 14px',
 		'@@tit_tam@@'         => 'var(--cfs-letra-grande,20px)',
-		'@@tit_color@@'       => '#001524',
-		'@@nota@@'            => 'color:#66737c;font-size:var(--cfs-letra-peque,14px)',
+		'@@tit_color@@'       => 'var(--ttk-color-texto)',
+		'@@nota@@'            => 'color:var(--ttk-color-texto-secundario);font-size:var(--cfs-letra-peque,14px)',
 		'@@kpis_rejilla@@'    => 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px',
-		'@@kpi@@'             => 'background:#f9efe3;border-radius:8px;padding:12px 14px;border-left:4px solid #dbe64c',
-		'@@kpi_et@@'          => 'display:block;font-size:var(--cfs-letra-mini,12px);color:#66737c;text-transform:uppercase;letter-spacing:.04em',
-		'@@kpi_cifra_color@@' => '#001524',
-		'@@kpi_debajo@@'      => 'display:block;font-style:normal;font-size:var(--cfs-letra-mini,12px);color:#334450',
+		'@@kpi@@'             => 'background:var(--ttk-color-fondo-suave);border-radius:8px;padding:12px 14px;border-left:4px solid var(--ttk-color-acento)',
+		'@@kpi_et@@'          => 'display:block;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-secundario);text-transform:uppercase;letter-spacing:.04em',
+		'@@kpi_cifra_color@@' => 'var(--ttk-color-texto)',
+		'@@kpi_debajo@@'      => 'display:block;font-style:normal;font-size:var(--cfs-letra-mini,12px);color:var(--ttk-color-texto-suave)',
 	);
 } }
 /* Familia «Caja de cifras»: qué falta para pasar a «comprobado» y su panel en Ajustes › Componentes. */
