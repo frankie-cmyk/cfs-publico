@@ -199,7 +199,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				if ( count( $rutas ) > 200 ) { $aviso_fichas = '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Con más de 200 clientes a la vez no se leen los datos de sus fichas: elige un periodo más corto para verlos.</p></div>'; }
 				$hr = $x->query( './/thead/tr', $tc )->item( 0 ); if ( ! $hr ) { $hr = $x->query( './/tr[th]', $tc )->item( 0 ); }
 				/* 02-12-2026 (Frankie: «son dos columnas, una al lado de la otra… si no, no son ordenables»): estado y facturación, nivel y cuenta, y los dos consumos van en columnas separadas y seguidas, cada una ordenable, con nombres cortos. */
-				$corto = array( 'Estado' => 'Est.', 'Facturación' => 'Fact.', 'Consumo acumulado' => 'Consumo', 'Consumo disponible' => 'Disp.' );
+				$corto = array( 'Forma de pago' => 'Pago', 'Estado' => 'Est.', 'Facturación' => 'Fact.', 'Consumo acumulado' => 'Consumo', 'Consumo disponible' => 'Disp.' );
 				foreach ( $cols as $cn ) { $th = $d->createElement( 'th' ); $th->appendChild( $d->createTextNode( isset( $corto[ $cn ] ) ? $corto[ $cn ] : $cn ) ); $hr->appendChild( $th ); }
 				foreach ( $trs as $n => $tr ) { foreach ( $cols as $cn ) { $td = $d->createElement( 'td' ); $val = isset( $datos[ $n ][ $cn ] ) ? $datos[ $n ][ $cn ] : '';
 					if ( 'Estado' === $cn && '' !== $val ) {
@@ -401,7 +401,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn42_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn43_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
