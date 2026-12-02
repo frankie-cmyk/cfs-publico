@@ -940,3 +940,5 @@ footer:has(.MainFooter-module__o_LRqG__homeFooterMain) a{color:var(--ttk-color-t
 /* 02-12-2026 (Frankie: «hazlo y comprueba que está hecho»): márgenes de la página de nexoTTK como la retícula del manual: 24 en tableta y 16 en el móvil (antes 20 en los dos). */
 @media (max-width:1024px){main.cfs-wrapper{width:auto!important;margin-left:var(--ttk-ret-tableta-margen)!important;margin-right:var(--ttk-ret-tableta-margen)!important}}
 @media (max-width:599px){main.cfs-wrapper{margin-left:var(--ttk-ret-movil-margen)!important;margin-right:var(--ttk-ret-movil-margen)!important}}
+/* 02-12-2026: la letra se dibuja como en Madre y nexoRHN (Tatanka la afinaba en el Mac y los botones salían más finos). */
+html body{-webkit-font-smoothing:auto;-moz-osx-font-smoothing:auto}
