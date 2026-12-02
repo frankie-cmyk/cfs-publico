@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202s'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202t'; document.head.appendChild(l);
 })();
 
 
@@ -1099,20 +1099,15 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       var cod = T(r.querySelector('.cfscode span')), otp = T(r.querySelector('.otp_message_wrapper'));
       var h = '<div class="cuadro-datos"><table><tbody><tr><td><span class="cuadro-etiqueta" data-i="info">CfsCode</span></td><td><b>' + esc(cod) + '</b></td></tr></tbody></table></div>';
       if (otp) { h += '<div class="aviso-info nx-vr-otp"><p class="aviso-cab" style="margin:0">' + esc(otp.replace(/mensage/i, 'mensaje')) + '</p></div>'; }
-      [].forEach.call(r.querySelectorAll('.resguardo-bloque'), function (b, k) {
-        var tit = T(b.querySelector('.cabecera span')).replace(/:\s*$/, ''); if (!tit) { return; }
-        var hs = hitos(b); var sms = T(b.querySelector('.sms'));
-        var ult = hs.length - 1;
-        h += '<section class="resguardo"><div class="resguardo-cab"><h3>' + esc(tit) + '</h3><span class="resguardo-cuantos">' + hs.length + (hs.length === 1 ? ' hito' : ' hitos') + '</span>' + (hs.length > 1 ? '<button type="button" class="boton boton-secundario boton-pequeno nx-vr-todos" aria-expanded="false">Ver todos</button>' : '') + '</div>' +
-          (sms ? (function () { var n = sms.match(/\+?\d{9,15}/g) || []; return n.length ? '<p class="resguardo-datos"><span>Tel. remitente: ' + esc(n[0]) + '</span>' + (n[1] ? '<span>Tel. destinatario: ' + esc(n[1]) + '</span>' : '') + '</p>' : ''; })() : '') +
-          '<ul class="resguardo-hitos">' + hs.map(function (x, i) { return '<li class="resguardo-hito"' + (i === ult ? '' : ' hidden') + '><span class="' + estado(x.n) + '">' + esc(x.n.replace(/\s+el$/i, '')) + '</span><span>' + esc([x.f, x.l].filter(Boolean).join(' a las ')) + (x.x ? '<br><small>' + esc(x.x) + '</small>' : '') + '</span><span class="resguardo-gmt">' + (x.g ? 'GMT ' + esc(x.g) : '') + '</span></li>'; }).join('') + '</ul></section>';
-      });
-      var bot = r.querySelector('.bloque.botonera'), imp = bot ? abre((bot.querySelector('button') || {}).getAttribute && bot.querySelector('button').getAttribute('onclick')) : '';
-      var cf = r.querySelector('.bloque.cfsdata'), des = [];
-      if (cf) { [].forEach.call(cf.querySelectorAll('button'), function (b) { var u = abre(b.getAttribute('onclick')), t = T(b).replace(/\.$/, ''); if (u && !des.some(function (x) { return x[0] === t; })) { des.push([t, u]); } }); }
-      h += '<div class="formulario-botones nx-vr-botones">' + (imp ? '<a class="boton boton-secundario boton-grande" href="' + esc(imp) + '" target="_blank" rel="noopener">Imprimir</a>' : '') + '<button type="button" class="boton boton-principal boton-grande nx-vr-descargar" aria-expanded="false">Descargar CfsData</button></div>' +
-        '<div class="descargas nx-vr-descargas" hidden>' + des.map(function (x) { return '<div class="descarga"><a class="boton boton-secundario" href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[0]) + '</a></div>'; }).join('') +
-        '<div class="descarga"><button type="button" class="boton boton-secundario nx-vr-acta" aria-expanded="false">Acta notarial</button></div></div>' +
+      /* El CfsData de verdad, el que da ahora la plataforma (Frankie 02-12-2026: «tiene que mostrar el CfsData», «el actual», «debe linkar
+       * al CfsData que da Fennec ahora»; la versión nueva del CfsData, en otro momento). Se abre dentro de la página con sus botones. */
+      var bot = r.querySelector('.bloque.botonera'), imp = bot && bot.querySelector('button') ? abre(bot.querySelector('button').getAttribute('onclick')) : '';
+      var cf = r.querySelector('.bloque.cfsdata'), tec = '', com = '';
+      if (cf) { [].forEach.call(cf.querySelectorAll('button'), function (b) { var u = abre(b.getAttribute('onclick')); if (/t[eé]cnico/i.test(T(b))) { tec = tec || u; } else if (/completo/i.test(T(b))) { com = com || u; } }); }
+      var ver = (com || imp || '').replace(/([?&])print=si/, '$1print=no');
+      h += '<article class="documento nx-vr-cfsdata"><div class="documento-tarjeta"><span class="documento-info"><span class="documento-titulo">CfsData</span><span class="documento-datos">El certificado de la comunicación, tal como lo da la plataforma.</span></span>' +
+        '<span class="documento-botones">' + (imp ? '<a class="boton boton-secundario" href="' + esc(imp) + '" target="_blank" rel="noopener">Imprimir</a>' : '') + (tec ? '<a class="boton boton-secundario" href="' + esc(tec) + '" target="_blank" rel="noopener">CfsData técnico</a>' : '') + (com ? '<a class="boton boton-principal" href="' + esc(com) + '" target="_blank" rel="noopener">CfsData completo</a>' : '') + '<button type="button" class="boton boton-secundario nx-vr-acta" aria-expanded="false">Acta notarial</button></span></div>' +
+        (ver ? '<div class="documento-lector"><iframe class="nx-vr-pdf" src="' + esc(ver) + '" title="CfsData de la comunicación"></iframe></div>' : '') + '</article>' +
         '<article class="texto-caja nx-vr-acta-caja" hidden><h3 class="intro-titulo" style="margin-top:0">Certificación del sistema de solicitud del acta notarial</h3><form class="formulario" novalidate style="display:flex;flex-direction:column;gap:var(--ttk-espacio-24);max-width:none"><div class="reticula" style="row-gap:var(--ttk-espacio-16)">' +
         [['Persona física o jurídica', 'col-6'], ['CIF/NIF', 'col-6'], ['Dirección', 'col-12'], ['Localidad', 'col-4'], ['Provincia o estado', 'col-4'], ['Teléfono', 'col-4']].map(function (c) { return '<div class="campo-grupo ' + c[1] + '" style="margin-top:0;max-width:none"><label class="campo-etiqueta">' + c[0] + ' <span class="campo-obligatorio" aria-hidden="true">*</span></label><input class="campo campo-grande"></div>'; }).join('') + '</div>' +
         '<div class="opciones" role="radiogroup"><p class="opciones-titulo">Copia</p><label class="opcion"><input type="radio" name="nx-acta-copia" checked>Copia digital</label><label class="opcion"><input type="radio" name="nx-acta-copia">Copia impresa</label></div>' +
@@ -1120,34 +1115,20 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         '<div class="formulario-botones"><button type="submit" class="boton boton-enviar boton-grande">Enviar</button></div><div class="aviso-info nx-vr-acta-nota" hidden role="status"><p style="margin:0">En el nexo no se solicita el acta: tiene coste y la pide la plataforma.</p></div></form></article>';
       var adj = r.querySelectorAll('.bloque.adjuntos .item');
       if (adj.length) { h += '<ul class="adjuntos">' + [].map.call(adj, function (it) { var a = it.querySelector('a[href]'), nom = T(a) || T(it), pe = (/\(([^)]*B)\)/i.exec(T(it)) || [])[1] || ''; nom = nom.replace(/\s*\([^)]*B\)\s*$/i, ''); return '<li><a class="adjunto" href="' + esc(abs(a ? a.getAttribute('href') : '')) + '" target="_blank" rel="noopener">' + pdf + '<span class="adjunto-texto"><span class="adjunto-nombre">' + esc(nom) + '</span>' + (pe ? '<span class="adjunto-peso">' + esc(pe.replace('.', ',')) + '</span>' : '') + '</span></a></li>'; }).join('') + '</ul>'; }
-      /* El contenido: los datos del envío (De, Para, Fecha, Asunto) y las respuestas del destinatario, como los enseña Verify
-       * (la carta en sí la tiene oculta y no se enseña). */
-      var hoja = r.querySelector('.bloque.mensaje .hoja');
-      if (hoja) {
-        var ic = { de: 'persona', para: 'persona', fecha: 'actualiza', asunto: 'info' }, filas = '';
-        [].forEach.call(hoja.querySelectorAll('.datos .etiqueta'), function (et) { var dt = et.nextElementSibling; while (dt && !dt.classList.contains('dato')) { dt = dt.nextElementSibling; } var k = T(et); filas += '<tr><td><span class="cuadro-etiqueta" data-i="' + (ic[k.toLowerCase()] || 'info') + '">' + esc(k) + '</span></td><td>' + esc(T(dt).replace(/\s+-\s*$/, '')) + '</td></tr>'; });
-        var resp = '';
-        [].forEach.call(r.querySelectorAll('.bloque.mensaje .pregunta'), function (pq) { var q = T(pq.querySelector('.texto-pregunta')).replace(/\s*\*\s*$/, ''), v = pq.querySelector('.opciones-pregunta'), sin = v && v.querySelector('.disabled'); resp += '<tr><td><span class="cuadro-etiqueta" data-i="info">' + esc(q) + '</span></td><td>' + (sin ? '<span class="envio-sin-respuesta">' + esc(T(sin)) + '</span>' : esc(T(v))) + '</td></tr>'; });
-        h += '<div class="envio-contenido">' + (filas ? '<div class="cuadro-datos"><table><tbody>' + filas + '</tbody></table></div>' : '') + (resp ? '<div class="envio-carta"><p class="nx-vr-resp-tit">Respuestas del destinatario</p><div class="cuadro-datos"><table><tbody>' + resp + '</tbody></table></div></div>' : '') + '</div>';
-      }
       var leg = r.querySelectorAll('.bloque.legal p');
       if (leg.length) { h += '<div class="aviso-info nx-vr-legal">' + [].map.call(leg, function (p, i) { return '<p' + (i === 0 ? ' class="aviso-cab"' : ' style="margin:0 0 var(--ttk-espacio-8)"') + '>' + esc(T(p)) + '</p>'; }).join('') + '</div>'; }
       salida.innerHTML = h;
-      Q('.nx-vr-todos', salida).forEach(function (b) { b.addEventListener('click', function () { var ab = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', ab ? 'true' : 'false'); b.textContent = ab ? 'Ver el último' : 'Ver todos'; var li = b.closest('.resguardo').querySelectorAll('.resguardo-hito'); [].forEach.call(li, function (x, i) { x.hidden = !ab && i !== li.length - 1; }); }); });
-      var bd = salida.querySelector('.nx-vr-descargar'), ds = salida.querySelector('.nx-vr-descargas'), ba = salida.querySelector('.nx-vr-acta'), ac = salida.querySelector('.nx-vr-acta-caja');
-      bd.addEventListener('click', function () { ds.hidden = !ds.hidden; bd.setAttribute('aria-expanded', ds.hidden ? 'false' : 'true'); if (ds.hidden) { ac.hidden = true; ba.setAttribute('aria-expanded', 'false'); } });
+      var ba = salida.querySelector('.nx-vr-acta'), ac = salida.querySelector('.nx-vr-acta-caja');
       ba.addEventListener('click', function () { ac.hidden = !ac.hidden; ba.setAttribute('aria-expanded', ac.hidden ? 'false' : 'true'); if (!ac.hidden) { ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
       ac.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); var n = ac.querySelector('.nx-vr-acta-nota'); if (PRUEBAS) { n.innerHTML = '<p style="margin:0">Solicitud del acta notarial registrada (prueba). El notario la enviará según la copia elegida.</p>'; } n.hidden = false; });
       salida.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function consulta(cc, posiciones, valores) {
-      if (PRUEBAS) { pruebaCfs(cc, posiciones, valores); return; }
       cargando('Consultando el Verify de pruebas…');
       var f = new FormData(); f.append('cfscode', cc); f.append('posiciones', posiciones); f.append('valores', valores);
       fetch('/nexo-motor/?verify=cfscode', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(pintaCfs, function () { error('No se ha podido consultar ahora el Verify de pruebas. Vuelve a intentarlo.'); });
     }
     function consultaCrc(file) {
-      if (PRUEBAS) { pruebaCrc(file); return; }
       cargando('Calculando el CRC del fichero…');
       var f = new FormData(); f.append('file', file);
       fetch('/nexo-motor/?verify=crc', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(function (html) {
@@ -1158,63 +1139,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         salida.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, function () { error('No se ha podido consultar ahora el Verify de pruebas. Vuelve a intentarlo.'); });
     }
-    /* Modo de pruebas (Frankie 02-12-2026: «crea ejemplos con datos de pruebas para poder hacer los recorridos completos»): con ?pruebas=1
-     * la página trae una lista de envíos de prueba; se elige uno, se rellena y se hace el recorrido entero: verificar (bien o con la clave
-     * mal), ver todos los hitos, descargar, pedir el acta, pedir la clave y sacar el CRC de un fichero. Todo sale en el navegador, con la
-     * misma respuesta que da Verify y las mismas piezas; nada sale del nexo. Los datos son inventados y se ve que son de prueba. */
-    var PRUEBAS = /[?&](pruebas|muestra)=1\b/.test(location.search);
-    var CASOS = [
-      { t: 'eMail certificado leído y firmado', cc: '7300120260412_1001_11_5000001_a1b2c', k: 'K7P2M9Q', de: 'contratos@ejemplo-empresa.es - 910 000 000', para: 'lucia.prueba@ejemplo.es - +34 600 000 101', fe: '12/04/2026 10:15:20', as: 'Contrato de arrendamiento de vivienda', otp: true,
-        c: [['Resguardo de eMail:', '', [['f', '1ª Notificación', '12/04/2026', '10:15:22', '08:15:22'], ['b', 'Entrega en buzón', '12/04/2026', '10:15:40', '08:15:40', [['IP Dest.:', '203.0.113.24'], ['SO Dest.:', 'iOS 17'], ['Nav. Dest.:', 'Safari']]], ['b', 'Lectura', '12/04/2026', '11:02:05', '09:02:05'], ['b', 'Firmado', '12/04/2026', '11:06:48', '09:06:48']]]],
-        adj: [['Contrato de arrendamiento.pdf', '184.2 KB'], ['Inventario del piso.pdf', '52.7 KB']], r: [['Nombre y apellidos', 'Lucía Prueba Ejemplo'], ['DNI o NIE', '00000000T'], ['Acepto las condiciones', 'Sí']] },
-      { t: 'eMail y SMS rehusados', cc: '7300120260503_1001_11_5000002_d4e5f', k: 'R3X8B2N', de: 'cobros@ejemplo-empresa.es - 910 000 000', para: 'mario.prueba@ejemplo.es - +34 600 000 202', fe: '03/05/2026 09:00:12', as: 'Requerimiento de pago de la cuota de abril', otp: false,
-        c: [['Resguardo de eMail:', '', [['f', '1ª Notificación', '03/05/2026', '09:00:14', '07:00:14'], ['f', '2ª Notificación', '06/05/2026', '09:00:10', '07:00:10'], ['b', 'Entrega en buzón', '06/05/2026', '09:00:31', '07:00:31', [['IP Dest.:', '198.51.100.7']]], ['b', 'Rehusado', '07/05/2026', '18:44:02', '16:44:02']]],
-          ['Resguardo SMS', 'Tel.Remit: +34910000000 Tel.Dest: +34600000202', [['f', 'Notificación', '03/05/2026', '09:00:15', '07:00:15'], ['b', 'Entrega', '03/05/2026', '09:00:19', '07:00:19'], ['b', 'Rehusado', '07/05/2026', '18:44:02', '16:44:02']]]],
-        adj: [['Detalle de la deuda.pdf', '38.4 KB']], r: [['Motivo del rechazo', 'No estoy de acuerdo con el importe']] },
-      { t: 'Carta postal entregada', cc: '7300120260610_1001_11_5000003_g7h8i', k: 'P5C1L6W', de: 'administracion@ejemplo-empresa.es - 910 000 000', para: 'Comunidad de Propietarios Calle Ejemplo 1 - 15001 A Coruña', fe: '10/06/2026 12:30:00', as: 'Convocatoria de junta general', otp: false,
-        c: [['Resguardo postal', '', [['f', 'Impresión', '10/06/2026', '13:00:00', '11:00:00'], ['f', 'Admisión en oficina', '11/06/2026', '09:12:40', '07:12:40'], ['b', 'Entregado', '13/06/2026', '11:25:00', '09:25:00', [['Recibe:', 'Persona de prueba']]]]]],
-        adj: [['Orden del día.pdf', '21.0 KB']], r: [] }
-    ];
-    function casoHtml(o) {
-      var cb = function (cn) { return '<div class="resguardo-bloque"><div class="cabecera"><span>' + esc(cn[0]) + '</span></div>' + (cn[1] ? '<div class="sms">' + esc(cn[1]) + '</div>' : '') + cn[2].map(function (x) {
-        if (x[0] === 'f') { return '<div class="fila hitofila"><div class="col estado">' + esc(x[1]) + '</div><div class="col date">Fecha: ' + x[2] + '</div><div class="col local">Local: ' + x[3] + '</div><div class="col gmt">GMT: ' + x[4] + '</div></div>'; }
-        return '<div class="hitobox"><span>' + esc(x[1]) + '</span><span>' + x[2] + '</span><span>' + x[3] + '</span><span class="label_cfs">GMT</span><span class="dato">' + x[4] + '</span>' + (x[5] || []).map(function (e) { return '<span class="label_cfs">' + esc(e[0]) + '</span><span class="dato">' + esc(e[1]) + '</span>'; }).join('') + '</div>'; }).join('') + '</div>'; };
-      return '<div id="hilo-container"><div id="tickets"><div class="base"><div class="cfscode">CfsCode: <span>' + o.cc + '</span></div><div class="resguardo">' + (o.otp ? '<div class="otp_message_wrapper"><span>El contenido de este mensaje está protegido con OTP</span></div>' : '') + o.c.map(cb).join('') + '</div></div></div>' +
-        '<div class="bloque botonera"><button onclick="window.open(\'#prueba-imprimir\')">Imprimir</button></div><div class="bloque cfsdata"><button onclick="window.open(\'#prueba-tecnico\')">CfsData Técnico.</button><button onclick="window.open(\'#prueba-completo\')">cfsData Completo.</button></div>' +
-        '<div class="bloque adjuntos">' + o.adj.map(function (a) { return '<div class="item"><a href="#prueba-adjunto">' + esc(a[0]) + '</a> (' + a[1] + ')</div>'; }).join('') + '</div>' +
-        '<div class="bloque mensaje"><div class="hoja"><div class="contenido"><div class="datos"><div class="etiqueta">De</div><div class="dato">' + esc(o.de) + '</div><div class="etiqueta">Para</div><div class="dato">' + esc(o.para) + '</div><div class="etiqueta">Fecha</div><div class="dato">' + o.fe + '</div><div class="etiqueta">Asunto</div><div class="dato">' + esc(o.as) + '</div></div></div></div>' +
-        o.r.map(function (q) { return '<div class="pregunta"><div class="texto-pregunta">' + esc(q[0]) + ' *</div><div class="opciones-pregunta"><div>' + esc(q[1]) + '</div></div></div>'; }).join('') + '</div>' +
-        '<div class="bloque legal"><p>ADVERTENCIA</p><p>Cualquier correo a través de ConfirmSign es susceptible de ser solicitado NOTARIALMENTE a petición del emisor o receptor; en formato digital (la recibirás en tu buzón de correo directamente desde el Notario requerido) o en formato papel (en la dirección del contacto asociada a tu perfil).</p><p>La solicitud del Acta está sujeta al coste de los aranceles Notariales vigentes.</p></div></div>';
-    }
-    function pruebasPanel() {
-      var caja = d.createElement('section'); caja.className = 'aviso-info nx-vp-panel';
-      caja.innerHTML = '<p class="aviso-cab">Modo de pruebas: envíos inventados para hacer el recorrido completo. Elige uno y pulsa Verificar.</p>' +
-        '<div class="nx-vp-casos">' + CASOS.map(function (o, i) { return '<div class="nx-vp-caso"><b>' + esc(o.t) + '</b><span>CFScode: <code>' + o.cc + '</code></span><span>Clave: <code>' + o.k + '</code></span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="' + i + '">Rellenar</button></div>'; }).join('') +
-        '<div class="nx-vp-caso"><b>Clave equivocada</b><span>Cualquiera de arriba con otra clave: sale el aviso de error.</span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="mal">Rellenar</button></div>' +
-        '<div class="nx-vp-caso"><b>CRC</b><span>En la pestaña CRC, sube cualquier fichero: sale su código.</span></div></div>';
-      main.querySelector('.nx-verify-ret').insertAdjacentElement('beforebegin', caja);
-      Q('[data-caso]', caja).forEach(function (b) { b.addEventListener('click', function () {
-        var v = b.getAttribute('data-caso'), o = CASOS[v === 'mal' ? 0 : +v];
-        Q('.nx-verify-pestanas .chip[data-p="cfs"]')[0].click();
-        if (!pedir.hidden) { sin.click(); }
-        code.value = o.cc; cifras.forEach(function (c) { c.value = v === 'mal' ? 'X' : o.k.charAt(+c.getAttribute('data-i')); c.setAttribute('aria-invalid', 'false'); });
-        d.getElementById('nx-v-code-error').hidden = true; d.getElementById('nx-v-clave-error').hidden = true;
-        main.querySelector('.verificar-caja').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }); });
-    }
-    function pruebaCfs(cc, posiciones, valores) {
-      var o = CASOS.filter(function (x) { return x.cc === cc; })[0], ok = !!o && posiciones.split('').every(function (p, i) { return o.k.charAt(+p - 1).toLowerCase() === valores.charAt(i).toLowerCase(); });
-      cargando('Consultando…');
-      setTimeout(function () { if (ok) { pintaCfs(casoHtml(o)); } else { error('Los datos introducidos no son válidos.'); } }, 500);
-    }
-    function pruebaCrc(file) {
-      cargando('Calculando el CRC del fichero…');
-      file.arrayBuffer().then(function (b) { return crypto.subtle.digest('SHA-256', b); }).then(function (h) {
-        var hex = [].map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 32);
-        salida.innerHTML = '<div class="resultado-crc" role="status"><span class="resultado-crc-etiqueta">CRC del fichero «' + esc(file.name) + '»</span><span class="resultado-crc-codigo">' + hex + '</span><button type="button" class="boton boton-secundario boton-pequeno nx-vr-copiar">Copiar</button><p>Comprueba que se corresponde con el código CRC que está impreso en el CfsData: esto significa que el fichero no ha sido manipulado y es el original enviado.</p></div>';
-        var bc = salida.querySelector('.nx-vr-copiar'); bc.addEventListener('click', function () { try { navigator.clipboard.writeText(hex).then(function () { bc.textContent = 'Copiado'; }); } catch (e) {} });
-      });
-    }
+    var PRUEBAS = false;
     var nota = 'Esta página es la del nexo: aquí no se comprueba nada. En Tatanka, la plataforma de Verify mostraría aquí el resultado.';
     /* Pestañas */
     Q('.nx-verify-pestanas .chip').forEach(function (b) {
@@ -1248,7 +1173,6 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       b.addEventListener('click', function () {
         var falta = !code.value.trim(); marca(code, 'nx-v-code-error', falta);
         if (falta) { code.focus(); return; }
-        if (PRUEBAS) { var o = CASOS.filter(function (x) { return x.cc === code.value.trim(); })[0]; if (o) { salida.innerHTML = '<div class="aviso-info" role="status"><p class="aviso-cab" style="margin:0">Hemos enviado la clave de esta comunicación al ' + b.getAttribute('data-quien') + ' (' + esc((b.getAttribute('data-quien') === 'remitente' ? o.de : o.para).split(' - ')[0]) + '). Prueba: la clave es ' + o.k + '.</p></div>'; } else { error('Los datos introducidos no son válidos.'); } return; }
         aviso(fc, 'Esta página es la del nexo: no se envía ninguna clave. En Tatanka, la plataforma enviaría la clave al ' + b.getAttribute('data-quien') + ' de esa comunicación.');
       });
     });
@@ -1267,7 +1191,6 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       consultaCrc(fi.files[0]);
     });
     if (location.hash === '#como-funciona' && d.getElementById('como-funciona')) { d.getElementById('como-funciona').scrollIntoView(); }
-    if (PRUEBAS) { pruebasPanel(); }
     }
     fetch(CMS + '/api/sub-homes?filters[name][$eq]=verify&populate[hero_banner][populate][mainBanner][populate]=*&populate[twoColText]=*&populate[banner_api][populate][banner][populate]=*', { credentials: 'omit' })
       .then(function (r) { return r.json(); }).then(function (j) { dibuja(j && j.data && j.data[0]); }, function () { dibuja(null); });

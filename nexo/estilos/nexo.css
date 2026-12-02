@@ -874,3 +874,5 @@ html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-t
 .nx-vp-caso{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ttk-espacio-4);padding:var(--ttk-espacio-12);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
 .nx-vp-caso code{font-family:inherit;font-weight:var(--ttk-peso-negrita);overflow-wrap:anywhere}
 .nx-vp-caso .boton{margin-top:auto}
+.nx-vr-cfsdata .documento-botones .boton{min-width:0}
+.nx-vr-pdf{display:block;width:100%;height:min(1100px,85vh);border:0;background:var(--ttk-color-fondo)}
