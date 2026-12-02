@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202h'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202i'; document.head.appendChild(l);
 })();
 
 
@@ -1034,6 +1034,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
               '<button type="button" class="chip" role="tab" aria-pressed="false" aria-selected="false" data-p="crc">CRC</button>' +
             '</div>' +
         '<form class="formulario nx-verify-panel" data-p="cfs" novalidate>' +
+          '<div class="nx-verify-fila">' +
           '<div class="campo-grupo"><label class="campo-etiqueta" for="nx-v-code">Introduce el CFScode del CFSdata <span class="campo-obligatorio" aria-hidden="true">*</span></label>' +
             '<input id="nx-v-code" class="campo campo-grande" maxlength="40" autocomplete="off" aria-required="true" aria-describedby="nx-v-code-error">' +
             '<p class="campo-error" id="nx-v-code-error" hidden>Es necesario cubrir el CFScode.</p></div>' +
@@ -1041,6 +1042,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
             '<div class="clave-posiciones" role="group" aria-labelledby="nx-v-clave-et">' + casillas + '</div>' +
             '<p class="campo-ayuda">Escribe las cifras de tu clave que ocupan las posiciones ' + nums.slice(0, 2).join(', ') + ' y ' + nums[2] + '.</p>' +
             '<p class="campo-error" id="nx-v-clave-error" hidden>Es necesario cubrir las posiciones de la clave.</p></div>' +
+          '</div>' +
           '<div class="formulario-botones"><button type="submit" class="boton boton-principal">Verificar</button>' +
             '<button type="button" class="boton boton-secundario boton-pequeno nx-verify-sinclave" aria-expanded="false">No tengo clave</button></div>' +
           '<section class="aviso-info nx-verify-pedir" hidden><p class="aviso-cab">Introduce el CFScode y dinos quién eres para que podamos enviarte la clave correspondiente.</p>' +

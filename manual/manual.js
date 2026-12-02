@@ -536,11 +536,13 @@
     var pantalla =
       et(1, 'Hero: título, entradilla y foto de Verify (portada de Tatanka, de lado a lado; del gestor de contenidos)') +
       '<section class="portada-tatanka"><div class="portada-fondo" style="background-image:url(' + NX + 'fondo_verify_mobile_d39dfbb627.png)"></div><h1 class="portada-titulo">Verificación en línea</h1><p>Comprueba tus evidencias y documentos al instante.</p><p>Consulta el estado y las interacciones de tus comunicaciones desde tu área de usuario.</p></section>' +
-      et(2, 'La herramienta de verificar, centrada y sin título (ya se está en Verify): pestañas CFScode y CRC, el CFScode y las posiciones de la clave en campos grandes, y los botones (de la plataforma)') +
+      et(2, 'La herramienta de verificar, centrada y sin título (ya se está en Verify): pestañas CFScode y CRC, el CFScode y las posiciones de la clave en campos grandes y en una sola fila (en el móvil, uno debajo del otro), y los botones (de la plataforma)') +
       '<article class="texto-caja" style="display:flex;flex-direction:column;align-items:center;text-align:center"><div class="filtro-chips" role="tablist" style="margin-bottom:var(--ttk-espacio-24);justify-content:center"><button type="button" class="chip chip-elegida" aria-pressed="true">CFScode</button><button type="button" class="chip" aria-pressed="false">CRC</button></div>' +
-        '<form class="formulario" style="display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-16);width:100%;max-width:var(--ttk-ventana-ancho)" onsubmit="return false">' +
-          '<div class="campo-grupo" style="align-items:center"><label class="campo-etiqueta">Introduce el CFScode del CFSdata <span class="campo-obligatorio">*</span></label><input class="campo campo-grande"></div>' +
-          '<div class="campo-grupo" style="align-items:center"><span class="campo-etiqueta">Posiciones de la clave <span class="campo-obligatorio">*</span></span><div class="clave-posiciones" role="group">' + casillas + '</div><p class="campo-ayuda">Escribe las cifras de tu clave que ocupan las posiciones 2, 4 y 6.</p></div>' +
+        '<form class="formulario" style="display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-16);width:100%;max-width:none" onsubmit="return false">' +
+          '<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:var(--ttk-espacio-16) var(--ttk-espacio-32);width:100%">' +
+          '<div class="campo-grupo" style="align-items:center;margin-top:0;flex:0 1 var(--ttk-ventana-ancho)"><label class="campo-etiqueta">Introduce el CFScode del CFSdata <span class="campo-obligatorio">*</span></label><input class="campo campo-grande"></div>' +
+          '<div class="campo-grupo" style="align-items:center;margin-top:0;width:auto;max-width:none"><span class="campo-etiqueta">Posiciones de la clave <span class="campo-obligatorio">*</span></span><div class="clave-posiciones" role="group">' + casillas + '</div><p class="campo-ayuda">Escribe las cifras de tu clave que ocupan las posiciones 2, 4 y 6.</p></div>' +
+          '</div>' +
           '<div class="formulario-botones" style="justify-content:center"><button type="submit" class="boton boton-principal">Verificar</button><button type="button" class="boton boton-secundario boton-pequeno">No tengo clave</button></div>' +
         '</form></article>' +
       et(3, 'Información: título y dos columnas (las dos compulsas; del gestor de contenidos)') +
