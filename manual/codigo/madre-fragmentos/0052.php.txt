@@ -53,12 +53,15 @@ if ( ! function_exists( 'cfs_graf_rango' ) ) { function cfs_graf_rango( $items, 
 	return false === $p ? $i : $p;
 } }
 
-if ( ! function_exists( 'cfs_graf_color' ) ) { function cfs_graf_color( $nombre, $i = 0 ) {
+if ( ! function_exists( 'cfs_graf_color' ) ) { function cfs_graf_color( $nombre, $i = 0, $n = 0 ) {
 	/* 26-11-2026 (Frankie, «A CAMBIALO»): gama de las gráficas del manual (--ttk-grafica-1 a 8); cada serie con nombre conserva su color en todas las gráficas. */
 	$k = function_exists( 'mb_strtolower' ) ? mb_strtolower( trim( (string) $nombre ) ) : strtolower( trim( (string) $nombre ) );
 	/* 26-11-2026 (Frankie: «o unificas todo o nada»): una sola regla, por orden de serie; el nombre ya no decide el color. */
 	$serie = function_exists( 'cfs_manual_valores' ) ? cfs_manual_valores()['gama'] : array( '#001524', '#66737c', '#99a1a7' );
-	return $serie[ abs( (int) $i ) % count( $serie ) ];
+	/* 02-12-2026 (Frankie: CAMBIALO 19:21): con $n series se toman $n tonos repartidos por toda la escala de 20; la primera siempre lleva el tono 1 (igual que el remate del manual). */
+	$G = count( $serie ); $i = abs( (int) $i ); $n = (int) $n;
+	if ( $n > 1 && $n < $G ) { return $serie[ min( $G - 1, (int) round( $i * ( $G - 1 ) / ( $n - 1 ) ) ) ]; }
+	return $serie[ $i % $G ];
 } }
 
 if ( ! function_exists( 'cfs_graf_marcas' ) ) { function cfs_graf_marcas( $t0, $t1 ) {
@@ -82,7 +85,7 @@ if ( ! function_exists( 'cfs_graf' ) ) { function cfs_graf( $a ) {
 	$ns = count( $a['series'] );
 	$D = array( 'n' => array(), 'c' => array(), 'p' => array(), 'm' => is_array( $a['marcas'] ) ? array_values( $a['marcas'] ) : cfs_graf_marcas( $ts[0], $ts[ $n - 1 ] ), 't0' => $ts[0], 't1' => $ts[ $n - 1 ],
 		'o' => array( 'apilado' => (bool) $a['apilado'], 'total' => (bool) $a['total'], 'selector' => (bool) $a['selector'], 'auto' => (bool) $a['auto'], 'unidad' => (string) $a['unidad'], 'prep' => (string) $a['prep'], 'orden' => is_array( $a['orden'] ) ? array_map( 'intval', $a['orden'] ) : range( 0, $ns - 1 ), 'alto' => (int) $a['alto'] ) );
-	foreach ( array_values( $a['series'] ) as $i => $s ) { $D['n'][] = (string) $s['n']; $D['c'][] = cfs_graf_color( $s['n'], $i ); }
+	foreach ( array_values( $a['series'] ) as $i => $s ) { $D['n'][] = (string) $s['n']; $D['c'][] = cfs_graf_color( $s['n'], $i, count( $a['series'] ) ); }
 	for ( $i = 0; $i < $n; $i++ ) {
 		$v = array(); foreach ( array_values( $a['series'] ) as $s ) { $vals = array_values( (array) $s['v'] ); $v[] = ( array_key_exists( $i, $vals ) && is_numeric( $vals[ $i ] ) ) ? (float) $vals[ $i ] : null; } /* Un mes sin dato es un hueco, no un cero (norma 37.1). */
 		$D['p'][] = array( 't' => $ts[ $i ], 'h' => isset( $a['h'][ $i ] ) ? (string) $a['h'][ $i ] : wp_date( 'H:i', $ts[ $i ] ), 'v' => $v );
@@ -144,7 +147,7 @@ if ( ! function_exists( 'cfs_graf_barra' ) ) { function cfs_graf_barra( $titulo,
 	$total = 0; foreach ( $items as $it ) { $total += (float) $it[1]; }
 	$seg = ''; $ley = '';
 	foreach ( array_values( $items ) as $i => $it ) {
-		$c = cfs_graf_color( $it[0], cfs_graf_rango( $items, $i ) ); $v = (float) $it[1]; $pc = $total > 0 ? $v * 100 / $total : 0;
+		$c = cfs_graf_color( $it[0], cfs_graf_rango( $items, $i ), count( $items ) ); $v = (float) $it[1]; $pc = $total > 0 ? $v * 100 / $total : 0;
 		if ( $v > 0 ) { $seg .= '<span style="width:' . round( $pc, 2 ) . '%;background:' . esc_attr( $c ) . '" title="' . esc_attr( $it[0] . ': ' . number_format_i18n( $v ) ) . '"></span>'; }
 		$ley .= '<span><i style="background:' . esc_attr( $c ) . '"></i>' . esc_html( $it[0] ) . ' <strong>' . number_format_i18n( $v ) . '</strong> · ' . number_format_i18n( $pc, 1 ) . ' %</span>';
 	}
@@ -157,7 +160,7 @@ if ( ! function_exists( 'cfs_graf_dona' ) ) { function cfs_graf_dona( $titulo, $
 	$D = array( 'u' => (string) $unidad, 'n' => array(), 'v' => array(), 'c' => array() );
 	foreach ( array_values( (array) $items ) as $i => $it ) {
 		if ( (float) $it[1] <= 0 ) { continue; }
-		$D['n'][] = (string) $it[0]; $D['v'][] = (float) $it[1]; $D['c'][] = cfs_graf_color( $it[0], cfs_graf_rango( $items, $i ) );
+		$D['n'][] = (string) $it[0]; $D['v'][] = (float) $it[1]; $D['c'][] = cfs_graf_color( $it[0], cfs_graf_rango( $items, $i ), count( $items ) );
 	}
 	if ( ! $D['n'] ) { return ''; }
 	$ext = apply_filters( 'cfs_graf_externa', null, 'dona', array( 'titulo' => $titulo, 'nota' => $nota, 'unidad' => $unidad, 'items' => $D ), array() ); if ( null !== $ext ) { return $ext; }

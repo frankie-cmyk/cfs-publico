@@ -60,7 +60,7 @@ function cfs_manual_tokens_de( $css ) {
 	sort( $esp );
 	if ( count( $esp ) < 5 ) { $esp = array( 4, 8, 12, 16, 24, 32, 40, 48, 64, 80 ); }
 	$gama = array();
-	for ( $i = 1; $i <= 8; $i++ ) { $g = strtolower( $res( '--ttk-grafica-' . $i ) ); if ( preg_match( '/^#[0-9a-f]{6}$/', $g ) ) { $gama[] = $g; } }
+	/* 02-12-2026 (Frankie: CAMBIALO 19:21): la gama tiene 20 tonos. */ for ( $i = 1; $i <= 20; $i++ ) { $g = strtolower( $res( '--ttk-grafica-' . $i ) ); if ( preg_match( '/^#[0-9a-f]{6}$/', $g ) ) { $gama[] = $g; } }
 	if ( count( $gama ) < 8 ) { $gama = array( '#001524', '#357a38', '#dbe64c', '#d27747', '#66737c', '#86af88', '#e9bba3', '#99a1a7' ); }
 	$bl = strtolower( $res( '--ttk-color-fondo' ) );
 	$st = $res( '--ttk-sombra-tarjeta' );

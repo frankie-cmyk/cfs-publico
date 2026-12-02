@@ -170,7 +170,7 @@ add_action( 'wp_footer', function () {
 	if ( ! is_front_page() || ! is_user_logged_in() || ! get_option( 'cfs_rhino_acceso' ) ) { return; }
 	$d = get_option( 'cfs_rhino_stats' ); if ( time() - (int) ( $d['actualizado'] ?? 0 ) < cfs_rh_cada() ) { return; }
 	?>
-<script>(function(){var s=document.getElementById('actividad');if(!s)return;fetch(<?php echo wp_json_encode( esc_url_raw( rest_url( 'cfs-rhino/v1/bloque' ) ) ); ?>,{credentials:'same-origin',headers:{'X-WP-Nonce':<?php echo wp_json_encode( wp_create_nonce( 'wp_rest' ) ); ?>}}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.html)return;var t=document.createElement('div');t.innerHTML=j.html;var n=t.querySelector('#actividad');if(!n)return;s.replaceWith(n);n.querySelectorAll('script').forEach(function(o){var x=document.createElement('script');x.textContent=o.textContent;o.replaceWith(x);});}).catch(function(){});})();</script>
+<script>(function(){var s=document.getElementById('actividad');if(!s)return;fetch(<?php echo wp_json_encode( esc_url_raw( rest_url( 'cfs-rhino/v1/bloque' ) ) ); ?>,{credentials:'same-origin',headers:{'X-WP-Nonce':<?php echo wp_json_encode( wp_create_nonce( 'wp_rest' ) ); ?>}}).then(function(r){return r.ok?r.json():null}).then(function(j){/* Claude 02-12-2026: con los datos nuevos se vuelve a cargar el bloque entero, para que las gráficas se dibujen de nuevo (al cambiarlo a mano se quedaban en blanco). */if(j&&j.html){location.reload();}}).catch(function(){});})();</script>
 	<?php
 } );
 
