@@ -29,7 +29,7 @@
 .nxf .ventajas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g)}
 .nxf .ventaja{position:relative;background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-pequeno);box-shadow:var(--ttk-sombra-tarjeta);padding:var(--ttk-espacio-16) var(--ttk-espacio-16) var(--ttk-espacio-16)}
 .nxf .ventaja-ic{position:absolute;top:var(--ttk-espacio-12);right:var(--ttk-espacio-16)}
-.nxf .ventaja h2{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-campo-alto);padding-right:var(--ttk-espacio-32)}
+.nxf .ventaja h2{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-campo-alto)}
 .nxf .ventaja p{margin:var(--ttk-espacio-8) 0 0;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--noche)}
 .nxf .ultima-sola>li:last-child{grid-column:1 / -1}
 .nxf .pasos-caja{background:var(--ttk-color-fondo);border-radius:var(--ttk-radio-pequeno);box-shadow:var(--ttk-sombra-tarjeta);padding:var(--ttk-espacio-24) var(--ttk-espacio-24) var(--ttk-espacio-40)}
@@ -374,3 +374,6 @@
    Los párrafos van como mucho a 664, también al editar (antes se abrían a 854 dentro del cuerpo editable). Los titulares, libres a todo el ancho. Volver atrás: quitar este bloque. */
 .nxf .nx-ed-cuerpo>p, .nxf .nx-ed-cuerpo{max-width:var(--texto-max)}
 .nxf .jy>h2, .nxf .jy>h3{max-width:none}
+
+/* 02-12-2026 (Frankie: «es importante que el texto nunca pise el icono»): la tarjeta reserva a la derecha el ancho del icono más un margen, para el título y para el texto, con cualquier largo y en cualquier pantalla. */
+.nxf .ventaja{padding-right:calc(var(--ttk-espacio-16) + var(--nxf-ventaja-ic-ancho) + var(--ttk-espacio-12))}
