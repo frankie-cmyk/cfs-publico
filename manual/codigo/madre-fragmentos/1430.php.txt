@@ -133,7 +133,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			$babs = WP_Http::make_absolute_url( $bf->getAttribute( 'action' ) ? $bf->getAttribute( 'action' ) : 'index.php', $url ); $bin = cfs_rhn_dentro( $babs );
 			if ( $bi && null !== $bin && ! cfs_rhn_peligro( $bin ) ) {
 				$bp = strtok( $bin, '?' ); if ( get_option( 'cfs_rhn_busca' ) !== $bp ) { update_option( 'cfs_rhn_busca', $bp, false ); }
-				$bus = '<form class="buscador" style="margin:var(--ttk-espacio-24) 0" method="post" action="' . esc_url( home_url( '/nexoRHN/' . $bp ) ) . '">' . wp_nonce_field( 'cfs_rhn_busca', 'rhn_n', false, false ) . '<input class="campo" type="search" name="busqueda" placeholder="Buscar usuario…" aria-label="Buscar usuario"><button class="boton boton-principal" type="submit">Buscar</button></form>';
+				$bus = '<form class="buscador" style="margin:var(--ttk-espacio-24) 0" method="post" action="' . esc_url( home_url( '/nexoRHN/' . $bp ) ) . '">' . wp_nonce_field( 'cfs_rhn_busca', 'rhn_n', false, false ) . '<input class="campo campo-grande" type="search" name="busqueda" placeholder="Buscar usuario…" aria-label="Buscar usuario"><button class="boton boton-principal boton-grande" type="submit">Buscar</button></form>';
 			}
 		}
 		$u = wp_get_current_user();
@@ -173,7 +173,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn10_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn11_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }

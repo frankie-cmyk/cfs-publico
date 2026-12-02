@@ -102,7 +102,7 @@ main h1{border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-acento-color,va
 .SearchBar-module__goJ7oq__searchInput.SearchBar-module__goJ7oq__searchInput:disabled{opacity:var(--ttk-campo-desactivado,.4);cursor:not-allowed}
 .SearchBar-module__goJ7oq__searchInput.SearchBar-module__goJ7oq__searchInput:focus-visible{outline:none;border-color:var(--ttk-campo-borde-activo,var(--ttk-color-control-borde-activo));box-shadow:var(--nx-search-bar-search-input-sombra)}
 .SearchBar-module__goJ7oq__searchBar.SearchBar-module__goJ7oq__searchBar{gap:var(--ttk-espacio-8)}
-.SearchBar-module__goJ7oq__searchInput.SearchBar-module__goJ7oq__searchInput{box-sizing:border-box;height:var(--ttk-campo-alto,40px);min-height:var(--ttk-campo-alto,40px);border:var(--ttk-borde) solid var(--ttk-campo-borde,var(--ttk-color-control-borde));border-radius:var(--ttk-radio-pequeno,var(--ttk-radio-pequeno));background:var(--ttk-campo-fondo,var(--ttk-color-fondo));color:var(--ttk-campo-texto,var(--ttk-color-texto))}
+.SearchBar-module__goJ7oq__searchInput.SearchBar-module__goJ7oq__searchInput{box-sizing:border-box;height:var(--ttk-campo-alto-grande,52px);min-height:var(--ttk-campo-alto-grande,52px);border:var(--ttk-borde) solid var(--ttk-campo-borde,var(--ttk-color-control-borde));border-radius:var(--ttk-radio-pequeno,var(--ttk-radio-pequeno));background:var(--ttk-campo-fondo,var(--ttk-color-fondo));color:var(--ttk-campo-texto,var(--ttk-color-texto))}
 .SearchBar-module__goJ7oq__searchInput.SearchBar-module__goJ7oq__searchInput::placeholder{color:var(--ttk-campo-ayuda,var(--ttk-color-texto-secundario));opacity:1}
 .SearchBar-module__goJ7oq__searchInput.SearchBar-module__goJ7oq__searchInput:focus{outline:none;border-color:var(--ttk-campo-borde-activo,var(--ttk-color-control-borde-activo));box-shadow:var(--nx-search-bar-search-input-sombra)}
 
@@ -926,10 +926,9 @@ html.nx-verify-pagina .nx-verify-salida section{margin-top:0!important}
 .nx-ed-lapiz .icono{--icono-tam:var(--nx-ed-lapiz-ancho-2);color:var(--ttk-color-texto-sobre-oscuro)}
 [class*="cfsMobile"] .icono{--icono-tam:20px}
 
-/* 02-12-2026 (Frankie: «aplica los que coinciden», «15», «40»): como Madre y el manual. Buscador de 40 de alto; logo de la cabecera adelantado 15; logo del pie de 40 de alto; enlaces del pie en crema. */
+/* 02-12-2026 (Frankie: «aplica los que coinciden», «15», «40»): como Madre y el manual. Logo de la cabecera adelantado 15; logo del pie de 40 de alto; enlaces del pie en crema. */
 .MainHeader-module__v9kkkG__cfs-header_logoLink.MainHeader-module__v9kkkG__cfs-header_logoLink{transform:translate(-15px)}
 .MainFooter-module__o_LRqG__homeFooterLogo.MainFooter-module__o_LRqG__homeFooterLogo img{height:var(--ttk-espacio-40);width:auto;max-width:none}
 footer:has(.MainFooter-module__o_LRqG__homeFooterMain) a{color:var(--ttk-color-texto-sobre-oscuro-suave)}
-.SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button{min-height:var(--ttk-boton-alto,40px);height:var(--ttk-boton-alto,40px)}
 /* 02-12-2026 (Frankie: «aplícalo en todo, con plantillas»): páginas de texto, ayuda y preguntas: el título queda a 64 de la cabecera, como el manual (antes 113 y 80). */
 [class*="FooterContentPage-module__"][class*="__draftSection"]:has(h1){margin-top:var(--ttk-espacio-64)!important;padding-top:0!important}
