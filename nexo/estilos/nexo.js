@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202v'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202w'; document.head.appendChild(l);
 })();
 
 
@@ -1168,6 +1168,31 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       }, function () { error('No se ha podido consultar ahora el Verify de pruebas. Vuelve a intentarlo.'); });
     }
     var PRUEBAS = false;
+    /* Envíos de prueba para hacer cada recorrido (Frankie 02-12-2026: «pon unas claves de cada asunto para que se muestre cada cosa»).
+     * Los da Madre solo a quien ha entrado (fragmento privado 1348): aquí no hay ningún código ni clave. */
+    function pruebasPanel(casos) {
+      if (!casos || !casos.length) { return; }
+      var caja = d.createElement('section'); caja.className = 'aviso-info nx-vp-panel';
+      caja.innerHTML = '<p class="aviso-cab">Envíos de prueba (solo lo ves porque has entrado en Madre). Pulsa Rellenar y luego Verificar.</p><div class="nx-vp-casos">' +
+        casos.map(function (o, i) { return '<div class="nx-vp-caso"><b>' + esc(o.t) + '</b><span>CFScode: <code>' + esc(o.cc) + '</code></span><span>Clave: <code>' + esc(o.k) + '</code></span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="' + i + '">Rellenar</button></div>'; }).join('') +
+        '<div class="nx-vp-caso"><b>Clave equivocada</b><span>El primero con otra clave: sale el aviso de error.</span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="mal">Rellenar</button></div>' +
+        '<div class="nx-vp-caso"><b>CRC</b><span>En la pestaña CRC, sube cualquier fichero: el Verify de pruebas da su código.</span></div></div>';
+      main.querySelector('.nx-verify-ret').insertAdjacentElement('beforebegin', caja);
+      Q('[data-caso]', caja).forEach(function (b) { b.addEventListener('click', function () {
+        var v = b.getAttribute('data-caso'), o = casos[v === 'mal' ? 0 : +v];
+        Q('.nx-verify-pestanas .chip[data-p="cfs"]')[0].click();
+        if (!pedir.hidden) { sin.click(); }
+        code.value = o.cc; cifras.forEach(function (c) { c.value = v === 'mal' ? 'X' : o.k.charAt(+c.getAttribute('data-i')); c.setAttribute('aria-invalid', 'false'); });
+        d.getElementById('nx-v-code-error').hidden = true; d.getElementById('nx-v-clave-error').hidden = true;
+        main.querySelector('.verificar-caja').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }); });
+    }
+    function buscaPruebas() {
+      fetch('/wp-admin/admin-ajax.php?action=rest-nonce', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (n) {
+        if (!n || n === '0' || n.length > 20) { return; }
+        return fetch('/wp-json/cfs-nexo/v1/verify-pruebas', { credentials: 'same-origin', headers: { 'X-WP-Nonce': n } }).then(function (r) { return r.ok ? r.json() : []; }).then(pruebasPanel);
+      }).catch(function () {});
+    }
     var nota = 'Esta página es la del nexo: aquí no se comprueba nada. En Tatanka, la plataforma de Verify mostraría aquí el resultado.';
     /* Pestañas */
     Q('.nx-verify-pestanas .chip').forEach(function (b) {
@@ -1219,6 +1244,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       consultaCrc(fi.files[0]);
     });
     if (location.hash === '#como-funciona' && d.getElementById('como-funciona')) { d.getElementById('como-funciona').scrollIntoView(); }
+    buscaPruebas();
     }
     fetch(CMS + '/api/sub-homes?filters[name][$eq]=verify&populate[hero_banner][populate][mainBanner][populate]=*&populate[twoColText]=*&populate[banner_api][populate][banner][populate]=*', { credentials: 'omit' })
       .then(function (r) { return r.json(); }).then(function (j) { dibuja(j && j.data && j.data[0]); }, function () { dibuja(null); });

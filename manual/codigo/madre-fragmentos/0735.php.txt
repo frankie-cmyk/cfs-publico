@@ -459,6 +459,13 @@ add_action( 'cfs_vigia_cambios', function ( $rutas ) {
 add_action( 'cfs_nexo_evento', 'cfs_nexo_copia' );
 
 add_action( 'rest_api_init', function () {
+	/* 02-12-2026 (Frankie: «pon unas claves de cada asunto para que se muestre cada cosa»): los envíos de prueba de Verify, con su clave.
+	   Viven en el fragmento privado 1348 (no van a GitHub) y solo los ve quien ha entrado en Madre. */
+	register_rest_route( 'cfs-nexo/v1', '/verify-pruebas', array(
+		'methods' => 'GET',
+		'permission_callback' => function () { return is_user_logged_in(); },
+		'callback' => function () { $p = function_exists( 'cfs_privado' ) ? cfs_privado( 'verify_pruebas' ) : array(); return is_array( $p ) ? array_values( $p ) : array(); },
+	) );
 	register_rest_route( 'cfs-nexo/v1', '/copia', array(
 		'methods' => 'POST',
 		'permission_callback' => function () { return current_user_can( 'manage_options' ); },
