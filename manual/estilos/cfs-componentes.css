@@ -1054,6 +1054,9 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla th,.tabla td{padding-left:var(--ttk-espacio-8)!important;padding-right:var(--ttk-espacio-8)!important}
 .tabla th>:is(button,a.tabla-orden){padding-left:var(--ttk-espacio-8);padding-right:var(--ttk-espacio-8)}
 .tabla td:has(.tabla-recorte){max-width:0;width:50%;white-space:nowrap}
+/* 02-12-2026 Claude (Frankie: «¿ves todo el espacio que está vacío en cada fila?»): la flecha de ordenar solo sale en la columna ordenada; en las demás, al pasar el ratón el nombre se subraya. Así una columna de iconos mide lo que su nombre, no nombre + flecha. */
+.tabla th:not([aria-sort])>:is(button,a.tabla-orden)::after{display:none}
+.tabla th:not([aria-sort])>:is(button,a.tabla-orden):is(:hover,:focus-visible){text-decoration:underline!important;text-underline-offset:var(--ttk-espacio-4)}
 .tabla td .etiqueta-info:has(>.tabla-recorte){max-width:calc(100% - var(--ttk-espacio-24))}
 .tabla .tabla-recorte{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .tabla td:has(>.etiqueta-info),.tabla td:has(>span>.etiqueta-info){white-space:nowrap}
