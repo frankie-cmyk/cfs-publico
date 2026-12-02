@@ -1176,6 +1176,8 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       caja.innerHTML = '<p class="aviso-cab">Envíos de prueba (solo lo ves porque has entrado en Madre). Pulsa Rellenar y luego Verificar.</p><div class="nx-vp-casos">' +
         casos.map(function (o, i) { return '<div class="nx-vp-caso"><b>' + esc(o.t) + '</b><span>CFScode: <code>' + esc(o.cc) + '</code></span><span>Clave: <code>' + esc(o.k) + '</code></span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="' + i + '">Rellenar</button></div>'; }).join('') +
         '<div class="nx-vp-caso"><b>Clave equivocada</b><span>El primero con otra clave: sale el aviso de error.</span><button type="button" class="boton boton-secundario boton-pequeno" data-caso="mal">Rellenar</button></div>' +
+        '<div class="nx-vp-caso"><b>No tengo clave</b><span>Rellena uno, pulsa «No tengo clave» y elige remitente o destinatario: la plataforma envía la clave a su correo.</span></div>' +
+        '<div class="nx-vp-caso"><b>Acta notarial</b><span>Tras verificar, Descargar CfsData → Acta notarial: se ve el formulario; en el nexo no se envía (tiene coste).</span></div>' +
         '<div class="nx-vp-caso"><b>CRC</b><span>En la pestaña CRC, sube cualquier fichero: el Verify de pruebas da su código.</span></div></div>';
       main.querySelector('.nx-verify-ret').insertAdjacentElement('beforebegin', caja);
       Q('[data-caso]', caja).forEach(function (b) { b.addEventListener('click', function () {
@@ -1226,7 +1228,13 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       b.addEventListener('click', function () {
         var falta = !code.value.trim(); marca(code, 'nx-v-code-error', falta);
         if (falta) { code.focus(); return; }
-        aviso(fc, 'Esta página es la del nexo: no se envía ninguna clave. En Tatanka, la plataforma enviaría la clave al ' + b.getAttribute('data-quien') + ' de esa comunicación.');
+        cargando('Pidiendo la clave…');
+        var f = new FormData(); f.append('cfscode', code.value.trim()); f.append('tipo_key', b.getAttribute('data-quien'));
+        fetch('/nexo-motor/?verify=clave', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(function (html) {
+          var t = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+          if (!t || /no son v[aá]lidos|error|no existe/i.test(t)) { error(t || 'No se ha podido pedir la clave.'); return; }
+          salida.innerHTML = '<div class="aviso-info" role="status"><p class="aviso-cab" style="margin:0">' + esc(t) + '</p></div>';
+        }, function () { error('No se ha podido pedir ahora la clave. Vuelve a intentarlo.'); });
       });
     });
     var fr = main.querySelector('form[data-p="crc"]'), fi = fr.querySelector('.archivo-input');

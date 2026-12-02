@@ -220,7 +220,7 @@ function nx_transforma( $html ) {
 
 /* Verify de pruebas (Claude 02-12-2026, Frankie: «el nexo pregunta en directo al Verify de pruebas», «hazlo»). La página de Verify del nexo
    pregunta aquí y esto lo pasa tal cual a sandbox.confirmsign.com/verify: el CFScode con las posiciones de la clave, o el fichero para su CRC.
-   Solo consulta: no pide claves (eso envía correos) ni solicita actas. Devuelve la respuesta de Verify; el nexo la pinta con las piezas del manual. */
+   Consulta, y pide la clave cuando se pulsa «No tengo clave» (la envía la plataforma). No solicita actas. Devuelve la respuesta de Verify; el nexo la pinta con las piezas del manual. */
 if ( isset( $_GET['verify'] ) ) {
 	header( 'Content-Type: text/html; charset=utf-8' ); header( 'Cache-Control: no-store' );
 	if ( 'POST' !== ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) || ! function_exists( 'curl_init' ) ) { http_response_code( 405 ); exit; }
@@ -239,6 +239,12 @@ if ( isset( $_GET['verify'] ) ) {
 		$cc = isset( $_POST['cfscode'] ) ? trim( (string) $_POST['cfscode'] ) : ''; $po = isset( $_POST['posiciones'] ) ? (string) $_POST['posiciones'] : ''; $va = isset( $_POST['valores'] ) ? (string) $_POST['valores'] : '';
 		if ( ! preg_match( '/^[A-Za-z0-9_]{6,80}$/', $cc ) || ! preg_match( '/^[1-7]{1,7}$/', $po ) || ! preg_match( '/^[A-Za-z0-9]{1,7}$/', $va ) || strlen( $po ) !== strlen( $va ) ) { http_response_code( 400 ); exit; }
 		$url = $V . 'verify_cfscode'; $post = http_build_query( array( 'cfscode' => $cc, 'posiciones' => $po, 'valores' => $va ) );
+	} elseif ( 'clave' === $q ) {
+		/* «No tengo clave» (Frankie 02-12-2026: «hay que poner ya opciones para crear todos los recorridos»): la plataforma envía la clave
+		   al remitente o al destinatario de esa comunicación, como hace el Verify de pruebas. */
+		$cc = isset( $_POST['cfscode'] ) ? trim( (string) $_POST['cfscode'] ) : ''; $tk = isset( $_POST['tipo_key'] ) ? (string) $_POST['tipo_key'] : '';
+		if ( ! preg_match( '/^[A-Za-z0-9_]{6,80}$/', $cc ) || ! in_array( $tk, array( 'remitente', 'destinatario' ), true ) ) { http_response_code( 400 ); exit; }
+		$url = $V . 'pedir_keys'; $post = http_build_query( array( 'cfscode' => $cc, 'tipo_key' => $tk ) );
 	} elseif ( 'crc' === $q ) {
 		$fi = isset( $_FILES['file'] ) ? $_FILES['file'] : null;
 		if ( ! $fi || UPLOAD_ERR_OK !== (int) $fi['error'] || (int) $fi['size'] <= 0 || (int) $fi['size'] > 20 * 1024 * 1024 || ! is_uploaded_file( $fi['tmp_name'] ) ) { http_response_code( 400 ); exit; }
