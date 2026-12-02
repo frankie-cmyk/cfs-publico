@@ -235,7 +235,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				$junta( 'Nivel', 'Cuenta', 'Nivel / Cuenta' );
 				$junta( 'Consumo acumulado', 'Consumo disponible', 'Consumo / Disponible' );
 				/* 02-12-2026 (Frankie: «el user puede ser mail / telf, deben ser seguidos»): el teléfono va debajo del correo, en la misma celda. */
-				foreach ( $trs as $n => $tr ) { $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; if ( '' === $tel ) { continue; } foreach ( iterator_to_array( $x->query( './td', $tr ) ) as $tdu ) { if ( $x->query( './/a[contains(@href,"cliente/")]', $tdu )->length ) { $tdu->appendChild( $d->createElement( 'br' ) ); $tdu->appendChild( $d->createTextNode( $tel ) ); break; } } }
+				foreach ( $trs as $n => $tr ) { $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; if ( '' === $tel ) { continue; } foreach ( iterator_to_array( $x->query( './td', $tr ) ) as $tdu ) { if ( $x->query( './/a[contains(@href,"cliente/")]', $tdu )->length ) { $lu = $x->query( './/a[contains(@href,"cliente/")]', $tdu )->item( 0 ); $lu->setAttribute( 'title', trim( $lu->textContent ) ); $tdu->appendChild( $d->createElement( 'br' ) ); $tdu->appendChild( $d->createTextNode( $tel ) ); break; } } }
 				if ( ! preg_match( '/tabla-marco/', (string) $tc->parentNode->getAttribute( 'class' ) ) ) { $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $tc->parentNode->replaceChild( $w, $tc ); $w->appendChild( $tc ); }
 			}
 		}
@@ -347,7 +347,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn28_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn29_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }

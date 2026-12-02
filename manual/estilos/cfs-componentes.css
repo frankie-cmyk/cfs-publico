@@ -1056,3 +1056,5 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla.tabla-compacta th>:is(button,a.tabla-orden):hover::after,.tabla.tabla-compacta th[aria-sort]>:is(button,a.tabla-orden)::after{opacity:1}
 .tabla.tabla-compacta td .icono{--icono-tam:var(--ttk-icono)}
 .tabla.tabla-compacta td .estado{min-height:var(--ttk-espacio-24);padding:0 var(--ttk-espacio-4)}
+/* En la tabla compacta, un enlace largo (un correo) se corta con «…» a 174 y se lee entero al pasar el ratón. */
+.tabla.tabla-compacta td a{display:inline-block;max-width:var(--ttk-boton-ancho-min);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
