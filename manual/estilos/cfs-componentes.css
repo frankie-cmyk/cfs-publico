@@ -1103,6 +1103,6 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .franja-accion-abajo.franja-accion-oculta{transform:translateY(110%)}/* 02-12-2026 Claude (Frankie: «la de arriba tiene que ir pegada a la cabecera, sin espacio»): si la cabecera va seguida de una franja de acción y su banda de apartados está vacía, la banda no se pinta y la franja queda pegada al menú. */
 .cabecera:has(+ .franja-accion) .cabecera-banda:not(:has(a,button)){display:none}
 
-/* 02-12-2026 Claude (Frankie: «en nexoRHN nos falta el footer»): el pie alinea su contenido con la página por sí mismo (contenedor de 1360 en ordenador, como la cabecera), sin depender del marco de cada web. Medido igual que el de Madre: columnas desde 170 en una ventana de 1700. */
-@media (min-width:1025px){.pie{padding-left:max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2));padding-right:max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2))}}
+/* 02-12-2026 Claude (Frankie: «en nexoRHN nos falta el footer»): el pie alinea su contenido con la página por sí mismo (contenedor de 1360 en ordenador, como la cabecera) cuando va suelto en la página; en Madre lo alinea su plantilla. Medido igual que el de Madre: columnas desde 170 en una ventana de 1700. */
+@media (min-width:1025px){body>.pie{padding-left:max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2));padding-right:max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2))}}
 main.contenedor + .pie{margin-top:var(--ttk-espacio-64)}
