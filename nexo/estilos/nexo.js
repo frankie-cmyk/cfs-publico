@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202e'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202f'; document.head.appendChild(l);
 })();
 
 
@@ -1011,19 +1011,24 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       casillas += pide ? '<input class="campo nx-verify-cifra" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Posición ' + (i + 1) + ' de la clave" data-i="' + i + '">' : '<input class="campo nx-verify-cifra" value="*" disabled aria-label="Posición ' + (i + 1) + ': no se pide">';
     }
     var nums = pos.map(function (p) { return p + 1; });
-    var U = '/nexo-motor/?a=%2Fuploads%2F';
-    var tarjeta = function (t, ps) { return '<article class="seccion nx-verify-compulsa"><h3 class="seccion-cabeza">' + t + '</h3>' + ps.map(function (p) { return '<p class="seccion-texto">' + p + '</p>'; }).join('') + '</article>'; };
+    /* Todo el contenido sale en directo de la página «verify» del gestor de contenidos de Tatanka (001_SubHome), como manda la
+     * instrucción del nexo: el hero, la información (las dos compulsas) y la banda de API. Aquí solo va el diseño y la herramienta
+     * de verificar, que es de la plataforma (Frankie 02-12-2026: «todo lo de nexo debe beber de las mismas fuentes que Tatanka»). */
+    var CMS = 'https://cms-sandbox.confirmsign.com';
+    var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var img = function (m) { return m && m.url ? (/^https?:/.test(m.url) ? m.url : CMS + m.url) : ''; };
+    var parrafos = function (bl) { return (bl || []).map(function (b) { return '<p>' + esc((b.children || []).map(function (c) { return c.text || ''; }).join('')) + '</p>'; }).join(''); };
+    var sinMd = function (t) { return String(t || '').replace(/^#+\s*/gm, '').replace(/\s*\n\s*/g, ' ').trim(); };
+    function dibuja(v) {
+      var h = v && v.hero_banner && v.hero_banner.mainBanner, dos = v && v.twoColText, api = v && v.banner_api && v.banner_api.banner;
     main.innerHTML =
       '<div class="nx-verify">' +
-        /* Plantilla «Una portada de sección» del manual (Frankie 02-12-2026: «usemos la plantilla de seccion para verify»):
-         * 1 portada (con la herramienta debajo, como el buscador de la portada de Tatanka), 2 ¿cómo funciona?, 8 banda de API.
-         * Verify no tiene carruseles, ni servicios, ni su propia banda de Verify: esos bloques se quitan, el orden se mantiene. */
-        '<section class="portada-tatanka nx-verify-portada"><div class="portada-fondo" style="background-image:url(' + U + 'fondo_verify_mobile_d39dfbb627.png)"></div>' +
-          '<h1 class="portada-titulo">Verificación en línea</h1>' +
-          '<p>Comprueba tus evidencias y documentos al instante.</p>' +
-          '<p>Consulta el estado y las interacciones de tus comunicaciones desde tu área de usuario. En VERIFY también puedes comprobar la integridad de los documentos y solicitar una compulsa notarial.</p></section>' +
+        /* Plantilla «Una portada de sección» del manual: 1 hero, (la herramienta), 4 información, 8 banda de API. */
+        (h ? '<section class="portada-tatanka nx-verify-portada"><div class="portada-fondo" style="background-image:url(' + esc(img(h.imagenFondo)) + ')"></div>' +
+          '<h1 class="portada-titulo">' + esc(h.titulo) + '</h1>' + parrafos(h.texto) + '</section>' :
+          '<section class="aviso-info" role="status"><p class="aviso-cab">No se ha podido leer ahora el gestor de contenidos de Tatanka.</p></section>') +
         '<div class="reticula nx-verify-ret" id="verificar">' +
-          '<article class="texto-caja col-9 nx-verify-caja">' +
+          '<article class="texto-caja col-12 nx-verify-caja">' +
             '<h2 class="intro-titulo">Verificar</h2>' +
             '<div class="filtro-chips nx-verify-pestanas" role="tablist" aria-label="Qué quieres comprobar">' +
               '<button type="button" class="chip chip-elegida" role="tab" aria-pressed="true" aria-selected="true" data-p="cfs">CFScode</button>' +
@@ -1052,18 +1057,11 @@ window.nxCarrusel = function (list, ant, sig, modo) {
           '<section class="aviso-info nx-verify-resultado" hidden role="status"></section>' +
         '</form>' +
           '</article>' +
-          '<aside class="seccion col-3 nx-verify-necesitas"><h3 class="seccion-cabeza">Qué necesitas</h3>' +
-            '<p class="seccion-texto">El CFScode, tal y como aparece en el documento CfsData.</p>' +
-            '<p class="seccion-texto">Las cifras de tu clave que se piden. Si no la tienes, pídela como remitente o como destinatario.</p>' +
-            '<p class="seccion-texto">Para la compulsa CRC, el fichero que quieres comprobar.</p></aside>' +
         '</div>' +
-        '<section class="nx-verify-como" id="como-funciona"><h2 class="titulo-bloque">Cómo funciona</h2><div class="nx-verify-compulsas">' +
-          tarjeta('Compulsa por cfsData', ['En el momento del envío se estampa el CfsCode, una codificación única para cada comunicación generada, que responde, además de a la identificación del emisor, destinatario y datos máquina; al cómputo global de todos los procesos de la plataforma.', 'Para extraer el original, debes introducir el CfsCode, tal y como aparece en el documento CfsData y el sistema te devolverá el estado y contenidos de la comunicación que se corresponde con el envío concreto que estás verificando. Te incluirá todos los ficheros adjuntos y contenidos de la comunicación.']) +
-          tarjeta('Compulsa CRC', ['Todos los ficheros adjuntos enviados a través de la plataforma Confirmsign quedan estampados con el código CRC que garantizan su posterior consulta (Código Universal) y permite saber si el fichero ha sido manipulado o no.', 'Para realizar la compulsa y comprobar si el fichero es el original, sube el fichero y el sistema te devolverá el código CRC del mismo. Comprueba que se corresponde con el código CRC que está impreso en el CfsData, esto significa que el fichero no ha sido manipulado y es el original enviado.']) +
-        '</div></section>' +
-        '<section class="banda-foto nx-verify-api"><img class="banda-foto-fondo" src="' + U + 'shutterstock_2748144023_3_8e9b015cab.png" alt="">' +
-          '<div class="banda-foto-contenido"><h2>Integra tus comunicaciones certificadas en tus propios sistemas mediante API y webhooks</h2>' +
-          '<p>Envía comunicaciones, consulta su estado y accede a evidencias y documentos. Recibe automáticamente cada actualización.</p></div></section>' +
+        (dos ? '<section class="nx-verify-como" id="como-funciona"><h2 class="titulo-bloque">' + esc(dos.title) + '</h2><div class="nx-verify-compulsas">' +
+          [dos.col1, dos.col2].map(function (t) { return '<article class="seccion nx-verify-compulsa"><p class="seccion-texto">' + esc(t) + '</p></article>'; }).join('') + '</div></section>' : '') +
+        (api ? '<section class="banda-foto nx-verify-api"><img class="banda-foto-fondo" src="' + esc(img(api.bgImage)) + '" alt="">' +
+          '<div class="banda-foto-contenido"><h2>' + esc(sinMd(api.title)) + '</h2><p>' + esc(api.content) + '</p></div></section>' : '') +
       '</div>';
     var Q = function (s, r) { return [].slice.call((r || main).querySelectorAll(s)); };
     var aviso = function (form, txt) { var r = form.querySelector('.nx-verify-resultado'); r.textContent = txt; r.hidden = false; };
@@ -1112,7 +1110,10 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       if (falta) { return; }
       aviso(fr, nota);
     });
-    if (location.hash === '#como-funciona') { d.getElementById('como-funciona').scrollIntoView(); }
+    if (location.hash === '#como-funciona' && d.getElementById('como-funciona')) { d.getElementById('como-funciona').scrollIntoView(); }
+    }
+    fetch(CMS + '/api/sub-homes?filters[name][$eq]=verify&populate[hero_banner][populate][mainBanner][populate]=*&populate[twoColText]=*&populate[banner_api][populate][banner][populate]=*', { credentials: 'omit' })
+      .then(function (r) { return r.json(); }).then(function (j) { dibuja(j && j.data && j.data[0]); }, function () { dibuja(null); });
   }
   pinta(); if (d.readyState === 'loading') { d.addEventListener('DOMContentLoaded', pinta); }
 })();
