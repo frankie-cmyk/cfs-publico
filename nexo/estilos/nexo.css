@@ -931,3 +931,5 @@ html.nx-verify-pagina .nx-verify-salida section{margin-top:0!important}
 .MainFooter-module__o_LRqG__homeFooterLogo.MainFooter-module__o_LRqG__homeFooterLogo img{height:var(--ttk-espacio-40);width:auto;max-width:none}
 footer:has(.MainFooter-module__o_LRqG__homeFooterMain) a{color:var(--ttk-color-texto-sobre-oscuro-suave)}
 .SearchBar-module__goJ7oq__searchBar .Button-module__xDwtkW__button.Button-module__xDwtkW__button{min-height:var(--ttk-boton-alto,40px);height:var(--ttk-boton-alto,40px)}
+/* 02-12-2026 (Frankie: «aplícalo en todo, con plantillas»): páginas de texto, ayuda y preguntas: el título queda a 64 de la cabecera, como el manual (antes 113 y 80). */
+[class*="FooterContentPage-module__"][class*="__draftSection"]:has(h1){margin-top:var(--ttk-espacio-64)!important;padding-top:0!important}
