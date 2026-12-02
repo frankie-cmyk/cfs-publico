@@ -1050,3 +1050,7 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla.tabla-compacta th>:is(button,a.tabla-orden){padding:var(--ttk-espacio-8)}
 .tabla.tabla-compacta td a{overflow-wrap:anywhere}
 .tabla.tabla-compacta .tabla-bandera{font-size:var(--ttk-letra-parrafo);line-height:1;cursor:default}
+.tabla.tabla-compacta th{font-size:var(--ttk-letra-nota)!important;line-height:var(--ttk-letra-minima-alto)!important}
+.tabla.tabla-compacta th>:is(button,a.tabla-orden){position:relative;gap:0}
+.tabla.tabla-compacta th>:is(button,a.tabla-orden)::after{position:absolute;right:0;top:50%;transform:translateY(-50%);width:var(--ttk-espacio-12);height:var(--ttk-espacio-12);opacity:0}
+.tabla.tabla-compacta th>:is(button,a.tabla-orden):hover::after,.tabla.tabla-compacta th[aria-sort]>:is(button,a.tabla-orden)::after{opacity:1}
