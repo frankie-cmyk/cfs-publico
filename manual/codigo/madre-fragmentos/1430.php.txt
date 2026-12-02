@@ -247,6 +247,8 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				};
 				$junta( 'Nombre', 'Empresa', 'Nombre / Empresa', false, ' · ' );
 				$junta( 'Localidad', 'Provincia', 'Localidad / Provincia', false, ' · ' );
+				/* 02-12-2026 (Frankie: «el código postal debe ir con la localidad»): el código postal va delante de la localidad, en su celda. */
+				$junta( 'Localidad / Provincia', 'Código postal', 'Localidad / Provincia', true );
 				$junta( 'Localidad / Provincia', 'País', 'Localidad / Provincia', true );
 				$junta( 'Nivel', 'Cuenta', 'Nivel / Cuenta', false, true );
 				$junta( 'Consumo acumulado', 'Consumo disponible', 'Consumo / Disponible', false, true );
@@ -391,7 +393,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn34_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn35_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
