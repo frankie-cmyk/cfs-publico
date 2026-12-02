@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202zh'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202zi'; document.head.appendChild(l);
 })();
 
 
@@ -439,8 +439,8 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     d.documentElement.classList.add('nx-usuario', 'nx-edicion');
     var LAPIZ = '<span class="nx-ed-lapiz" aria-hidden="true"><span class="icono" data-icono="pencil-edit-02"></span></span>';
     var hazBarra = function (arriba) {
-      var b = d.createElement('div'); b.className = 'nx-barra-edicion nx-barra-lima' + (arriba ? ' nx-barra-arriba' : ' nx-barra-abajo nx-barra-oculta');
-      b.innerHTML = '<div class="nx-barra-edicion-dentro"><span class="nx-barra-edicion-texto"></span><span class="nx-barra-edicion-botones"><button type="button" class="boton boton-secundario nx-ed-guardar">GUARDAR</button><button type="button" class="boton boton-principal nx-ed-publicar">PUBLICAR</button><button type="button" class="nx-ed-ojo" title="Ver como la verá todo el mundo" aria-label="Ver como la verá todo el mundo"><span class="icono" data-icono="view" aria-hidden="true"></span></button></span></div>';
+      var b = d.createElement('div'); b.className = 'franja-accion nx-barra-edicion nx-barra-lima' + (arriba ? ' nx-barra-arriba' : ' franja-accion-abajo franja-accion-oculta nx-barra-abajo'); /* 02-12-2026 (Frankie, CAMBIALO): la franja de acción del manual. */
+      b.innerHTML = '<div class="franja-accion-dentro nx-barra-edicion-dentro"><span class="franja-accion-texto nx-barra-edicion-texto"></span><span class="franja-accion-botones nx-barra-edicion-botones"><button type="button" class="boton boton-secundario nx-ed-guardar">GUARDAR</button><button type="button" class="boton boton-principal nx-ed-publicar">PUBLICAR</button><button type="button" class="nx-ed-ojo" title="Ver como la verá todo el mundo" aria-label="Ver como la verá todo el mundo"><span class="icono" data-icono="view" aria-hidden="true"></span></button></span></div>';
       return b;
     };
     var arriba = hazBarra(true), abajo = hazBarra(false);
@@ -481,13 +481,12 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       var h = d.querySelector('main h1'), lat = d.querySelector('.lat');
       if (!h || !lat) { return false; }
       var tit = h.textContent.trim();
-      arriba.querySelector('.nx-barra-edicion-texto').innerHTML = '<span class="nx-barra-linea"><span class="nx-barra-tit"><b>Estás editando:</b> ' + esc(tit) + '</span><span class="nx-barra-sep">·</span><button type="button" class="nx-ed-meta nx-ed-meta-link">Ver metadatos</button></span><span class="nx-barra-aviso">Pulsa cualquier parte con contorno para cambiarla. Cuando la publiques, el equipo de Confirmsign la revisará y validará antes de que sea pública.</span>';
-      abajo.querySelector('.nx-barra-edicion-texto').innerHTML = '<span class="nx-barra-linea"><span class="nx-barra-tit">Editando · ' + esc(tit) + '</span><span class="nx-barra-sep">·</span><button type="button" class="nx-ed-meta nx-ed-meta-link">Ver metadatos</button></span>';
+      arriba.querySelector('.nx-barra-edicion-texto').innerHTML = '<span class="franja-accion-linea nx-barra-linea"><span class="nx-barra-tit"><b>Estás editando:</b> ' + esc(tit) + '</span><span class="nx-barra-sep">·</span><button type="button" class="nx-ed-meta nx-ed-meta-link">Ver metadatos</button></span><span class="franja-accion-aviso nx-barra-aviso">Pulsa cualquier parte con contorno para cambiarla. Cuando la publiques, el equipo de Confirmsign la revisará y validará antes de que sea pública.</span>';
+      abajo.querySelector('.nx-barra-edicion-texto').innerHTML = '<span class="franja-accion-linea nx-barra-linea"><span class="nx-barra-tit">Editando · ' + esc(tit) + '</span><span class="nx-barra-sep">·</span><button type="button" class="nx-ed-meta nx-ed-meta-link">Ver metadatos</button></span>';
       var cab = d.querySelector('header'); if (cab && !arriba.parentNode) { cab.insertAdjacentElement('afterend', arriba); }
-      if ('IntersectionObserver' in window) { new IntersectionObserver(function (e) { abajo.classList.toggle('nx-barra-oculta', e[0].isIntersecting); }).observe(arriba); } else { abajo.classList.remove('nx-barra-oculta'); }
-      /* 02-12-2026 (Frankie: «esta banda se queda siempre por encima del footer, nunca lo tapa»): como la franja de acción del manual. */
-      var apoya = function () { var p = document.querySelector('footer'); var sobra = p ? Math.max(0, innerHeight - p.getBoundingClientRect().top) : 0; abajo.style.bottom = sobra + 'px'; };
-      addEventListener('scroll', apoya, { passive: true }); addEventListener('resize', apoya); apoya();
+      /* 02-12-2026 (Frankie, CAMBIALO: «las bandas flotantes, ambas deben comportarse igual»): el comportamiento (copia fija abajo al bajar, apoyada sobre el pie) lo hace el guion del manual, cfs-franja.js, con esta pareja de franjas. */
+      abajo.id = 'nx-franja-abajo'; arriba.setAttribute('data-franja-abajo', '#nx-franja-abajo');
+      if (!d.querySelector('script[src*="cfs-franja.js"]')) { var sf = d.createElement('script'); sf.src = '/manual/estilos/cfs-franja.js?v=20261202a'; d.head.appendChild(sf); }
       Q('.nx-ed-guardar').forEach(function (b) { b.addEventListener('click', function () { aviso('Esto es una maqueta: todavía no guarda en Tatanka.'); }); });
       /* Datos para Google, cada uno junto a lo que refleja (Frankie, 18-11-2026): el título de Google bajo el título de la plantilla y el texto de Google bajo la entradilla. La dirección y la dirección principal las pone Confirmsign: se ven, no se cambian. METADATOS de la barra lleva hasta el primero. */
       var metaV = null;

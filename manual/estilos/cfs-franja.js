@@ -7,9 +7,10 @@
   function prepara(f) {
     if (f.hasAttribute('data-franja-lista') || f.classList.contains('franja-accion-abajo')) { return; }
     f.setAttribute('data-franja-lista', '');
-    var c = f.cloneNode(true); c.removeAttribute('data-franja-lista');
-    c.classList.add('franja-accion-abajo', 'franja-accion-oculta'); c.setAttribute('aria-hidden', 'true'); c.inert = true;
-    document.body.appendChild(c);
+    /* Si la página ya trae su copia (data-franja-abajo="#id", p. ej. el editor de nexoTTK, que necesita sus propios botones), se usa esa; si no, se copia la de arriba. */
+    var par = f.getAttribute('data-franja-abajo'), c = par ? document.querySelector(par) : null;
+    if (!c) { c = f.cloneNode(true); c.removeAttribute('data-franja-lista'); c.removeAttribute('data-franja-abajo'); c.classList.add('franja-accion-abajo', 'franja-accion-oculta'); document.body.appendChild(c); }
+    c.setAttribute('aria-hidden', 'true'); c.inert = true;
     var ve = function (abajo) { c.classList.toggle('franja-accion-oculta', !abajo); c.inert = !abajo; if (abajo) { c.removeAttribute('aria-hidden'); } else { c.setAttribute('aria-hidden', 'true'); } };
     new IntersectionObserver(function (e) { var r = e[0]; ve(!r.isIntersecting && r.boundingClientRect.top < 0); }).observe(f);
     /* 02-12-2026 (Frankie: «esta banda se queda siempre por encima del footer, nunca lo tapa»): cuando el pie entra en la ventana, la copia sube con él y se apoya encima. */

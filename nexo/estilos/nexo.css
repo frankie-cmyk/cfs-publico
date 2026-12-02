@@ -381,12 +381,9 @@ html.nx-buscador [class*="DraftPagination-module__"][class*="__pageSize"] select
 .nx-mis-plantillas-flechas .boton{min-width:var(--nx-boton-ancho-min);text-decoration:none}
 .nx-apagado{opacity:var(--ttk-boton-desactivado,.4);pointer-events:none}
 @media (max-width:767px){.nx-fila-plantilla{grid-template-columns:1fr;gap:0}.nx-fila-foto{min-height:var(--nx-fila-foto-alto-min-2)}.nx-fila-centro{padding:var(--ttk-espacio-16)}.nx-fila-lado{border-left:0;border-top:var(--ttk-borde) solid var(--ttk-color-linea)}}
-.nx-barra-edicion{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ttk-color-fondo-oscuro,var(--ttk-color-fondo-oscuro));box-shadow:var(--ttk-sombra-flotante,0 -4px 16px rgba(0,21,36,.18))}
-.nx-barra-edicion-dentro{box-sizing:border-box;max-width:var(--nx-barra-edicion-dentro-ancho-max);margin:0 auto;padding:var(--ttk-espacio-16) var(--ttk-espacio-40);display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-16)}
-.nx-barra-edicion-texto{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--ttk-peso-normal) var(--ttk-letra-pequena)/var(--ttk-letra-pequena-alto) var(--ttk-font-textos);color:var(--ttk-color-texto-sobre-oscuro,var(--ttk-color-texto-sobre-oscuro))}
-.nx-barra-edicion-botones{display:flex;gap:var(--ttk-espacio-12);flex:0 0 auto}
+/* 02-12-2026 Claude (Frankie, CAMBIALO: «las bandas flotantes, ambas deben comportarse igual y tener los estilos oportunos a sus entornos»): la franja del editor es la «franja de acción» del manual (franja-accion…, cfs-franja.js); aquí solo queda lo propio del editor (título cortado, Ver metadatos, ojo, aviso de cambios). Copia anterior: Nexo_/zz_Versiones anteriores/2026-12-02 2118 nexo.css. */
+.nx-barra-linea .nx-ed-meta{font:inherit}
 html.nx-edicion body{padding-bottom:var(--ttk-espacio-80)}
-@media (max-width:767px){.nx-barra-edicion-dentro{padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}.nx-barra-edicion-texto{display:none}.nx-barra-edicion-botones{width:100%}.nx-barra-edicion-botones .boton{flex:1;min-width:0}}
 
 /* Área de usuario (Claude 18-11-2026, Frankie: «ok»). Índice de las copias de las páginas de dentro de Tatanka; solo para quien ha entrado en m-cfs.us. Rejilla de 1360, filas como la fila de plantilla: nombre en Párrafo negrita, ruta y fecha en Pequeño gris, botón secundario a la derecha. Volver atrás: borrar este bloque. */
 .nx-zona{max-width:var(--nx-zona-ancho-max);margin:var(--ttk-espacio-80) auto var(--ttk-espacio-80);padding:0 var(--ttk-espacio-40);box-sizing:content-box}
@@ -468,10 +465,6 @@ footer:has(.MainFooter-module__o_LRqG__homeFooterMain){height:auto!important;min
 @media (max-width:767px){.nx-fila-plantilla.nx-fila-plantilla{grid-template-columns:1fr}.nx-fila-foto.nx-fila-foto{min-height:0;width:100%}}
 
 /* Maqueta de edición en su sitio (18-11-2026, Frankie): barra bajo el menú y fija abajo al bajar; contorno de puntos Verde 800 con lápiz en lo editable; columna derecha apagada. */
-.nx-barra-edicion.nx-barra-arriba{position:relative;left:auto;right:auto;bottom:auto;z-index:2;box-shadow:none}
-.nx-barra-edicion.nx-barra-abajo{transition:transform var(--ttk-tiempo-rapido) ease}
-.nx-barra-edicion.nx-barra-oculta{transform:translateY(110%)}
-.nx-barra-edicion-texto b{font-weight:var(--ttk-peso-negrita)}
 .nx-ed{position:relative;outline:var(--ttk-borde) dashed var(--ttk-color-correcto,var(--ttk-color-correcto));outline-offset:6px;border-radius:var(--ttk-radio-pequeno,var(--ttk-radio-pequeno));cursor:text;transition:background-color var(--ttk-tiempo-rapido)}
 html:not(.nx-ed-vista) .nx-ed:hover,html:not(.nx-ed-vista) .nx-ed:focus-within,html:not(.nx-ed-vista) .nx-ed:focus{outline-style:solid;background-color:color-mix(in srgb,var(--ttk-color-acento) 18%,transparent)}
 .nx-ed[contenteditable]:focus{outline-width:var(--ttk-foco)}
@@ -486,8 +479,6 @@ html:not(.nx-ed-vista) .nx-ed:hover,html:not(.nx-ed-vista) .nx-ed:focus-within,h
 .nx-ed-aviso{position:fixed;left:50%;bottom:var(--ttk-espacio-80);transform:translate(-50%,16px);opacity:0;z-index:60;background:var(--ttk-color-fondo-oscuro,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro);font:var(--ttk-peso-normal) var(--ttk-letra-pequena)/var(--ttk-letra-pequena-alto) var(--ttk-font-textos);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border-radius:var(--ttk-radio-pequeno,var(--ttk-radio-pequeno));box-shadow:var(--ttk-sombra-flotante,0 4px 16px rgba(0,21,36,.24));transition:opacity var(--ttk-tiempo-rapido),transform var(--ttk-tiempo-rapido);pointer-events:none}
 .nx-ed-aviso.nx-ed-aviso-ver{opacity:1;transform:translate(-50%,0)}
 /* Barra de edición en Lima 800 con letra noche (Frankie, 18-11-2026: «la banda es lima, no noche»); «Guardar» es el botón principal sobre claro. */
-.nx-barra-edicion.nx-barra-lima{background:var(--ttk-color-acento,var(--ttk-color-acento))}
-.nx-barra-lima .nx-barra-edicion-texto{color:var(--ttk-color-texto,var(--ttk-color-texto))}
 /* Caso 1 de la edición: contador del título, en Pequeño gris (Poppins 12/16, noche 400), a 12 del título. */
 .nx-ed-contador{margin:var(--ttk-espacio-12) 0 0;font:var(--ttk-peso-normal) var(--ttk-letra-minima)/var(--ttk-letra-minima-alto) var(--ttk-font-textos);color:var(--ttk-color-texto-secundario,var(--ttk-color-texto-secundario))}
 .nx-ed-contador + *{margin-top:var(--ttk-espacio-16)}
@@ -547,9 +538,6 @@ html:not(.nx-ed-vista) .nx-ed:hover,html:not(.nx-ed-vista) .nx-ed:focus-within,h
 .compara .nx-ed-punto-mas{margin:var(--ttk-espacio-12) var(--ttk-espacio-16) var(--ttk-espacio-16)}
 
 /* Maqueta de edición: barra completa y datos para Google (18-11-2026) */
-.nx-barra-aviso{display:block;margin-top:var(--ttk-espacio-4);font:var(--ttk-peso-normal) var(--ttk-letra-minima)/var(--ttk-letra-minima-alto) var(--ttk-font-textos);white-space:normal}
-.nx-barra-abajo .nx-barra-aviso{display:none}
-.nx-barra-lima .boton-secundario{background:transparent;border-color:var(--ttk-color-control-borde-activo,var(--ttk-color-control-borde-activo));color:var(--ttk-color-texto,var(--ttk-color-texto))}
 .nx-barra-lima .boton-secundario.nx-ed-cambiada{outline:var(--ttk-foco) solid var(--ttk-color-correcto,var(--ttk-color-correcto));outline-offset:var(--ttk-foco)}
 .nx-ed-velo{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:var(--ttk-espacio-24);background:color-mix(in srgb,var(--ttk-color-fondo-oscuro) 56%,transparent)}
 .nx-ed-velo.nx-ed-velo-ver{display:flex}
@@ -635,7 +623,6 @@ html.nx-ed-meta-ver .nx-ed-gc{display:flex!important}
 .nx-ed-meta-link{display:inline;padding:0;border:0;background:none;font:inherit;font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto,var(--ttk-color-texto));text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .nx-ed-meta-link:hover{color:var(--ttk-color-correcto,var(--ttk-color-correcto))}
 .nx-ed-meta-link.nx-on{color:var(--ttk-color-correcto,var(--ttk-color-correcto))}
-.nx-barra-linea{display:flex;align-items:baseline;gap:var(--ttk-espacio-4);min-width:0}
 .nx-barra-tit{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nx-barra-sep,.nx-ed-meta-link{flex:0 0 auto;white-space:nowrap}
 .nx-ed-gc .nx-ed-gc-nota + .nx-ed-gz-eb{margin-top:var(--ttk-espacio-12)}
@@ -949,10 +936,3 @@ header.MainHeader-module__v9kkkG__cfs-header.MainHeader-module__v9kkkG__cfs-head
 .MainHeader-module__v9kkkG__cfs-header_user.MainHeader-module__v9kkkG__cfs-header_user{margin-top:var(--ttk-espacio-24)}
 .Navbar-module__cRh5nW__cfsPrimaryNavItem.Navbar-module__cRh5nW__cfsPrimaryNavItem:hover{text-decoration:underline}
 .Navbar-module__cRh5nW__cfsSecondaryNavItem.Navbar-module__cRh5nW__cfsSecondaryNavItem:hover,.Navbar-module__cRh5nW__cfsSecondaryNavItemActive.Navbar-module__cRh5nW__cfsSecondaryNavItemActive{color:var(--ttk-color-texto-suave)!important}
-
-/* 02-12-2026 Claude (Frankie: «la banda, tanto en Tatanka como en Rhino, debe tener el botón grande y la fuente principal en el título»): como la franja de acción del manual. */
-.nx-barra-edicion .nx-barra-edicion-botones .boton{min-height:var(--ttk-boton-alto-grande)}
-.nx-barra-edicion .nx-barra-linea{font-family:var(--ttk-font-titulos)}
-/* 02-12-2026 Claude (Frankie: «crece la primera línea y usa la segunda fuente, Georgia, para la segunda línea»): como la franja de acción del manual. */
-.nx-barra-edicion .nx-barra-linea,.nx-barra-edicion .nx-barra-linea .nx-ed-meta{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto)}
-.nx-barra-edicion .nx-barra-aviso{font-family:var(--ttk-font-acento);font-style:italic;font-weight:400}

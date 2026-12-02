@@ -1113,3 +1113,6 @@ main.contenedor + .pie{margin-top:var(--ttk-espacio-64)}
 .franja-accion-linea{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto)}
 .franja-accion-aviso{font-family:var(--ttk-font-acento);font-style:italic;font-weight:400} /* como .ttk-acento del manual: Georgia siempre en cursiva *//* Con franja de acción, antes del pie se deja además el alto de la franja, para que su copia apoyada sobre el pie no tape lo último de la página. */
 body:has(.franja-accion) main.contenedor + .pie{margin-top:calc(var(--ttk-espacio-64) + var(--ttk-boton-alto-grande) + 2 * var(--ttk-espacio-16))}
+
+/* 02-12-2026 Claude (Frankie, CAMBIALO: «las bandas flotantes, ambas deben comportarse igual y tener los estilos oportunos a sus entornos»): un botón secundario en la franja va sin fondo, con borde y texto oscuros sobre el color de acento (sacado de la franja del editor de nexoTTK). */
+.franja-accion .boton-secundario{background:transparent;border-color:var(--ttk-color-control-borde-activo);color:var(--ttk-color-texto)}
