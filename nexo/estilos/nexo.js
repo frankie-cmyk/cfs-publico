@@ -486,7 +486,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       var cab = d.querySelector('header'); if (cab && !arriba.parentNode) { cab.insertAdjacentElement('afterend', arriba); }
       /* 02-12-2026 (Frankie, CAMBIALO: «las bandas flotantes, ambas deben comportarse igual»): el comportamiento (copia fija abajo al bajar, apoyada sobre el pie) lo hace el guion del manual, cfs-franja.js, con esta pareja de franjas. */
       abajo.id = 'nx-franja-abajo'; arriba.setAttribute('data-franja-abajo', '#nx-franja-abajo');
-      if (!d.querySelector('script[src*="cfs-franja.js"]')) { var sf = d.createElement('script'); sf.src = '/manual/estilos/cfs-franja.js?v=20261202a'; d.head.appendChild(sf); }
+      if (!d.querySelector('script[src*="cfs-franja.js"]')) { var sf = d.createElement('script'); sf.src = '/manual/estilos/cfs-franja.js?v=20261202b'; d.head.appendChild(sf); }
       Q('.nx-ed-guardar').forEach(function (b) { b.addEventListener('click', function () { aviso('Esto es una maqueta: todavía no guarda en Tatanka.'); }); });
       /* Datos para Google, cada uno junto a lo que refleja (Frankie, 18-11-2026): el título de Google bajo el título de la plantilla y el texto de Google bajo la entradilla. La dirección y la dirección principal las pone Confirmsign: se ven, no se cambian. METADATOS de la barra lleva hasta el primero. */
       var metaV = null;
