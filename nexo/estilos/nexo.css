@@ -845,3 +845,8 @@ a.nx-ay-familia:hover{box-shadow:var(--ttk-sombra-flotante)}
 .nx-verify-compulsas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ttk-espacio-24);margin-top:var(--ttk-espacio-24)}
 @media (max-width:1023px){.nx-verify-ret>*{grid-column:1 / -1}}
 @media (max-width:767px){.nx-verify-cifras{grid-template-columns:repeat(7,minmax(0,1fr))}.nx-verify-compulsas{grid-template-columns:minmax(0,1fr)}.nx-verify-caja{padding:var(--ttk-espacio-16)}}
+/* Verify: la página sale de una de las legales; fuera su menú de la izquierda, a todo el ancho, y el título de la banda sin la raya de los títulos. */
+html.nx-verify-pagina [class*="layout-module__"][class*="__aside"]{display:none!important}
+html.nx-verify-pagina [class*="layout-module__"][class*="__layout"]{display:block!important}
+html.nx-verify-pagina [class*="layout-module__"][class*="__content"],html.nx-verify-pagina [class*="FooterContentPage-module__"][class*="__page"],html.nx-verify-pagina main{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;grid-column:auto!important}
+html.nx-verify-pagina .nx-verify-banda h1{border-left:0!important;padding-left:0!important}
