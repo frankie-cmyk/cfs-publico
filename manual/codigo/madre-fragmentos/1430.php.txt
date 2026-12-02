@@ -252,6 +252,8 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				$junta( 'Localidad / Provincia', 'País', 'Localidad / Provincia', true );
 				$junta( 'Nivel', 'Cuenta', 'Nivel / Cuenta', false, true );
 				$junta( 'Consumo acumulado', 'Consumo disponible', 'Consumo / Disponible', false, true );
+				/* 02-12-2026 (Frankie: «estado y facturación deben ir juntos»). */
+				$junta( 'Estado', 'Facturación', 'Estado / Facturación', false, true );
 				/* 02-12-2026 (Frankie: «cada registro debe ser una sola línea, no dos»): nombre y empresa, y localidad y provincia, en una línea; si no caben se cortan con «…» y se leen enteros al pasar el ratón. */
 				$hs2 = iterator_to_array( $x->query( './/thead/tr/th', $tc ) ); $ir = array();
 				foreach ( $hs2 as $k => $h ) { if ( in_array( trim( $h->textContent ), array( 'Nombre / Empresa', 'Localidad / Provincia' ), true ) ) { $ir[] = $k; } }
@@ -399,7 +401,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn36_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn37_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
