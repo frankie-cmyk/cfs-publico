@@ -115,3 +115,20 @@ body{margin:0;font-family:var(--ttk-font-textos);color:var(--ttk-color-texto);ba
 .m-inv-grupo[hidden],.m-inv tr[hidden]{display:none}
 .m-inv td a{color:var(--ttk-paleta-noche-800);text-decoration:underline;text-underline-offset:3px}
 @media (max-width:767px){.m-inv-filtros{position:static}.m-inv-filtros .campo{max-width:none}.m-inv-filtros .m-inv-cuantas{margin:0}}
+
+/* 02-12-2026 Claude (Frankie, 16:08): en el buscador de Hugeicons se ve claro cuáles ya están en la galería (verde, con marca) y cuál está seleccionado (noche). */
+.m-hi-ico{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 8px;border:var(--ttk-borde) solid var(--ttk-color-linea-suave);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);color:var(--ttk-color-texto);cursor:pointer;font:inherit;font-size:10px;line-height:1.2;word-break:break-all;text-align:center}
+.m-hi-ico:hover{border-color:var(--ttk-color-texto)}
+.m-hi-esta{background:var(--ttk-color-correcto-fondo);border-color:var(--ttk-color-correcto)}
+.m-hi-txt{font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-correcto)}
+.m-hi-marca{position:absolute;top:4px;right:4px;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--ttk-color-correcto);color:var(--ttk-color-texto-sobre-oscuro)}
+.m-hi-marca .icono{--icono-tam:12px}
+.m-hi-on,.m-hi-on.m-hi-esta{background:var(--ttk-paleta-noche-800);border-color:var(--ttk-paleta-noche-800);color:var(--ttk-color-texto-sobre-oscuro);box-shadow:0 0 0 2px var(--ttk-color-fondo),0 0 0 4px var(--ttk-paleta-noche-800)}
+.m-hi-on .m-hi-txt{color:var(--ttk-paleta-lima-800)}
+.m-hi-ley{display:inline-flex;align-items:center;gap:4px;margin:0 6px 0 4px;font-weight:var(--ttk-peso-negrita)}
+.m-hi-ley::before{content:"";width:12px;height:12px;border-radius:3px;border:var(--ttk-borde) solid}
+.m-hi-ley-esta{color:var(--ttk-color-correcto)}.m-hi-ley-esta::before{background:var(--ttk-color-correcto-fondo);border-color:var(--ttk-color-correcto)}
+.m-hi-ley-sel{color:var(--ttk-paleta-noche-800)}.m-hi-ley-sel::before{background:var(--ttk-paleta-noche-800)}
+.m-hi-elegido{display:flex;gap:var(--ttk-espacio-16);align-items:center;margin:0 0 var(--ttk-espacio-12);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border:2px solid var(--ttk-paleta-noche-800);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo)}
+.m-hi-elegido.m-hi-esta{border-color:var(--ttk-color-correcto);background:var(--ttk-color-correcto-fondo)}
+.m-hi-elegido p{margin:0}.m-hi-elegido-t{font-size:var(--ttk-letra-parrafo)}
