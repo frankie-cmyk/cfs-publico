@@ -168,7 +168,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
    Volver atrás: borrar este bloque. */
 (function () {
   if (!/\/nexoTTK\/([^\/]+|perfil\/mis-plantillas\/edit)\/\d+\/?$/.test(location.pathname)) { return; } /* 18-11-2026: también Editar plantilla de la parte de usuario */
-  var v = '20261202b', b = '/nexoTTK/estilos/', d = document;
+  var v = '20261202c', b = '/nexoTTK/estilos/', d = document;
   var st = d.createElement('style'); st.textContent = 'html.nxf-cargando main{visibility:hidden}'; d.head.appendChild(st);
   d.documentElement.classList.add('nxf-cargando');
   setTimeout(function () { d.documentElement.classList.remove('nxf-cargando'); }, 3000);
@@ -837,7 +837,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
   var md = function (t) { return String(t || '').split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p.trim()).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>') + '</p>'; }).join(''); };
   /* Evidencias y Preguntas frecuentes (Claude 27-11-2026, Frankie: «despues del carrousell añade estos elementos como componentes»). Son las mismas piezas que monta nexo-ficha.js en las fichas de plantilla (banda «#garantias» y «faq-zona»), con su hoja nexo-ficha.css; la banda se copia ya montada de la ficha de la primera plantilla del carrusel y las preguntas salen del gestor (grupos «Ayuda · …»). Volver atrás: poner la copia «2026-11-27 1333 nexo.js». */
   var extras = function (href, titulo, despues) {
-    if (!document.querySelector('link[href*="nexo-ficha.css"]')) { var lc = document.createElement('link'); lc.rel = 'stylesheet'; lc.href = '/nexoTTK/estilos/nexo-ficha.css?v=20261202b'; document.head.appendChild(lc); }
+    if (!document.querySelector('link[href*="nexo-ficha.css"]')) { var lc = document.createElement('link'); lc.rel = 'stylesheet'; lc.href = '/nexoTTK/estilos/nexo-ficha.css?v=20261202c'; document.head.appendChild(lc); }
     var clave = 'nx-garantias', g0 = null; try { g0 = sessionStorage.getItem(clave); } catch (e) {}
     var gar = g0 ? Promise.resolve(g0) : new Promise(function (ok) { var f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:absolute;left:-10000px;top:0;width:1400px;height:900px;border:0'; f.src = href; var fin = function (h) { try { f.remove(); } catch (e) {} ok(h || ''); }; var n = 0, mira = function () { var s = null; try { s = f.contentDocument && f.contentDocument.querySelector('.nxf #garantias'); } catch (e) {} if (s) { var h = s.outerHTML; try { sessionStorage.setItem(clave, h); } catch (e) {} fin(h); } else if (++n < 40) { setTimeout(mira, 250); } else { fin(''); } }; f.onload = mira; document.body.appendChild(f); });
     var faqs = fetch(API + '/api/faq-groups?filters[name][$startsWith]=Ayuda&populate=faqs&pagination[pageSize]=50').then(function (r) { return r.json(); }).catch(function () { return null; });

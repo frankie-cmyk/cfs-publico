@@ -17,7 +17,7 @@
 .nxf .nav-2 a[aria-current]{color:var(--noche);font-weight:var(--ttk-peso-negrita)}
 .nxf .migas{list-style:none;margin:0;padding:var(--ttk-espacio-24) 0 0;display:flex;gap:var(--ttk-espacio-8);flex-wrap:wrap;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);color:var(--noche4)}
 .nxf .migas a{color:var(--noche4)}
-.nxf .lay{display:grid;grid-template-columns:var(--nxf-lay-columnas);column-gap:var(--g);align-items:start;padding-top:var(--ttk-espacio-32);padding-bottom:var(--ttk-espacio-48)}
+.nxf .lay{display:grid;grid-template-columns:var(--nxf-lay-columnas);column-gap:var(--g);align-items:start;padding-top:var(--ttk-espacio-64);padding-bottom:var(--ttk-espacio-48)}
 .nxf .col{min-width:0;display:flex;flex-direction:column;gap:var(--g)}
 .nxf .lat{display:flex;flex-direction:column;gap:var(--ttk-espacio-16);position:sticky;top:var(--ttk-espacio-24)}
 .nxf .t664{max-width:var(--texto-max)}
