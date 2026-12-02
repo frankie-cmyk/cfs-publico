@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203d'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203e'; document.head.appendChild(l);
 })();
 
 
@@ -1078,7 +1078,10 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var T = function (e) { return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
     var abs = function (u) { return !u ? '' : /^(https?:|#)/i.test(u) ? u : VS + (u.charAt(0) === '/' ? '' : '/') + u; };
     var abre = function (oc) { var m = /window\.open\(\s*['"]([^'"]+)['"]/.exec(oc || ''); return m ? abs(m[1]) : ''; };
-    var cargando = function (txt) { salida.innerHTML = '<div class="aviso-info" role="status"><p class="aviso-cab" style="margin:0">' + esc(txt) + '</p></div>'; };
+    // Esqueleto de carga (pieza «esqueleto» del manual) con la forma del resultado: cabecera, hoja del CfsData y las dos cajas Emisor / Receptor.
+    var esqHoja = '<div class="nx-vr-esq-hoja"><span class="esqueleto nx-vr-esq-pagina"></span></div>';
+    var esqCaja = '<div class="nx-vr-esq-caja"><span class="esqueleto esqueleto-subtitulo"></span><span class="esqueleto esqueleto-linea"></span><span class="esqueleto esqueleto-linea esqueleto-corta"></span><span class="esqueleto esqueleto-linea"></span></div>';
+    var cargando = function (txt, corto) { salida.innerHTML = '<div class="nx-vr-esq" role="status" aria-busy="true"><span class="nx-vr-oculto">' + esc(txt) + '</span><span class="esqueleto esqueleto-titulo"></span>' + (corto ? '<span class="esqueleto esqueleto-linea"></span><span class="esqueleto esqueleto-linea esqueleto-corta"></span>' : esqHoja + '<div class="nx-vr-esq-partes">' + esqCaja + esqCaja + '</div>') + '</div>'; };
     var error = function (txt) { salida.innerHTML = '<div class="aviso-error" role="alert"><p>' + esc(txt) + '</p></div>'; salida.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
     var pdf = '<svg class="adjunto-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M8.5 13h7M8.5 16.5h5"/></svg>';
     function estado(t) { return /entreg|lectura|le[ií]d|acept|firm|respond/i.test(t) ? 'estado estado-hecho' : /rehus|rechaz|devuel|error|fall|caduc/i.test(t) ? 'estado estado-problema' : 'estado'; }
@@ -1107,7 +1110,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       var cf = r.querySelector('.bloque.cfsdata'), des = [], com = '';
       if (cf) { [].forEach.call(cf.querySelectorAll('.columna'), function (col) { var b = col.querySelector('button'), m = col.querySelector('[data-content]'), t = T(b).replace(/\.$/, ''); if (!b || des.some(function (x) { return x.t.toLowerCase() === t.toLowerCase(); })) { return; } var info = m ? new DOMParser().parseFromString(m.getAttribute('data-content'), 'text/html').body.textContent.replace(/\s+/g, ' ').replace(/\s*Mas info\s*$/i, '').trim() : ''; var u = abre(b.getAttribute('onclick')); if (/completo/i.test(t)) { com = u; } des.push({ t: t.replace(/^cfsData/, 'CfsData').replace(/T[eé]cnico/, 'técnico').replace(/Completo/, 'completo'), u: u, acta: /acta/i.test(t), info: info }); }); }
       var ver = (com || imp || '').replace(/([?&])print=si/, '$1print=no');
-      if (ver) { h += '<article class="documento nx-vr-cfsdata"><div class="documento-paginas nx-vr-paginas" data-u="' + esc(ver) + '"><p class="nx-vr-cargando">Cargando el CfsData…</p></div></article>'; }
+      if (ver) { h += '<article class="documento nx-vr-cfsdata"><div class="documento-paginas nx-vr-paginas" data-u="' + esc(ver) + '"><span class="nx-vr-oculto" role="status">Cargando el CfsData…</span><span class="esqueleto nx-vr-esq-pagina"></span><span class="esqueleto nx-vr-esq-pagina"></span></div></article>'; }
       h += '<div class="formulario-botones nx-vr-botones">' + (imp ? '<a class="boton boton-secundario boton-grande" href="' + esc(imp) + '" target="_blank" rel="noopener">Imprimir</a>' : '') + (des.length ? '<button type="button" class="boton boton-principal boton-grande nx-vr-descargar" aria-expanded="false">Descargar CfsData</button>' : '') + '</div>' +
         (des.length ? '<div class="descargas nx-vr-descargas" hidden>' + des.map(function (x, i) { return '<div class="descarga">' + (x.acta ? '<button type="button" class="boton boton-secundario nx-vr-acta" aria-expanded="false">' + esc(x.t) + '</button>' : '<a class="boton boton-secundario" href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + '</a>') + (x.info ? '<p><a href="#" class="nx-vr-info" data-i="' + i + '" aria-expanded="false">Más información</a></p><p class="nx-vr-info-texto" hidden>' + esc(x.info) + '</p>' : '') + '</div>'; }).join('') + '</div>' : '') +
         '<article class="texto-caja nx-vr-acta-caja" hidden><h3 class="intro-titulo" style="margin-top:0">Certificación del sistema de solicitud del acta notarial</h3><form class="formulario" novalidate style="display:flex;flex-direction:column;gap:var(--ttk-espacio-24);max-width:none"><div class="reticula" style="row-gap:var(--ttk-espacio-16)">' +
@@ -1125,11 +1128,10 @@ window.nxCarrusel = function (list, ant, sig, modo) {
          * inicios y finales en esta ficha, a efectos de no tener todo abierto en todas partes»): nombre@ejemplo.com → nom•••@eje•••.com,
          * +34600000000 → +34•••000. El dato entero está en el CfsData. */
         var tapa = function (t) { return String(t || '').replace(/([A-Za-z0-9._%+-]+)@([A-Za-z0-9-]+)((?:\.[A-Za-z0-9-]+)*)(\.[A-Za-z]{2,})/g, function (m, u, dm, sub, tld) { return u.slice(0, 3) + '•••@' + dm.slice(0, 3) + '•••' + tld; }).replace(/\+?\d[\d ]{7,}\d/g, function (m) { var n = m.replace(/\s/g, ''); return n.slice(0, 3) + '•••' + n.slice(-3); }); };
-        var tapaResp = function (t) { t = String(t || ''); return t.length > 8 ? t.slice(0, 2) + '•••' + t.slice(-2) : t; };
         var dat = {}, fila = function (k, v, i) { return '<tr><td><span class="cuadro-etiqueta" data-i="' + i + '">' + esc(k) + '</span></td><td>' + v + '</td></tr>'; };
         [].forEach.call(hoja.querySelectorAll('.datos .etiqueta'), function (et) { var dt = et.nextElementSibling; while (dt && !dt.classList.contains('dato')) { dt = dt.nextElementSibling; } dat[T(et).toLowerCase()] = T(dt).replace(/\s+-\s*$/, ''); });
         var resp = '';
-        [].forEach.call(r.querySelectorAll('.bloque.mensaje .pregunta'), function (pq) { var q = T(pq.querySelector('.texto-pregunta')).replace(/\s*\*\s*$/, ''), v = pq.querySelector('.opciones-pregunta'), sin = v && v.querySelector('.disabled'); resp += fila(q, sin ? '<span class="envio-sin-respuesta">' + esc(T(sin)) + '</span>' : esc(tapaResp(T(v))), 'info'); });
+        [].forEach.call(r.querySelectorAll('.bloque.mensaje .pregunta'), function (pq) { var q = T(pq.querySelector('.texto-pregunta')).replace(/\s*\*\s*$/, ''); if (/^\{/.test(q)) { try { var qj = JSON.parse(q); q = qj.label || qj.buttonText || 'Respuesta'; } catch (e) { q = 'Respuesta'; } } var v = pq.querySelector('.opciones-pregunta'), sin = v && v.querySelector('.disabled'); resp += fila(q, sin ? '<span class="envio-sin-respuesta">' + esc(T(sin)) + '</span>' : esc(tapa(T(v))), 'info'); });
         var em = (dat.de ? fila('De', esc(tapa(dat.de)), 'persona') : '') + (dat.fecha ? fila('Fecha de envío', esc(dat.fecha), 'actualiza') : '') + (dat.asunto ? fila('Asunto', esc(dat.asunto), 'info') : '');
         var re = (dat.para ? fila('Para', esc(tapa(dat.para)), 'persona') : '') + resp;
         if (em || re) { h += '<div class="nx-vr-partes">' + (em ? '<section class="envio-contenido"><h3 class="nx-vr-parte">Emisor</h3><div class="cuadro-datos"><table><tbody>' + em + '</tbody></table></div></section>' : '') + (re ? '<section class="envio-contenido"><h3 class="nx-vr-parte">Receptor</h3><div class="cuadro-datos"><table><tbody>' + re + '</tbody></table></div>' + (resp ? '' : '<p class="nx-vr-sin">No se le pidió ninguna respuesta.</p>') + '</section>' : '') + '</div>'; }
@@ -1167,7 +1169,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       fetch('/nexo-motor/?verify=cfscode', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(pintaCfs, function () { error('No se ha podido consultar ahora el Verify de pruebas. Vuelve a intentarlo.'); });
     }
     function consultaCrc(file) {
-      cargando('Calculando el CRC del fichero…');
+      cargando('Calculando el CRC del fichero…', true);
       var f = new FormData(); f.append('file', file);
       fetch('/nexo-motor/?verify=crc', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(function (html) {
         var t = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.textContent.replace(/\s+/g, ' ').trim(), m = /CRC\s*:\s*([0-9a-f]{8,128})/i.exec(t);
