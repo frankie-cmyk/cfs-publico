@@ -953,3 +953,6 @@ header.MainHeader-module__v9kkkG__cfs-header.MainHeader-module__v9kkkG__cfs-head
 /* 02-12-2026 Claude (Frankie: «la banda, tanto en Tatanka como en Rhino, debe tener el botón grande y la fuente principal en el título»): como la franja de acción del manual. */
 .nx-barra-edicion .nx-barra-edicion-botones .boton{min-height:var(--ttk-boton-alto-grande)}
 .nx-barra-edicion .nx-barra-linea{font-family:var(--ttk-font-titulos)}
+/* 02-12-2026 Claude (Frankie: «crece la primera línea y usa la segunda fuente, Georgia, para la segunda línea»): como la franja de acción del manual. */
+.nx-barra-edicion .nx-barra-linea,.nx-barra-edicion .nx-barra-linea .nx-ed-meta{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto)}
+.nx-barra-edicion .nx-barra-aviso{font-family:var(--ttk-font-acento)}

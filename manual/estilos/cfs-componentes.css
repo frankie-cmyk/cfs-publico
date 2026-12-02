@@ -1109,3 +1109,6 @@ main.contenedor + .pie{margin-top:var(--ttk-espacio-64)}
 /* 02-12-2026 Claude (Frankie: «la banda, tanto en Tatanka como en Rhino, debe tener el botón grande y la fuente principal en el título»): los botones de la franja son grandes (55) y la línea del título va en la letra de títulos. */
 .franja-accion-botones .boton{min-height:var(--ttk-boton-alto-grande)}
 .franja-accion-linea{font-family:var(--ttk-font-titulos)}
+/* 02-12-2026 Claude (Frankie: «crece la primera línea y usa la segunda fuente, Georgia, para la segunda línea»): título de la franja en letra h3 (18/24); la ayuda en la letra de acento (Georgia). */
+.franja-accion-linea{font-size:var(--ttk-letra-h3);line-height:var(--ttk-letra-h3-alto)}
+.franja-accion-aviso{font-family:var(--ttk-font-acento)}
