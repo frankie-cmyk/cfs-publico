@@ -768,13 +768,18 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 @media (max-width:767px){.descargas{grid-template-columns:minmax(0,1fr);gap:var(--ttk-espacio-12)}}
 
 /* Adjuntos de un envío: lista de ficheros con su icono, nombre y peso; cada uno se descarga. «adjuntos» > «adjunto» (a) > «adjunto-icono» · «adjunto-nombre» · «adjunto-peso». */
-.adjuntos{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-12);margin:0;padding:0;list-style:none;font-family:var(--ttk-font-textos)}
+.adjuntos{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--ttk-espacio-12);margin:0;padding:0;list-style:none;font-family:var(--ttk-font-textos)}
 .adjunto{display:flex;align-items:center;gap:var(--ttk-espacio-12);box-sizing:border-box;min-width:0;max-width:100%;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);color:var(--ttk-color-texto);text-decoration:none}
 .adjunto:hover{background:var(--ttk-color-fondo-al-pasar-claro);border-color:var(--ttk-color-control-borde-activo)}
 .adjunto-icono{flex:none;width:var(--ttk-icono,24px);height:var(--ttk-icono,24px);color:var(--ttk-color-texto)}
 .adjunto-texto{display:flex;flex-direction:column;min-width:0}
 .adjunto-nombre{font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adjunto-peso{font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-color-texto-secundario)}
+/* 02-12-2026 Claude (Frankie, 15:11): adjuntos centrados y con su icono de fichero con la extensión (PDF, DOCX…) en una pastilla noche, para que se vea que es un adjunto y de qué tipo. */
+.adjunto-tipo{position:relative;flex:none;display:inline-flex;width:32px;height:36px;color:var(--ttk-color-texto)}
+.adjunto-tipo .adjunto-icono{width:32px;height:36px}
+.adjunto-ext{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);padding:0 var(--ttk-espacio-4);border-radius:var(--ttk-radio-pequeno);background:var(--ttk-paleta-noche-800);color:var(--ttk-color-texto-sobre-oscuro);font-size:10px;line-height:14px;font-weight:var(--ttk-peso-negrita);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap}
+
 
 /* El contenido de un envío: sus datos (De, Para, Fecha, Asunto, con el «cuadro de datos») y, debajo, la carta tal como se envió, en su marco. «envio-contenido» > cuadro-datos · «envio-carta». */
 .envio-contenido{box-sizing:border-box;width:100%;border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);overflow:hidden}
