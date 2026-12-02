@@ -8,13 +8,14 @@
  * Volver atrás: desactivar este fragmento. */
 if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 	function cfs_rhn_peligro( $ruta ) { return (bool) preg_match( '#(salir|logout|login|developments|herramientas_admin|borrar|eliminar|delete|baja|forzar|bloquear|regulariz|password)#i', (string) $ruta ); }
-	function cfs_rhn_pide( $ruta ) {
+	function cfs_rhn_pide( $ruta, $post = null ) {
 		if ( ! function_exists( 'cfs_rh_ir' ) || ! function_exists( 'cfs_rh_cred' ) ) { return new WP_Error( 'rhn', 'Falta el fragmento 50 (acceso a Rhino).' ); }
 		$B = 'https://app.confirmsign.com'; $jar = array();
 		$g = json_decode( (string) cfs_rh_descifra( (string) get_option( 'cfs_rhino_sesion', '' ) ), true );
 		if ( is_array( $g ) ) { foreach ( $g as $cn => $cv ) { $jar[ (string) $cn ] = new WP_Http_Cookie( array( 'name' => (string) $cn, 'value' => (string) $cv ) ); } }
 		$fuera = function ( $r ) { return is_wp_error( $r ) || false !== strpos( (string) $r['cfs_url'], 'login' ) || false !== strpos( (string) wp_remote_retrieve_body( $r ), 'name="sena"' ); };
-		$r = $jar ? cfs_rh_ir( $B . '/rh1no/' . $ruta, array( 'timeout' => 45 ), $jar ) : null;
+		$pa = $post ? array( 'timeout' => 45, 'method' => 'POST', 'body' => $post, 'headers' => array( 'Referer' => $B . '/rh1no/index.php', 'Origin' => $B ) ) : array( 'timeout' => 45 );
+		$r = $jar ? cfs_rh_ir( $B . '/rh1no/' . $ruta, $pa, $jar ) : null;
 		if ( null === $r || $fuera( $r ) ) {
 			if ( is_wp_error( $r ) ) { return $r; }
 			$cred = cfs_rh_cred(); if ( ! $cred ) { return new WP_Error( 'rhn', 'No hay usuario de Rhino guardado en Ajustes › Datos de Rhino.' ); }
@@ -23,7 +24,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			cfs_rh_ir( $B . '/rh1no/login_rh1no_new.php', array( 'method' => 'POST', 'body' => array( 'santo' => $cred['u'], 'sena' => $cred['p'] ), 'headers' => array( 'Referer' => $B . '/rh1no/login.php', 'Origin' => $B ) ), $jar );
 			$sv = array(); foreach ( $jar as $ck ) { if ( is_object( $ck ) && isset( $ck->name ) ) { $sv[ (string) $ck->name ] = (string) $ck->value; } }
 			if ( $sv ) { update_option( 'cfs_rhino_sesion', cfs_rh_cifra( wp_json_encode( $sv ) ), false ); }
-			$r = cfs_rh_ir( $B . '/rh1no/' . $ruta, array( 'timeout' => 45 ), $jar );
+			$r = cfs_rh_ir( $B . '/rh1no/' . $ruta, $pa, $jar );
 			if ( $fuera( $r ) ) { return is_wp_error( $r ) ? $r : new WP_Error( 'rhn', 'Rhino no ha aceptado el usuario guardado.' ); }
 		}
 		return array( 'html' => (string) wp_remote_retrieve_body( $r ), 'url' => (string) $r['cfs_url'] );
@@ -128,8 +129,9 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		if ( $bf ) {
 			$bi = $x->query( './/input[@type="text" or not(@type)]', $bf )->item( 0 );
 			$babs = WP_Http::make_absolute_url( $bf->getAttribute( 'action' ) ? $bf->getAttribute( 'action' ) : 'index.php', $url ); $bin = cfs_rhn_dentro( $babs );
-			if ( $bi && null !== $bin && ! cfs_rhn_peligro( $bin ) && 'post' !== strtolower( $bf->getAttribute( 'method' ) ) ) {
-				$bus = '<form class="buscador" method="get" action="' . esc_url( home_url( '/nexoRHN/' . strtok( $bin, '?' ) ) ) . '"><input class="campo" type="search" name="' . esc_attr( $bi->getAttribute( 'name' ) ) . '" placeholder="Buscar usuario…" aria-label="Buscar usuario"><button class="boton boton-principal" type="submit">Buscar</button></form>';
+			if ( $bi && null !== $bin && ! cfs_rhn_peligro( $bin ) ) {
+				$bp = strtok( $bin, '?' ); if ( get_option( 'cfs_rhn_busca' ) !== $bp ) { update_option( 'cfs_rhn_busca', $bp, false ); }
+				$bus = '<form class="buscador" method="post" action="' . esc_url( home_url( '/nexoRHN/' . $bp ) ) . '">' . wp_nonce_field( 'cfs_rhn_busca', 'rhn_n', false, false ) . '<input class="campo" type="search" name="busqueda" placeholder="Buscar usuario…" aria-label="Buscar usuario"><button class="boton boton-principal" type="submit">Buscar</button></form>';
 			}
 		}
 		$u = wp_get_current_user();
@@ -170,6 +172,15 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$ruta .= '' !== $q ? '?' . $q : '';
 		if ( ! preg_match( '#^[A-Za-z0-9/_.\-]*(\?.*)?$#', $ruta ) || false !== strpos( $ruta, '..' ) ) { status_header( 404 ); exit; }
 		if ( cfs_rhn_peligro( $ruta ) ) { header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">Esto cambia algo en Rhino y en nexoRHN solo se mira. Si quieres hacerlo, ábrelo en el Rhino actual: <a href="' . esc_url( 'https://app.confirmsign.com/rh1no/' ) . '" target="_blank" rel="noopener">app.confirmsign.com/rh1no</a>.</p>'; exit; }
+		/* La única petición que se reenvía con datos es la búsqueda de usuarios (solo lee). */
+		if ( 'POST' === ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) ) {
+			if ( strtok( $ruta, '?' ) !== get_option( 'cfs_rhn_busca' ) || ! isset( $_POST['rhn_n'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['rhn_n'] ) ), 'cfs_rhn_busca' ) ) { status_header( 403 ); exit; }
+			$bq = isset( $_POST['busqueda'] ) ? sanitize_text_field( wp_unslash( $_POST['busqueda'] ) ) : '';
+			$r = cfs_rhn_pide( $ruta, array( 'busqueda' => $bq, 'operador' => '' ) );
+			if ( is_wp_error( $r ) ) { status_header( 502 ); echo esc_html( $r->get_error_message() ); exit; }
+			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
+			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
+		}
 		$k = 'cfs_rhn3_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
