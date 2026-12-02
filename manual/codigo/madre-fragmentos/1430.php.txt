@@ -108,6 +108,42 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			if ( $a ) { $a->setAttribute( 'class', 'boton boton-principal' ); $accion .= $d->saveHTML( $a ); }
 			$e->parentNode->removeChild( $e );
 		}
+		/* 02-12-2026 (Frankie: «la tabla es intratable… cabecera de filtro; por defecto los últimos 30 días y poder seleccionar por fechas»). Si la tabla tiene una columna de fecha, se filtra por fechas; por defecto, los últimos 30 días. Piezas del manual: filtro-chips, chip, campo, boton. */
+		$filtro = ''; $total = 0;
+		$tf = $x->query( './/table[.//th]', $cont )->item( 0 );
+		if ( $tf ) {
+			$col = -1; $i = 0;
+			foreach ( iterator_to_array( $x->query( './/thead//th | .//tr[1]/th', $tf ) ) as $th ) { if ( $col < 0 && preg_match( '/fecha/i', $th->textContent ) ) { $col = $i; } $i++; }
+			if ( $col >= 0 ) {
+				$hoy = current_time( 'Y-m-d' );
+				$okf = function ( $v ) { return ( is_string( $v ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) ) ? $v : ''; };
+				$todo = isset( $_GET['rhn_todo'] );
+				$hasta = $okf( isset( $_GET['rhn_hasta'] ) ? sanitize_text_field( wp_unslash( $_GET['rhn_hasta'] ) ) : '' ); if ( '' === $hasta ) { $hasta = $hoy; }
+				$desde = $okf( isset( $_GET['rhn_desde'] ) ? sanitize_text_field( wp_unslash( $_GET['rhn_desde'] ) ) : '' ); if ( '' === $desde ) { $desde = gmdate( 'Y-m-d', strtotime( $hoy . ' -30 days' ) ); }
+				$filas_t = iterator_to_array( $x->query( './/tbody/tr', $tf ) ); $total = count( $filas_t );
+				if ( ! $todo ) {
+					foreach ( $filas_t as $tr ) {
+						$c = $x->query( './td', $tr )->item( $col ); if ( ! $c ) { continue; }
+						if ( preg_match( '#(\d{2})/(\d{2})/(\d{4})#', $c->textContent, $m ) ) { $fv = $m[3] . '-' . $m[2] . '-' . $m[1]; if ( $fv < $desde || $fv > $hasta ) { $tr->parentNode->removeChild( $tr ); } }
+					}
+				}
+				$base = home_url( '/nexoRHN/' . strtok( (string) $ruta, '?' ) );
+				$keep = array(); parse_str( (string) wp_parse_url( '/?' . ( strpos( (string) $ruta, '?' ) !== false ? substr( (string) $ruta, strpos( (string) $ruta, '?' ) + 1 ) : '' ), PHP_URL_QUERY ), $keep ); unset( $keep['rhn_desde'], $keep['rhn_hasta'], $keep['rhn_todo'] );
+				$en = function ( $extra ) use ( $base, $keep ) { return esc_url( add_query_arg( array_map( 'rawurlencode', array_merge( $keep, $extra ) ), $base ) ); };
+				$pre = array( 'Últimos 30 días' => 30, 'Últimos 90 días' => 90, 'Este año' => 'y' );
+				$chips = '';
+				foreach ( $pre as $et => $n ) {
+					$d0 = 'y' === $n ? substr( $hoy, 0, 4 ) . '-01-01' : gmdate( 'Y-m-d', strtotime( $hoy . ' -' . $n . ' days' ) );
+					$on = ! $todo && $desde === $d0 && $hasta === $hoy;
+					$chips .= '<a class="chip' . ( $on ? ' chip-elegida' : '' ) . '" href="' . $en( array( 'rhn_desde' => $d0, 'rhn_hasta' => $hoy ) ) . '"' . ( $on ? ' aria-current="true"' : '' ) . '>' . esc_html( $et ) . '</a>';
+				}
+				$chips .= '<a class="chip' . ( $todo ? ' chip-elegida' : '' ) . '" href="' . $en( array( 'rhn_todo' => '1' ) ) . '"' . ( $todo ? ' aria-current="true"' : '' ) . '>Todo</a>';
+				$ocultos = ''; foreach ( $keep as $k => $v ) { if ( is_string( $v ) ) { $ocultos .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">'; } }
+				$filtro = '<form class="resultados" method="get" action="' . esc_url( $base ) . '"><div class="filtro-chips">' . $chips . '</div><span>' . $ocultos . 'Desde <input class="campo" type="date" name="rhn_desde" value="' . esc_attr( $desde ) . '" max="' . esc_attr( $hoy ) . '" aria-label="Desde"> hasta <input class="campo" type="date" name="rhn_hasta" value="' . esc_attr( $hasta ) . '" max="' . esc_attr( $hoy ) . '" aria-label="Hasta"> <button class="boton boton-secundario" type="submit">Filtrar</button></span></form>';
+				/* Los enlaces de ordenar conservan las fechas elegidas. */
+				foreach ( iterator_to_array( $x->query( './/th/a[contains(@class,"tabla-orden")]', $tf ) ) as $ao ) { $ao->setAttribute( 'href', add_query_arg( $todo ? array( 'rhn_todo' => '1' ) : array( 'rhn_desde' => $desde, 'rhn_hasta' => $hasta ), $ao->getAttribute( 'href' ) ) ); }
+			}
+		}
 		$filas = 0; $t0 = $x->query( './/table', $cont )->item( 0 ); if ( $t0 ) { $filas = $x->query( './/tbody/tr', $t0 )->length; }
 		$cuerpo = ''; foreach ( iterator_to_array( $cont->childNodes ) as $c ) { $cuerpo .= $d->saveHTML( $c ); }
 		/* Menú de Rhino en la cabecera común: secciones arriba y sus apartados en la banda crema. */
@@ -157,7 +193,8 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$o .= '<nav class="cabecera-menu" aria-label="Rhino">' . $menu . '</nav>' . '<nav class="cabecera-banda" aria-label="Apartados">' . $banda . '</nav>' . '</header>';
 		$o .= '<main class="contenedor">' . '' . $miga . '<h1 class="titulo-pagina">' . esc_html( $titulo ? $titulo : 'Rhino' ) . '</h1>' . ( $filas ? '<p class="titulo-pagina-cuenta">' . esc_html( number_format_i18n( $filas ) ) . ' registros' . ( $cortado ? ' (se enseñan los 300 primeros)' : '' ) . '</p>' : '' ) . $bus;
 		if ( $cortado ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta página de Rhino es muy grande: aquí se enseñan las primeras 300 filas de cada lista. Para verla entera, ábrela en el Rhino actual.</p></div>'; }
-		if ( $filas || $accion ) { $o .= '<div class="resultados"><span>' . ( $filas ? esc_html( number_format_i18n( $filas ) ) . ' registros' : '' ) . '</span>' . $accion . '</div>'; }
+		$o .= $filtro;
+		if ( $filas || $accion || $total ) { $o .= '<div class="resultados"><span>' . esc_html( number_format_i18n( $filas ) ) . ( $total && $total !== $filas ? ' de ' . number_format_i18n( $total ) : '' ) . ' registros</span>' . $accion . '</div>'; }
 		$o .= '<div class="reticula"><div class="col-12">' . $cuerpo . '</div></div></main></body></html>';
 		return $o;
 	}
@@ -185,7 +222,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn16_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn17_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
