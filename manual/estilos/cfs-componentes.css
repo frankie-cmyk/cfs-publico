@@ -155,12 +155,12 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 /* Cabecera (30-11-2026, la de Madre llevada al manual). «cabecera» > «cabecera-arriba» (logo «cabecera-logo» y «cabecera-usuario») > «cabecera-menu» (opciones «cabecera-opcion», la de la página con aria-current; a la derecha «cabecera-derecha» y «cabecera-buscar») > «cabecera-banda» (segundo nivel, «cabecera-banda-opcion»). Fondo noche, banda crema-600; la marca de la opción elegida es un triángulo del color de la banda. */
 .cabecera{--cabecera-logo-alto:94px;--cabecera-fila-alto:51px;--cabecera-marca-ancho:24px;--cabecera-marca-alto:14px;--cabecera-usuario-alto:42px;--cabecera-avatar:32px;background:var(--ttk-color-fondo-oscuro);color:var(--ttk-color-texto-sobre-oscuro);font-family:var(--ttk-font-textos,Poppins,sans-serif);padding-top:var(--ttk-espacio-12);width:100%;box-sizing:border-box}
 .cabecera a{color:inherit;text-decoration:none}
-.cabecera-arriba{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-16);padding:0 var(--ttk-espacio-40)}
+.cabecera-arriba{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-16);padding:0 max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2))}
 .cabecera-logo{display:block;line-height:0}.cabecera-logo img{height:var(--cabecera-logo-alto);width:auto;display:block}
 .cabecera-usuario{display:inline-flex;align-items:center;gap:var(--ttk-espacio-8);height:var(--cabecera-usuario-alto);padding:var(--ttk-espacio-4) var(--ttk-espacio-12) var(--ttk-espacio-4) var(--ttk-espacio-4);box-sizing:border-box;border:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 40%,transparent);border-radius:var(--ttk-radio-pildora,999px);background:color-mix(in srgb,var(--ttk-color-fondo) 8%,transparent);color:var(--ttk-color-texto-sobre-oscuro);font:inherit;font-size:var(--ttk-letra-pequena);cursor:pointer}
 .cabecera-usuario img,.cabecera-usuario .cabecera-avatar{width:var(--cabecera-avatar);height:var(--cabecera-avatar);border-radius:50%;background:var(--ttk-color-texto-secundario);flex:none}
 .cabecera-usuario::after{content:"▾";font-size:var(--ttk-letra-nota)}
-.cabecera-menu{display:flex;align-items:center;gap:var(--ttk-espacio-32);height:var(--cabecera-fila-alto);padding:0 var(--ttk-espacio-40);margin:0;list-style:none;font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
+.cabecera-menu{display:flex;align-items:center;gap:var(--ttk-espacio-32);height:var(--cabecera-fila-alto);padding:0 max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2));margin:0;list-style:none;font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
 .cabecera-opcion{position:relative;white-space:nowrap;font-weight:var(--ttk-peso-normal)}
 .cabecera-opcion:hover{text-decoration:underline;text-underline-offset:var(--ttk-espacio-4)}
 .cabecera-opcion[aria-current]{font-weight:var(--ttk-peso-negrita)}
@@ -168,14 +168,14 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 .cabecera-derecha{margin-left:auto}
 .cabecera-buscar{width:var(--ttk-boton-icono);height:var(--ttk-boton-icono);padding:0;border:0;background:transparent;color:var(--ttk-color-texto-sobre-oscuro);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .cabecera-buscar svg{width:var(--ttk-icono);height:var(--ttk-icono)}
-.cabecera-banda{display:flex;align-items:center;gap:var(--ttk-espacio-32);height:var(--cabecera-fila-alto);padding:0 var(--ttk-espacio-40);background:var(--ttk-color-fondo-suave);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
+.cabecera-banda{display:flex;align-items:center;gap:var(--ttk-espacio-32);height:var(--cabecera-fila-alto);padding:0 max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2));background:var(--ttk-color-fondo-suave);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto)}
 .cabecera-banda-opcion{color:var(--ttk-color-texto-secundario)!important;white-space:nowrap}
 .cabecera-banda-opcion:hover,.cabecera-banda-opcion[aria-current]{color:var(--ttk-color-texto)!important}
 .cabecera-banda .cabecera-derecha{margin-left:auto}
 @media (max-width:1023px){.cabecera{--cabecera-logo-alto:56px;padding-top:var(--ttk-espacio-8)}.cabecera-arriba,.cabecera-menu,.cabecera-banda{padding:0 var(--ttk-espacio-16)}.cabecera-menu,.cabecera-banda{overflow-x:auto;gap:var(--ttk-espacio-24)}.cabecera-opcion[aria-current]::after{display:none}.cabecera-opcion[aria-current]{text-decoration:underline;text-underline-offset:var(--ttk-espacio-8)}}
 @media (max-width:600px){.cabecera{--cabecera-logo-alto:40px;--cabecera-fila-alto:44px}.cabecera-usuario span{display:none}}
 /* Cabecera con dos bandas (30-11-2026, Madre: sección y apartado). «cabecera-banda cabecera-banda-doble» > dos «cabecera-banda-fila»; la segunda, de 40, con filete fino; la opción de la página con aria-current en negrita; «cabecera-banda-mas» (Ver las 128 →) queda fija a la derecha. */
-.cabecera-banda-doble{flex-direction:column;align-items:stretch;height:auto;gap:0;padding:0 var(--ttk-espacio-40)}
+.cabecera-banda-doble{flex-direction:column;align-items:stretch;height:auto;gap:0;padding:0 max(var(--ttk-ret-escritorio-margen,40px),calc((100% - var(--ttk-ret-escritorio-contenedor,1360px)) / 2))}
 .cabecera-banda-fila{display:flex;align-items:center;gap:var(--ttk-espacio-32);height:var(--cabecera-fila-alto);overflow-x:auto;scrollbar-width:none}
 .cabecera-banda-fila+.cabecera-banda-fila{--cabecera-fila-alto:40px;border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-texto) 8%,transparent)}
 .cabecera-banda-opcion[aria-current]{font-weight:var(--ttk-peso-negrita)}
@@ -247,7 +247,7 @@ textarea.campo{padding:var(--ttk-espacio-8) var(--ttk-campo-relleno)}
 .pie-arriba{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--ttk-espacio-24);flex-wrap:wrap;padding-bottom:var(--ttk-espacio-64)}
 .pie-arriba nav{display:flex;gap:var(--ttk-espacio-24);flex-wrap:wrap}
 .pie-columna{min-width:210px;display:flex;flex-direction:column;gap:var(--ttk-espacio-12)}
-.pie .pie-columna h2{font-family:var(--ttk-font-titulos);margin:0 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto-sobre-oscuro-suave)}
+.pie .pie-columna h2{font-family:var(--ttk-font-titulos);margin:0 0 var(--ttk-espacio-12);font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto-sobre-oscuro-suave);text-transform:uppercase}
 .pie-logo img{height:var(--ttk-espacio-48);width:auto;display:block}
 .pie-derechos{border-top:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 18%,transparent);padding-top:var(--ttk-espacio-32)}
 @media (max-width:600px){.pie{padding:var(--ttk-espacio-40) var(--ttk-espacio-16) var(--ttk-espacio-32)}.pie-columna{min-width:100%}.pie-arriba{padding-bottom:var(--ttk-espacio-40)}}
@@ -1020,3 +1020,8 @@ img.icono{object-fit:contain}
 .volver a:hover .icono{transform:translateY(-2px)}
 .banda-unete-icono .icono{--icono-tam:30px}
 .menu-movil-abre .icono{--icono-tam:20px}
+
+/* 02-12-2026 (Frankie: «aplica los que coinciden»): lo que Madre y nexoTTK ya hacen igual. Página sin margen; enlaces del texto en noche y subrayados, sin subrayar al pasar; cabecera dentro de la caja de 1360; títulos del pie en mayúsculas. */
+body{margin:0}
+:where(a){color:var(--ttk-color-texto-suave);text-decoration:underline}
+:where(a):hover{text-decoration:none}
