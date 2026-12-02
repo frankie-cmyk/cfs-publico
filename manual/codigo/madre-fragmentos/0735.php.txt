@@ -88,6 +88,7 @@ function nx_paleta( $css ) {
 	}, $css );
 	$css = preg_replace( '/(?<=[:\\s,])white(?=\\s*[;}!,)])/i', '#fdfbf8', $css );
 	$css = preg_replace( '/(?<=[:\\s,])black(?=\\s*[;}!,)])/i', '#001524', $css );
+	$css = str_ireplace( 'font-display:swap', 'font-display:block', $css ); /* 02-12-2026 (Frankie, CAMBIALO 22:52): el texto espera a su letra; nunca se ve otra letra antes */
 	return nx_forma_pasa( nx_espacios( $css ) );
 }
 /* Valores del manual (Claude, 26-11-2026; Frankie: «hazlo bien todo»): espacios, radios y sombras se leen de cfs-tokens.css de GitHub (m-cfs.us/manual), guardado una hora; aquí no hay medidas escritas a mano. */

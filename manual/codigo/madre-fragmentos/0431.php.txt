@@ -15,9 +15,9 @@ function cfs_letras_casa_css() {
 	);
 	$css = '';
 	foreach ( $pesos as $peso => $archivo ) {
-		$css .= '@font-face{font-family:poppins;font-style:normal;font-weight:' . $peso . ';font-display:swap;src:url(' . $b . $archivo . '.woff2) format("woff2")}';
+		$css .= '@font-face{font-family:poppins;font-style:normal;font-weight:' . $peso . ';font-display:block;src:url(' . $b . $archivo . '.woff2) format("woff2")}';
 	}
-	$css .= '@font-face{font-family:syne;font-style:normal;font-weight:400 800;font-display:swap;src:url(' . $b . 'syne-latin-wght-normal.woff2) format("woff2")}';
+	$css .= '@font-face{font-family:syne;font-style:normal;font-weight:400 800;font-display:block;src:url(' . $b . 'syne-latin-wght-normal.woff2) format("woff2")}';
 	$css .= ':root{--cfs-letra:poppins,Helvetica,Arial,sans-serif;--cfs-letra-titulos:syne,Helvetica,Arial,sans-serif;--cfs-letra-coletilla:Georgia,serif}';
 	echo '<style id="cfs-letras-casa">' . $css . '</style>';
 }
