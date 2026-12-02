@@ -942,3 +942,6 @@ footer:has(.MainFooter-module__o_LRqG__homeFooterMain) a{color:var(--ttk-color-t
 @media (max-width:599px){main.cfs-wrapper{margin-left:var(--ttk-ret-movil-margen)!important;margin-right:var(--ttk-ret-movil-margen)!important}}
 /* 02-12-2026: la letra se dibuja como en Madre y nexoRHN (Tatanka la afinaba en el Mac y los botones salían más finos). */
 html body{-webkit-font-smoothing:auto;-moz-osx-font-smoothing:auto}
+/* 02-12-2026 (Frankie: «todos los elementos se comporten igual»): menú de la cabecera como la pieza del manual: al pasar, subrayado a 4; en la banda crema, al pasar o si es la página, en noche. */
+.Navbar-module__cRh5nW__cfsPrimaryNavItem.Navbar-module__cRh5nW__cfsPrimaryNavItem:hover{text-decoration:underline;text-underline-offset:var(--ttk-espacio-4)}
+.Navbar-module__cRh5nW__cfsSecondaryNavItem.Navbar-module__cRh5nW__cfsSecondaryNavItem:hover,.Navbar-module__cRh5nW__cfsSecondaryNavItemActive.Navbar-module__cRh5nW__cfsSecondaryNavItemActive{color:var(--ttk-color-texto)!important}
