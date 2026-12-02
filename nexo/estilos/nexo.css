@@ -895,3 +895,13 @@ html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-t
 .nx-vp{top:50%;bottom:auto;right:0;transform:translateY(-50%);flex-direction:row-reverse;align-items:center}
 .nx-vp .nx-vp-abre{margin:0;opacity:1;padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-right:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto);font-size:var(--ttk-letra-pequena)}
 .nx-vp .nx-vp-lista{margin:0 var(--ttk-espacio-8) 0 0;max-height:80vh;overflow:auto;box-shadow:var(--ttk-sombra-flotante);border-style:solid}
+.nx-vp p.nx-vp-tit{margin:0 0 var(--ttk-espacio-4)!important;font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena)!important;color:var(--ttk-color-texto)!important}
+.nx-vp li.nx-vp-esta{margin:0 calc(-1 * var(--ttk-espacio-12));padding-left:var(--ttk-espacio-12);padding-right:var(--ttk-espacio-12);background:var(--ttk-color-fondo-acento-suave);box-shadow:inset var(--ttk-acento-grueso,6px) 0 0 var(--ttk-color-acento)}
+.nx-vp li.nx-vp-esta span{color:var(--ttk-color-texto)!important;font-weight:var(--ttk-peso-negrita)}
+.nx-vp li.nx-vp-esta button{font-weight:var(--ttk-peso-negrita);text-decoration:none}
+/* Lo que se está probando, a la vista con la lista cerrada: junto a la pestaña, con la raya lima. */
+.nx-vp-ahora{width:min(260px,calc(100vw - 80px));margin:0 var(--ttk-espacio-8) 0 0;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-color-acento);border-radius:var(--ttk-radio-pequeno);background:var(--ttk-color-fondo);box-shadow:var(--ttk-sombra-flotante)}
+.nx-vp-ahora[hidden],.nx-vp-lista:not([hidden])~.nx-vp-ahora{display:none}
+.nx-vp p.nx-vp-ahora-tit{margin:0!important;font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto)!important;font-size:var(--ttk-letra-pequena)!important;line-height:var(--ttk-letra-pequena-alto)!important}
+.nx-vp p.nx-vp-ahora-paso{margin:var(--ttk-espacio-4) 0!important;color:var(--ttk-color-texto)!important;font-size:var(--ttk-letra-pequena)!important;line-height:var(--ttk-letra-pequena-alto)!important}
+.nx-vp-cambiar{padding:0;border:0;background:none;color:var(--ttk-color-texto-secundario);font:inherit;text-decoration:underline;cursor:pointer}

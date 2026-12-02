@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203a'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203b'; document.head.appendChild(l);
 })();
 
 
@@ -1182,14 +1182,28 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         a0.addEventListener('click', function () { l0.hidden = !l0.hidden; a0.setAttribute('aria-expanded', l0.hidden ? 'false' : 'true'); });
         return;
       }
-      var w = d.createElement('div'); w.className = 'nx-vp'; w.setAttribute('data-nx-solo-pruebas', '');
-      w.innerHTML = '<button type="button" class="pestana-lateral nx-vp-abre" aria-expanded="false"><span>Pruebas</span></button><div class="nx-vp-lista" hidden><p class="nx-vp-nota">Solo para pruebas (no es parte del diseño).</p><ul>' +
-        casos.map(function (o, i) { return '<li><span>' + esc(o.t) + '</span><button type="button" data-caso="' + i + '">Probar</button></li>'; }).join('') +
-        '<li><span>Clave equivocada</span><button type="button" data-caso="mal">Probar</button></li>' +
-        '<li><span>No tengo clave</span><button type="button" data-caso="clave">Probar</button></li>' +
-        '<li><span>Acta notarial</span><button type="button" data-caso="acta">Probar</button></li>' +
-        '<li><span>CRC de un fichero</span><button type="button" data-caso="crc">Probar</button></li></ul><p class="nx-vp-nota">Probar rellena los datos; luego sigue tú: Verificar, Descargar CfsData → Acta notarial (no se envía), o en «No tengo clave» elige remitente o destinatario (la plataforma envía la clave a su correo).</p></div>';
+      var w = d.createElement('div'); w.className = 'nx-vp';
+      /* En palabras sencillas (Frankie 02-12-2026: «resalta en qué prueba estamos y habla para niños»): qué es cada prueba y qué hacer después. */
+      var facil = [
+        ['Un envío que el destinatario rechazó', 'Pulsa el botón verde «Verificar». Verás su certificado, sus dos ficheros y lo que contestó.'],
+        ['Un envío que llegó al buzón', 'Pulsa el botón verde «Verificar». Verás su certificado.'],
+        ['Un envío que se abrió y se leyó', 'Pulsa el botón verde «Verificar». Verás su certificado y lo que contestó.'],
+        ['Un envío leído que lleva un fichero', 'Pulsa el botón verde «Verificar». Verás su certificado y su fichero.']
+      ];
+      var L = casos.map(function (o, i) { var f = facil[i] || [o.t, 'Pulsa el botón verde «Verificar».']; return { v: String(i), t: f[0], h: f[1] }; }).concat([
+        { v: 'mal', t: 'Poner mal la clave', h: 'Pulsa el botón verde «Verificar». Saldrá un aviso de que los datos no son válidos.' },
+        { v: 'clave', t: 'Pedir la clave porque no la tienes', h: 'Elige «Remitente» o «Destinatario». La clave le llega a esa persona por correo.' },
+        { v: 'acta', t: 'Pedir un acta notarial', h: 'Pulsa «Verificar», luego «Descargar CfsData» y luego «Acta notarial». Verás el formulario; aquí no se envía.' },
+        { v: 'crc', t: 'Comprobar que un fichero no ha cambiado', h: 'Ya hay un fichero puesto. Pulsa el botón verde «Verificar» y verás su código.' }
+      ]);
+      w.innerHTML = '<button type="button" class="pestana-lateral nx-vp-abre" aria-expanded="false"><span>Pruebas</span></button>' +
+        '<div class="nx-vp-lista" hidden><p class="nx-vp-tit">Pruebas</p><p class="nx-vp-nota">Elige qué quieres probar. Te dejamos los datos puestos y te decimos qué pulsar. Es solo para probar: no es parte de la página.</p><ul>' +
+        L.map(function (x) { return '<li data-li="' + x.v + '"><span>' + esc(x.t) + '</span><button type="button" data-caso="' + x.v + '">Probar</button></li>'; }).join('') + '</ul></div>' +
+        '<div class="nx-vp-ahora" hidden role="status"><p class="nx-vp-ahora-tit"></p><p class="nx-vp-ahora-paso"></p><button type="button" class="nx-vp-cambiar">Cambiar de prueba</button></div>';
       d.body.appendChild(w);
+      var ahora = w.querySelector('.nx-vp-ahora');
+      var marca2 = function (v) { var x = L.filter(function (y) { return y.v === v; })[0]; Q('li', w).forEach(function (l) { l.classList.toggle('nx-vp-esta', l.getAttribute('data-li') === v); l.querySelector('button').textContent = l.getAttribute('data-li') === v ? 'Probando' : 'Probar'; }); ahora.querySelector('.nx-vp-ahora-tit').textContent = 'Estás probando: ' + x.t; ahora.querySelector('.nx-vp-ahora-paso').textContent = 'Ahora: ' + x.h; ahora.hidden = false; };
+      w.querySelector('.nx-vp-cambiar').addEventListener('click', function () { li.hidden = false; ab.setAttribute('aria-expanded', 'true'); });
       var ab = w.querySelector('.nx-vp-abre'), li = w.querySelector('.nx-vp-lista');
       ab.addEventListener('click', function () { li.hidden = !li.hidden; ab.setAttribute('aria-expanded', li.hidden ? 'false' : 'true'); });
       var rellena = function (o, mal) {
@@ -1201,6 +1215,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       Q('[data-caso]', w).forEach(function (b) { b.addEventListener('click', function () {
         var v = b.getAttribute('data-caso');
         li.hidden = true; ab.setAttribute('aria-expanded', 'false');
+        marca2(v);
         if (v === 'crc') {
           Q('.nx-verify-pestanas .chip[data-p="crc"]')[0].click();
           var dt = new DataTransfer(); dt.items.add(new File(['Fichero de prueba del nexo para la compulsa CRC.'], 'fichero-de-prueba.txt', { type: 'text/plain' }));
