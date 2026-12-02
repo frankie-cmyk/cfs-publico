@@ -1,0 +1,22 @@
+/* Reflejo en GitHub del fragmento 1434 de Madre «[M3 Buscador] Claude - los buscadores de Madre son la pieza Buscador del manual». Esta primera línea no se copia. */
+<?php
+/* [M3 Buscador] Claude - los buscadores de Madre son la pieza «Buscador» del manual (02-12-2026, Frankie: «hazlo y comprueba que está hecho»).
+   Campo grande + botón principal «Buscar» al lado (316), como en nexoTTK y nexoRHN. Volver atrás: desactivar este fragmento. */
+add_action( 'wp_footer', function () {
+	if ( is_admin() ) { return; }
+	$x = ':not(#cfs-b1):not(#cfs-b2):not(#cfs-b3):not(#cfs-b4)';
+	$css = 'html body form.buscador' . $x . '{display:flex!important;align-items:stretch!important;gap:var(--ttk-espacio-8)!important;width:100%!important;height:auto!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}'
+		. 'html body form.buscador' . $x . ' .betterdocs-searchform-input-wrap{flex:1 1 auto!important;display:flex!important;min-width:0!important;height:auto!important;padding:0!important;margin:0!important;border:0!important;background:none!important}'
+		. 'html body form.buscador' . $x . ' > svg,html body form.buscador' . $x . ' .betterdocs-searchform-input-wrap > svg,html body form.buscador' . $x . ' .betterdocs-search-command{display:none!important}'
+		. 'html body form.buscador' . $x . ' input.campo{box-sizing:border-box!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;height:var(--ttk-campo-alto-grande)!important;min-height:var(--ttk-campo-alto-grande)!important;margin:0!important;padding:0 var(--ttk-campo-relleno,12px)!important;border:var(--ttk-borde) solid var(--ttk-color-control-borde)!important;border-radius:var(--ttk-radio-pequeno)!important;background:var(--ttk-color-fondo)!important;color:var(--ttk-color-texto)!important;font-family:var(--ttk-font-textos)!important;font-size:var(--ttk-letra-campo,16px)!important;font-weight:var(--ttk-peso-normal)!important;line-height:var(--ttk-letra-campo-alto,24px)!important;box-shadow:none!important;outline:none!important}'
+		. 'html body form.buscador' . $x . ' input.campo:hover{border-color:var(--ttk-color-control-borde-activo)!important}'
+		. 'html body form.buscador' . $x . ' input.campo:focus{border-color:var(--ttk-color-control-borde-activo)!important}'
+		. 'html body form.buscador' . $x . ' input.campo::placeholder{color:var(--ttk-color-texto-secundario)!important;opacity:1!important}'
+		. 'html body form.buscador' . $x . ' button.boton{flex:0 0 316px!important;width:316px!important;height:var(--ttk-boton-alto-grande)!important;min-height:var(--ttk-boton-alto-grande)!important;margin:0!important}'
+		. '@media (max-width:767px){html body form.buscador' . $x . ' button.boton{flex:0 0 auto!important;width:auto!important}}'
+		. 'html body form.cfs-cf-busca.buscador' . $x . '{padding:0!important;background:none!important}';
+	echo '<style id="cfs-buscador-manual">' . $css . '</style>';
+	?>
+<script id="cfs-buscador-manual-js">(function(){function pon(){document.querySelectorAll('form.betterdocs-searchform, form.cfs-cf-busca').forEach(function(f){if(f.classList.contains('buscador'))return;var i=f.querySelector('input[type=search], input[type=text], input:not([type])');if(!i)return;f.classList.add('buscador');i.classList.add('campo','campo-grande');var b=document.createElement('button');b.type=f.classList.contains('cfs-cf-busca')?'submit':'button';b.className='boton boton-principal boton-grande';b.textContent='Buscar';if(b.type==='button'){b.addEventListener('click',function(){i.focus();['keydown','keypress','keyup'].forEach(function(t){i.dispatchEvent(new KeyboardEvent(t,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));});i.dispatchEvent(new Event('input',{bubbles:true}));});}f.appendChild(b);});}if(document.readyState!=='loading')pon();else document.addEventListener('DOMContentLoaded',pon);setTimeout(pon,800);setTimeout(pon,2500);})();</script>
+	<?php
+}, 999 );
