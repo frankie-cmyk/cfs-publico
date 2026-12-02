@@ -239,7 +239,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 						$tds = iterator_to_array( $x->query( './td', $tr ) ); if ( ! isset( $tds[ $ia ], $tds[ $ib ] ) ) { continue; }
 						$ca = $tds[ $ia ]; $cb = $tds[ $ib ];
 						if ( $delante ) { $ref = $ca->firstChild; while ( $cb->firstChild ) { $ca->insertBefore( $cb->firstChild, $ref ); } if ( $ref ) { $ca->insertBefore( $d->createTextNode( ' ' ), $ref ); } }
-						elseif ( $cb->firstChild ) { if ( $ca->firstChild ) { $ca->appendChild( $enlinea ? $d->createTextNode( ' ' ) : $d->createElement( 'br' ) ); } while ( $cb->firstChild ) { $ca->appendChild( $cb->firstChild ); } }
+						elseif ( $cb->firstChild ) { if ( $ca->firstChild ) { $ca->appendChild( $enlinea ? $d->createTextNode( "\u{00A0}\u{00A0}" ) : $d->createElement( 'br' ) ); } while ( $cb->firstChild ) { $ca->appendChild( $cb->firstChild ); } }
 						$cb->parentNode->removeChild( $cb );
 					}
 					$ha = $hs[ $ia ]; while ( $ha->firstChild ) { $ha->removeChild( $ha->firstChild ); } $ha->appendChild( $d->createTextNode( $titulo ) );
@@ -249,7 +249,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 				$junta( 'Localidad', 'Provincia', 'Localidad / Provincia' );
 				$junta( 'Localidad / Provincia', 'País', 'Localidad / Provincia', true );
 				$junta( 'Nivel', 'Cuenta', 'Nivel / Cuenta', false, true );
-				$junta( 'Consumo acumulado', 'Consumo disponible', 'Consumo / Disponible' );
+				$junta( 'Consumo acumulado', 'Consumo disponible', 'Consumo / Disponible', false, true );
 				/* 02-12-2026 (Frankie: «el user puede ser mail / telf, deben ser seguidos»): el teléfono va debajo del correo, en la misma celda. */
 				foreach ( $trs as $n => $tr ) { $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; if ( '' === $tel ) { continue; } foreach ( iterator_to_array( $x->query( './td', $tr ) ) as $tdu ) { if ( $x->query( './/a[contains(@href,"cliente/")]', $tdu )->length ) { $lu = $x->query( './/a[contains(@href,"cliente/")]', $tdu )->item( 0 ); $lu->setAttribute( 'title', trim( $lu->textContent ) ); $tdu->appendChild( $d->createElement( 'br' ) ); $tdu->appendChild( $d->createTextNode( $tel ) ); break; } } }
 				/* 02-12-2026 (Frankie: «hay que usar iconos siempre que sea posible»): el correo y el teléfono pasan a dos iconos (se pulsan para escribir o llamar; el dato sale al pasar el ratón) y el número de cliente lleva a su ficha, que antes iba en el correo. */
@@ -262,7 +262,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 					$tdu = $tds[ $iu ]; while ( $tdu->firstChild ) { $tdu->removeChild( $tdu->firstChild ); }
 					$sp = $d->createElement( 'span' ); $sp->setAttribute( 'data-orden', $mail ); $tdu->appendChild( $sp );
 					foreach ( array( array( 'mail-01', 'mailto:' . $mail, $mail ), array( 'call-02', 'tel:' . preg_replace( '/[^0-9+]/', '', $tel ), $tel ) ) as $q ) {
-						if ( '' === $q[2] ) { continue; } if ( $sp->firstChild ) { $sp->appendChild( $d->createTextNode( ' ' ) ); }
+						if ( '' === $q[2] ) { continue; } if ( $sp->firstChild ) { $sp->appendChild( $d->createTextNode( "\u{00A0}\u{00A0}" ) ); }
 						$la = $d->createElement( 'a' ); $la->setAttribute( 'href', $q[1] ); $la->setAttribute( 'title', $q[2] ); $la->setAttribute( 'aria-label', $q[2] );
 						$ic = $d->createElement( 'span' ); $ic->setAttribute( 'class', 'icono' ); $ic->setAttribute( 'data-icono', $q[0] ); $ic->setAttribute( 'aria-hidden', 'true' ); $la->appendChild( $ic ); $sp->appendChild( $la );
 					}
@@ -378,7 +378,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn30_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn31_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
