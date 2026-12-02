@@ -302,7 +302,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 					if ( $gs ) {
 						$blq = $gs->parentNode; while ( $blq && $blq->parentNode && 'div' !== $blq->nodeName ) { $blq = $blq->parentNode; }
 						$gs->parentNode->removeChild( $gs ); $gs->setAttribute( 'class', 'campo' ); $gs->setAttribute( 'aria-label', 'Gestor' ); $gs->removeAttribute( 'disabled' );
-						$fs = $d->createElement( 'div' ); $fs->setAttribute( 'class', 'franja-accion franja-accion-abajo franja-accion-oculta franja-seleccion sobre-oscuro' ); $fs->setAttribute( 'aria-hidden', 'true' );
+						$fs = $d->createElement( 'div' ); $fs->setAttribute( 'class', 'franja-accion franja-accion-abajo franja-accion-oculta franja-seleccion' ); $fs->setAttribute( 'aria-hidden', 'true' );
 						$fd = $d->createElement( 'div' ); $fd->setAttribute( 'class', 'franja-accion-dentro' ); $fs->appendChild( $fd );
 						$ft = $d->createElement( 'span' ); $ft->setAttribute( 'class', 'franja-accion-texto' ); $fd->appendChild( $ft );
 						$fl = $d->createElement( 'span' ); $fl->setAttribute( 'class', 'franja-accion-linea' ); $ft->appendChild( $fl );
@@ -438,7 +438,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn54_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn55_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
