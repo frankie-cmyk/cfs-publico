@@ -853,4 +853,10 @@ html.nx-verify-pagina [class*="layout-module__"][class*="__layout"]{display:bloc
 html.nx-verify-pagina [class*="layout-module__"][class*="__content"],html.nx-verify-pagina [class*="FooterContentPage-module__"][class*="__page"],html.nx-verify-pagina main{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;grid-column:auto!important}
 html.nx-verify-pagina .nx-verify > section{margin-top:0!important}
 html.nx-verify-pagina .nx-verify .banda-foto{flex-direction:row}
+/* La portada es la cabecera de la página, como el hero de las páginas de canal (Frankie 02-12-2026: «has puesto un banner y no un hero»):
+ * de lado a lado de la pantalla, pegada al menú, con su alto (485 px), el texto alineado con la cabecera y la foto a la derecha, sin que el texto la pise. */
+html.nx-verify-pagina body{overflow-x:clip}
+html.nx-verify-pagina .nx-verify{padding-top:0}
+html.nx-verify-pagina .nx-verify-portada{width:100vw;max-width:none;margin-left:calc(50% - 50vw);min-height:485px;display:flex;flex-direction:column;justify-content:center;padding:var(--ttk-espacio-48) max(20px,calc((100vw - var(--ttk-ret-escritorio-contenedor)) / 2))}
+@media (max-width:767px){html.nx-verify-pagina .nx-verify-portada{min-height:0}}
 html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-texto-sobre-oscuro)!important;margin:0 0 var(--ttk-espacio-16)!important}
