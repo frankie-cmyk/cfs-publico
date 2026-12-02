@@ -1029,3 +1029,5 @@ body{margin:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);fon
 .cabecera-logo{margin-left:-15px}
 /* 02-12-2026 (Frankie, CAMBIALO: «unifica los dos con una media y dentro de lo parametrizado»): lo primero de la página queda a 64 de la cabecera (media de Madre, 96, y nexoTTK, 32). El espacio lo pone la página, no cada pieza. */
 .cabecera + main,.cabecera + .contenedor{padding-top:var(--ttk-espacio-64)}
+/* 02-12-2026 (Frankie: «todos los elementos se comporten igual»): entre el logo y el menú van 8, como en Madre y nexoTTK (la banda crema empieza a 165 en los tres). */
+.cabecera-menu{margin-top:var(--ttk-espacio-8)}
