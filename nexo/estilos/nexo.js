@@ -1175,19 +1175,31 @@ window.nxCarrusel = function (list, ant, sig, modo) {
        * que abre una lista pequeña. Rellenar pone el CFScode y la clave; luego se pulsa Verificar. */
       if (!casos || !casos.length) { return; }
       var w = d.createElement('div'); w.className = 'nx-vp'; w.setAttribute('data-nx-solo-pruebas', '');
-      w.innerHTML = '<button type="button" class="nx-vp-abre" aria-expanded="false">Pruebas</button><div class="nx-vp-lista" hidden><p class="nx-vp-nota">Solo para pruebas (no es parte del diseño). Rellena y pulsa Verificar.</p><ul>' +
-        casos.map(function (o, i) { return '<li><span>' + esc(o.t) + '</span><button type="button" data-caso="' + i + '">Rellenar</button></li>'; }).join('') +
-        '<li><span>Clave equivocada</span><button type="button" data-caso="mal">Rellenar</button></li></ul><p class="nx-vp-nota">No tengo clave: rellena uno y elige remitente o destinatario (la plataforma envía la clave a su correo). Acta: tras verificar, en Descargar CfsData (no se envía). CRC: sube cualquier fichero.</p></div>';
+      w.innerHTML = '<button type="button" class="nx-vp-abre" aria-expanded="false">Pruebas</button><div class="nx-vp-lista" hidden><p class="nx-vp-nota">Solo para pruebas (no es parte del diseño).</p><ul>' +
+        casos.map(function (o, i) { return '<li><span>' + esc(o.t) + '</span><button type="button" data-caso="' + i + '">Probar</button></li>'; }).join('') +
+        '<li><span>Clave equivocada</span><button type="button" data-caso="mal">Probar</button></li>' +
+        '<li><span>No tengo clave</span><button type="button" data-caso="clave">Probar</button></li>' +
+        '<li><span>Acta notarial</span><button type="button" data-caso="acta">Probar</button></li>' +
+        '<li><span>CRC de un fichero</span><button type="button" data-caso="crc">Probar</button></li></ul><p class="nx-vp-nota">Probar rellena los datos; luego sigue tú: Verificar, Descargar CfsData → Acta notarial (no se envía), o en «No tengo clave» elige remitente o destinatario (la plataforma envía la clave a su correo).</p></div>';
       d.body.appendChild(w);
       var ab = w.querySelector('.nx-vp-abre'), li = w.querySelector('.nx-vp-lista');
       ab.addEventListener('click', function () { li.hidden = !li.hidden; ab.setAttribute('aria-expanded', li.hidden ? 'false' : 'true'); });
-      Q('[data-caso]', w).forEach(function (b) { b.addEventListener('click', function () {
-        var v = b.getAttribute('data-caso'), o = casos[v === 'mal' ? 0 : +v];
+      var rellena = function (o, mal) {
         Q('.nx-verify-pestanas .chip[data-p="cfs"]')[0].click();
         if (!pedir.hidden) { sin.click(); }
-        code.value = o.cc; cifras.forEach(function (c) { c.value = v === 'mal' ? 'X' : o.k.charAt(+c.getAttribute('data-i')); c.setAttribute('aria-invalid', 'false'); });
+        code.value = o.cc; cifras.forEach(function (c) { c.value = mal ? 'X' : o.k.charAt(+c.getAttribute('data-i')); c.setAttribute('aria-invalid', 'false'); });
         d.getElementById('nx-v-code-error').hidden = true; d.getElementById('nx-v-clave-error').hidden = true;
+      };
+      Q('[data-caso]', w).forEach(function (b) { b.addEventListener('click', function () {
+        var v = b.getAttribute('data-caso');
         li.hidden = true; ab.setAttribute('aria-expanded', 'false');
+        if (v === 'crc') {
+          Q('.nx-verify-pestanas .chip[data-p="crc"]')[0].click();
+          var dt = new DataTransfer(); dt.items.add(new File(['Fichero de prueba del nexo para la compulsa CRC.'], 'fichero-de-prueba.txt', { type: 'text/plain' }));
+          fi.files = dt.files; fi.dispatchEvent(new Event('change')); main.querySelector('.verificar-caja').scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+        }
+        if (v === 'clave') { rellena(casos[0]); sin.click(); main.querySelector('.verificar-caja').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+        rellena(casos[v === 'mal' || v === 'acta' ? 0 : +v], v === 'mal');
         main.querySelector('.verificar-caja').scrollIntoView({ behavior: 'smooth', block: 'center' });
       }); });
     }
