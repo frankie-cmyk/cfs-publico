@@ -1027,3 +1027,5 @@ body{margin:0}
 :where(a):hover{text-decoration:none}
 /* 02-12-2026 (Frankie: «15», «40»): el logo de la cabecera se adelanta 15 a la izquierda del contenido y el del pie mide 40 de alto, como en Madre. */
 .cabecera-logo{margin-left:-15px}
+/* 02-12-2026 (Frankie, CAMBIALO: «unifica los dos con una media y dentro de lo parametrizado»): lo primero de la página queda a 64 de la cabecera (media de Madre, 96, y nexoTTK, 32). El espacio lo pone la página, no cada pieza. */
+.cabecera + main,.cabecera + .contenedor{padding-top:var(--ttk-espacio-64)}
