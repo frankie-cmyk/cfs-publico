@@ -38,6 +38,9 @@ $DIR = __DIR__ . '/cache/ttk/';
 $NEXO = dirname( __DIR__ ) . '/nexoTTK';
 if ( ! is_dir( $DIR ) ) { @mkdir( $DIR, 0755, true ); }
 header( 'X-Robots-Tag: noindex, nofollow, noarchive' );
+/* 02-12-2026 (Frankie: «¿esto está en la web? en m-cfs.us/nexoTTK/verify/»): sin «www» no vale la sesión de Madre (y no sale lo que es solo
+   para quien ha entrado); las páginas del nexo se mandan siempre a www.m-cfs.us. */
+if ( 'GET' === ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) && isset( $_SERVER['HTTP_HOST'] ) && 'm-cfs.us' === strtolower( $_SERVER['HTTP_HOST'] ) && ! isset( $_GET['a'] ) ) { header( 'Location: https://www.m-cfs.us' . ( isset( $_SERVER['REQUEST_URI'] ) ? $_SERVER['REQUEST_URI'] : '/nexoTTK/' ), true, 301 ); exit; }
 
 function nx_get( $url ) {
 	if ( function_exists( 'curl_init' ) ) {
