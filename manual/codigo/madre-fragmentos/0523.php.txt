@@ -257,7 +257,7 @@ function cfs_guia_emp_html( $titulo, $tag, $kpis, $soc, $web, $fecha, $webt = ''
 		. $kpis;
 	if ( '' !== $soc || '' !== $web ) {
 		$host = '' !== $web ? preg_replace( '#^www\.#', '', (string) wp_parse_url( $web, PHP_URL_HOST ) ) : '';
-		$h .= '<p style="margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-12);padding-top:var(--ttk-espacio-16);border-top:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-noir,#001524);display:flex;align-items:center;gap:var(--ttk-espacio-8)">'
+		$h .= '<p style="margin:var(--ttk-espacio-16) 0 var(--ttk-espacio-12);padding-top:var(--ttk-espacio-16);border-top:var(--ttk-borde) solid var(--cfs-line,var(--ttk-color-linea));font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);color:var(--cfs-noir,var(--ttk-color-texto));display:flex;align-items:center;gap:var(--ttk-espacio-8)">'
 			. ( '' !== $soc ? '<span>' . esc_html( $soc ) . '</span>' : '' )
 			. ( '' !== $web ? '<a href="' . esc_url( $web ) . '" target="_blank" rel="noopener" style="margin-left:auto;font-weight:var(--cfs-peso-normal,400);font-size:var(--cfs-letra-peque,14px);white-space:nowrap">Web oficial: ' . esc_html( $host ? $host : $webt ) . ' ↗</a>' : '' )
 			. '</p>';
@@ -450,10 +450,10 @@ add_action( 'wp_footer', function () {
 details.cfs-adm .cfs-adm-sec.cfs-oculto,details.cfs-adm label.cfs-oculto{display:none!important}
 .cfs-ed-bar{display:flex;gap:var(--ttk-espacio-8);justify-content:flex-end;align-items:center;padding:var(--ttk-espacio-8) var(--ttk-espacio-12) var(--ttk-espacio-12)}
 .cfs-ed-bar .cfs-ed-nota{margin-right:auto;font-size:var(--cfs-letra-mini,12px);color:var(--cfs-c-grisazul,var(--ttk-color-texto-secundario))}
-.cfs-ed-b{font:inherit;font-size:var(--cfs-letra-peque,14px);line-height:1;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border-radius:var(--ttk-radio-pildora);border:var(--ttk-borde) solid var(--cfs-c-borde,#ccd0d3);background:var(--ttk-color-fondo);color:var(--cfs-c-marino,var(--ttk-color-texto));cursor:pointer}
+.cfs-ed-b{font:inherit;font-size:var(--cfs-letra-peque,14px);line-height:1;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border-radius:var(--ttk-radio-pildora);border:var(--ttk-borde) solid var(--cfs-c-borde,var(--ttk-color-linea));background:var(--ttk-color-fondo);color:var(--cfs-c-marino,var(--ttk-color-texto));cursor:pointer}
 .cfs-ed-b.cfs-ed-p{background:var(--cfs-c-marino,var(--ttk-color-fondo-oscuro));border-color:var(--cfs-c-marino,var(--ttk-color-control-borde-activo));color:var(--ttk-color-texto-sobre-oscuro)}
 .cfs-ed-b.cfs-ed-p:hover{background:var(--cfs-c-lima,var(--ttk-color-acento));border-color:var(--cfs-c-lima,var(--ttk-color-acento));color:var(--cfs-c-marino,var(--ttk-color-texto))}
-details.cfs-editando td[contenteditable]{outline:var(--ttk-borde) dashed var(--cfs-c-borde,#ccd0d3);outline-offset:var(--m523-editando-foco-aire);background:var(--ttk-color-fondo);cursor:text}
+details.cfs-editando td[contenteditable]{outline:var(--ttk-borde) dashed var(--cfs-c-borde,var(--ttk-color-linea));outline-offset:var(--m523-editando-foco-aire);background:var(--ttk-color-fondo);cursor:text}
 details.cfs-editando td[contenteditable]:focus{outline:var(--ttk-foco) solid var(--cfs-c-lima,var(--ttk-color-acento))}
 </style>
 <script>

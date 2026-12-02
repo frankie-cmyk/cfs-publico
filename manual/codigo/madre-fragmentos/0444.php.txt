@@ -230,8 +230,8 @@ function cfs_comun_css_pinta() {
 	$o .= cfs_comun_piezas_github( $S, $pre );
 	/* Ventanas (Frankie: «modo nexottk», CAMBIALO 25-11-2026): Help, Eat, Brunch, Show, Panic y Chat con la pieza «Ventana» de GitHub, sin franja. */
 	$o .= cfs_comun_ventanas_github( $S, $pre );
-	$o .= $pre( $S['pista'] ) . '{background:#f9efe3!important;border-radius:999px!important;overflow:hidden}';
-	$o .= $pre( $S['relleno'] ) . '{background:#001524!important;border-radius:999px!important}';
+	$o .= $pre( $S['pista'] ) . '{background:var(--ttk-color-fondo-suave)!important;border-radius:999px!important;overflow:hidden}';
+	$o .= $pre( $S['relleno'] ) . '{background:var(--ttk-color-fondo-oscuro)!important;border-radius:999px!important}';
 	$o .= 'html body .cfs-ps-norma-b i{border-radius:999px!important}';
 	if ( function_exists( 'cfs_estado_tipos' ) ) {
 		$T = cfs_estado_tipos();

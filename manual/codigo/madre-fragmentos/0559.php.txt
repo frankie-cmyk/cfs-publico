@@ -12,13 +12,13 @@ add_action( 'wp_footer', function () { /* al final del todo, para ganar a las ho
 	. '.cfs-pn-f button:hover,.cfs-pn-f button:focus-visible,.cfs-hp-env:hover,.cfs-hp-env:focus-visible,.cfs-eat-b:hover,.cfs-eat-b:focus-visible,.cfs-ch-bot button:hover,.cfs-ch-bot button:focus-visible,.cfs-show-pp button:hover,.cfs-show-pp button:focus-visible,.cfs-show-pide button:hover,.cfs-show-pide button:focus-visible{background:var(--cfs-c-lima,var(--ttk-color-acento));color:var(--ttk-color-texto);outline:none}'
 	. '.cfs-pn-f button[disabled],.cfs-hp-env[disabled],.cfs-eat-b[disabled],.cfs-ch-bot button[disabled],.cfs-show-pp button[disabled]{opacity:.55;cursor:wait}'
 	/* Cajas de texto: mismo borde y el foco de la casa, nada de naranja */
-	. '.cfs-pn textarea,.cfs-pn input:not([type=radio]):not([type=checkbox]),.cfs-hp textarea,.cfs-hp input[type=text],.cfs-show textarea,.cfs-show input[type=text],.cfs-eat textarea,.cfs-eat input[type=text]{border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-grande);font:inherit}'
+	. '.cfs-pn textarea,.cfs-pn input:not([type=radio]):not([type=checkbox]),.cfs-hp textarea,.cfs-hp input[type=text],.cfs-show textarea,.cfs-show input[type=text],.cfs-eat textarea,.cfs-eat input[type=text]{border:var(--ttk-borde) solid var(--cfs-line,var(--ttk-color-linea));border-radius:var(--ttk-radio-grande);font:inherit}'
 	. '.cfs-pn textarea:focus,.cfs-pn input:focus,.cfs-hp textarea:focus,.cfs-hp input[type=text]:focus,.cfs-show textarea:focus,.cfs-show input[type=text]:focus,.cfs-eat textarea:focus,.cfs-eat input[type=text]:focus{outline:none;border-color:var(--cfs-navy,var(--ttk-color-texto-suave));box-shadow:var(--m559-eat-sombra)}'
 	/* Secundarios: misma píldora fantasma */
-	. '.cfs-pn-no,.cfs-ch-nueva,.cfs-hp-otra{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);font:var(--cfs-peso-negrita,700) var(--cfs-letra-peque,14px) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--cfs-navy,var(--ttk-color-texto-suave));cursor:pointer;text-decoration:none;transition:border-color var(--ttk-tiempo-rapido)}'
+	. '.cfs-pn-no,.cfs-ch-nueva,.cfs-hp-otra{background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--cfs-line,var(--ttk-color-linea));border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);font:var(--cfs-peso-negrita,700) var(--cfs-letra-peque,14px) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--cfs-navy,var(--ttk-color-texto-suave));cursor:pointer;text-decoration:none;transition:border-color var(--ttk-tiempo-rapido)}'
 	. '.cfs-pn-no:hover,.cfs-ch-nueva:hover,.cfs-hp-otra:hover{border-color:var(--cfs-navy,var(--ttk-color-texto-suave))}'
 	/* Un solo gris de línea en chips y bordes sueltos */
-	. '.cfs-hp-ch span{border-color:var(--cfs-line,#ccd0d3)}'
+	. '.cfs-hp-ch span{border-color:var(--cfs-line,var(--ttk-color-linea))}'
 	/* Cabeceras: mismo cuerpo de título y subtítulo */
 	. '.cfs-pn-cab b,.cfs-eat-cab b,.cfs-hp-cab b{font-size:var(--cfs-letra-normal,16px)}'
 	. '.cfs-pn-cab small,.cfs-eat-cab small,.cfs-hp-cab small{font-size:var(--cfs-letra-peque,14px);color:color-mix(in srgb,var(--ttk-color-texto-sobre-oscuro) 75%,transparent)}'

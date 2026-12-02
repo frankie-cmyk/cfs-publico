@@ -312,7 +312,7 @@ add_action( 'wp_footer', function () {
 .cfs-eat .cfs-eat-ocu{justify-content:flex-start;padding-top:var(--ttk-espacio-80)} /* Eat y Brunch: la rueda se ve aunque la lista sea larga */
 .cfs-eat .cfs-br-pie{flex-direction:column;gap:var(--ttk-espacio-8)}
 .cfs-eat p.cfs-br-que-t{display:block;font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena);margin:0;text-align:center}
-.cfs-br-que .cfs-eat-b:disabled{opacity:.4;cursor:not-allowed;background:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-br-que .cfs-eat-b:disabled{opacity:.4;cursor:not-allowed;background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro)}
 .cfs-br-mas{display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}
 .cfs-br-mas[hidden]{display:none}
 .cfs-br-rep{display:flex;flex-direction:column;gap:var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-color-fondo-suave)}
@@ -320,8 +320,8 @@ add_action( 'wp_footer', function () {
 .cfs-eat .cfs-br-rep p{margin:0;font-size:var(--ttk-letra-pequena)}
 .cfs-br-que{display:flex;gap:var(--ttk-espacio-8);justify-content:center;flex-wrap:wrap;margin:0}
 .cfs-br-sel button{appearance:none;border:var(--ttk-borde) solid var(--ttk-color-linea);background:var(--ttk-color-fondo);color:var(--ttk-color-texto);border-radius:var(--ttk-radio-pildora);padding:var(--ttk-espacio-8) var(--ttk-espacio-16);font:700 var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);cursor:pointer}
-.cfs-br-sel button:hover{border-color:var(--cfs-noir,#001524)}
-.cfs-br-sel button.on{background:var(--cfs-noir,#001524);border-color:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro)}
+.cfs-br-sel button:hover{border-color:var(--cfs-noir,var(--ttk-color-control-borde-activo))}
+.cfs-br-sel button.on{background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));border-color:var(--cfs-noir,var(--ttk-color-control-borde-activo));color:var(--ttk-color-texto-sobre-oscuro)}
 .cfs-br{display:none;flex-direction:column;gap:var(--ttk-espacio-16)}
 .cfs-eat.cfs-br-on .cfs-br{display:flex}
 .cfs-eat.cfs-br-on .cfs-eat-f,.cfs-eat.cfs-br-on .cfs-eat-l:not(.cfs-br-l){display:none}
@@ -331,7 +331,7 @@ add_action( 'wp_footer', function () {
 .cfs-br-grupo{display:flex;flex-direction:column;gap:var(--ttk-espacio-8)} /* mismo hueco que la lista de Eat */
 .cfs-br-bar{width:100%;max-width:min(var(--cfs-5col),100%)}
 .cfs-br-bar .pista{height:var(--m285-pista-alto);border-radius:var(--ttk-radio-pildora);background:var(--ttk-color-fondo-suave);overflow:hidden}
-.cfs-br-bar .pista i{display:block;height:100%;width:0;background:var(--cfs-noir,#001524);border-radius:var(--ttk-radio-pildora);transition:width .6s ease}
+.cfs-br-bar .pista i{display:block;height:100%;width:0;background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));border-radius:var(--ttk-radio-pildora);transition:width .6s ease}
 .cfs-br-bar .txt{display:flex;justify-content:space-between;gap:var(--ttk-espacio-8);margin-top:var(--ttk-espacio-4);font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-suave)}
 .cfs-br-bar .txt b{font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto)}
 .cfs-eat-d .cfs-br-bar{margin:var(--ttk-espacio-12) 0 0;max-width:none}

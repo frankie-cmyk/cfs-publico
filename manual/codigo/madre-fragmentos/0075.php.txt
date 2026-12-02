@@ -13,7 +13,7 @@ function cfs_piezas_css() {
 figure.cfs-fig{background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;border-radius:0 !important}
 figure.cfs-fig img{border:0 !important;border-radius:0 !important;box-shadow:none !important}
 figure.cfs-fig figcaption{margin-top:10px}
-.cfs-dev{border:1px solid #001524 !important;border-left:6px solid #001524 !important;background:#f9efe3 !important;padding:14px 18px !important;margin:18px 0 !important;border-radius:8px !important}
+.cfs-dev{border:1px solid var(--ttk-color-control-borde-activo) !important;border-left:6px solid var(--ttk-color-control-borde-activo) !important;background:var(--ttk-color-fondo-suave) !important;padding:14px 18px !important;margin:18px 0 !important;border-radius:8px !important}
 .cfs-dev > p:first-child{margin:0 0 8px !important}
 .cfs-dev > ul{margin:0 0 8px 18px !important}
 .cfs-dev > ul + p{margin:6px 0 0 !important;font-size:var(--cfs-letra-peque,14px) !important}
@@ -22,35 +22,35 @@ figure.cfs-fig figcaption{margin-top:10px}
 /* Manuales y En datos (fichas marcadas como manual por el fragmento 31) */
 .cfs-manual .betterdocs-content figure.cfs-fig{margin:22px 0 26px}
 .cfs-manual .betterdocs-content figure.cfs-fig a{display:block;cursor:zoom-in}
-.cfs-manual .betterdocs-content figure.cfs-fig img{display:block;width:100%;height:auto;background:#fdfbf8}
+.cfs-manual .betterdocs-content figure.cfs-fig img{display:block;width:100%;height:auto;background:var(--ttk-color-fondo)}
 .cfs-manual .betterdocs-content figure.cfs-fig figcaption{margin:10px 2px 2px;font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--cfs-text);text-align:left}
 .cfs-manual .betterdocs-content figure.cfs-fig figcaption b{color:var(--cfs-noir)}
 /* Desde el 10-11-2026 la nota vale en todas las fichas, no solo en Manuales (Frankie: «estas notas tienen que tener un estilo de notas y no texto como el resto del cuerpo»). */
-.betterdocs-content .cfs-nota{background:#f9efe3;border-left:3px solid var(--cfs-lime);border-radius:8px;padding:12px 16px;margin:16px 0}
-.betterdocs-content .cfs-nota p{margin:0;font-size:var(--cfs-letra-peque,14px) !important;line-height:1.55 !important;color:#334450 !important}
+.betterdocs-content .cfs-nota{background:var(--ttk-color-fondo-suave);border-left:3px solid var(--cfs-lime);border-radius:8px;padding:12px 16px;margin:16px 0}
+.betterdocs-content .cfs-nota p{margin:0;font-size:var(--cfs-letra-peque,14px) !important;line-height:1.55 !important;color:var(--ttk-color-texto-suave) !important}
 .betterdocs-content .cfs-nota p+p{margin-top:6px}
 /* «Nota:» delante del texto, en la misma línea (Frankie: «creo que Nota: y el texto es más bonito»), para que no se lea como un párrafo más (Frankie, 10-11-2026: «sigue con cuerpo de p y debe ser más nota»). */
-.betterdocs-content .cfs-nota .cfs-nota-et{font-weight:var(--cfs-peso-negrita,700);color:#334450}
+.betterdocs-content .cfs-nota .cfs-nota-et{font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave)}
 .betterdocs-content .cfs-nota{padding:10px 14px !important}
 .cfs-manual .betterdocs-content table.cfs-tabla{width:100%;border-collapse:collapse;font-size:var(--cfs-letra-peque,14px);margin:6px 0}
-.cfs-manual .betterdocs-content table.cfs-tabla th{background:var(--cfs-noir);color:#fdfbf8;text-align:left;font-weight:var(--cfs-peso-negrita,700);padding:9px 12px}
-.cfs-manual .betterdocs-content table.cfs-tabla td{padding:8px 12px;border-bottom:1px solid #f9efe3;color:var(--cfs-text)}
-.cfs-manual .betterdocs-content table.cfs-tabla tr:nth-child(even) td{background:#f9efe3}
+.cfs-manual .betterdocs-content table.cfs-tabla th{background:var(--cfs-noir);color:var(--ttk-color-texto-sobre-oscuro);text-align:left;font-weight:var(--cfs-peso-negrita,700);padding:9px 12px}
+.cfs-manual .betterdocs-content table.cfs-tabla td{padding:8px 12px;border-bottom:1px solid var(--ttk-color-linea-suave);color:var(--cfs-text)}
+.cfs-manual .betterdocs-content table.cfs-tabla tr:nth-child(even) td{background:var(--ttk-color-fondo-suave)}
 /* Pie de fuentes (Frankie, 18-10-2026: «un pie de fuentes discreto»): al final de la ficha, plegado, letra pequeña y gris */
-.cfs-fuentes{margin:44px 0 0 !important;padding:12px 0 0 !important;border-top:1px solid #f9efe3;font-size:var(--cfs-letra-mini,12px);line-height:1.55;color:#66737c}
+.cfs-fuentes{margin:44px 0 0 !important;padding:12px 0 0 !important;border-top:1px solid var(--ttk-color-linea-suave);font-size:var(--cfs-letra-mini,12px);line-height:1.55;color:var(--ttk-color-texto-secundario)}
 .cfs-caja .cfs-fuentes{margin:16px 0 0 !important}
-.cfs-fuentes>summary{cursor:pointer;list-style:none;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-normal,400);color:#66737c}
+.cfs-fuentes>summary{cursor:pointer;list-style:none;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-normal,400);color:var(--ttk-color-texto-secundario)}
 .cfs-fuentes>summary::-webkit-details-marker{display:none}
 .cfs-fuentes>summary:before{content:"\\25B8\\00a0"}
 .cfs-fuentes[open]>summary:before{content:"\\25BE\\00a0"}
-.cfs-fuentes p,.cfs-fuentes li{font-size:var(--cfs-letra-mini,12px) !important;line-height:1.55 !important;color:#66737c !important;margin:6px 0 !important}
+.cfs-fuentes p,.cfs-fuentes li{font-size:var(--cfs-letra-mini,12px) !important;line-height:1.55 !important;color:var(--ttk-color-texto-secundario) !important;margin:6px 0 !important}
 .cfs-fuentes ol,.cfs-fuentes ul{margin:6px 0 0 18px !important;padding:0 !important}
-.cfs-fuentes h3,.cfs-fuentes h4{font-size:var(--cfs-letra-mini,12px) !important;font-weight:var(--cfs-peso-negrita,700) !important;margin:12px 0 4px !important;color:#66737c !important}
-.cfs-fuentes a{color:#334450 !important;text-decoration:underline;text-decoration-color:#ccd0d3;word-break:break-word}
+.cfs-fuentes h3,.cfs-fuentes h4{font-size:var(--cfs-letra-mini,12px) !important;font-weight:var(--cfs-peso-negrita,700) !important;margin:12px 0 4px !important;color:var(--ttk-color-texto-secundario) !important}
+.cfs-fuentes a{color:var(--ttk-color-texto-suave) !important;text-decoration:underline;text-decoration-color:var(--ttk-color-linea);word-break:break-word}
 .cfs-fuentes-grupo{margin:8px 0 0 2px !important;padding:0 !important;border:0 !important}
-.cfs-fuentes-grupo>summary{cursor:pointer;list-style:none;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:#334450;padding:3px 0}
+.cfs-fuentes-grupo>summary{cursor:pointer;list-style:none;font-size:var(--cfs-letra-mini,12px);font-weight:var(--cfs-peso-negrita,700);color:var(--ttk-color-texto-suave);padding:3px 0}
 .cfs-fuentes-grupo>summary::-webkit-details-marker{display:none}
-.cfs-fuentes-grupo>summary:before{content:"\\25B8\\00a0";color:#99a1a7}
+.cfs-fuentes-grupo>summary:before{content:"\\25B8\\00a0";color:var(--ttk-color-texto-debil)}
 .cfs-fuentes-grupo[open]>summary:before{content:"\\25BE\\00a0"}
 .cfs-fuentes-grupo>ol{margin:4px 0 6px 30px !important;list-style:decimal !important}
 .cfs-fuentes-grupo>ol>li{padding-left:2px}
@@ -125,7 +125,7 @@ add_action( 'wp_footer', function () {
 /* ---------- Cuadro para desarrolladores: quitar el aspecto copiado dentro de cada ficha ---------- */
 function cfs_piezas_estilos_dev() {
 	return array(
-		'div'     => 'border:1px solid #001524;border-left:6px solid #001524;background:#f9efe3;padding:14px 18px;margin:18px 0;border-radius:8px',
+		'div'     => 'border:1px solid var(--ttk-color-control-borde-activo);border-left:6px solid var(--ttk-color-control-borde-activo);background:var(--ttk-color-fondo-suave);padding:14px 18px;margin:18px 0;border-radius:8px',
 		'p'       => array( 'margin:0 0 8px', 'margin:6px 0 0;font-size:var(--cfs-letra-peque,14px)' ),
 		'ul'      => 'margin:0 0 8px 18px',
 		'details' => 'margin-top:6px',

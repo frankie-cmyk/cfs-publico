@@ -238,21 +238,21 @@ add_action( 'wp_footer', function () {
 	$nom = function_exists( 'cfs_panic_nombre' ) ? cfs_panic_nombre() : '';
 	?>
 <style id="cfs-chat-css">:root{--m304-ch-tab-ancho:22px;--m304-ch-tab-alto:22px;--m304-pn-dot-ancho:12px;--m304-pn-dot-alto:12px;--m304-pn-ancho:480px;--m304-ch-men-alto-max:220px;--m304-ch-tab-ancho-2:42px;--m304-ch-tab-alto-2:44px}
-.cfs-ch-tab{position:fixed;right:0;top:calc(50% + 290px);z-index:99989;display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);background:var(--cfs-noir,#001524);color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--ttk-letra-pequena)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);letter-spacing:var(--ttk-espaciado-mayusculas);cursor:pointer;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transition:padding var(--ttk-tiempo-rapido)}
+.cfs-ch-tab{position:fixed;right:0;top:calc(50% + 290px);z-index:99989;display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--ttk-letra-pequena)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);letter-spacing:var(--ttk-espaciado-mayusculas);cursor:pointer;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transition:padding var(--ttk-tiempo-rapido)}
 .cfs-ch-tab:hover,.cfs-ch-tab:focus-visible{padding-right:var(--ttk-espacio-12);outline:none}
 .cfs-ch-tab span{writing-mode:vertical-rl;transform:rotate(180deg)}
-.cfs-ch-tab svg{width:var(--m304-ch-tab-ancho);height:var(--m304-ch-tab-alto);color:var(--cfs-lime,#dbe64c)}
+.cfs-ch-tab svg{width:var(--m304-ch-tab-ancho);height:var(--m304-ch-tab-alto);color:var(--cfs-lime,var(--ttk-color-acento))}
 .cfs-ch-tab .cfs-pn-dot{position:absolute;top:calc(-1 * var(--ttk-espacio-4));left:calc(-1 * var(--ttk-espacio-4));width:var(--m304-pn-dot-ancho);height:var(--m304-pn-dot-alto);border-radius:50%;background:var(--ttk-paleta-rojo-400);border:var(--ttk-foco) solid var(--ttk-color-linea-sobre-oscuro);display:none}
 .cfs-ch-tab.tiene .cfs-pn-dot{display:block}
 .cfs-ch.cfs-pn{width:var(--m304-pn-ancho)}
 <?php echo cfs_chat_css_piezas(); // phpcs:ignore ?>
-.cfs-ch-men{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);margin:0 0 var(--ttk-espacio-8);padding:var(--ttk-espacio-4);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));max-height:var(--m304-ch-men-alto-max);overflow:auto}.cfs-ch-men[hidden]{display:none}
-.cfs-ch-men button{border:0;background:none;text-align:left;padding:var(--ttk-espacio-8) var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande);font:var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto);cursor:pointer}.cfs-ch-men button.on,.cfs-ch-men button:hover{background:var(--cfs-cream,#f9efe3)}
+.cfs-ch-men{display:flex;flex-direction:column;gap:var(--ttk-espacio-4);margin:0 0 var(--ttk-espacio-8);padding:var(--ttk-espacio-4);border:var(--ttk-borde) solid var(--cfs-line,var(--ttk-color-linea));border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo);box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));max-height:var(--m304-ch-men-alto-max);overflow:auto}.cfs-ch-men[hidden]{display:none}
+.cfs-ch-men button{border:0;background:none;text-align:left;padding:var(--ttk-espacio-8) var(--ttk-espacio-8);border-radius:var(--ttk-radio-grande);font:var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--ttk-color-texto);cursor:pointer}.cfs-ch-men button.on,.cfs-ch-men button:hover{background:var(--cfs-cream,var(--ttk-color-fondo-suave))}
 .cfs-ch .cfs-pn-pie{display:block}
 .cfs-ch .cfs-pn-m.el b{font-weight:var(--ttk-peso-negrita)}
 .cfs-ch .cfs-pn-m.el ul{margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-4) var(--ttk-espacio-16);padding:0;white-space:normal}
 .cfs-ch .cfs-pn-m.el li{margin:var(--ttk-espacio-4) 0}
-.cfs-ch-nueva{display:block;margin:var(--ttk-espacio-8) auto 0;background:none;border:0;padding:var(--ttk-espacio-4) 0;color:var(--cfs-navy,#334450);text-decoration:underline;cursor:pointer;font-size:var(--ttk-letra-pequena)}
+.cfs-ch-nueva{display:block;margin:var(--ttk-espacio-8) auto 0;background:none;border:0;padding:var(--ttk-espacio-4) 0;color:var(--cfs-navy,var(--ttk-color-texto-suave));text-decoration:underline;cursor:pointer;font-size:var(--ttk-letra-pequena)}
 @media (max-width:767px){.cfs-ch.cfs-pn{width:100vw}}@media (max-width:767px){.cfs-ch-tab{padding:0;width:var(--m304-ch-tab-ancho-2);height:var(--m304-ch-tab-alto-2);gap:0;justify-content:center;top:calc(50% + 84px);border:var(--ttk-borde) solid color-mix(in srgb,var(--ttk-color-linea-sobre-oscuro) 28%,transparent)}.cfs-ch-tab span{display:none}}
 </style>
 <button type="button" class="cfs-ch-tab" aria-label="Chat con Madre" title="Pregunta o pide cambios a Madre"><i class="cfs-pn-dot"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg><span>Chat</span></button>
@@ -446,13 +446,13 @@ function cfs_chat_tarea_decide( $id, $d, $nota, $uid, $marca_pend = true ) {
 }
 /* Piezas compartidas del chat y de la página de la tarea (propuesta y botones; botones centrados, M29). */
 function cfs_chat_css_piezas() {
-	return '.cfs-ch-prop{margin:8px 0 2px;padding:12px 13px;border:1px solid var(--cfs-line,#ccd0d3);border-radius:12px;background:var(--cfs-cream,#f9efe3);white-space:pre-wrap}'
-		. '.cfs-ch-prop b{display:block;margin-bottom:6px}.cfs-ch-prop small{display:block;margin-top:8px;font-size:var(--ttk-letra-pequena);color:#334450}'
-		. '.cfs-ch-prop .est{display:inline-block;margin-top:8px;font-size:var(--ttk-letra-minima);font-weight:var(--ttk-peso-negrita);border-radius:999px;padding:2px 10px;background:#f9efe3;color:#334450}'
-		. '.cfs-ch-prop .est.aprobada{background:#f1f5b7;color:#357a38}.cfs-ch-prop .est.hecha{background:#d7e4d7;color:#357a38}.cfs-ch-prop .est.rechazada,.cfs-ch-prop .est.no-hecha{background:#f4ddd1;color:#c75519}'
+	return '.cfs-ch-prop{margin:8px 0 2px;padding:12px 13px;border:1px solid var(--cfs-line,var(--ttk-color-linea));border-radius:12px;background:var(--cfs-cream,var(--ttk-color-fondo-suave));white-space:pre-wrap}'
+		. '.cfs-ch-prop b{display:block;margin-bottom:6px}.cfs-ch-prop small{display:block;margin-top:8px;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-suave)}'
+		. '.cfs-ch-prop .est{display:inline-block;margin-top:8px;font-size:var(--ttk-letra-minima);font-weight:var(--ttk-peso-negrita);border-radius:999px;padding:2px 10px;background:var(--ttk-color-fondo-suave);color:var(--ttk-color-texto-suave)}'
+		. '.cfs-ch-prop .est.aprobada{background:var(--ttk-color-acento-claro);color:var(--ttk-color-correcto)}.cfs-ch-prop .est.hecha{background:var(--ttk-color-correcto-fondo);color:var(--ttk-color-correcto)}.cfs-ch-prop .est.rechazada,.cfs-ch-prop .est.no-hecha{background:var(--ttk-color-atencion-fondo);color:var(--ttk-paleta-naranja-800)}'
 		. '.cfs-ch-bot{display:flex;gap:8px;justify-content:center;margin-top:10px}'
-		. '.cfs-ch-bot button{border:0;border-radius:999px;padding:8px 16px;font:700 var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);cursor:pointer;background:var(--cfs-noir,#001524);color:#fdfbf8}'
-		. '.cfs-ch-bot button.sec{background:#fdfbf8;color:#001524;border:1px solid #ccd0d3}.cfs-ch-bot button:disabled{opacity:.55;cursor:default}';
+		. '.cfs-ch-bot button{border:0;border-radius:999px;padding:8px 16px;font:700 var(--ttk-letra-pequena) var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);cursor:pointer;background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro)}'
+		. '.cfs-ch-bot button.sec{background:var(--ttk-color-fondo);color:var(--ttk-color-texto);border:1px solid var(--ttk-color-linea)}.cfs-ch-bot button:disabled{opacity:.55;cursor:default}';
 }
 /* La tarea se abre dentro de la página Pendientes (?cfs_tarea=ID), con la cabecera y los menús de Madre. La resuelve el destinatario aunque no tenga chat;
  * quien no puede verla vuelve a la portada (norma 33.9). */
@@ -466,9 +466,9 @@ function cfs_chat_tarea_html( $id, $pp, $yo ) {
 	ob_start();
 	?>
 <style id="cfs-tarea-css"><?php echo cfs_chat_css_piezas(); // phpcs:ignore ?>
-.cfs-tarea{margin:0 0 var(--ttk-espacio-32);padding:var(--ttk-espacio-16) var(--ttk-espacio-24);border:var(--ttk-borde) solid var(--cfs-line,#ccd0d3);border-left:var(--ttk-acento-fino) solid var(--cfs-lime,#dbe64c);border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo)}
-.cfs-tarea-et{margin:0 0 var(--ttk-espacio-4);font:700 var(--ttk-letra-pequena)/1.3 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--cfs-navy,#334450)}
-.cfs-tarea h2{margin:0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-titulo,28px);line-height:1.25;color:var(--cfs-noir,#001524)}
+.cfs-tarea{margin:0 0 var(--ttk-espacio-32);padding:var(--ttk-espacio-16) var(--ttk-espacio-24);border:var(--ttk-borde) solid var(--cfs-line,var(--ttk-color-linea));border-left:var(--ttk-acento-fino) solid var(--cfs-lime,var(--ttk-color-acento));border-radius:var(--ttk-radio-grande);background:var(--ttk-color-fondo)}
+.cfs-tarea-et{margin:0 0 var(--ttk-espacio-4);font:700 var(--ttk-letra-pequena)/1.3 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);color:var(--cfs-navy,var(--ttk-color-texto-suave))}
+.cfs-tarea h2{margin:0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-titulo,28px);line-height:1.25;color:var(--cfs-noir,var(--ttk-color-texto))}
 .cfs-tarea-q{margin:0 0 var(--ttk-espacio-12);color:var(--ttk-color-texto-suave)}
 .cfs-tarea .cfs-ch-prop{white-space:normal}.cfs-tarea-plan{white-space:pre-wrap}
 .cfs-tarea-n{display:block;margin-top:var(--ttk-espacio-12);font-weight:var(--ttk-peso-negrita)}.cfs-tarea-n span{font-weight:var(--ttk-peso-normal);color:var(--ttk-color-texto-secundario)}
