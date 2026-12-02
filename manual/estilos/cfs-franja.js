@@ -14,7 +14,7 @@
     var ve = function (abajo) { c.classList.toggle('franja-accion-oculta', !abajo); c.inert = !abajo; if (abajo) { c.removeAttribute('aria-hidden'); } else { c.setAttribute('aria-hidden', 'true'); } };
     new IntersectionObserver(function (e) { var r = e[0]; ve(!r.isIntersecting && r.boundingClientRect.top < 0); }).observe(f);
     /* 02-12-2026 (Frankie: «esta banda se queda siempre por encima del footer, nunca lo tapa»): cuando el pie entra en la ventana, la copia sube con él y se apoya encima. */
-    var apoya = function () { var ps = document.querySelectorAll('.pie, footer'), p = ps[ps.length - 1]; /* el pie de la página es el último (puede haber otros footer dentro del contenido) */ var sobra = p ? Math.max(0, innerHeight - p.getBoundingClientRect().top) : 0; c.style.bottom = sobra + 'px'; };
+    var apoya = function () { var ps = document.querySelectorAll('body > .pie, footer'), p = ps[ps.length - 1]; /* el pie de la página es el último; si va fijo detrás del contenido (como en nexoTTK), cuenta su hueco en la página */ while (p && p.parentElement && getComputedStyle(p).position === 'fixed') { p = p.parentElement; } var sobra = p ? Math.max(0, innerHeight - p.getBoundingClientRect().top) : 0; c.style.bottom = sobra + 'px'; };
     addEventListener('scroll', apoya, { passive: true }); addEventListener('resize', apoya); apoya();
   }
   function arranca() {
