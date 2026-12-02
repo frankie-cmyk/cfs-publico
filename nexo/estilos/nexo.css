@@ -837,24 +837,16 @@ a.nx-ay-familia:hover{box-shadow:var(--ttk-sombra-flotante)}
 .nx-verify-ret{align-items:start;scroll-margin-top:var(--ttk-espacio-24)}
 .nx-verify-pestanas{margin-bottom:var(--ttk-espacio-24)}
 /* La caja de verificar, centrada (Frankie 02-12-2026: «alineación central», sin el título «Verificar», «usar las cajas de input grandes»). */
-.nx-verify-caja{display:flex;flex-direction:column;align-items:center;text-align:center}
-.nx-verify-caja .filtro-chips,.nx-verify-caja .formulario-botones,.nx-verify-caja .clave-posiciones{justify-content:center}
-.nx-verify-caja .nx-verify-panel{width:100%;align-items:center}
-.nx-verify-caja .campo-grupo{align-items:center}
-.nx-verify-caja .campo-etiqueta{justify-content:center}
-/* El CFScode y las posiciones de la clave en una sola fila (Frankie 02-12-2026: «en una única fila estos dos asuntos»); en el móvil, uno debajo del otro. */
-.nx-verify-fila{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:var(--ttk-espacio-16) var(--ttk-espacio-32);width:100%}
-.nx-verify-fila>.campo-grupo{margin-top:0;width:auto;max-width:none}
-.nx-verify-fila>.campo-grupo:first-child{flex:1 1 320px;max-width:var(--ttk-ventana-ancho)}
+
+/* La fila del CFScode y la clave va con la pieza del manual «caja de verificar» (verificar-caja, verificar-fila), en cfs-componentes.css. */
 .nx-verify-caja .nx-verify-panel{max-width:none}
-@media (min-width:768px){.nx-verify-fila .campo-ayuda{white-space:nowrap}}
 .nx-verify-panel{display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}
 .nx-verify-panel[hidden],.nx-verify-panel [hidden]{display:none!important}
 .nx-verify-necesitas,.nx-verify-compulsa{max-width:none}
 .nx-verify-como{scroll-margin-top:var(--ttk-espacio-24)}
-.nx-verify-compulsas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ttk-espacio-24);margin-top:var(--ttk-espacio-24)}
+.nx-verify-compulsas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ttk-ret-escritorio-hueco);margin-top:var(--ttk-espacio-24)}
 @media (max-width:1023px){.nx-verify-ret>*{grid-column:1 / -1}}
-@media (max-width:767px){.nx-verify-compulsas{grid-template-columns:minmax(0,1fr)}.nx-verify-caja{padding:var(--ttk-espacio-16)}}
+@media (max-width:767px){.nx-verify-compulsas{grid-template-columns:minmax(0,1fr)}}
 /* Verify: la página sale de una de las legales; fuera su menú de la izquierda, a todo el ancho, y el título de la banda sin la raya de los títulos. */
 html.nx-verify-pagina [class*="layout-module__"][class*="__aside"]{display:none!important}
 html.nx-verify-pagina [class*="layout-module__"][class*="__layout"]{display:block!important}

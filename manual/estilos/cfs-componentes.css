@@ -670,3 +670,20 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .clave-posiciones{display:grid;grid-template-columns:repeat(7,var(--ttk-campo-alto-grande));gap:var(--ttk-espacio-8)}
 .clave-posiciones .campo{box-sizing:border-box;width:100%;min-width:0;height:var(--ttk-campo-alto-grande);padding-left:0;padding-right:0;text-align:center;font-size:var(--ttk-letra-h3)}
 @media (max-width:599px){.clave-posiciones{grid-template-columns:repeat(7,minmax(0,1fr))}}
+
+/* Caja de verificar (02-12-2026, plantilla de Verify; Frankie: «alineación central», «en una única fila estos dos asuntos», «¿cumple con el grid?»).
+ * «verificar-caja» (con «texto-caja», a todo el ancho, col-12) > pestañas, «verificar-fila» con los dos «campo-grupo», ayuda y botones, todo centrado.
+ * La caja no lleva relleno a los lados: su fila tiene las columnas de la página. Ordenador: CFScode en las columnas 2 a 6 y clave en las 7 a 11,
+ * simétricos al centro; tableta: 4 y 4 de las 8; móvil: uno debajo del otro. */
+.verificar-caja{display:flex;flex-direction:column;align-items:center;text-align:center;padding-left:0;padding-right:0}
+.verificar-caja .filtro-chips,.verificar-caja .formulario-botones,.verificar-caja .clave-posiciones{justify-content:center}
+.verificar-caja .formulario{width:100%;max-width:none;align-items:center}
+.verificar-caja .campo-grupo{align-items:center}
+.verificar-caja .campo-etiqueta{justify-content:center}
+.verificar-fila{display:grid;grid-template-columns:repeat(var(--ttk-ret-escritorio-columnas),minmax(0,1fr));column-gap:var(--ttk-ret-escritorio-hueco);row-gap:var(--ttk-espacio-16);width:100%}
+.verificar-fila>.campo-grupo{margin-top:0;width:auto;max-width:none;min-width:0}
+.verificar-fila>.campo-grupo:first-child{grid-column:2 / 7}
+.verificar-fila>.campo-grupo:nth-child(2){grid-column:7 / 12}
+@media (min-width:1025px){.verificar-fila .campo-ayuda{white-space:nowrap}}
+@media (max-width:1024px){.verificar-fila{grid-template-columns:repeat(var(--ttk-ret-tableta-columnas),minmax(0,1fr));column-gap:var(--ttk-ret-tableta-hueco)}.verificar-fila>.campo-grupo:first-child{grid-column:1 / 5}.verificar-fila>.campo-grupo:nth-child(2){grid-column:5 / 9}}
+@media (max-width:767px){.verificar-fila{grid-template-columns:minmax(0,1fr)}.verificar-fila>.campo-grupo:first-child,.verificar-fila>.campo-grupo:nth-child(2){grid-column:1 / -1}.verificar-caja{padding-left:var(--ttk-espacio-16);padding-right:var(--ttk-espacio-16)}}
