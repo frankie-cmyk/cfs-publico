@@ -1022,7 +1022,7 @@ img.icono{object-fit:contain}
 .menu-movil-abre .icono{--icono-tam:20px}
 
 /* 02-12-2026 (Frankie: «aplica los que coinciden»): lo que Madre y nexoTTK ya hacen igual. Página sin margen; enlaces del texto en noche y subrayados, sin subrayar al pasar; cabecera dentro de la caja de 1360; títulos del pie en mayúsculas. */
-body{margin:0}
+body{margin:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);font-family:var(--ttk-font-textos)}
 :where(a){color:var(--ttk-color-texto-suave);text-decoration:underline}
 :where(a):hover{text-decoration:none}
 /* 02-12-2026 (Frankie: «15», «40»): el logo de la cabecera se adelanta 15 a la izquierda del contenido y el del pie mide 40 de alto, como en Madre. */
