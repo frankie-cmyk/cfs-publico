@@ -845,7 +845,8 @@ a.nx-ay-familia:hover{box-shadow:var(--ttk-sombra-flotante)}
 /* El CFScode y las posiciones de la clave en una sola fila (Frankie 02-12-2026: «en una única fila estos dos asuntos»); en el móvil, uno debajo del otro. */
 .nx-verify-fila{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:var(--ttk-espacio-16) var(--ttk-espacio-32);width:100%}
 .nx-verify-fila>.campo-grupo{margin-top:0;width:auto;max-width:none}
-.nx-verify-fila>.campo-grupo:first-child{flex:0 1 var(--ttk-ventana-ancho)}
+.nx-verify-fila>.campo-grupo:first-child{flex:1 1 320px;max-width:var(--ttk-ventana-ancho)}
+.nx-verify-caja .nx-verify-panel{max-width:none}
 @media (min-width:768px){.nx-verify-fila .campo-ayuda{white-space:nowrap}}
 .nx-verify-panel{display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}
 .nx-verify-panel[hidden],.nx-verify-panel [hidden]{display:none!important}
