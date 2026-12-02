@@ -890,3 +890,8 @@ html.nx-verify-pagina .nx-verify-portada .portada-titulo{color:var(--ttk-color-t
 .nx-vp p.nx-vp-nota,.nx-vp li span{font-size:var(--ttk-letra-minima)!important;line-height:var(--ttk-letra-minima-alto)!important;color:var(--ttk-color-texto-secundario)!important}
 .nx-vp-abre{opacity:1;font-weight:var(--ttk-peso-negrita)}
 .nx-vp a{color:inherit;text-decoration:underline}
+/* Pestaña de pruebas en el lateral (Frankie 02-12-2026: «coloca una pestaña en el lateral para probar y ver cómo se muestra cada opción»):
+ * la pestaña lateral del manual, pegada al borde derecho a media altura; la lista se abre a su izquierda. */
+.nx-vp{top:50%;bottom:auto;right:0;transform:translateY(-50%);flex-direction:row-reverse;align-items:center}
+.nx-vp .nx-vp-abre{margin:0;opacity:1;padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-right:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto);font-size:var(--ttk-letra-pequena)}
+.nx-vp .nx-vp-lista{margin:0 var(--ttk-espacio-8) 0 0;max-height:80vh;overflow:auto;box-shadow:var(--ttk-sombra-flotante);border-style:solid}
