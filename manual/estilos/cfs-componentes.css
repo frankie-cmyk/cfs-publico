@@ -1039,3 +1039,6 @@ body{margin:0;background:var(--ttk-color-fondo);color:var(--ttk-color-texto);fon
 .cabecera-usuario{margin-top:var(--ttk-espacio-24)}
 .cabecera-opcion:hover{text-underline-offset:auto}
 .cabecera-banda-opcion:hover,.cabecera-banda-opcion[aria-current]{color:var(--ttk-color-texto-suave)!important}
+/* 02-12-2026: un chip que es un enlace no se subraya (la regla de enlaces del texto no le toca). */
+a.chip{text-decoration:none}
+a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
