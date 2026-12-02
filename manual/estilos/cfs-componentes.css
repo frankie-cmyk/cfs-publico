@@ -1056,6 +1056,9 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .tabla td:has(.tabla-recorte){max-width:0;width:50%;white-space:nowrap}
 /* 02-12-2026 Claude (Frankie: «¿ves todo el espacio que está vacío en cada fila?»): la flecha de ordenar solo sale en la columna ordenada; en las demás, al pasar el ratón el nombre se subraya. Así una columna de iconos mide lo que su nombre, no nombre + flecha. */
 .tabla th:not([aria-sort])>:is(button,a.tabla-orden)::after{display:none}
+/* 02-12-2026 Claude (Frankie: «alinear los iconos en el centro aunque las cantidades sean a la derecha»): una celda que solo lleva iconos va centrada (.tabla-icono), también en una columna de cifras; una columna de solo iconos centra también su cabecera. */
+.tabla :is(td,th).tabla-icono{text-align:center!important}
+.tabla th.tabla-icono>:is(button,a.tabla-orden){justify-content:center}
 .tabla th:not([aria-sort])>:is(button,a.tabla-orden):is(:hover,:focus-visible){text-decoration:underline!important;text-underline-offset:var(--ttk-espacio-4)}
 .tabla td .etiqueta-info:has(>.tabla-recorte){max-width:calc(100% - var(--ttk-espacio-24))}
 .tabla .tabla-recorte{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
