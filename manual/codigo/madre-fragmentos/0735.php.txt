@@ -226,6 +226,15 @@ if ( isset( $_GET['verify'] ) ) {
 	if ( 'POST' !== ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) || ! function_exists( 'curl_init' ) ) { http_response_code( 405 ); exit; }
 	$V = 'https://sandbox.confirmsign.com/verify/';
 	$q = (string) $_GET['verify']; $url = ''; $post = null;
+	/* El CfsData en PDF, para pintarlo en blanco dentro de la página del nexo: solo la dirección de los CfsData del Verify de pruebas. */
+	if ( 'pdf' === $q ) {
+		$u = isset( $_POST['u'] ) ? (string) $_POST['u'] : '';
+		if ( ! preg_match( '#^https://sandbox\.confirmsign\.com/sistema/cfsdata/cfsdata_pdf\.php\?[A-Za-z0-9_=&%.\-]+$#', $u ) ) { http_response_code( 400 ); exit; }
+		$c = curl_init( $u ); curl_setopt_array( $c, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_USERAGENT => 'NexoMadre/1.0' ) );
+		$b = curl_exec( $c ); $code = (int) curl_getinfo( $c, CURLINFO_HTTP_CODE ); curl_close( $c );
+		if ( false === $b || 200 !== $code || '%PDF' !== substr( $b, 0, 4 ) ) { http_response_code( 502 ); exit; }
+		header( 'Content-Type: application/pdf' ); echo $b; exit;
+	}
 	if ( 'cfscode' === $q ) {
 		$cc = isset( $_POST['cfscode'] ) ? trim( (string) $_POST['cfscode'] ) : ''; $po = isset( $_POST['posiciones'] ) ? (string) $_POST['posiciones'] : ''; $va = isset( $_POST['valores'] ) ? (string) $_POST['valores'] : '';
 		if ( ! preg_match( '/^[A-Za-z0-9_]{6,80}$/', $cc ) || ! preg_match( '/^[1-7]{1,7}$/', $po ) || ! preg_match( '/^[A-Za-z0-9]{1,7}$/', $va ) || strlen( $po ) !== strlen( $va ) ) { http_response_code( 400 ); exit; }

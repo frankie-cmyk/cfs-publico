@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202t'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202u'; document.head.appendChild(l);
 })();
 
 
@@ -1099,15 +1099,17 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       var cod = T(r.querySelector('.cfscode span')), otp = T(r.querySelector('.otp_message_wrapper'));
       var h = '<div class="cuadro-datos"><table><tbody><tr><td><span class="cuadro-etiqueta" data-i="info">CfsCode</span></td><td><b>' + esc(cod) + '</b></td></tr></tbody></table></div>';
       if (otp) { h += '<div class="aviso-info nx-vr-otp"><p class="aviso-cab" style="margin:0">' + esc(otp.replace(/mensage/i, 'mensaje')) + '</p></div>'; }
-      /* El CfsData de verdad, el que da ahora la plataforma (Frankie 02-12-2026: «tiene que mostrar el CfsData», «el actual», «debe linkar
-       * al CfsData que da Fennec ahora»; la versión nueva del CfsData, en otro momento). Se abre dentro de la página con sus botones. */
+      /* Como el Verify de ahora (Frankie 02-12-2026: «revisa de nuevo la estructura y opciones que da Verify antiguo»), en su orden:
+       * el CfsData de la comunicación (el de verdad, el que da la plataforma, pintado en blanco: «el fondo oscuro es malo, fondo blanco»),
+       * Imprimir y Descargar CfsData (técnico, completo y acta notarial, cada uno con su «Más información»), los adjuntos, el mensaje
+       * (De, Para, Fecha, Asunto y las respuestas) y la advertencia. La versión nueva del CfsData, en otro momento. */
       var bot = r.querySelector('.bloque.botonera'), imp = bot && bot.querySelector('button') ? abre(bot.querySelector('button').getAttribute('onclick')) : '';
-      var cf = r.querySelector('.bloque.cfsdata'), tec = '', com = '';
-      if (cf) { [].forEach.call(cf.querySelectorAll('button'), function (b) { var u = abre(b.getAttribute('onclick')); if (/t[eé]cnico/i.test(T(b))) { tec = tec || u; } else if (/completo/i.test(T(b))) { com = com || u; } }); }
+      var cf = r.querySelector('.bloque.cfsdata'), des = [], com = '';
+      if (cf) { [].forEach.call(cf.querySelectorAll('.columna'), function (col) { var b = col.querySelector('button'), m = col.querySelector('[data-content]'), t = T(b).replace(/\.$/, ''); if (!b || des.some(function (x) { return x.t.toLowerCase() === t.toLowerCase(); })) { return; } var info = m ? new DOMParser().parseFromString(m.getAttribute('data-content'), 'text/html').body.textContent.replace(/\s+/g, ' ').replace(/\s*Mas info\s*$/i, '').trim() : ''; var u = abre(b.getAttribute('onclick')); if (/completo/i.test(t)) { com = u; } des.push({ t: t.replace(/^cfsData/, 'CfsData').replace(/T[eé]cnico/, 'técnico').replace(/Completo/, 'completo'), u: u, acta: /acta/i.test(t), info: info }); }); }
       var ver = (com || imp || '').replace(/([?&])print=si/, '$1print=no');
-      h += '<article class="documento nx-vr-cfsdata"><div class="documento-tarjeta"><span class="documento-info"><span class="documento-titulo">CfsData</span><span class="documento-datos">El certificado de la comunicación, tal como lo da la plataforma.</span></span>' +
-        '<span class="documento-botones">' + (imp ? '<a class="boton boton-secundario" href="' + esc(imp) + '" target="_blank" rel="noopener">Imprimir</a>' : '') + (tec ? '<a class="boton boton-secundario" href="' + esc(tec) + '" target="_blank" rel="noopener">CfsData técnico</a>' : '') + (com ? '<a class="boton boton-principal" href="' + esc(com) + '" target="_blank" rel="noopener">CfsData completo</a>' : '') + '<button type="button" class="boton boton-secundario nx-vr-acta" aria-expanded="false">Acta notarial</button></span></div>' +
-        (ver ? '<div class="documento-lector"><iframe class="nx-vr-pdf" src="' + esc(ver) + '" title="CfsData de la comunicación"></iframe></div>' : '') + '</article>' +
+      if (ver) { h += '<article class="documento nx-vr-cfsdata"><div class="documento-paginas nx-vr-paginas" data-u="' + esc(ver) + '"><p class="nx-vr-cargando">Cargando el CfsData…</p></div></article>'; }
+      h += '<div class="formulario-botones nx-vr-botones">' + (imp ? '<a class="boton boton-secundario boton-grande" href="' + esc(imp) + '" target="_blank" rel="noopener">Imprimir</a>' : '') + (des.length ? '<button type="button" class="boton boton-principal boton-grande nx-vr-descargar" aria-expanded="false">Descargar CfsData</button>' : '') + '</div>' +
+        (des.length ? '<div class="descargas nx-vr-descargas" hidden>' + des.map(function (x, i) { return '<div class="descarga">' + (x.acta ? '<button type="button" class="boton boton-secundario nx-vr-acta" aria-expanded="false">' + esc(x.t) + '</button>' : '<a class="boton boton-secundario" href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + '</a>') + (x.info ? '<p><a href="#" class="nx-vr-info" data-i="' + i + '" aria-expanded="false">Más información</a></p><p class="nx-vr-info-texto" hidden>' + esc(x.info) + '</p>' : '') + '</div>'; }).join('') + '</div>' : '') +
         '<article class="texto-caja nx-vr-acta-caja" hidden><h3 class="intro-titulo" style="margin-top:0">Certificación del sistema de solicitud del acta notarial</h3><form class="formulario" novalidate style="display:flex;flex-direction:column;gap:var(--ttk-espacio-24);max-width:none"><div class="reticula" style="row-gap:var(--ttk-espacio-16)">' +
         [['Persona física o jurídica', 'col-6'], ['CIF/NIF', 'col-6'], ['Dirección', 'col-12'], ['Localidad', 'col-4'], ['Provincia o estado', 'col-4'], ['Teléfono', 'col-4']].map(function (c) { return '<div class="campo-grupo ' + c[1] + '" style="margin-top:0;max-width:none"><label class="campo-etiqueta">' + c[0] + ' <span class="campo-obligatorio" aria-hidden="true">*</span></label><input class="campo campo-grande"></div>'; }).join('') + '</div>' +
         '<div class="opciones" role="radiogroup"><p class="opciones-titulo">Copia</p><label class="opcion"><input type="radio" name="nx-acta-copia" checked>Copia digital</label><label class="opcion"><input type="radio" name="nx-acta-copia">Copia impresa</label></div>' +
@@ -1115,13 +1117,39 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         '<div class="formulario-botones"><button type="submit" class="boton boton-enviar boton-grande">Enviar</button></div><div class="aviso-info nx-vr-acta-nota" hidden role="status"><p style="margin:0">En el nexo no se solicita el acta: tiene coste y la pide la plataforma.</p></div></form></article>';
       var adj = r.querySelectorAll('.bloque.adjuntos .item');
       if (adj.length) { h += '<ul class="adjuntos">' + [].map.call(adj, function (it) { var a = it.querySelector('a[href]'), nom = T(a) || T(it), pe = (/\(([^)]*B)\)/i.exec(T(it)) || [])[1] || ''; nom = nom.replace(/\s*\([^)]*B\)\s*$/i, ''); return '<li><a class="adjunto" href="' + esc(abs(a ? a.getAttribute('href') : '')) + '" target="_blank" rel="noopener">' + pdf + '<span class="adjunto-texto"><span class="adjunto-nombre">' + esc(nom) + '</span>' + (pe ? '<span class="adjunto-peso">' + esc(pe.replace('.', ',')) + '</span>' : '') + '</span></a></li>'; }).join('') + '</ul>'; }
+      var hoja = r.querySelector('.bloque.mensaje .hoja');
+      if (hoja) {
+        var ic = { de: 'persona', para: 'persona', fecha: 'actualiza', asunto: 'info' }, filas = '', resp = '';
+        [].forEach.call(hoja.querySelectorAll('.datos .etiqueta'), function (et) { var dt = et.nextElementSibling; while (dt && !dt.classList.contains('dato')) { dt = dt.nextElementSibling; } var k = T(et); filas += '<tr><td><span class="cuadro-etiqueta" data-i="' + (ic[k.toLowerCase()] || 'info') + '">' + esc(k) + '</span></td><td>' + esc(T(dt).replace(/\s+-\s*$/, '')) + '</td></tr>'; });
+        [].forEach.call(r.querySelectorAll('.bloque.mensaje .pregunta'), function (pq) { var q = T(pq.querySelector('.texto-pregunta')).replace(/\s*\*\s*$/, ''), v = pq.querySelector('.opciones-pregunta'), sin = v && v.querySelector('.disabled'); resp += '<tr><td><span class="cuadro-etiqueta" data-i="info">' + esc(q) + '</span></td><td>' + (sin ? '<span class="envio-sin-respuesta">' + esc(T(sin)) + '</span>' : esc(T(v))) + '</td></tr>'; });
+        if (filas || resp) { h += '<div class="envio-contenido">' + (filas ? '<div class="cuadro-datos"><table><tbody>' + filas + '</tbody></table></div>' : '') + (resp ? '<div class="envio-carta"><div class="cuadro-datos"><table><tbody>' + resp + '</tbody></table></div></div>' : '') + '</div>'; }
+      }
       var leg = r.querySelectorAll('.bloque.legal p');
       if (leg.length) { h += '<div class="aviso-info nx-vr-legal">' + [].map.call(leg, function (p, i) { return '<p' + (i === 0 ? ' class="aviso-cab"' : ' style="margin:0 0 var(--ttk-espacio-8)"') + '>' + esc(T(p)) + '</p>'; }).join('') + '</div>'; }
       salida.innerHTML = h;
-      var ba = salida.querySelector('.nx-vr-acta'), ac = salida.querySelector('.nx-vr-acta-caja');
-      ba.addEventListener('click', function () { ac.hidden = !ac.hidden; ba.setAttribute('aria-expanded', ac.hidden ? 'false' : 'true'); if (!ac.hidden) { ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+      var bd = salida.querySelector('.nx-vr-descargar'), ds = salida.querySelector('.nx-vr-descargas'), ba = salida.querySelector('.nx-vr-acta'), ac = salida.querySelector('.nx-vr-acta-caja');
+      if (bd) { bd.addEventListener('click', function () { ds.hidden = !ds.hidden; bd.setAttribute('aria-expanded', ds.hidden ? 'false' : 'true'); if (ds.hidden) { ac.hidden = true; if (ba) { ba.setAttribute('aria-expanded', 'false'); } } }); }
+      if (ba) { ba.addEventListener('click', function () { ac.hidden = !ac.hidden; ba.setAttribute('aria-expanded', ac.hidden ? 'false' : 'true'); if (!ac.hidden) { ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }); }
+      Q('.nx-vr-info', salida).forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); var t = a.parentNode.nextElementSibling, abre2 = t.hidden; t.hidden = !abre2; a.setAttribute('aria-expanded', abre2 ? 'true' : 'false'); a.textContent = abre2 ? 'Menos información' : 'Más información'; }); });
+      var pg = salida.querySelector('.nx-vr-paginas'); if (pg) { pintaPdf(pg); }
       ac.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); var n = ac.querySelector('.nx-vr-acta-nota'); if (PRUEBAS) { n.innerHTML = '<p style="margin:0">Solicitud del acta notarial registrada (prueba). El notario la enviará según la copia elegida.</p>'; } n.hidden = false; });
       salida.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    /* El CfsData en blanco: se pide el PDF al motor y se pintan sus páginas con PDF.js, una debajo de otra. */
+    var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    function cargaPdfjs() { return window.pdfjsLib ? Promise.resolve(window.pdfjsLib) : new Promise(function (ok, mal) { var sc = d.createElement('script'); sc.src = PDFJS + 'pdf.min.js'; sc.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(window.pdfjsLib); }; sc.onerror = mal; d.head.appendChild(sc); }); }
+    function pintaPdf(caja) {
+      var f = new FormData(); f.append('u', caja.getAttribute('data-u'));
+      Promise.all([cargaPdfjs(), fetch('/nexo-motor/?verify=pdf', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.arrayBuffer(); })]).then(function (x) {
+        return x[0].getDocument({ data: x[1] }).promise.then(function (doc) {
+          caja.innerHTML = ''; var ancho = Math.min(caja.clientWidth || 800, 900), paso = Promise.resolve();
+          for (var n = 1; n <= doc.numPages; n++) { (function (n) { paso = paso.then(function () { return doc.getPage(n).then(function (pag) {
+            var v0 = pag.getViewport({ scale: 1 }), esc2 = ancho / v0.width, dpr = window.devicePixelRatio || 1, v = pag.getViewport({ scale: esc2 * dpr });
+            var cv = d.createElement('canvas'); cv.className = 'nx-vr-pagina'; cv.width = v.width; cv.height = v.height; cv.style.width = Math.round(v0.width * esc2) + 'px'; cv.setAttribute('aria-label', 'Página ' + n + ' de ' + doc.numPages + ' del CfsData'); caja.appendChild(cv);
+            return pag.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise; }); }); })(n); }
+          return paso;
+        });
+      }).catch(function () { caja.innerHTML = '<p class="nx-vr-cargando">No se ha podido abrir aquí el CfsData. Ábrelo con «Descargar CfsData».</p>'; });
     }
     function consulta(cc, posiciones, valores) {
       cargando('Consultando el Verify de pruebas…');
