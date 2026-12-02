@@ -168,7 +168,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
    Volver atrás: borrar este bloque. */
 (function () {
   if (!/\/nexoTTK\/([^\/]+|perfil\/mis-plantillas\/edit)\/\d+\/?$/.test(location.pathname)) { return; } /* 18-11-2026: también Editar plantilla de la parte de usuario */
-  var v = '20261202a', b = '/nexoTTK/estilos/', d = document;
+  var v = '20261202b', b = '/nexoTTK/estilos/', d = document;
   var st = d.createElement('style'); st.textContent = 'html.nxf-cargando main{visibility:hidden}'; d.head.appendChild(st);
   d.documentElement.classList.add('nxf-cargando');
   setTimeout(function () { d.documentElement.classList.remove('nxf-cargando'); }, 3000);
