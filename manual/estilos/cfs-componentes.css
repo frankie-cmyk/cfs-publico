@@ -717,8 +717,22 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
  * Sacados de las pantallas reales del Verify de pruebas (sandbox.confirmsign.com/verify). Solo colores de la paleta, por sus papeles. */
 
 /* Aviso de error de un formulario entero («Los datos introducidos no son válidos.»): como el aviso de información, en el fondo de error. */
-.aviso-error{box-sizing:border-box;width:100%;padding:var(--ttk-espacio-16);background:var(--ttk-color-error-fondo);border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-color-error);border-radius:var(--ttk-radio-grande);color:var(--ttk-color-texto);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
-.aviso-error p{margin:0}
+/* 02-12-2026 Claude (Frankie, 14:21 «ok, propagalo»): avisos en una línea — éxito, información, advertencia y error. Fondo claro, raya gruesa a la izquierda, icono, el inicio en negrita y el texto del color de la raya (información en noche: el lima no se lee); a la derecha, si procede, botones del color del aviso (la principal rellena, la secundaria solo con borde) y la equis. Colores de la paleta, sin ninguno nuevo. El aviso de error de antes (.aviso-error) toma esta misma forma. */
+.aviso-linea,.aviso-error{--aviso-color:var(--ttk-paleta-noche-800);box-sizing:border-box;width:100%;display:flex;align-items:center;gap:var(--ttk-espacio-16);padding:var(--ttk-espacio-12) var(--ttk-espacio-16);border-left:var(--ttk-acento-grueso,6px) solid;border-radius:var(--ttk-radio-grande);color:var(--aviso-color);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
+.aviso-exito{--aviso-color:var(--ttk-paleta-verde-800);background:var(--ttk-color-correcto-fondo);border-left-color:var(--ttk-color-correcto)}
+.aviso-informacion{--aviso-color:var(--ttk-paleta-noche-800);background:var(--ttk-color-fondo-acento-suave);border-left-color:var(--ttk-color-en-parte)}
+.aviso-advertencia{--aviso-color:var(--ttk-paleta-naranja-800);background:var(--ttk-color-atencion-fondo);border-left-color:var(--ttk-color-atencion)}
+.aviso-error{--aviso-color:var(--ttk-paleta-rojo-800);background:var(--ttk-color-error-fondo);border-left-color:var(--ttk-color-error)}
+.aviso-linea p,.aviso-error p{margin:0;flex:1 1 auto;min-width:0}
+.aviso-linea b,.aviso-error b{font-weight:var(--ttk-peso-negrita);margin-right:var(--ttk-espacio-4)}
+.aviso-icono{width:var(--ttk-espacio-24);height:var(--ttk-espacio-24);flex:none;color:var(--aviso-color)}
+.aviso-acciones{flex:none;display:flex;align-items:center;gap:var(--ttk-espacio-8)}
+.aviso-acciones .boton{background:transparent;border:var(--ttk-borde) solid var(--aviso-color);color:var(--aviso-color);box-shadow:none}
+.aviso-acciones .boton-principal{background:var(--aviso-color);color:var(--ttk-color-texto-sobre-oscuro)}
+.aviso-acciones .boton:hover{background:color-mix(in srgb,var(--aviso-color) 12%,transparent)}
+.aviso-acciones .boton-principal:hover{background:color-mix(in srgb,var(--aviso-color) 85%,black)}
+.aviso-acciones .boton-icono{color:var(--aviso-color)}
+@media (max-width:767px){.aviso-linea,.aviso-error{flex-wrap:wrap}.aviso-acciones{width:100%;justify-content:flex-end}}
 
 /* Estado de un envío (Entrega, Lectura, Rehusado, Pendiente…): etiqueta pequeña. Verde: hecho; naranja: rehusado o con problema; lima: a medias; gris: sin dato. */
 .estado{display:inline-flex;align-items:center;box-sizing:border-box;min-height:var(--ttk-espacio-24);padding:0 var(--ttk-espacio-8);border-radius:var(--ttk-radio-pildora);font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;white-space:nowrap;background:var(--ttk-color-sin-dato-fondo);color:var(--ttk-color-sin-dato)}
