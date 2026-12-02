@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202m'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261202n'; document.head.appendChild(l);
 })();
 
 
@@ -1095,7 +1095,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       aviso(fc, nota);
     });
     var sin = fc.querySelector('.nx-verify-sinclave'), pedir = fc.querySelector('.nx-verify-pedir'), clave = fc.querySelector('.nx-verify-clave');
-    sin.addEventListener('click', function () { var abre = pedir.hidden; pedir.hidden = !abre; clave.hidden = abre; sin.setAttribute('aria-expanded', abre ? 'true' : 'false'); sin.textContent = abre ? 'Tengo la clave' : 'No tengo clave'; d.getElementById('nx-v-clave-error').hidden = true; });
+    sin.addEventListener('click', function () { var abre = pedir.hidden; pedir.hidden = !abre; clave.hidden = abre; fc.querySelector('button[type="submit"]').hidden = abre; fc.querySelector('.nx-verify-resultado').hidden = true; sin.setAttribute('aria-expanded', abre ? 'true' : 'false'); sin.textContent = abre ? 'Tengo la clave' : 'No tengo clave'; d.getElementById('nx-v-clave-error').hidden = true; });
     Q('[data-quien]', fc).forEach(function (b) {
       b.addEventListener('click', function () {
         var falta = !code.value.trim(); marca(code, 'nx-v-code-error', falta);
