@@ -915,7 +915,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var sec = Array.prototype.slice.call(document.querySelectorAll('a[class*="__cfsSecondaryNavItem"]'));
     if (!prim.length) { return; }
     var actual = prim.filter(function (a) { return a.getAttribute('aria-current'); })[0] || prim[0];
-    var flecha = '<span class="icono" data-icono="arrow-down-01" aria-hidden="true"></span>';
+    var flecha = '<svg class="icono" data-icono="arrow-down-01" viewBox="0 0 24 24" aria-hidden="true"></svg>'; /* icono de la galería; las clases de giro se añaden a «icono» */
     var panel = document.createElement('div'); panel.className = P + 'cfsMobileMenuPanel'; panel.hidden = true; panel.id = 'nx-menu-movil';
     var ul = document.createElement('ul'); ul.className = P + 'cfsMobilePrimaryNav';
     prim.forEach(function (a, i) {
@@ -928,10 +928,10 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       if (es && sec.length) {
         var id = 'nx-menu-sub-' + i, b = document.createElement('button'), su = document.createElement('ul');
         b.type = 'button'; b.className = P + 'cfsMobileSubmenuToggle'; b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-controls', id);
-        b.setAttribute('aria-label', 'Ocultar opciones de ' + x.textContent); b.innerHTML = flecha; b.querySelector('svg').setAttribute('class', P + 'cfsMobileChevronOpen');
+        b.setAttribute('aria-label', 'Ocultar opciones de ' + x.textContent); b.innerHTML = flecha; b.querySelector('svg').setAttribute('class', (P + 'cfsMobileChevronOpen') + ' icono');
         su.className = P + 'cfsMobileSecondaryNav'; su.id = id;
         sec.forEach(function (s) { var l2 = document.createElement('li'), y = document.createElement('a'); y.className = P + 'cfsMobileSecondaryLink' + (s.getAttribute('aria-current') ? ' ' + P + 'cfsMobileSecondaryLinkActive' : ''); y.href = s.href; y.textContent = s.textContent.trim(); if (s.getAttribute('aria-current')) { y.setAttribute('aria-current', 'page'); } l2.appendChild(y); su.appendChild(l2); });
-        b.addEventListener('click', function () { var ab = b.getAttribute('aria-expanded') === 'true'; b.setAttribute('aria-expanded', ab ? 'false' : 'true'); b.setAttribute('aria-label', (ab ? 'Mostrar' : 'Ocultar') + ' opciones de ' + x.textContent); su.hidden = ab; b.querySelector('svg').setAttribute('class', ab ? '' : P + 'cfsMobileChevronOpen'); });
+        b.addEventListener('click', function () { var ab = b.getAttribute('aria-expanded') === 'true'; b.setAttribute('aria-expanded', ab ? 'false' : 'true'); b.setAttribute('aria-label', (ab ? 'Mostrar' : 'Ocultar') + ' opciones de ' + x.textContent); su.hidden = ab; b.querySelector('svg').setAttribute('class', (ab ? '' : P + 'cfsMobileChevronOpen') + ' icono'); });
         fila.appendChild(b); li.appendChild(su);
       }
       ul.appendChild(li);
@@ -950,7 +950,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       b.type = 'button'; b.className = P + 'cfsMobileSubmenuToggle'; b.setAttribute('aria-controls', 'nx-menu-sub-herr'); b.innerHTML = flecha;
       su.className = P + 'cfsMobileSecondaryNav'; su.id = 'nx-menu-sub-herr';
       ops.forEach(function (o) { var l2 = document.createElement('li'), y = document.createElement('a'), es = o === aqui; y.className = P + 'cfsMobileSecondaryLink' + (es ? ' ' + P + 'cfsMobileSecondaryLinkActive' : ''); y.href = o.href; y.textContent = o.textContent.trim(); if (es) { y.setAttribute('aria-current', 'page'); } l2.appendChild(y); su.appendChild(l2); });
-      var pon = function (ab) { b.setAttribute('aria-expanded', ab ? 'true' : 'false'); b.setAttribute('aria-label', (ab ? 'Ocultar' : 'Mostrar') + ' opciones de Herramientas'); su.hidden = !ab; b.querySelector('svg').setAttribute('class', ab ? P + 'cfsMobileChevronOpen' : ''); };
+      var pon = function (ab) { b.setAttribute('aria-expanded', ab ? 'true' : 'false'); b.setAttribute('aria-label', (ab ? 'Ocultar' : 'Mostrar') + ' opciones de Herramientas'); su.hidden = !ab; b.querySelector('svg').setAttribute('class', (ab ? P + 'cfsMobileChevronOpen' : '') + ' icono'); };
       b.addEventListener('click', function () { pon(b.getAttribute('aria-expanded') !== 'true'); });
       pon(!!aqui);
       fila.appendChild(x); fila.appendChild(b); li.appendChild(fila); li.appendChild(su); ul.appendChild(li);
