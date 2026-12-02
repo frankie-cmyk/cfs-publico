@@ -1096,4 +1096,4 @@ a.chip:not(.chip-elegida){color:var(--ttk-color-texto)}
 .franja-accion-aviso{font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto)}
 .franja-accion-botones{display:flex;gap:var(--ttk-espacio-12);flex:0 0 auto}
 @media (max-width:1024px){.franja-accion-dentro{padding:var(--ttk-espacio-16) var(--ttk-espacio-24)}}
-@media (max-width:599px){.franja-accion-dentro{padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}.franja-accion-texto{display:none}.franja-accion-botones{width:100%}.franja-accion-botones .boton{flex:1;min-width:0}}
+@media (max-width:599px){.franja-accion-dentro{padding:var(--ttk-espacio-12) var(--ttk-espacio-16)}.franja-accion-texto{display:none}.franja-accion-botones{width:100%}.franja-accion-botones .boton{flex:1;min-width:0}}.franja-accion + main,.franja-accion + .contenedor{padding-top:var(--ttk-espacio-64)}
