@@ -31,7 +31,7 @@
       for (var q = p; q && q !== document.body; q = q.parentElement) { if (getComputedStyle(q).position === 'fixed') { p = q.parentElement; } }
       var abajo = p ? Math.max(0, innerHeight - p.getBoundingClientRect().top) : 0;
       Array.prototype.forEach.call(document.querySelectorAll('.franja-accion-abajo:not(.franja-seleccion):not(.franja-accion-oculta)'), function (o) { abajo = Math.max(abajo, innerHeight - o.getBoundingClientRect().top); });
-      b.style.bottom = abajo + 'px';
+      b.style.bottom = (n ? abajo : 0) + 'px';
     };
     zona.addEventListener('change', pinta); addEventListener('scroll', pinta, { passive: true }); addEventListener('resize', pinta);
     Array.prototype.forEach.call(document.querySelectorAll('.franja-accion-abajo:not(.franja-seleccion)'), function (o) { new MutationObserver(function () { setTimeout(pinta, 200); }).observe(o, { attributes: true, attributeFilter: ['class'] }); o.addEventListener('transitionend', pinta); });
