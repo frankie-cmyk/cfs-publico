@@ -11,7 +11,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 	/* 02-12-2026 (Frankie: «crea la tabla con todo»): datos de la ficha de cada cliente, leídos de Rhino a la vez (en paralelo) y guardados 12 horas. Solo lee. */
 	function cfs_rhn_fichas( $rutas ) {
 		$out = array(); $faltan = array();
-		foreach ( $rutas as $k => $r ) { $c = get_transient( 'cfs_rhn_cli_' . md5( $r ) ); if ( is_array( $c ) ) { $out[ $k ] = $c; } else { $faltan[ $k ] = $r; } }
+		foreach ( $rutas as $k => $r ) { $c = get_transient( 'cfs_rhn_cli2_' . md5( $r ) ); if ( is_array( $c ) ) { $out[ $k ] = $c; } else { $faltan[ $k ] = $r; } }
 		if ( ! $faltan ) { return $out; }
 		$cls = class_exists( '\WpOrg\Requests\Requests' ) ? '\WpOrg\Requests\Requests' : ( class_exists( 'Requests' ) ? 'Requests' : '' );
 		if ( ! $cls ) { return $out; }
@@ -24,7 +24,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			foreach ( $res as $k => $rp ) {
 				if ( ! is_object( $rp ) || empty( $rp->body ) ) { continue; }
 				if ( false !== strpos( $rp->body, 'name="sena"' ) ) { $caducada = true; continue; }
-				$dat = cfs_rhn_ficha_datos( $rp->body ); if ( $dat ) { $out[ $k ] = $dat; set_transient( 'cfs_rhn_cli_' . md5( $faltan[ $k ] ), $dat, 12 * HOUR_IN_SECONDS ); unset( $faltan[ $k ] ); }
+				$dat = cfs_rhn_ficha_datos( $rp->body ); if ( $dat ) { $out[ $k ] = $dat; set_transient( 'cfs_rhn_cli2_' . md5( $faltan[ $k ] ), $dat, 12 * HOUR_IN_SECONDS ); unset( $faltan[ $k ] ); }
 			}
 			if ( $caducada && $faltan ) { cfs_rhn_pide( reset( $faltan ) ); } else { break; }
 		}
@@ -33,7 +33,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 	function cfs_rhn_ficha_datos( $html ) {
 		$d = new DOMDocument(); libxml_use_internal_errors( true ); $d->loadHTML( '<?xml encoding="utf-8"?>' . $html ); libxml_clear_errors(); $x = new DOMXPath( $d );
 		$v = function ( $n ) use ( $x ) { $e = $x->query( '//input[@name="' . $n . '"]' )->item( 0 ); return $e ? trim( $e->getAttribute( 'value' ) ) : ''; };
-		$s = function ( $n ) use ( $x ) { $o = $x->query( '//select[@name="' . $n . '"]/option[@selected]' )->item( 0 ); if ( ! $o ) { $o = $x->query( '//select[@name="' . $n . '"]/option' )->item( 0 ); } return $o ? trim( preg_replace( '/\s+/', ' ', $o->textContent ) ) : ''; };
+		$s = function ( $n ) use ( $x ) { $o = $x->query( '//select[@name="' . $n . '"]/option[@selected]' )->item( 0 ); return $o ? trim( preg_replace( '/\s+/', ' ', $o->textContent ) ) : ''; };
 		$t = preg_replace( '/\s+/', ' ', $d->textContent );
 		$con = function ( $et ) use ( $t ) { return preg_match( '/' . preg_quote( $et, '/' ) . '\s*([\-\d.,]+\s*(?:€|EUR|MB|créditos)?)/iu', $t, $m ) ? trim( $m[1] ) : ''; };
 		$prov = $s( 'provincia' ); if ( '' === $prov ) { $prov = $v( 'provincia_no_spain' ); }
@@ -304,7 +304,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn20_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn21_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
