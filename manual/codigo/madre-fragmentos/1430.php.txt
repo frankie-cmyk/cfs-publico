@@ -151,7 +151,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		. '.rhn-nexo{margin:0;padding:var(--ttk-espacio-4) var(--ttk-espacio-16);background:var(--ttk-color-fondo-acento-suave);font-size:var(--ttk-letra-minima)}.rhn-nexo a{color:var(--ttk-color-texto)}'
 		. '.rhn-pagina{padding-top:var(--ttk-espacio-32);padding-bottom:var(--ttk-espacio-48)}.rhn-pagina .buscador{margin:var(--ttk-espacio-24) 0}'
 		. '.rhn-contenido{display:flex;flex-direction:column;gap:var(--ttk-espacio-16)}.rhn-acciones{display:flex;justify-content:flex-end;gap:var(--ttk-espacio-8)}'
-		. '.rhn-contenido form{display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8) var(--ttk-espacio-16);align-items:flex-end}.rhn-contenido label{font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-minima)}'
+		. '.rhn-contenido form:not(:has(table)){display:flex;flex-wrap:wrap;gap:var(--ttk-espacio-8) var(--ttk-espacio-16);align-items:flex-end}.rhn-contenido label{font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-minima)}'
 		. '.rhn-contenido .campo{width:auto;min-width:160px;max-width:100%}.rhn-contenido textarea.campo{min-width:320px;min-height:90px}'
 		. '.rhn-contenido .tabla a,.rhn-contenido a{color:var(--ttk-color-texto)}.rhn-contenido img{max-width:100%;height:auto}'
 		. '.rhn-contenido .boton[disabled]{opacity:.45;cursor:not-allowed}'
@@ -170,7 +170,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 		$ruta .= '' !== $q ? '?' . $q : '';
 		if ( ! preg_match( '#^[A-Za-z0-9/_.\-]*(\?.*)?$#', $ruta ) || false !== strpos( $ruta, '..' ) ) { status_header( 404 ); exit; }
 		if ( cfs_rhn_peligro( $ruta ) ) { header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">Esto cambia algo en Rhino y en nexoRHN solo se mira. Si quieres hacerlo, ábrelo en el Rhino actual: <a href="' . esc_url( 'https://app.confirmsign.com/rh1no/' ) . '" target="_blank" rel="noopener">app.confirmsign.com/rh1no</a>.</p>'; exit; }
-		$k = 'cfs_rhn2_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn3_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
