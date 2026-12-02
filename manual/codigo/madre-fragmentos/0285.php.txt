@@ -419,7 +419,7 @@ l.addEventListener('click',function(e){if(e.target.closest('button[data-mas]')){
 /* Guardar: el navegador pregunta dónde (si lo permite) y, si no, va a la carpeta de Descargas; en los dos casos se dice dónde ha quedado. */
 function enlace(f){return fetch(B.rest+'descarga',{method:'POST',headers:{'X-WP-Nonce':B.nonce,'Content-Type':'application/json'},body:JSON.stringify({id:f.id,n:f.n}),credentials:'same-origin'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.message||'No se ha podido descargar.');return j.enlace;});});}
 function bajaBlob(f){return enlace(f).then(function(u){return fetch(u);}).then(function(r){if(!r.ok)throw new Error('Dropbox no ha entregado el archivo.');return r.blob();});}
-function aviso(btn,txt,mal){var c=btn.closest('.cfs-eat-d'),p=c.querySelector('.cfs-br-ok');if(!p){p=document.createElement('p');p.className='cfs-br-ok';c.querySelector('.dn').appendChild(p);}p.textContent=txt;p.style.color=mal?'#c75519':'#357a38';}
+function aviso(btn,txt,mal){var c=btn.closest('.cfs-eat-d'),p=c.querySelector('.cfs-br-ok');if(!p){p=document.createElement('p');p.className='cfs-br-ok';c.querySelector('.dn').appendChild(p);}p.textContent=txt;p.style.color=mal?'var(--ttk-color-atencion-oscuro)':'var(--ttk-color-correcto)';}
 function guarda(fs,btn,todo){var txt=btn.textContent;btn.disabled=true;
  var fin=function(m,mal){btn.disabled=false;btn.textContent=txt;if(m)aviso(btn,m,mal);};
  var conDialogo=todo?(window.showDirectoryPicker?window.showDirectoryPicker({mode:'readwrite'}):null):(window.showSaveFilePicker?window.showSaveFilePicker({suggestedName:fs[0].nombre}):null);

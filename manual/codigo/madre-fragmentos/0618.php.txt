@@ -466,9 +466,9 @@ function cfs_fd_cliente_html( $nombre ) {
 	
 	$fila = function ( $x ) use ( $dom_fd ) {
 		$ab = ! in_array( $x['estado'], array( 'resuelto', 'cerrado' ), true );
-		if ( $ab ) { $col = '#e63539'; }
-		elseif ( 'cerrado' === $x['estado'] ) { $col = '#357a38'; }
-		else { $col = '#dbe64c'; }
+		if ( $ab ) { $col = 'var(--ttk-color-error)'; } /* 02-12-2026: papeles de estado del manual, no colores a mano */
+		elseif ( 'cerrado' === $x['estado'] ) { $col = 'var(--ttk-color-correcto)'; }
+		else { $col = 'var(--ttk-color-en-parte)'; }
 		$ico = $ab
 			? '<svg width="14" height="14" viewBox="0 0 24 24" class="icono" data-icono="circle" style="--icono-tam:14px;color:' . $col . '" aria-hidden="true"></svg>'
 			: '<svg width="14" height="14" viewBox="0 0 24 24" class="icono" data-icono="checkmark-circle-02" style="--icono-tam:14px;color:' . $col . '" aria-hidden="true"></svg>';

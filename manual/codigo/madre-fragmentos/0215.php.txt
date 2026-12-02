@@ -218,8 +218,8 @@ add_action( 'init', function () {
 /* Aspecto y comportamiento (se cargan donde se usa el componente). */
 function cfs_pend_css() {
 	return <<<'CSS'
-.cfs-pend{background:#fdfbf8;border:1px solid var(--cfs-c-bordeclaro,#f9efe3);border-radius:12px;padding:22px 24px;margin:28px 0}
-.cfs-pend.mios{border-left:4px solid var(--cfs-c-lima,#dbe64c);padding:16px 18px;margin:0 0 16px}
+.cfs-pend{background:var(--ttk-color-fondo);border:1px solid var(--ttk-color-linea-suave);border-radius:12px;padding:22px 24px;margin:28px 0}
+.cfs-pend.mios{border-left:4px solid var(--ttk-color-acento);padding:16px 18px;margin:0 0 16px}
 .cfs-pend-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .cfs-pend-h{margin:0 !important;color:var(--cfs-c-marino,var(--ttk-color-texto))}
 .cfs-pend-n{color:var(--cfs-c-texto2,var(--ttk-color-texto-secundario));font-size:var(--ttk-letra-pequena)}

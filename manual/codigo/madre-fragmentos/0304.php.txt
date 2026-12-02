@@ -257,7 +257,7 @@ add_action( 'wp_footer', function () {
 </style>
 <button type="button" class="cfs-ch-tab" aria-label="Chat con Madre" title="Pregunta o pide cambios a Madre"><i class="cfs-pn-dot"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icono" data-icono="bubble-chat" aria-hidden="true"></svg><span>Chat</span></button>
 <aside class="cfs-pn cfs-ch" aria-label="Chat con Madre" aria-hidden="true">
- <div class="cfs-pn-cab"><svg viewBox="0 0 24 24" fill="none" stroke="#dbe64c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icono" data-icono="bubble-chat" style="color:var(--ttk-acento-color)" aria-hidden="true"></svg><div><b>Chat con Madre</b><small>Pregunta lo que quieras. Los cambios, con tu ok.</small></div><button type="button" class="cfs-pn-x" aria-label="Cerrar">×</button></div>
+ <div class="cfs-pn-cab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icono" data-icono="bubble-chat" style="color:var(--ttk-acento-color)" aria-hidden="true"></svg><div><b>Chat con Madre</b><small>Pregunta lo que quieras. Los cambios, con tu ok.</small></div><button type="button" class="cfs-pn-x" aria-label="Cerrar">×</button></div>
  <div class="cfs-pn-hilo" aria-live="polite"></div>
  <div class="cfs-pn-pie"><form class="cfs-pn-f"><textarea rows="1" placeholder="Escribe a Madre · con @ se lo pides a alguien"></textarea><button type="submit">Enviar</button></form><button type="button" class="cfs-ch-nueva">Empezar de nuevo</button></div>
 </aside>
