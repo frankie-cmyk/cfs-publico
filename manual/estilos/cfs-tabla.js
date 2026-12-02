@@ -37,7 +37,7 @@
       marco.parentNode.insertBefore(p, marco.nextSibling);
       p.firstChild.addEventListener('click', function () { aplica(t, base); guarda(t, null); p.hidden = true; });
     }
-    p.hidden = orden(t).join('|') === base.join('|');
+    p.hidden = orden(t).filter(Boolean).join('|') === base.join('|');
   }
   function prepara(t) {
     var clave = t.getAttribute('data-columnas'), base = orden(t).filter(Boolean);
