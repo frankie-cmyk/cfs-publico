@@ -202,13 +202,15 @@ function cfs_graf_caja( $titulo, $nota, $kpis, $cuerpo, $variante = '' ) {
 	 * pinta la rayita del recuadro con la escala de la casa (10-11-2026). */
 	foreach ( (array) $kpis as $x ) {
 		$est = ( isset( $x[3] ) && '' !== $x[3] ) ? ' data-estado="' . esc_attr( $x[3] ) . '"' : '';
-		$k .= '<div class="' . $pre . '-kpi"' . $est . '><span>' . esc_html( $x[0] ) . '</span><strong>' . esc_html( $x[1] ) . '</strong>' . ( ! empty( $x[2] ) ? '<em>' . esc_html( $x[2] ) . '</em>' : '' ) . '</div>';
+		/* 02-12-2026 (Frankie: «¿sabes qué tarjetas son estas?»; mandato: lo que está en el manual se usa): cada cifra es la pieza del manual «Cifra en tarjeta» (cifra en Syne, raya del color de su estado: verde bien, naranja atender, gris sin estado). Se quedan las clases de antes solo como enganche de otros fragmentos. */
+		$var = ( isset( $x[3] ) && 'atender' === $x[3] ) ? ' cifra-atender' : ( ( isset( $x[3] ) && 'mal' === $x[3] ) ? ' cifra-mal' : ( ( isset( $x[3] ) && '' !== $x[3] ) ? '' : ' cifra-neutra' ) );
+		$k .= '<div class="cifra-tarjeta' . $var . ' ' . $pre . '-kpi"' . $est . '><span class="cifra-tarjeta-etiqueta">' . esc_html( $x[0] ) . '</span><span class="cifra-tarjeta-valor">' . esc_html( $x[1] ) . '</span>' . ( ! empty( $x[2] ) ? '<span class="cifra-tarjeta-texto">' . esc_html( $x[2] ) . '</span>' : '' ) . '</div>';
 	}
 	$GLOBALS['cfs_graf_usado'] = true;
 	if ( 'portada' === $variante ) {
-		return '<section class="cfs-act" id="actividad"><div class="cfs-act-caja"><div class="cfs-act-cab"><h2>' . esc_html( $titulo ) . '</h2><small>' . esc_html( $nota ) . '</small></div><div class="cfs-act-kpis">' . $k . '</div>' . $cuerpo . '</div></section>';
+		return '<section class="cfs-act" id="actividad"><div class="cfs-act-caja"><div class="cfs-act-cab"><h2>' . esc_html( $titulo ) . '</h2><small>' . esc_html( $nota ) . '</small></div><div class="cifras-tarjeta cfs-act-kpis">' . $k . '</div>' . $cuerpo . '</div></section>';
 	}
-	return '<section class="cfs-caja"><div class="cfs-caja-cab"><div class="cfs-caja-tit" role="heading" aria-level="2">' . esc_html( $titulo ) . '</div>' . ( $nota ? '<small>' . esc_html( $nota ) . '</small>' : '' ) . '</div>' . ( $k ? '<div class="cfs-caja-kpis cfs-k' . cfs_caja_cols( count( (array) $kpis ) ) . '">' . $k . '</div>' : '' ) . $cuerpo . '</section>';
+	return '<section class="cfs-caja"><div class="cfs-caja-cab"><div class="cfs-caja-tit" role="heading" aria-level="2">' . esc_html( $titulo ) . '</div>' . ( $nota ? '<small>' . esc_html( $nota ) . '</small>' : '' ) . '</div>' . ( $k ? '<div class="cifras-tarjeta cfs-caja-kpis cfs-k' . cfs_caja_cols( count( (array) $kpis ) ) . '">' . $k . '</div>' : '' ) . $cuerpo . '</section>';
 } }
 
 /* Claude 17-10-2026 · Familia «Caja de cifras» (registro central, fragmento 64). El aspecto común de todas las cajas de cifras
@@ -271,10 +273,6 @@ if ( ! function_exists( 'cfs_caja_css' ) ) { function cfs_caja_css( $variante ) 
 	.cfs-act-cab h2{margin:0;font-size:@@tit_tam@@;color:@@tit_color@@}
 	.cfs-act-cab small{@@nota@@}
 	.cfs-act-kpis{@@kpis_rejilla@@;margin:0 0 16px}
-	.cfs-act-kpi{@@kpi@@}
-	.cfs-act-kpi span{@@kpi_et@@}
-	.cfs-act-kpi strong{display:block;font-size:var(--cfs-letra-titulo,28px);color:@@kpi_cifra_color@@;line-height:1.2}
-	.cfs-act-kpi em{@@kpi_debajo@@}
 ';
 	} elseif ( 'portada-movil' === $variante ) {
 		$c = '	@media (max-width:767px){.cfs-act-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -295,10 +293,6 @@ add_action( 'wp_footer', function () {
 .cfs-caja-tit{margin:0;font-size:@@tit_tam@@;font-weight:var(--cfs-peso-normal,400);line-height:1.3;color:@@tit_color@@}
 .cfs-caja-cab small{@@nota@@}
 .cfs-caja-kpis{@@kpis_rejilla@@;margin:0 0 var(--ttk-espacio-4)}.cfs-k1{grid-template-columns:1fr}.cfs-k2{grid-template-columns:repeat(2,minmax(0,1fr))}.cfs-k3{grid-template-columns:repeat(3,minmax(0,1fr))}.cfs-k4{grid-template-columns:repeat(4,minmax(0,1fr))}.cfs-k5{grid-template-columns:repeat(5,minmax(0,1fr))}@media (max-width:1023px){.cfs-k4,.cfs-k5{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:767px){.cfs-caja-kpis{grid-template-columns:1fr!important}}
-.cfs-caja-kpi{@@kpi@@}
-.cfs-caja-kpi span{@@kpi_et@@}
-.cfs-caja-kpi strong{display:block;font-size:var(--cfs-letra-titulo,28px);color:@@kpi_cifra_color@@;line-height:1.2}
-.cfs-caja-kpi em{@@kpi_debajo@@}
 .cfs-caja>.cfs-graf:first-of-type,.cfs-caja .cfs-en-datos>.cfs-graf:first-child{margin-top:var(--ttk-espacio-16)}
 .cfs-graf h3{margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-4);font-size:var(--cfs-letra-normal,16px);font-weight:var(--cfs-peso-negrita,700);line-height:1.35;color:var(--ttk-color-texto-suave)}
 .cfs-graf-sub{margin:0 0 var(--ttk-espacio-8);font-size:var(--cfs-letra-peque,14px);line-height:1.5;color:var(--ttk-color-texto-secundario)}

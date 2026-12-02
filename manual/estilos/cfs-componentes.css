@@ -516,7 +516,7 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .cifras-tarjeta{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--ttk-espacio-12);width:100%}
 .cifra-tarjeta{box-sizing:border-box;padding:var(--ttk-espacio-12) var(--ttk-espacio-16);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-left:4px solid var(--ttk-color-correcto);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos)}
 .cifra-tarjeta-etiqueta{display:block;font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-color-texto-secundario)}
-.cifra-tarjeta-valor{display:block;margin:var(--ttk-espacio-4) 0;font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto)}
+.cifra-tarjeta-valor{display:block;margin:var(--ttk-espacio-4) 0;font-family:var(--ttk-font-titulos);font-size:var(--ttk-letra-entradilla);line-height:var(--ttk-letra-entradilla-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto)}
 .cifra-tarjeta-valor small{margin-left:6px;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-correcto)}
 .cifra-tarjeta-texto{display:block;font-size:var(--ttk-letra-pequena);line-height:var(--ttk-letra-pequena-alto);font-style:normal;color:var(--ttk-color-texto-secundario)}
 .cifra-tarjeta.cifra-atender{border-left-color:var(--ttk-color-atencion)}
