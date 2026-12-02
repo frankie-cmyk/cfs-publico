@@ -27,11 +27,11 @@ function cfsVolverIndice(){ var ix=document.querySelector('.cfs-indice'); if(!ix
  function ir(e){ if(e){e.preventDefault();} ix.scrollIntoView({behavior:calma?'auto':'smooth',block:'start'}); try{ix.focus({preventScroll:true});}catch(_){ix.focus();} }
  var ids=[].map.call(ix.querySelectorAll('a[href^="#"]'),function(a){return a.getAttribute('href').slice(1)});
  var hs=ids.map(function(i){return document.getElementById(i)}).filter(Boolean);
- function link(){var p=document.createElement('p');p.className='cfs-volver';var a=document.createElement('a');a.href='#'+ix.id;a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Volver al índice</span>';a.addEventListener('click',ir);p.appendChild(a);return p}
+ function link(){var p=document.createElement('p');p.className='cfs-volver';var a=document.createElement('a');a.href='#'+ix.id;a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono" data-icono="arrow-up-02"></svg><span>Volver al índice</span>';a.addEventListener('click',ir);p.appendChild(a);return p}
  hs.forEach(function(h,k){ if(k>0) h.parentNode.insertBefore(link(),h); });
  if(hs.length){ var last=hs[hs.length-1], c=last.parentNode, n=last, stop=null; while(n.nextElementSibling){n=n.nextElementSibling; if(n.classList.contains('app-admin')){stop=n;break;}} if(stop) c.insertBefore(link(),stop); else c.appendChild(link()); }
  var f=document.createElement('a'); f.className='cfs-volver-flot'; f.href='#'+ix.id;
- f.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Volver al índice</span>';
+ f.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono" data-icono="arrow-up-02"></svg><span>Volver al índice</span>';
  f.addEventListener('click',ir); document.body.appendChild(f);
  var ft=document.querySelector('footer'), foot=ft&&getComputedStyle(ft).position!=='static'&&ft.previousElementSibling?ft.previousElementSibling:ft, base=innerWidth<=600?16:32;
  function chk(){ var largo=document.documentElement.scrollHeight>innerHeight*2.5; f.classList.toggle('on', largo && ix.getBoundingClientRect().bottom<0);

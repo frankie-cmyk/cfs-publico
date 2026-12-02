@@ -54,7 +54,7 @@ function cfs_cumpl_html( $a, $content = '' ) {
 	$o .= '<p class="cfs-cum-nota">' . esc_html( ( $d['tipo'] ?? 'Auditoría' ) . ' del ' . cfs_cum_fecha( $d['fecha_auditoria'] ?? '' ) . ' · versión ' . ( $d['version'] ?? '1.0' ) . ' · último barrido de Dropbox: ' . cfs_cum_fecha( $d['barrido']['ultimo'] ?? '' ) . '. ' . ( $d['metodo'] ?? '' ) . ( ! empty( $d['texto_oficial_nota'] ) ? ' ' . $d['texto_oficial_nota'] : '' ) ) . '</p>' . ( $hay_au ? '<p class="cfs-cum-nota cfs-cum-aunota">' . esc_html( '¿Auditado por un tercero? Sí en ' . $ca['si'] . ', en parte en ' . $ca['parcial'] . ' y sin auditar en ' . $ca['no'] . ' de los ' . $tot . ' puntos que aplican.' ) . '</p>' : '' );
 	if ( $nov || $apd || $loc ) { $o .= '<div class="cfs-cum-avisos">' . ( $nov ? '<span class="cfs-cum-aviso">' . count( $nov ) . ' novedades por revisar</span>' : '' ) . ( ( $apd || $loc ) ? '<span class="cfs-cum-aviso">' . ( count( $apd ) + count( $loc ) ) . ' aportaciones pendientes</span>' : '' ) . '</div>'; }
 	$o .= '</div></div><div class="cfs-cum-lista">';
-	$chev = '<svg class="cfs-cum-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+	$chev = '<svg class="cfs-cum-chev icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icono="arrow-down-01"></svg>';
 	$i = 0;
 	$aut = array( 'si' => 'Auditado', 'parcial' => 'Auditado en parte', 'no' => 'Sin auditar' );
 	foreach ( $d['obligaciones'] as $ob ) {

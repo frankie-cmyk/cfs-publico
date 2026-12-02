@@ -387,7 +387,7 @@ function envia(repetir){er.hidden=true;ocupa(true,'Subiendo el documento a Madre
  .then(function(j){mot.value='';elegido=null;muestra();f.nota.value='';ocupa(false);fetch(B.rest+'cubrir-ya',{method:'POST',headers:{'X-WP-Nonce':B.nonce,'Content-Type':'application/json'},body:JSON.stringify({id:j.id}),credentials:'same-origin',keepalive:false}).then(carga,carga);setTimeout(carga,800);})
  .catch(function(x){ocupa(false);if(x.repetido){repT.textContent=x.message.replace(/: lo tienes abajo.*$/,'.').replace(/: Madre lo está cubriendo ahora\.?$/,' y Madre lo está cubriendo ahora.')+' Si lo vuelves a cubrir, lo anterior se queda como está.';rep.hidden=false;mot.focus();return;}er.textContent=x.message;er.hidden=false;}).then(function(){botones(false);});}
 var EST={cubriendo:['digiriendo','Cubriendo'],listo:['digerido','Cubierto'],error:['ayuda','Necesita ayuda'],cancelado:['descartado','Cancelado']},antes={},recien={};
-var OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+var OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="icono" data-icono="tick-02" aria-hidden="true"></svg>';
 /* Como Eat: lo que está en marcha o necesita ayuda, en tarjeta; lo hecho, en filas cortas que se abren (8 a la vista y «Ver más»). */
 var verH=8,abiertas={};
 function cuerpo(x){var h='';

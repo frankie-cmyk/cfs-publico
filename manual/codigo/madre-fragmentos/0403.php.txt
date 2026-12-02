@@ -35,6 +35,6 @@ body.single-docs .wp-block-columns.alignwide:has(aside.betterdocs-sidebar)>.wp-b
 <?php } );
 add_filter( 'the_content', function ( $c ) {
 	if ( ! is_singular( 'docs' ) || (int) get_the_ID() !== cfs_carta_id() || (int) get_queried_object_id() !== cfs_carta_id() || false !== strpos( $c, 'cfs-unete' ) ) { return $c; }
-	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="#001524" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M19 8v6M16 11h6"/></svg>';
+	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="#001524" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono" data-icono="user-add-01"></svg>';
 	return $c . '<a class="cfs-unete" href="https://tatanka-sandbox.confirmsign.com/unete" target="_blank" rel="noopener"><span class="cfs-unete-ico">' . $ico . '</span><span class="cfs-unete-tx"><span class="cfs-unete-eb">Únete</span><strong>Buscamos talento. Y discreción.</strong><span>Si eres de los mejores en lo que haces, puedes elegir proyecto, equipo y ciudad.</span></span><span class="cfs-unete-arrow" aria-hidden="true">→</span></a>';
 }, 999 ); /* al final, para que el glosario no toque la banda */

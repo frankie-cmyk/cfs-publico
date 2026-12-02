@@ -136,7 +136,7 @@ if ( ! function_exists( 'cfs_iniciales' ) ) { function cfs_iniciales( $n ) {
 if ( ! function_exists( 'cfs_avatar' ) ) { function cfs_avatar( $nombre, $foto = '', $tam = '', $sobre = false ) {
 	$c = 'cfs-avatar' . ( $tam ? ' cfs-avatar-' . sanitize_html_class( $tam ) : '' );
 	if ( $foto ) { $in = '<img src="' . esc_url( $foto ) . '" alt="" loading="lazy">'; }
-	elseif ( $sobre ) { $in = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg>'; }
+	elseif ( $sobre ) { $in = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="icono" data-icono="mail-01" aria-hidden="true"></svg>'; }
 	else { $in = esc_html( cfs_iniciales( $nombre ) ); }
 	return '<span class="' . $c . '" aria-hidden="true">' . $in . '</span>';
 } }

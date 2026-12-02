@@ -73,7 +73,7 @@ add_action( 'rest_api_init', function () {
 /* ---------- La pestaña y la ventana (misma ventana que Eat) ---------- */
 add_action( 'wp_footer', function () {
 	if ( is_admin() || ! is_user_logged_in() || ! empty( $_GET['cfs_actividad'] ) || ! cfs_show_puede() ) { return; }
-	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18M4 4v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4"/><path d="M12 16v4M8 21l4-1 4 1"/><path d="M8 12V9M12 12V7M16 12v-2"/></svg>';
+	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icono" data-icono="presentation-bar-chart-01" aria-hidden="true"></svg>';
 	?>
 <style id="cfs-show-css">:root{--m265-show-tab-ancho:22px;--m265-show-tab-alto:22px;--m265-dot-ancho:12px;--m265-dot-alto:12px;--m265-show-pide-alto-min:64px;--m265-show-pp-ancho-min:200px;--m265-show-tab-ancho-2:42px;--m265-show-tab-alto-2:44px;--m265-nm-base:1 1 calc(100% - 50px)}
 .cfs-show-tab{position:fixed;right:0;top:calc(50% + var(--m265-arriba-1));z-index:99989;display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-right:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);background:var(--ttk-color-fondo);color:var(--cfs-noir,var(--ttk-color-texto));font:700 var(--cfs-letra-peque,14px)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);letter-spacing:var(--ttk-espaciado-mayusculas);cursor:pointer;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transition:padding var(--ttk-tiempo-rapido)}

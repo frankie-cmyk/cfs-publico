@@ -148,7 +148,7 @@ add_action( 'wp_footer', function () {
 	$g = cfs_help_gestiona(); if ( $g ) { $GLOBALS['cfs_pend_usado'] = true; }
 	$panic = function_exists( 'cfs_panic_puede' ) && cfs_panic_puede();
 	$u = wp_get_current_user(); $nom = $u->first_name ? $u->first_name : $u->display_name;
-	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 16.8v.2"/></svg>';
+	$ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="icono" data-icono="help-circle" aria-hidden="true"></svg>';
 	?>
 <style id="cfs-help-css">:root{--m248-hp-tab-ancho:22px;--m248-hp-tab-alto:22px;--m248-hp-ancho:560px;--m248-hp-ancho-max:calc(100vw - 24px);--m248-hp-alto-max:calc(100vh - 48px);--m248-hp-cab-ancho:32px;--m248-hp-cab-alto:32px;--m248-hp-alto-min:120px;--m248-hp-ok-ancho:46px;--m248-hp-ok-alto:46px;--m248-hp-sr-base:1 1 220px;--m248-hp-sr-alto:38px;--m248-hp-tab-ancho-2:42px;--m248-hp-tab-alto-2:44px}
 .cfs-hp-tab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:99989;display:flex;flex-direction:column;align-items:center;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);background:var(--cfs-noir,var(--ttk-color-fondo-oscuro));color:var(--ttk-color-texto-sobre-oscuro);font:700 var(--ttk-letra-pequena)/1 var(--cfs-letra,Poppins,Helvetica,Arial,sans-serif);letter-spacing:var(--ttk-espaciado-mayusculas);cursor:pointer;box-shadow:var(--cfs-sombra-suave,0 2px 8px rgba(0,21,36,.25));transition:padding var(--ttk-tiempo-rapido)}
@@ -233,7 +233,7 @@ add_action( 'wp_footer', function () {
    <div><label class="t" for="cfs-hp-adj">Adjunto (opcional)</label><input id="cfs-hp-adj" type="file" name="archivo"><small class="ay">Una foto, una captura o un documento. Máximo 25 MB.</small></div>
    <div class="cfs-hp-pie"><button type="submit" class="cfs-hp-env">Enviar</button><p class="cfs-hp-err" hidden></p></div>
   </form>
-  <div class="cfs-hp-ok" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16 9.6"/></svg><p></p><button type="button" class="cfs-hp-otra">Pedir otra cosa</button></div>
+  <div class="cfs-hp-ok" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icono" data-icono="checkmark-circle-02" aria-hidden="true"></svg><p></p><button type="button" class="cfs-hp-otra">Pedir otra cosa</button></div>
  </div>
  <?php if ( $g ) : ?><div class="cfs-hp-c" data-c="lista" hidden><p class="cfs-hp-vacio">Cargando…</p></div><?php endif; ?>
 </dialog>

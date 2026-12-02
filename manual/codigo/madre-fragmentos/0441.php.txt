@@ -59,7 +59,7 @@ add_action( 'wp_footer', function () {
     puesta = true; li.classList.add('menu-movil-activa');
     if (subs.length) {
      var ab = document.createElement('button'); ab.type = 'button'; ab.className = 'menu-movil-abre'; ab.setAttribute('aria-expanded','true'); ab.setAttribute('aria-label','Cerrar los apartados de ' + n.textContent);
-     ab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
+     ab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" class="icono" data-icono="arrow-up-01"></svg>';
      li.appendChild(ab);
      var hueco = document.createElement('li'), sub = document.createElement('ul'); sub.className = 'menu-movil-sub';
      subs.forEach(function(s){ var l = document.createElement('li'); l.appendChild(enlace(s)); sub.appendChild(l); });

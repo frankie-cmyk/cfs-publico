@@ -543,7 +543,7 @@ dialog.cfs-lb::backdrop{background:var(--m56-lb-fondo)}
   function resumen(items){
     var ult = items.length ? items.reduce(function(a, x){ var t = Date.parse(x.iso); x.respuestas.forEach(function(r){ t = Math.max(t, Date.parse(r.iso) || 0); }); return Math.max(a, t); }, 0) : 0;
     var s = el('summary');
-    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icono" data-icono="message-01" aria-hidden="true"></svg>';
     if (!items.length) { s.appendChild(el('span', null, 'Comentar este punto')); }
     else { var n = el('b', null, items.length + (items.length === 1 ? ' comentario' : ' comentarios')); s.appendChild(n); s.appendChild(el('span', null, '· último ' + hace(new Date(ult).toISOString()))); }
     if (items.length) { s.appendChild(ultimo(items)); }

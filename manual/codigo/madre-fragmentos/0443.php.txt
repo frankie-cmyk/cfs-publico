@@ -89,7 +89,7 @@ add_filter( 'render_block', function ( $html, $b ) {
 /* La lupa, en el menú de arriba (sale montada del servidor, sin redibujar). */
 add_filter( 'render_block', function ( $html, $b ) {
 	if ( is_admin() || 'core/categories' !== ( $b['blockName'] ?? '' ) || false === strpos( (string) $html, 'cfs-header__cats' ) || false !== strpos( (string) $html, 'cfs-busca-li' ) ) { return $html; }
-	$ico = '<li class="cfs-busca-li"><button type="button" class="cfs-busca-btn" aria-label="Pregunta a Madre" title="Pregunta a Madre"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button></li>';
+	$ico = '<li class="cfs-busca-li"><button type="button" class="cfs-busca-btn" aria-label="Pregunta a Madre" title="Pregunta a Madre"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icono" data-icono="search-01" style="--icono-tam:20px"></svg></button></li>';
 	$p = strrpos( $html, '</ul>' ); return false === $p ? $html : substr( $html, 0, $p ) . $ico . substr( $html, $p );
 }, 10, 2 );
 add_action( 'wp_head', function () {
