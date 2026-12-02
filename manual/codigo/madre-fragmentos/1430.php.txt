@@ -214,6 +214,26 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 					else { $td->appendChild( $d->createTextNode( $val ) ); }
 					$tr->appendChild( $td ); } }
 				$tc->setAttribute( 'class', trim( $tc->getAttribute( 'class' ) . ' tabla-compacta' ) );
+				/* 02-12-2026 (Frankie: «la tabla es inoperable»): para que quepa en la ventana, los datos que van de la mano comparten celda: nombre y empresa, bandera con localidad y provincia, nivel y cuenta, y los dos consumos. */
+				$junta = function ( $a, $b, $titulo, $delante = false ) use ( $x, $tc, $d ) {
+					$hs = iterator_to_array( $x->query( './/thead/tr/th', $tc ) ); $ia = -1; $ib = -1;
+					foreach ( $hs as $k => $h ) { $tx = trim( $h->textContent ); if ( $tx === $a ) { $ia = $k; } if ( $tx === $b ) { $ib = $k; } }
+					if ( $ia < 0 || $ib < 0 ) { return; }
+					foreach ( iterator_to_array( $x->query( './/tbody/tr', $tc ) ) as $tr ) {
+						$tds = iterator_to_array( $x->query( './td', $tr ) ); if ( ! isset( $tds[ $ia ], $tds[ $ib ] ) ) { continue; }
+						$ca = $tds[ $ia ]; $cb = $tds[ $ib ];
+						if ( $delante ) { $ref = $ca->firstChild; while ( $cb->firstChild ) { $ca->insertBefore( $cb->firstChild, $ref ); } if ( $ref ) { $ca->insertBefore( $d->createTextNode( ' ' ), $ref ); } }
+						elseif ( '' !== trim( $cb->textContent ) ) { if ( '' !== trim( $ca->textContent ) ) { $ca->appendChild( $d->createElement( 'br' ) ); } while ( $cb->firstChild ) { $ca->appendChild( $cb->firstChild ); } }
+						$cb->parentNode->removeChild( $cb );
+					}
+					$ha = $hs[ $ia ]; while ( $ha->firstChild ) { $ha->removeChild( $ha->firstChild ); } $ha->appendChild( $d->createTextNode( $titulo ) );
+					$hs[ $ib ]->parentNode->removeChild( $hs[ $ib ] );
+				};
+				$junta( 'Nombre', 'Empresa', 'Nombre / Empresa' );
+				$junta( 'Localidad', 'Provincia', 'Localidad / Provincia' );
+				$junta( 'Localidad / Provincia', 'País', 'Localidad / Provincia', true );
+				$junta( 'Nivel', 'Cuenta', 'Nivel / Cuenta' );
+				$junta( 'Consumo acumulado', 'Consumo disponible', 'Consumo / Disponible' );
 				/* 02-12-2026 (Frankie: «el user puede ser mail / telf, deben ser seguidos»): el teléfono va debajo del correo, en la misma celda. */
 				foreach ( $trs as $n => $tr ) { $tel = isset( $datos[ $n ]['Teléfono'] ) ? $datos[ $n ]['Teléfono'] : ''; if ( '' === $tel ) { continue; } foreach ( iterator_to_array( $x->query( './td', $tr ) ) as $tdu ) { if ( $x->query( './/a[contains(@href,"cliente/")]', $tdu )->length ) { $tdu->appendChild( $d->createElement( 'br' ) ); $tdu->appendChild( $d->createTextNode( $tel ) ); break; } } }
 				if ( ! preg_match( '/tabla-marco/', (string) $tc->parentNode->getAttribute( 'class' ) ) ) { $w = $d->createElement( 'div' ); $w->setAttribute( 'class', 'tabla-marco' ); $tc->parentNode->replaceChild( $w, $tc ); $w->appendChild( $tc ); }
@@ -327,7 +347,7 @@ if ( ! function_exists( 'cfs_rhn_servir' ) ) {
 			list( $h, $cut ) = cfs_rhn_recorta( $r['html'] );
 			header( 'Content-Type: text/html; charset=utf-8' ); echo cfs_rhn_pinta( $h, $r['url'], $ruta, $cut ); exit;
 		}
-		$k = 'cfs_rhn27_' . md5( $ruta ); $c = get_transient( $k );
+		$k = 'cfs_rhn28_' . md5( $ruta ); $c = get_transient( $k );
 		if ( false === $c ) {
 			$r = cfs_rhn_pide( $ruta );
 			if ( is_wp_error( $r ) ) { status_header( 502 ); header( 'Content-Type: text/html; charset=utf-8' ); echo '<!doctype html><meta charset="utf-8"><title>nexoRHN</title><p style="font-family:sans-serif;padding:24px">No se ha podido leer Rhino: ' . esc_html( $r->get_error_message() ) . '</p>'; exit; }
