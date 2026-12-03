@@ -218,6 +218,38 @@ function nx_transforma( $html ) {
 	/* 02-12-2026 (Frankie, CAMBIALO 21:30: «¿por qué hay una carga con una fuente distinta antes de que se muestre la definida?», «1»): las letras que se ven al abrir la página (Syne, Poppins normal y Poppins media) se piden lo primero, para que no salga antes la letra del sistema. */
 	$html = preg_replace( '#<head><meta name="robots" content="noindex, nofollow">#i', '$0<link rel="preload" href="/manual/estilos/fonts/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>', $html, 1 );
 	/* Movimiento de la portada (carruseles y contadores), porque el código de Tatanka se quita. Claude 16-11-2026 (Frankie: «no funcionan los scroll de home ni la animacion de contadores»). */
+	/* Cortina (Claude 03-12-2026, Frankie: «hay como un refresco de una página distinta al refrescar», «esto pasa en más sitios», «resuélvelo», CAMBIALO 21:49): va dentro de <head>, antes de que se pinte nada. Volver atrás: borrar este bloque (copia inactiva «[M62 Nexo] … copia 2026-12-03 2152 (antes de la cortina)»). */
+	$nx_cortina = <<<'NXC'
+/* Cortina (Claude 03-12-2026, Frankie: «hay como un refresco de una página distinta al refrescar», «esto pasa en más sitios», «resuélvelo», CAMBIALO 21:44).
+ * La página llega de Tatanka y el nexo cambia después algunas partes con datos del gestor; mientras tanto se veía la página de Tatanka un instante.
+ * Ahora esas partes quedan en blanco (ocupando su sitio) hasta que el nexo ha puesto lo suyo: la ayuda de Herramientas (centro y menú de la izquierda),
+ * las preguntas frecuentes, Mis plantillas y su edición, la página de Verify con su logo, y los logos y el sello de imagen hasta que salen en vector.
+ * Va dentro de la cabecera de cada página del nexo (la pone este motor), para que actúe antes de que se pinte nada.
+ * Si algo no llega, a los 4 segundos se descorre igual. Volver atrás: borrar este bloque del motor (copia inactiva «[M62 Nexo] … copia 2026-12-03 2152 (antes de la cortina)»). */
+(function () {
+  var p = location.pathname, zonas = [], marcas = [];
+  if (/\/centro-de-ayuda/.test(p) && /[?&]herramientas=/.test(location.search)) { zonas.push('main article', 'aside[class*="layout-module__"]'); marcas.push('.nx-ayuda'); }
+  if (/\/faqs\/?$/.test(p)) { zonas.push('section[class*="FooterContentPage-module"][class*="__draftSection"]'); marcas.push('.nx-faq-pagina'); }
+  if (/^\/nexoTTK\/perfil\/mis-plantillas\/?$/.test(p)) { zonas.push('main'); marcas.push('.nx-mis-plantillas-titulo'); }
+  if (/^\/nexoTTK\/perfil\/mis-plantillas\/edit\/\d+\/?$/.test(p)) { zonas.push('main'); marcas.push('.nx-barra-edicion-dentro'); }
+  if (/^\/nexoTTK\/verify\/?$/.test(p)) { zonas.push('main:not([data-nx-verify])', 'a[class*="logoLink"] img'); }
+  var logos = 'img[src*="cfs-logo.png"],img[src*="logo-confirmsign-linea-blanco"],img[src*="sello-cfs-bn-parches26"]';
+  var st = document.createElement('style'); st.id = 'nx-cortina';
+  st.textContent = (zonas.length ? zonas.join(',') + '{visibility:hidden}' : '') + logos + '{visibility:hidden}';
+  (document.head || document.documentElement).appendChild(st);
+  var fin = Date.now() + 4000;
+  var mira = function () {
+    var listo = document.readyState !== 'loading' && marcas.every(function (m) { return document.querySelector(m); });
+    if (listo && zonas.length && marcas.length) { st.textContent = logos + '{visibility:hidden}'; zonas = []; }
+    if (Date.now() > fin) { st.remove(); return; }
+    if (document.readyState !== 'loading' && !zonas.length && !document.querySelector(logos)) { st.remove(); return; }
+    setTimeout(mira, 50);
+  };
+  mira();
+})();
+NXC;
+	$nx_p = stripos( $html, '</head>' );
+	if ( false !== $nx_p ) { $html = substr_replace( $html, '<script id="nx-cortina-js">' . $nx_cortina . '</script>', $nx_p, 0 ); }
 	$j = is_file( $NEXO_JS = dirname( __DIR__ ) . '/nexoTTK/estilos/nexo.js' ) ? filemtime( $NEXO_JS ) : 0;
 	if ( $j ) { $html = preg_replace( '#</body>#i', '<script src="/nexoTTK/estilos/nexo.js?v=' . $j . '" defer></script></body>', $html, 1 ); }
 	$html = nx_paleta_html( $html ); /* paleta */
