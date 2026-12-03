@@ -94,8 +94,21 @@
       'IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador) + '</div>' +
       '<div class="a nd-raya-fina" style="left:183.45pt;top:299.67pt;width:357.6pt"></div>';
   };
+  /* 0.6 · Resultado último estado vinculante (lámina 1.1). Medidas del manual: frase en x 183,47, base 312,45 (Poppins 7,24);
+   * caja de fecha de x 182,69 a 546,53 y de y 321,77 a 333,86 (raya 0,25), texto en x 189, base 329,74 (Proxima 6 = Poppins 5,44);
+   * trama en vector (trama-vinculante.svg, del manual) de x 60,46 a 550,87 y de y 339,55 a 372,55; sello de la identidad nueva centrado en x 125,85, de y 315,57 (alto 72,12);
+   * píldora negra de x 217,3 a 523,88 y de y 347,23 a 365,97, con el estado en negrita blanca (Proxima 8 = Poppins 7,24), base 359,35. Etiquetas en normal y datos en negrita. */
+  var vinculante = function (d, trama, sello) {
+    if (!d.vinculante) { return ''; }
+    var e = d.vinculante;
+    return '<div class="a nd-vinc-frase">' + esc(e.frase) + '</div>' +
+      '<div class="a nd-vinc-fecha">Fecha: <b>' + esc(e.fecha) + '</b></div>' +
+      '<div class="a nd-vinc-trama">' + trama + '</div>' +
+      '<div class="a nd-vinc-sello">' + sello + '</div>' +
+      '<div class="a nd-vinc-estado" data-bloque="Último estado vinculante">' + esc(e.estado) + '</div>';
+  };
   window.cfsNexoHoja = function (el, d) {
-    return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg')]).then(function (r) {
+    return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg'), trae('/manual/nexodata/trama-vinculante.svg')]).then(function (r) {
       var logo = r[4].replace('<svg ', '<svg style="width:140.2pt;height:auto;display:block" '), sello = r[5].replace('<svg ', '<svg style="width:57.2pt;height:auto;display:block" ');
       el.innerHTML =
         /* banda lateral */
@@ -120,7 +133,7 @@
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) + paquete(d) ) + guias(d);
+        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) + paquete(d) + vinculante(d, r[6].replace('<svg ', '<svg style="width:100%;height:100%;display:block" '), r[5].replace('<svg ', '<svg style="width:100%;height:auto;display:block" ')) ) + guias(d);
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });
