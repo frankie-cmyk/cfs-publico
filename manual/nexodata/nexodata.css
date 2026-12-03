@@ -18,7 +18,9 @@
 .hoja .nd-cab b{font-weight:700}
 .hoja .nd-filete{height:0;border-top:0.5pt solid currentColor}
 /* La hoja en la página: a tamaño real; en pantallas estrechas se reduce entera. */
-.nd-hoja-marco{overflow:auto;padding:var(--ttk-espacio-24) 0}
+/* 03-12-2026 (Frankie: «la sombra no se ve bien»): el marco no recorta la sombra de la hoja; solo en pantallas estrechas se desplaza de lado, con aire alrededor para que la sombra se vea entera. */
+.nd-hoja-marco{padding:var(--ttk-espacio-24) 0}
+@media (max-width:1024px){.nd-hoja-marco{overflow-x:auto;padding:var(--ttk-espacio-24)}}
 @media print{@page{size:A4;margin:0}html,body{margin:0;background:none}.nd-solo .hoja{box-shadow:none}}
 .nd-solo{margin:0}
 .nd-solo .hoja{margin:0 auto}
