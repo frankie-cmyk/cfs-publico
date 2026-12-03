@@ -192,6 +192,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 			$d['real'] = false;
 		}
 		$d['pedido'] = $q[ $como ][1];
+		unset( $d['cabecera'] ); /* 23:10: la cabecera del certificado no está aprobada; no se enseña. */
 		if ( isset( $d['cabecera'] ) ) { $d['cabecera']['solicitado'] = $q[ $como ][0]; }
 		return $d;
 	}
@@ -201,7 +202,6 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		/* 03-12-2026 23:05 (Frankie: «vamos como íbamos, primero las hojas y sus márgenes»): la 0.0 enseña las dos clases de hoja con sus márgenes, sin textos ni tablas de Claude.
 		 * Debajo de la hoja de Confirmsign, la frase de la lámina 0.1 sobre las dos clases de hoja, tal cual, y la hoja de contenido (lámina 3.1). */
 		$o  = '<section class="nd-explica">';
-		$o .= '<p>Hay dos páginas, aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.</p>';
 		$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja-contenido"></div></div>';
 		$o .= '</section>';
 		return $o;
@@ -255,20 +255,13 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><img class="cabecera-avatar" src="' . esc_url( get_avatar_url( $u->ID, array( 'size' => 64 ) ) ) . '" alt=""><span>' . esc_html( $u->display_name ) . '</span></span></div>';
 		$o .= '<nav class="cabecera-menu" aria-label="nexoDATA"><a class="cabecera-opcion" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '" aria-current="page">Láminas</a></nav></header>';
 		$o .= '<main class="contenedor"><nav class="miga"><a href="' . esc_url( home_url( '/nexoDATA/' ) ) . '">nexoDATA</a><span>' . esc_html( $casos[ $slug ][0] ) . '</span></nav>';
-		$o .= '<div class="reticula"><aside class="col-3">' . $menu . '</aside><div class="col-9"><h1 class="titulo-pagina">' . esc_html( $casos[ $slug ][0] ) . '</h1>' . $texto . $ficha;
+		$o .= '<div class="reticula"><aside class="col-3">' . $menu . '</aside><div class="col-9"><h1 class="titulo-pagina">' . esc_html( $casos[ $slug ][0] ) . '</h1>' . $texto;
+		/* 03-12-2026 23:10 (Frankie: «borra toda esa mierda que has puesto y solo muestra lo que he aprobado»): solo la hoja (y en la 0.0 sus márgenes y la hoja de contenido).
+		 * Fuera los chips de quién lo pide, los botones, los avisos, la ficha del envío y la cabecera del certificado (no aprobada). */
 		if ( $d ) {
-			/* Quién pide el cfsData: pieza «Fila de chips» del manual (Filtros y orden; el elegido, «chip-elegida»). */
-			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
-			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
-			$o .= '</div>';
-			if ( isset( $d['real'] ) && ! $d['real'] ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Este hilo todavía no tiene descarga real del ' . esc_html( strtolower( cfs_nd_quien()[ $como ][0] ) ) . ': la hoja sale sin fecha, sin hora y sin KEY.</p></div>'; }
-			/* 03-12-2026 (Frankie: «debajo de la hoja debemos explicar cómo se tiene que portar la hoja; exponer los márgenes»): botón para ver las guías sobre la hoja. */
-			$o .= '<p class="filtro-chips"><a class="boton boton-secundario boton-pequeno" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como . '&hoja=1' ) ) . '" target="_blank" rel="noopener">Ver la hoja sola para imprimir</a> <button type="button" class="chip" aria-pressed="false" onclick="var on=document.body.classList.toggle(\'nd-con-guias\');this.setAttribute(\'aria-pressed\',on);this.classList.toggle(\'chip-elegida\',on);this.textContent=on?\'Quitar los márgenes\':\'Ver los márgenes\'">Ver los márgenes</button></p><div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
+			$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
 			if ( ! empty( $casos[ $slug ]['explica'] ) ) { $o .= cfs_nd_explica(); }
-		} else {
-			$o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Esta lámina todavía no tiene envío de prueba.</p></div>';
 		}
-		if ( '0-0' === $slug ) { $o = str_replace( '<button type="button" class="chip" aria-pressed="false"', '<button type="button" class="chip chip-elegida" aria-pressed="true"', $o ); $o = str_replace( ':\'Ver los márgenes\'">Ver los márgenes</button>', ':\'Ver los márgenes\'">Quitar los márgenes</button>', $o ); }
 		$o .= '</div></div></main>' . $pinta . '</body></html>';
 		echo $o; // phpcs:ignore
 		exit;
