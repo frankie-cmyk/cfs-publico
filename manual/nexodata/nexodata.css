@@ -24,3 +24,5 @@
 @media print{@page{size:A4;margin:0}html,body{margin:0;background:none}.nd-solo .hoja{box-shadow:none}}
 .nd-solo{margin:0}
 .nd-solo .hoja{margin:0 auto}
+/* Quién pide el cfsData (emisor, receptor o notario): la fila de chips del manual, con su aire encima y debajo. */
+.nd-quien{margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-16)}

@@ -19,12 +19,29 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 			'varios-canales' => array( 'Varios canales', 'Correo, SMS y postal a la vez: el caso máximo del manual.' ),
 		);
 	}
-	function cfs_nd_datos( $slug ) {
+	/* Quién pide el cfsData (03-12-2026, Frankie: «hay que montar las tres opciones, emisor/receptor/notario»). En la hoja: «Requested by» en inglés; en la cabecera del certificado, «Solicitado por» en castellano (revisión del 19-03-2025). */
+	function cfs_nd_quien() {
+		return array( 'emisor' => array( 'Emisor', 'Transmitter' ), 'receptor' => array( 'Receptor', 'Receiver' ), 'notario' => array( 'Notario', 'Notary' ) );
+	}
+	function cfs_nd_datos( $slug, $como = 'emisor' ) {
+		$q = cfs_nd_quien(); if ( ! isset( $q[ $como ] ) ) { $como = 'emisor'; }
 		if ( 'hoja-vacia' === $slug ) {
-			return array( 'cfs' => '1110307111120_4_1_14994_1f1ba', 'key' => '7dgU0uf', 'nombre' => 'docum...ebto.pdf', 'descarga' => '12/06/2022 - 14:35:16 GMT', 'pagina' => '1/24', 'pedido' => 'Transmitter', 'muestra' => true );
+			return array( 'cfs' => '1110307111120_4_1_14994_1f1ba', 'key' => '7dgU0uf', 'nombre' => 'docum...ebto.pdf', 'descarga' => '12/06/2022 - 14:35:16 GMT', 'pagina' => '1/24', 'pedido' => $q[ $como ][1], 'muestra' => true );
 		}
 		$p = function_exists( 'cfs_privado' ) ? cfs_privado( 'nexodata_casos' ) : array();
-		return ( is_array( $p ) && isset( $p[ $slug ] ) ) ? $p[ $slug ] : null;
+		if ( ! is_array( $p ) || ! isset( $p[ $slug ] ) ) { return null; }
+		$d = $p[ $slug ];
+		$v = isset( $d['vistas'][ $como ] ) ? $d['vistas'][ $como ] : null;
+		unset( $d['vistas'] );
+		if ( $v ) { $d = array_merge( $d, $v ); $d['real'] = true; }
+		else {
+			/* Sin descarga real de quien pide (p. ej. el notario): la hoja sale sin fecha, sin hora y sin KEY, y la página lo avisa. */
+			$d = array_merge( $d, array( 'key' => '———', 'pagina' => '—', 'descarga' => '——/——/—— - ——:——:—— GMT', 'cabecera' => array( 'fecha' => '——/——/——', 'horaES' => '——:——:——', 'horaGMT' => '——:——:——' ) ) );
+			$d['real'] = false;
+		}
+		$d['pedido'] = $q[ $como ][1];
+		if ( isset( $d['cabecera'] ) ) { $d['cabecera']['solicitado'] = $q[ $como ][0]; }
+		return $d;
 	}
 	function cfs_nd_servir() {
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
@@ -37,7 +54,9 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		$casos = cfs_nd_casos();
 		$slug  = isset( $_GET['caso'] ) ? sanitize_key( wp_unslash( $_GET['caso'] ) ) : 'hoja-vacia';
 		if ( ! isset( $casos[ $slug ] ) ) { $slug = 'hoja-vacia'; }
-		$d    = cfs_nd_datos( $slug );
+		$como = isset( $_GET['como'] ) ? sanitize_key( wp_unslash( $_GET['como'] ) ) : 'emisor';
+		if ( ! isset( cfs_nd_quien()[ $como ] ) ) { $como = 'emisor'; }
+		$d    = cfs_nd_datos( $slug, $como );
 		$v    = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( $f ) . '_ult', '' ) ), 0, 8 ); };
 		$head = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">'
 			. '<link rel="preload" href="/manual/estilos/fonts/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>'
@@ -70,7 +89,12 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		$o .= '<main class="contenedor"><nav class="miga"><a href="' . esc_url( home_url( '/nexoDATA/' ) ) . '">nexoDATA</a><span>' . esc_html( $casos[ $slug ][0] ) . '</span></nav>';
 		$o .= '<div class="reticula"><aside class="col-3">' . $menu . '</aside><div class="col-9"><h1 class="titulo-pagina">' . esc_html( $casos[ $slug ][0] ) . '</h1><p>' . esc_html( $casos[ $slug ][1] ) . '</p>' . $ficha;
 		if ( $d ) {
-			$o .= '<p><a class="boton boton-secundario boton-pequeno" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&hoja=1' ) ) . '" target="_blank" rel="noopener">Ver la hoja sola para imprimir</a></p><div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
+			/* Quién pide el cfsData: pieza «Fila de chips» del manual (Filtros y orden; el elegido, «chip-elegida»). */
+			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
+			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
+			$o .= '</div>';
+			if ( isset( $d['real'] ) && ! $d['real'] ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Este hilo todavía no tiene descarga real del ' . esc_html( strtolower( cfs_nd_quien()[ $como ][0] ) ) . ': la hoja sale sin fecha, sin hora y sin KEY.</p></div>'; }
+			$o .= '<p><a class="boton boton-secundario boton-pequeno" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como . '&hoja=1' ) ) . '" target="_blank" rel="noopener">Ver la hoja sola para imprimir</a></p><div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
 		} else {
 			$o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Este caso todavía no tiene envío de prueba.</p></div>';
 		}
