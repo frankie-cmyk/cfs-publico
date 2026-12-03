@@ -1433,3 +1433,18 @@ window.nxCarrusel = function (list, ant, sig, modo) {
   var n = 0, r = setInterval(function () { if (pon() || ++n > 14) { clearInterval(r); } }, 500);
   pon();
 })();
+
+
+/* Cierre firme de los contadores (Claude 03-12-2026, Frankie: «vuelve a fallar este contador… hazlo bien y no vuelva a fallar»).
+   Al terminar el giro de cada cifra, Chrome a veces deja pintada la capa abierta (se veian restos arriba y la cifra cortada) aunque el estilo ya diga «cerrado». Este remate fija el cierre sobre la propia cifra al acabar su animacion y apaga el desenfoque, y con ello el navegador redibuja la capa limpia. Volver atras: borrar este bloque. */
+(function () {
+  document.addEventListener('animationend', function (ev) {
+    if (ev.animationName !== 'nxVentana' && ev.animationName.indexOf('roll') < 0) { return; }
+    var d = ev.target.closest('[class*="RollingNumber-module"][class*="__digit"]');
+    if (!d || d.className.indexOf('__digits') >= 0) { return; }
+    d.style.setProperty('clip-path', 'inset(.6em 0)', 'important');
+    d.style.setProperty('-webkit-clip-path', 'inset(.6em 0)', 'important');
+    var s = d.querySelector('[class*="__strip"]');
+    if (s) { s.style.filter = 'none'; }
+  }, true);
+})();
