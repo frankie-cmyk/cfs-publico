@@ -79,7 +79,24 @@ Estilo (A4, pt)
   Caja         x 170,14 · ancho 386,66 · primera línea base en 206,95
   Solo en      hojas de resumen', 'texto' => array( 'Texto natural que expone a quién y a través de qué direcciones se ha solicitado que se comunique.' ), '0.3 · Texto natural del destinatario', 'Primeras hojas', '0.3', 'datos' => 'muestra-destino', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			/* 03-12-2026 23:45 (Frankie: «vamos con este»): resguardo de imposición, con la Plantilla de cfsData. Datos: la muestra del manual (lámina 1.0). */
-			'0-4' => array( 'texto' => array( 'Resguardo de imposición. Momento en que el emisor deposita la orden.' ), '0.4 · Resguardo de imposición', 'Primeras hojas', '0.4', 'datos' => 'muestra-imposicion', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
+			'0-4' => array( 'detalle' => '<h2 class="acento-lima-fino">De dónde sale cada dato</h2><ul><li><b>Fecha y hora.</b> El momento en que el emisor dio la orden de envío, en hora de España y GMT. En el cfsData de hoy sale en «Resguardo de Imposición».</li><li><b>IP, sistema operativo y navegador.</b> Desde qué conexión y qué equipo se dio la orden. Salen en ese mismo resguardo. En nuestra prueba el navegador salía vacío en algunos tickets.</li></ul><h2 class="acento-lima-fino">Qué supone</h2><ul><li>Es la primera huella del envío: prueba cuándo y desde dónde lo mandó el emisor. Todo lo demás (avisos, lecturas, respuestas) va después de este momento.</li><li>Es igual para el emisor, el receptor y el notario.</li></ul>', 'codigo' => 'RESGUARDO DE IMPOSICIÓN · ficha técnica
+
+Datos (los mismos que hoy; solo cambia la forma)
+  fecha, hora  hoy: Resguardo de Imposición, local y GMT → {fecha} {hora} - ({horaGMT} GMT)
+  ip           hoy: Resguardo de Imposición              → igual
+  so           hoy: Resguardo de Imposición              → igual
+  navegador    hoy: Resguardo de Imposición (a veces vacío) → igual
+
+Texto (en negrita lo que va entre llaves y las palabras marcadas con *)
+  *RESGUARDO DE IMPOSICIÓN:* {fecha hora - (horaGMT GMT)}
+  IP: {ip -} Sistema Operativo: {so -} Navegador: {navegador}
+
+Estilo (A4, pt)
+  Raya arriba  1 pt, de x 170,14 a 559,74, en y 223,96
+  Letra        Poppins 6,34 · interlínea 8,4 · color noche 800
+  Texto        x 183,45 · bases en 232,19 y 240,59
+  Raya abajo   0,5 pt, de x 183,45 a 541,05, en y 248,95
+  Solo en      hojas de resumen', 'texto' => array( 'Resguardo de imposición. Momento en que el emisor deposita la orden.' ), '0.4 · Resguardo de imposición', 'Primeras hojas', '0.4', 'datos' => 'muestra-imposicion', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			'hoja-vacia' => array( 'texto' => array( 'Estos elementos serán la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.', 'Esta nueva versión de cfsData viene a eliminar los documentos anteriores denominados cfsData_Técnico y cfsData_Simple.', 'En esta nueva versión se incorpora la totalidad de los elementos periciales con un nuevo orden y estructura que permite una mejor comprensión de los datos para el uso por personal no técnico. Se incorporan nuevos elementos periciales que actualmente no se contemplan o son de difícil comprensión y se mejoran las garantías probatorias del documento tanto en digital como en impreso.', 'Hay dos páginas aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.', 'El documento tiene que ser plenamente funcional en caso de fotocopia en blanco y negro o por impresión sin color. Por lo que todos los elementos deben ser claros y no hacer uso de colores o usar distintos tonos para mostrar diferencias de información.' ), '0.1 · Línea corporativa de la evidencia', 'Definición', '0.1', 'datos' => 'muestra', 'explica' => false, 'hechas' => array( 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ), 'piezas' => array(
 				'Línea simulando código de barras ornamental.',
 				'Página y número de páginas de este documento.',
