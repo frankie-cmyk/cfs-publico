@@ -194,14 +194,14 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 
 /* Enlace a Verify en la cabecera (Claude 03-12-2026, Frankie 19:58: «en la cabecera (la que no es verify) hay que poner a la izquierda de "iniciar sesión" o el menú de user el logo solo "verify" con el link a verify. Debe ser del alto de INICIAR SESIÓN»; 20:00: «lima», «quítalo del móvil»).
-   En todas las páginas de nexoTTK menos Verify: la palabra «verify» en vector (manual/marca/verify.svg), en el color de acento, del mismo alto que el botón de al lado, enlazada a /nexoTTK/verify/. En el móvil (menos de 768) no sale. Volver atrás: borrar este bloque. */
+   En todas las páginas de nexoTTK menos Verify: la palabra «verify» en vector (manual/marca/verify.svg), en el color de acento, del mismo alto que el botón de al lado, enlazada a /nexoTTK/verify/. En el móvil (menos de 600) no sale; en la tableta sí. Volver atrás: borrar este bloque. */
 (function () {
   if (/^\/nexoTTK\/verify\/?$/.test(location.pathname)) { return; }
   var svg = null;
   var estilo = function () {
     if (document.getElementById('nx-enlace-verify-estilo')) { return; }
     var st = document.createElement('style'); st.id = 'nx-enlace-verify-estilo';
-    st.textContent = '.nx-enlace-verify{display:inline-flex;align-items:center;flex:0 0 auto;margin-right:24px;text-decoration:none}.nx-enlace-verify svg{display:block;width:auto}@media (max-width:767px){.nx-enlace-verify{display:none}}';
+    st.textContent = '.nx-enlace-verify{display:inline-flex;align-items:center;flex:0 0 auto;margin-right:24px;text-decoration:none}.nx-enlace-verify svg{display:block;width:auto}@media (max-width:599px){.nx-enlace-verify{display:none}}';
     document.head.appendChild(st);
   };
   var pon = function () {
