@@ -1102,8 +1102,11 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       });
       return h;
     }
+    /* 03-12-2026 (Frankie, CAMBIALO 13:55): el Verify antiguo manda sus estilos de entonces pegados al mensaje; se quitan y se enseña solo la frase («key» se dice «clave»). */
+    function limpiaVerify(doc) { [].forEach.call(doc.querySelectorAll('style,script'), function (x) { x.remove(); }); return doc; }
+    function textoVerify(html) { return limpiaVerify(new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html')).body.textContent.replace(/\s+/g, ' ').replace(/\bkeys?\b/gi, 'clave').trim(); }
     function pintaCfs(html) {
-      var doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html'), r = doc.body.firstChild;
+      var doc = limpiaVerify(new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html')), r = doc.body.firstChild;
       if (!r.querySelector('#hilo-container')) { error(T(r) || 'Los datos introducidos no son válidos.'); return; }
       var cod = T(r.querySelector('.cfscode span')), otp = T(r.querySelector('.otp_message_wrapper'));
       var h = '<div class="cuadro-datos"><table><tbody><tr><td><span class="cuadro-etiqueta" data-i="info">CfsCode</span></td><td><b>' + esc(cod) + '</b></td></tr></tbody></table></div>';
@@ -1178,7 +1181,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       cargando('Calculando el CRC del fichero…', true);
       var f = new FormData(); f.append('file', file);
       fetch('/nexo-motor/?verify=crc', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(function (html) {
-        var t = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.textContent.replace(/\s+/g, ' ').trim(), m = /CRC\s*:\s*([0-9a-f]{8,128})/i.exec(t);
+        var t = textoVerify(html), m = /CRC\s*:\s*([0-9a-f]{8,128})/i.exec(t);
         if (!m) { error(t || 'No se ha podido obtener el CRC del fichero.'); return; }
         salida.innerHTML = '<div class="resultado-crc" role="status"><span class="resultado-crc-etiqueta">CRC del fichero</span><span class="resultado-crc-codigo">' + esc(m[1]) + '</span><button type="button" class="boton boton-secundario boton-pequeno nx-vr-copiar">Copiar</button><p>Comprueba que se corresponde con el código CRC que está impreso en el CfsData: esto significa que el fichero no ha sido manipulado y es el original enviado.</p></div>';
         var bc = salida.querySelector('.nx-vr-copiar'); bc.addEventListener('click', function () { try { navigator.clipboard.writeText(m[1]).then(function () { bc.textContent = 'Copiado'; }); } catch (e) {} });
@@ -1286,7 +1289,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         cargando('Pidiendo la clave…');
         var f = new FormData(); f.append('cfscode', code.value.trim()); f.append('tipo_key', b.getAttribute('data-quien'));
         fetch('/nexo-motor/?verify=clave', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(function (html) {
-          var t = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+          var t = textoVerify(html);
           if (!t || /no son v[aá]lidos|error|no existe/i.test(t)) { error(t || 'No se ha podido pedir la clave.'); return; }
           salida.innerHTML = avisoLinea('exito', t, 'Clave pedida');
         }, function () { error('No se ha podido pedir ahora la clave. Vuelve a intentarlo.'); });
