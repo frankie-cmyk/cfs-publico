@@ -81,11 +81,6 @@ window.nxCarrusel = function (list, ant, sig, modo) {
   function q(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
   /* Contadores: ruedan al aparecer en pantalla */
-  /* Cada cifra abre y cierra su ventana a la vez que gira: se le pasa su retraso (17-11-2026, Frankie) */
-  q('.RollingNumber-module__gs_rIq__strip').forEach(function (s) {
-    var d = s.style.getPropertyValue('--digit-delay');
-    if (d && s.parentElement) { s.parentElement.style.setProperty('--nx-retraso', d); }
-  });
   var nums = q('[class*="RollingNumber-module"][class*="__number"]');
   if (nums.length && 'IntersectionObserver' in window) {
     nums.forEach(function (n) { n.setAttribute('data-animate', 'false'); });
@@ -182,7 +177,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203d'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203e'; document.head.appendChild(l);
 })();
 
 
@@ -1434,17 +1429,3 @@ window.nxCarrusel = function (list, ant, sig, modo) {
   pon();
 })();
 
-
-/* Cierre firme de los contadores (Claude 03-12-2026, Frankie: «vuelve a fallar este contador… hazlo bien y no vuelva a fallar»).
-   Al terminar el giro de cada cifra, Chrome a veces deja pintada la capa abierta (se veian restos arriba y la cifra cortada) aunque el estilo ya diga «cerrado». Este remate fija el cierre sobre la propia cifra al acabar su animacion y apaga el desenfoque, y con ello el navegador redibuja la capa limpia. Volver atras: borrar este bloque. */
-(function () {
-  document.addEventListener('animationend', function (ev) {
-    if (ev.animationName !== 'nxVentana' && ev.animationName.indexOf('roll') < 0) { return; }
-    var d = ev.target.closest('[class*="RollingNumber-module"][class*="__digit"]');
-    if (!d || d.className.indexOf('__digits') >= 0) { return; }
-    d.style.setProperty('clip-path', 'inset(.6em 0)', 'important');
-    d.style.setProperty('-webkit-clip-path', 'inset(.6em 0)', 'important');
-    var s = d.querySelector('[class*="__strip"]');
-    if (s) { s.style.filter = 'none'; }
-  }, true);
-})();
