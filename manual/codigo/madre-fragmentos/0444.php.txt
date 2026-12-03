@@ -11,7 +11,7 @@
  * 4. Gestor web: los colores de estado y la banda de filas se cambian desde Gestor web › Componentes.
  * Revertir: desactivar este fragmento (las pastillas de Pruebas y Análisis salen sin color; el inventario vuelve a la lista de antes).
  */
-function cfs_estado_tipos() { return array( 'ok' => array( '#d7e4d7', '#357a38' ), 'parte' => array( '#f8fadb', '#357a38' ), 'pend' => array( '#f4ddd1', '#c75519' ), 'nada' => array( '#f4ddd1', '#e63539' ), 'na' => array( '#f9efe3', '#66737c' ) ); }
+function cfs_estado_tipos() { return array( 'ok' => array( '#d7e4d7', '#357a38' ), 'parte' => array( '#f8fadb', '#357a38' ), 'pend' => array( 'var(--ttk-color-atencion-fondo)', 'var(--ttk-color-atencion-oscuro)' ), 'nada' => array( 'var(--ttk-color-error-fondo)', '#e63539' ), 'na' => array( '#f9efe3', '#66737c' ) ); }
 function cfs_estado_css( $tipo ) { $T = cfs_estado_tipos(); $c = $T[ $tipo ] ?? $T['na']; return 'background:' . $c[0] . ';color:' . $c[1]; } /* también la usa Cumplimiento (167) desde el 10-11-2026 */
 function cfs_estado_chip( $txt, $tipo = 'na' ) { $T = cfs_estado_tipos(); if ( ! isset( $T[ $tipo ] ) ) { $tipo = 'na'; } return '<span class="cfs-estado cfs-estado-' . esc_attr( $tipo ) . '">' . esc_html( $txt ) . '</span>'; }
 add_action( 'wp_head', function () {

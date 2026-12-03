@@ -415,7 +415,7 @@ var pi=0;cima.forEach(function(v,i){if(v>cima[pi])pi=i;});
 if(cima[pi]>0){var px=x(P[pi].t),py=y(cima[pi]),et=fmt(cima[pi])+" · "+P[pi].h,an=et.length*7+22,izq=px+12+an>W-R;
 s+='<circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="5" fill="#fdfbf8" stroke="'+col+'" stroke-width="2"/>';
 s+='<g transform="translate('+(izq?px-12-an:px+12).toFixed(1)+","+(py>Ht-B-30?py-36:Math.max(2,py-12)).toFixed(1)+')"><rect width="'+an+'" height="24" rx="12" fill="'+col+'"/><text x="'+(an/2)+'" y="16" text-anchor="middle" font-size="12" font-weight="700" fill="'+(claro(col)?TOT:"#fdfbf8")+'">'+et+"</text></g>";}
-if(amp)s+='<text x="'+(W-R)+'" y="'+(T-5)+'" text-anchor="end" font-size="12" fill="#d27747">Escala ampliada: '+nom(D.n[elegido])+' es muy pequeño frente al total</text>';
+if(amp)s+='<text x="'+(W-R)+'" y="'+(T-5)+'" text-anchor="end" font-size="12" style="fill:var(--ttk-color-atencion-oscuro)">Escala ampliada: '+nom(D.n[elegido])+' es muy pequeño frente al total</text>';
 if(tit&&O.auto){var u=O.unidad||"";tit.textContent=elegido<0?(cima[pi]>0?"Pico: "+fmt(cima[pi])+" "+u+" "+(O.prep||"a las")+" "+P[pi].h:titulo0):(cima[pi]>0?"Pico de "+nom(D.n[elegido])+": "+fmt(cima[pi])+" "+u+" "+(O.prep||"a las")+" "+P[pi].h:"Sin datos de "+nom(D.n[elegido])+" en este periodo");}
 if(svg)svg.remove();
 svg=document.createElementNS(NS,"svg");svg.setAttribute("width",W);svg.setAttribute("height",Ht);svg.setAttribute("role","img");svg.setAttribute("aria-label",tit?tit.textContent:"Gráfica");svg.style.display="block";svg.innerHTML=s;

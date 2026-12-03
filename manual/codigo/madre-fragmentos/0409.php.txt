@@ -57,7 +57,7 @@ add_action( 'wp_footer', function () {
 	echo '<script id="cfs-m32-js">' . <<<'MJS'
 (function(){function init(R){if(R.dataset.ok)return;R.dataset.ok=1;var ID=R.dataset.id,EDIT=R.dataset.e==='1';
 var FB='https://fennec-sandbox.confirmsign.com',N=R.dataset.n,LM='',M=null,B=null,T=null,P1='<'+'pre id="cfs-rev">',P2='<'+'/pre>',drag=null;
-var EST={vig:['Vigente','#357a38','#d7e4d7',''],dev:['En desarrollo','#334450','#ccd0d3','#f9efe3'],ext:['A extinguir','#e63539','#f9efe3','#f9efe3']},HB={dev:'#334450',ext:'#ec686a'};var V={ok:['OK','#357a38','#d7e4d7'],cond:['Condicional','#357a38','#f1f5b7'],ko:['KO','#e63539','#f9efe3'],na:['No aplica','#66737c','#f9efe3'],pend:['Pendiente','#c75519','#f9efe3']},ORD=['ok','cond','ko','na','pend'];
+var EST={vig:['Vigente','#357a38','#d7e4d7',''],dev:['En desarrollo','#334450','#ccd0d3','#f9efe3'],ext:['A extinguir','#e63539','#f9efe3','#f9efe3']},HB={dev:'#334450',ext:'#ec686a'};var V={ok:['OK','#357a38','#d7e4d7'],cond:['Condicional','#357a38','#f1f5b7'],ko:['KO','#e63539','#f9efe3'],na:['No aplica','#66737c','#f9efe3'],pend:['Pendiente','var(--ttk-color-atencion-oscuro)','var(--ttk-color-atencion-fondo)']},ORD=['ok','cond','ko','na','pend'];
 function uid(){return 'x'+Math.random().toString(36).slice(2,9);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function un(s){var t=document.createElement('textarea');t.innerHTML=s;return t.value;}

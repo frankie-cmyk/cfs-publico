@@ -593,7 +593,7 @@ function cfs_pruebas_html() {
 		array( 'Ciclo semanal: noticias de competidores', 'noticias', 'auto', 'ciclo' ),
 	);
 	$etq = array( 'ok' => array( 'ok', 'Superada' ), 'espera' => array( 'pendiente', 'Por confirmar' ), 'noconsta' => array( 'aviso', 'No consta' ), 'fallo' => array( 'fallo', 'Falló' ) );
-	$col = array( 'ok' => '#357a38', 'pendiente' => '#dbe64c', 'aviso' => '#c75519', 'fallo' => '#e63539' );
+	$col = array( 'ok' => '#357a38', 'pendiente' => '#dbe64c', 'aviso' => 'var(--ttk-color-atencion-oscuro)', 'fallo' => '#e63539' );
 	$h .= '<div class="cdm-rejilla">';
 	foreach ( $b as $p ) {
 		$hit = null; foreach ( $l as $e ) { if ( $e['k'] !== $p[1] || 0 !== strpos( $e['que'], 'timbre' ) ) { continue; } if ( $p[2] && $e['tipo'] !== $p[2] ) { continue; } if ( $p[3] && false === stripos( $e['que'], $p[3] ) ) { continue; } $hit = $e; break; }
