@@ -198,26 +198,26 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 	/* Cómo se porta la hoja (03-12-2026, Frankie: «debajo de la hoja debemos explicar cómo y de qué forma se tiene que portar la hoja; exponer los márgenes»).
 	 * Sale de las láminas 0.0, 0.1 y 3 del manual de 2024, de la revisión del 19-03-2025 (papel timbrado) y de lo aprobado el 03-12-2026 (MKT_Drop/90_cfsData/Nexo_/00_instruccion_nexodata.md). */
 	function cfs_nd_explica() {
-		$fila = function ( $a, $b ) { return '<tr><td class="cuadro-etiqueta">' . esc_html( $a ) . '</td><td>' . esc_html( $b ) . '</td></tr>'; };
+		$fila = function ( $a, $b ) { return '<tr><td><span class="cuadro-etiqueta">' . esc_html( $a ) . '</span></td><td>' . esc_html( $b ) . '</td></tr>'; };
 		$o  = '<section class="nd-explica">';
 		$o .= '<h2 class="acento-lima-fino">Cómo se porta la hoja</h2>';
 		$o .= '<p>El cfsData se usa casi siempre impreso. Cada hoja es un A4 vertical y tiene que funcionar igual en PDF, impresa sin color o fotocopiada en blanco y negro: todo va en negro y nada se distingue por el color ni por tonos. También puede imprimirse en papel timbrado notarial, así que si no se respetan márgenes, tamaños y posiciones el contenido puede salir cortado o encima de los timbres.</p>';
-		$o .= '<table class="cuadro-datos"><tbody>'
+		$o .= '<div class="cuadro-datos"><table><tbody>'
 			. $fila( 'Tamaño', 'A4 vertical: 210 × 297 mm (595,28 × 841,89 pt).' )
 			. $fila( 'Márgenes de impresión', 'En todas las hojas, también en las de contenido: son el área de impresión. Arriba 6,1 mm (17,2 pt) · derecha 6,3 mm (18 pt) · abajo 15 mm (42,4 pt) · izquierda 6,6 mm (18,7 pt). Salen de las impresoras de casa más usadas: fuera de ellos se puede perder lo impreso, así que no va nada importante.' )
 			. $fila( 'Línea corporativa', 'En todas las hojas, en el mismo sitio: banda lateral (barras, QR con su KEY, cfsCode, nombre, descarga, huella y texto legal, sello), arriba página y «Requested by», abajo página, «Requested by» y Verify.' )
 			. $fila( 'Página', '«Page: x/y»: x es el número de esta hoja e y el total de hojas del cfsData.' )
-			. '</tbody></table>';
+			. '</tbody></table></div>';
 		$o .= '<h2 class="acento-lima-fino">Dos clases de hoja</h2>';
 		$o .= '<p>Como dice el manual (lámina 0.1), hay dos clases de hoja y las dos respetan siempre los mismos espacios: las que traducen la transmisión a lenguaje natural para que se entienda, y las que contienen copia de los contenidos transmitidos. El logotipo de Confirmsign solo va en las primeras; en las de contenido, arriba a la derecha va «You can verify this document on», como en las láminas 3 del manual.</p>';
 		/* 03-12-2026 22:45 (Frankie: «no estás respetando estas dos opciones de márgenes… lee los comentarios en magenta»): las medidas de la hoja de contenido, con las palabras de la lámina 3.1. */
-		$o .= '<table class="cuadro-datos"><tbody>'
+		$o .= '<div class="cuadro-datos"><table><tbody>'
 			. $fila( 'Cabecera del emisor', 'Cabecera corporativa definida por el usuario emisor como su línea corporativa. Aparecerá en todas las páginas como parte superior. De 51,8 a 112,5 pt desde arriba.' )
 			. $fila( 'Márgenes de contenido embebido', 'Tanto para la reconstrucción de los contenidos compuestos en el entorno Confirmsign como para embeber archivos adjuntos. A la izquierda, a 74,3 pt, junto a la banda; a la derecha, hasta el borde de la hoja.' )
 			. $fila( 'Texto', 'Texto tal y como se ha alineado y con los mismos saltos de párrafo que aparecen en el contenido definido por el emisor. Distancia de salto de párrafo: 6 pt.' )
 			. $fila( 'Imagen de firma', 'Imagen de firma o maquetada en cualquier lugar del texto como parte del diseño o el contenido, sin funciones adicionales. Siempre con 0 pt de margen.' )
 			. $fila( 'Pie del emisor', 'Pie corporativo definido por el usuario emisor como su línea corporativa. Aparecerá en todas las páginas como parte inferior. De 722,7 a 784,2 pt desde arriba.' )
-			. '</tbody></table>';
+			. '</tbody></table></div>';
 		$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja-contenido"></div></div>';
 		$o .= '</section>';
 		return $o;
@@ -256,24 +256,18 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 			$menu .= '<a href="' . esc_url( home_url( '/nexoDATA/?caso=' . $k ) ) . '"' . ( $k === $slug ? ' aria-current="page"' : '' ) . '>' . esc_html( $c[0] ) . '</a>';
 		}
 		$menu .= '</nav>';
-		/* Piezas de la lámina, en su orden, con la nota del manual y si ya está montada. Pieza «Cuadro de datos» del manual. */
-		$piezas = '';
-		if ( ! empty( $casos[ $slug ]['piezas'] ) ) {
-			$piezas = '<h2 class="acento-lima-fino">Piezas</h2><table class="cuadro-datos"><tbody>';
-			foreach ( $casos[ $slug ]['piezas'] as $i => $txt ) { $piezas .= '<tr><td class="cuadro-etiqueta">' . esc_html( ( $i + 1 ) . ' · ' . ( in_array( $i, $casos[ $slug ]['hechas'], true ) ? 'hecha' : 'pendiente' ) ) . '</td><td>' . esc_html( $txt ) . '</td></tr>'; }
-			$piezas .= '</tbody></table>';
-		}
+		/* 03-12-2026 22:55 (Frankie: «es puto relleno de campos que no hacen nada»): fuera la lista de piezas de la página; las piezas y sus notas quedan solo aquí, en cfs_nd_casos(), para trabajar. */
 		$ficha = '';
 		if ( $d && ! empty( $d['hilo'] ) && is_array( $d['hilo'] ) ) {
-			$ficha = '<h2 class="acento-lima-fino">Envío de prueba</h2><table class="cuadro-datos"><tbody>';
-			foreach ( $d['hilo'] as $et => $val ) { $ficha .= '<tr><td class="cuadro-etiqueta">' . esc_html( $et ) . '</td><td>' . esc_html( $val ) . '</td></tr>'; }
-			$ficha .= '</tbody></table>';
+			$ficha = '<h2 class="acento-lima-fino">Envío de prueba</h2><div class="cuadro-datos"><table><tbody>';
+			foreach ( $d['hilo'] as $et => $val ) { $ficha .= '<tr><td><span class="cuadro-etiqueta">' . esc_html( $et ) . '</span></td><td>' . esc_html( $val ) . '</td></tr>'; }
+			$ficha .= '</tbody></table></div>';
 		}
 		$o  = $head . '</head><body' . ( '0-0' === $slug ? ' class="nd-con-guias"' : '' ) . '>'; /* la 0.0 define los márgenes: se ven sin pulsar nada */
 		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><img class="cabecera-avatar" src="' . esc_url( get_avatar_url( $u->ID, array( 'size' => 64 ) ) ) . '" alt=""><span>' . esc_html( $u->display_name ) . '</span></span></div>';
 		$o .= '<nav class="cabecera-menu" aria-label="nexoDATA"><a class="cabecera-opcion" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '" aria-current="page">Láminas</a></nav></header>';
 		$o .= '<main class="contenedor"><nav class="miga"><a href="' . esc_url( home_url( '/nexoDATA/' ) ) . '">nexoDATA</a><span>' . esc_html( $casos[ $slug ][0] ) . '</span></nav>';
-		$o .= '<div class="reticula"><aside class="col-3">' . $menu . '</aside><div class="col-9"><h1 class="titulo-pagina">' . esc_html( $casos[ $slug ][0] ) . '</h1><p>' . esc_html( 'Lámina ' . $casos[ $slug ][2] . ' del manual de 2024 · ' . $casos[ $slug ][1] ) . '</p>' . $piezas . $ficha;
+		$o .= '<div class="reticula"><aside class="col-3">' . $menu . '</aside><div class="col-9"><h1 class="titulo-pagina">' . esc_html( $casos[ $slug ][0] ) . '</h1>' . $ficha;
 		if ( $d ) {
 			/* Quién pide el cfsData: pieza «Fila de chips» del manual (Filtros y orden; el elegido, «chip-elegida»). */
 			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
