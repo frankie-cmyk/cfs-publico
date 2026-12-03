@@ -1290,7 +1290,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
         var f = new FormData(); f.append('cfscode', code.value.trim()); f.append('tipo_key', b.getAttribute('data-quien'));
         fetch('/nexo-motor/?verify=clave', { method: 'POST', body: f, credentials: 'omit' }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); }).then(function (html) {
           var t = textoVerify(html);
-          if (!t || /no son v[aá]lidos|error|no existe/i.test(t)) { error(t || 'No se ha podido pedir la clave.'); return; }
+          if (!t || /no son v[aá]lidos|error|no existe|se ha superado|volver a pedir/i.test(t)) { error(t || 'No se ha podido pedir la clave.'); return; } /* el límite de envíos de clave también es un error, no «Clave pedida» */
           salida.innerHTML = avisoLinea('exito', t, 'Clave pedida');
         }, function () { error('No se ha podido pedir ahora la clave. Vuelve a intentarlo.'); });
       });
