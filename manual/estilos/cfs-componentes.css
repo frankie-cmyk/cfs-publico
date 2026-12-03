@@ -480,6 +480,8 @@ label.archivo{cursor:pointer;width:100%;max-width:var(--ttk-ventana-ancho)}
 .texto-menu h2:first-child{margin-top:0}
 .texto-menu a{display:block;padding:var(--ttk-espacio-4) 0;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-secundario);text-decoration:none}
 .texto-menu a[aria-current]{color:var(--ttk-color-texto);font-weight:var(--ttk-peso-negrita);text-decoration:underline;text-underline-offset:3px}
+/* 03-12-2026 (Frankie, «empezamos» 21:39, nexoDATA): una entrada que todavía no existe se ve en el menú, atenuada como cualquier pieza desactivada y sin enlace: «span aria-disabled="true"». */
+.texto-menu [aria-disabled="true"]{display:block;padding:var(--ttk-espacio-4) 0;font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto-secundario);opacity:var(--ttk-campo-desactivado,.4);cursor:not-allowed}
 .texto-caja{padding:var(--ttk-espacio-32);background:var(--ttk-color-fondo);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-grande);font-family:var(--ttk-font-textos)}
 .texto-caja p{max-width:var(--ttk-ret-texto-ancho,664px);font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto);color:var(--ttk-color-texto-suave)}
 

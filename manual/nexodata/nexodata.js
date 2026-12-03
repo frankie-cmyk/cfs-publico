@@ -1,0 +1,67 @@
+/* nexoDATA · la hoja del cfsData (Claude 03-12-2026, Frankie: «empezamos», 21:39).
+ * Pinta una hoja A4 del cfsData con el diseño nuevo, igual al píxel que el Sketch cfsData_26 V1.0 (MKT_Drop/90_cfsData):
+ *   - la línea corporativa aprobada el 03-12-2026 (banda lateral, cabecera y pie), las mismas medidas que hoja-vacia.html;
+ *   - encima, los bloques del contenido según los vamos haciendo (de momento, «Cabecera del certificado», lámina 1.0).
+ * Los datos de cada caso los pone la página (window.cfsNexoData); los de envíos reales viven solo en Madre, nunca aquí.
+ * Medidas en puntos (pt) de la hoja A4 (595,28 × 841,89). Todo en noche 800, letra Poppins: etiquetas en normal, datos en negrita.
+ * Volver atrás: quitar este archivo y el fragmento de nexoDATA de Madre. */
+(function () {
+  var QR = '<svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM16 0h1v1h-1zM19 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM13 1h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM16 2h1v1h-1zM17 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM12 3h1v1h-1zM13 3h1v1h-1zM14 3h1v1h-1zM15 3h1v1h-1zM18 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM17 4h1v1h-1zM18 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM19 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM9 7h1v1h-1zM14 7h1v1h-1zM17 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM15 8h1v1h-1zM20 8h1v1h-1zM21 8h1v1h-1zM23 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM20 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM25 9h1v1h-1zM28 9h1v1h-1zM0 10h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM12 10h1v1h-1zM16 10h1v1h-1zM17 10h1v1h-1zM19 10h1v1h-1zM21 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM25 10h1v1h-1zM26 10h1v1h-1zM27 10h1v1h-1zM0 11h1v1h-1zM1 11h1v1h-1zM2 11h1v1h-1zM4 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM12 11h1v1h-1zM14 11h1v1h-1zM15 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM22 11h1v1h-1zM24 11h1v1h-1zM26 11h1v1h-1zM27 11h1v1h-1zM2 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM11 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM19 12h1v1h-1zM20 12h1v1h-1zM21 12h1v1h-1zM22 12h1v1h-1zM25 12h1v1h-1zM27 12h1v1h-1zM28 12h1v1h-1zM1 13h1v1h-1zM2 13h1v1h-1zM4 13h1v1h-1zM8 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM15 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM0 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM12 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM23 14h1v1h-1zM25 14h1v1h-1zM26 14h1v1h-1zM27 14h1v1h-1zM28 14h1v1h-1zM0 15h1v1h-1zM1 15h1v1h-1zM7 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM20 15h1v1h-1zM23 15h1v1h-1zM25 15h1v1h-1zM27 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM7 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM12 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM23 16h1v1h-1zM27 16h1v1h-1zM1 17h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM5 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM11 17h1v1h-1zM15 17h1v1h-1zM17 17h1v1h-1zM21 17h1v1h-1zM22 17h1v1h-1zM23 17h1v1h-1zM25 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM6 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM17 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM23 18h1v1h-1zM24 18h1v1h-1zM27 18h1v1h-1zM28 18h1v1h-1zM4 19h1v1h-1zM5 19h1v1h-1zM9 19h1v1h-1zM10 19h1v1h-1zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM17 19h1v1h-1zM19 19h1v1h-1zM20 19h1v1h-1zM21 19h1v1h-1zM27 19h1v1h-1zM28 19h1v1h-1zM0 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM7 20h1v1h-1zM8 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM26 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM13 21h1v1h-1zM15 21h1v1h-1zM16 21h1v1h-1zM17 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM26 21h1v1h-1zM27 21h1v1h-1zM28 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM9 22h1v1h-1zM10 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM14 22h1v1h-1zM15 22h1v1h-1zM17 22h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM27 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM11 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM16 23h1v1h-1zM18 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM25 23h1v1h-1zM26 23h1v1h-1zM27 23h1v1h-1zM28 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM9 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM16 24h1v1h-1zM17 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM27 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h1v1h-1zM9 25h1v1h-1zM11 25h1v1h-1zM12 25h1v1h-1zM14 25h1v1h-1zM15 25h1v1h-1zM16 25h1v1h-1zM19 25h1v1h-1zM20 25h1v1h-1zM22 25h1v1h-1zM23 25h1v1h-1zM24 25h1v1h-1zM25 25h1v1h-1zM26 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM10 26h1v1h-1zM12 26h1v1h-1zM13 26h1v1h-1zM19 26h1v1h-1zM20 26h1v1h-1zM24 26h1v1h-1zM25 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM11 27h1v1h-1zM12 27h1v1h-1zM15 27h1v1h-1zM16 27h1v1h-1zM17 27h1v1h-1zM18 27h1v1h-1zM19 27h1v1h-1zM20 27h1v1h-1zM21 27h1v1h-1zM23 27h1v1h-1zM24 27h1v1h-1zM27 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM12 28h1v1h-1zM13 28h1v1h-1zM14 28h1v1h-1zM15 28h1v1h-1zM17 28h1v1h-1zM20 28h1v1h-1zM21 28h1v1h-1zM22 28h1v1h-1zM23 28h1v1h-1zM24 28h1v1h-1zM27 28h1v1h-1z" fill="currentColor"/></svg>';
+  var LEGAL = 'Confirmsign S.L. presta servicios de registro y custodia de evidencia electrónica generados de las transacciones realizadas de acuerdo al contrato entre Confirmsign S.L. y el emisor. Este documento es propiedad de las partes implicadas y de Confirmsign S.L. - Ver al final del documento.';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  /* Barras decorativas (código de barras simulado), las mismas que salen del generador de la hoja aprobada: SHA-256 del cfsCode. */
+  var barras = function (dig, largo) {
+    var y = 0, i = 0, out = [];
+    while (y < largo) {
+      var t = [0.6, 1, 1.6, 2.4][dig[i % 32] % 4], g = [0.8, 1.2, 2][dig[(i + 7) % 32] % 3];
+      if (y + t > largo) { break; }
+      out.push('<rect x="0" y="' + y.toFixed(2) + '" width="8.7" height="' + t.toFixed(2) + '"/>'); y += t + g; i++;
+    }
+    return '<svg class="barras" viewBox="0 0 8.7 ' + largo.toFixed(2) + '" style="height:' + largo.toFixed(2) + 'pt" fill="currentColor">' + out.join('') + '</svg>';
+  };
+  var sha = function (s) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (b) { return new Uint8Array(b); }); };
+  var vectores = {};
+  var trae = function (u) { if (!vectores[u]) { vectores[u] = fetch(u).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { return t.slice(t.indexOf('<svg')); }); } return vectores[u]; };
+
+  /* Bloque 1.0 · Cabecera del certificado (lámina 1.0 del Sketch; propuesta, sin aprobar). */
+  var cabecera = function (d) {
+    if (!d.cabecera) { return ''; }
+    var c = d.cabecera;
+    return '<div class="a nd-cab" data-bloque="Cabecera del certificado">Certificado de comunicaciones otorgado por Confirmsign S.L. - ID: <b>' + esc(d.cfs) + '</b>.<br>' +
+      'Solicitado por <b>' + esc(c.solicitado) + '</b> el <b>' + esc(c.fecha) + '</b> a las <b>' + esc(c.horaES) + ' ES / ' + esc(c.horaGMT) + ' GMT</b></div>' +
+      '<div class="a nd-filete" style="left:170.26pt;top:126.74pt;width:382.89pt"></div>';
+  };
+
+  window.cfsNexoHoja = function (el, d) {
+    return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg')]).then(function (r) {
+      var logo = r[4].replace('<svg ', '<svg style="width:140.2pt;height:auto;display:block" '), sello = r[5].replace('<svg ', '<svg style="width:57.2pt;height:auto;display:block" ');
+      el.innerHTML =
+        /* banda lateral */
+        '<div class="a" style="left:32.6pt;top:3.6pt">' + barras(r[0], 19.8) + '</div>' +
+        '<div class="a" style="left:23.4pt;top:29.6pt;width:47pt;height:47pt">' + QR + '</div>' +
+        '<div class="a pag" style="left:25.2pt;top:77.6pt;font-size:6.84pt;line-height:8.3pt">KEY: <span>' + esc(d.key) + '</span></div>' +
+        '<div class="a" style="left:32.6pt;top:95.7pt">' + barras(r[1], 98.8) + '</div>' +
+        '<div class="a vertical datos" data-largo="436.5" style="left:32.6pt;top:638.6pt;width:max-content">cfsCode: <span>' + esc(d.cfs) + '</span> <i></i> Name: <span>' + esc(d.nombre) + '</span> <i></i> Download: <span>' + esc(d.descarga) + '</span> <i></i> CRC: <span>' + esc(d.crc || '(pendiente)') + '</span></div>' +
+        '<div class="a vertical legal" data-largo="634.1" style="left:24.1pt;top:736.9pt;width:max-content">' + LEGAL + '</div>' +
+        '<div class="a" style="left:32.6pt;top:647pt">' + barras(r[2], 100.5) + '</div>' +
+        '<div class="a" style="left:8.9pt;top:759.8pt;width:57.2pt">' + sello + '</div>' +
+        '<div class="a" style="left:32.6pt;top:821.9pt">' + barras(r[3], 17.8) + '</div>' +
+        /* cabecera */
+        '<div class="a pag" style="left:75.8pt;top:32pt">Page: <span>' + esc(d.pagina) + '</span></div>' +
+        '<div class="a req" style="left:256.7pt;top:32pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
+        '<div class="a" style="left:418.6pt;top:25.8pt;width:140.2pt">' + logo + '</div>' +
+        '<div class="a lema" data-ancho="89.7" style="left:469.7pt;top:52.7pt;line-height:1">Truthful transmissions</div>' +
+        /* pie */
+        '<div class="a pag" style="left:75.8pt;top:814.4pt">Page: <span>' + esc(d.pagina) + '</span></div>' +
+        '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
+        '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
+        /* bloques del contenido */
+        cabecera(d);
+      return document.fonts.ready.then(function () {
+        el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
+        el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });
+        el.dataset.listo = 1;
+      });
+    });
+  };
+})();

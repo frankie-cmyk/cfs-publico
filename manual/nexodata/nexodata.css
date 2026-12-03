@@ -1,0 +1,24 @@
+/* nexoDATA · la hoja del cfsData (Claude 03-12-2026). Las medidas de la línea corporativa son las de la hoja aprobada (hoja-vacia.html, 03-12-2026);
+ * la hoja es un documento para papel, por eso va en puntos y no usa los espacios de la web. Todo en noche 800 (papel y fotocopia). */
+.hoja{position:relative;width:595.28pt;height:841.89pt;background:var(--ttk-color-fondo,#fdfbf8);color:var(--ttk-paleta-noche-800);font-family:Poppins,sans-serif;overflow:hidden;box-shadow:var(--ttk-sombra-tarjeta)}
+.hoja .a{position:absolute}
+.hoja .barras{width:8.7pt;display:block}
+.hoja .pag,.hoja .req{font-size:7pt;line-height:8.5pt;font-weight:400;white-space:nowrap}
+.hoja .pag span,.hoja .req span{font-weight:700}
+.hoja .vertical{transform:rotate(-90deg);transform-origin:0 0;white-space:nowrap}
+.hoja .legal{font-size:5pt;line-height:6.1pt;font-weight:400}
+.hoja .datos{font-size:7pt;line-height:8.7pt;font-weight:400;display:flex;align-items:center;gap:3.6pt}
+.hoja .datos span{font-weight:700}
+.hoja .datos i{display:inline-block;width:2.1pt;height:8.7pt;background:currentColor}
+.hoja .verifica{font-size:6pt;line-height:6pt;font-style:italic;white-space:nowrap}
+.hoja .lema{font-weight:700;white-space:nowrap}
+.hoja svg{color:inherit}
+/* Bloque 1.0 · Cabecera del certificado: dos líneas alineadas a la derecha en x 556,8, líneas base en 108,41 y 118,01; Poppins 7,24; filete de 0,5. */
+.hoja .nd-cab{right:38.48pt;top:101.08pt;font-size:7.24pt;line-height:9.6pt;font-weight:400;text-align:right;white-space:nowrap}
+.hoja .nd-cab b{font-weight:700}
+.hoja .nd-filete{height:0;border-top:0.5pt solid currentColor}
+/* La hoja en la página: a tamaño real; en pantallas estrechas se reduce entera. */
+.nd-hoja-marco{overflow:auto;padding:var(--ttk-espacio-24) 0}
+@media print{@page{size:A4;margin:0}html,body{margin:0;background:none}.nd-solo .hoja{box-shadow:none}}
+.nd-solo{margin:0}
+.nd-solo .hoja{margin:0 auto}

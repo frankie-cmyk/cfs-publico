@@ -1,0 +1,82 @@
+/* Reflejo en GitHub del fragmento 1483 de Madre «[M65 nexoDATA] Claude - m-cfs.us/nexoDATA: banco de pruebas del cfsData, casos de uso con su hoja». Esta primera línea no se copia. */
+
+/* [M65 nexoDATA] Claude - m-cfs.us/nexoDATA: banco de pruebas del cfsData, casos de uso con su hoja. 03-12-2026 (Frankie, 21:38 «comienza por crear con la plantilla de menú lateral izquierdo como en herramientas y vamos mostrando de menos a más, con ejemplos de casos de uso»; 21:39 «empezamos»).
+ * Instrucción: MKT_Drop/90_cfsData/Nexo_/00_instruccion_nexodata.md. Solo Master (la sesión de Madre hace de contraseña) y fuera de los buscadores.
+ * Plantilla: la «Página de texto» del manual (menú a la izquierda en tres columnas y el contenido en nueve), como la ayuda de Herramientas de nexoTTK.
+ * La hoja la pinta /manual/nexodata/nexodata.js (GitHub), igual que el Sketch cfsData_26 V1.0. Los datos de los envíos reales no están aquí:
+ * los da cfs_privado( 'nexodata_casos' ) (fragmento 1348, solo en Madre). ?hoja=1 enseña la hoja sola, para imprimirla a A4.
+ * Volver atrás: desactivar este fragmento. */
+if ( ! function_exists( 'cfs_nd_servir' ) ) {
+	function cfs_nd_casos() {
+		/* De menos a más. «muestra»: datos de ejemplo del manual de 2024 (no son de nadie); los demás salen de Madre cuando hay envío real. */
+		return array(
+			'hoja-vacia'     => array( 'Hoja vacía', 'La línea corporativa sola: banda lateral, cabecera y pie. La llevan todas las hojas del cfsData. Los datos son los de ejemplo del manual de 2024.' ),
+			'leido'          => array( 'Leído', 'Un correo certificado que el receptor abre y lee. Sin adjuntos, sin código de acceso y sin respuesta.' ),
+			'leido-adjuntos' => array( 'Leído con adjuntos', 'Lo mismo, con documentos adjuntos.' ),
+			'otp'            => array( 'Con código de acceso', 'El receptor tiene que poner un código (OTP) para abrirlo.' ),
+			'aceptado'       => array( 'Aceptado o rechazado', 'Con formulario: el receptor acepta o rechaza.' ),
+			'rehusado'       => array( 'Rehusado o sin abrir', 'El receptor no lo abre tras los avisos.' ),
+			'varios-canales' => array( 'Varios canales', 'Correo, SMS y postal a la vez: el caso máximo del manual.' ),
+		);
+	}
+	function cfs_nd_datos( $slug ) {
+		if ( 'hoja-vacia' === $slug ) {
+			return array( 'cfs' => '1110307111120_4_1_14994_1f1ba', 'key' => '7dgU0uf', 'nombre' => 'docum...ebto.pdf', 'descarga' => '12/06/2022 - 14:35:16 GMT', 'pagina' => '1/24', 'pedido' => 'Transmitter', 'muestra' => true );
+		}
+		$p = function_exists( 'cfs_privado' ) ? cfs_privado( 'nexodata_casos' ) : array();
+		return ( is_array( $p ) && isset( $p[ $slug ] ) ) ? $p[ $slug ] : null;
+	}
+	function cfs_nd_servir() {
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		if ( '/nexoDATA' !== $path && 0 !== strpos( $path, '/nexoDATA/' ) ) { return; }
+		if ( '/nexoDATA' === $path ) { wp_safe_redirect( home_url( '/nexoDATA/' ), 301 ); exit; }
+		nocache_headers(); header( 'X-Robots-Tag: noindex, nofollow' );
+		if ( ! is_user_logged_in() ) { wp_safe_redirect( wp_login_url( home_url( $uri ) ) ); exit; }
+		if ( ! current_user_can( 'manage_options' ) ) { status_header( 403 ); echo 'nexoDATA solo lo ve Master.'; exit; }
+		$casos = cfs_nd_casos();
+		$slug  = isset( $_GET['caso'] ) ? sanitize_key( wp_unslash( $_GET['caso'] ) ) : 'hoja-vacia';
+		if ( ! isset( $casos[ $slug ] ) ) { $slug = 'hoja-vacia'; }
+		$d    = cfs_nd_datos( $slug );
+		$v    = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( $f ) . '_ult', '' ) ), 0, 8 ); };
+		$head = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">'
+			. '<link rel="preload" href="/manual/estilos/fonts/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>'
+			. '<title>' . esc_html( $casos[ $slug ][0] . ' · nexoDATA' ) . '</title>'
+			. '<link rel="stylesheet" href="/manual/estilos/cfs-tokens.css?v=' . $v( 'estilos/cfs-tokens.css' ) . '"><link rel="stylesheet" href="/manual/estilos/cfs-componentes.css?v=' . $v( 'estilos/cfs-componentes.css' ) . '">'
+			. '<link rel="stylesheet" href="/manual/nexodata/nexodata.css?v=' . $v( 'nexodata/nexodata.css' ) . '"><script src="/manual/nexodata/nexodata.js?v=' . $v( 'nexodata/nexodata.js' ) . '"></script>'
+			. '<script defer src="/manual/estilos/cfs-marca.js?v=' . $v( 'estilos/cfs-marca.js' ) . '"></script>';
+		$pinta = $d ? '<script>window.cfsNexoData=' . wp_json_encode( $d ) . ';cfsNexoHoja(document.getElementById("nd-hoja"),window.cfsNexoData);</script>' : '';
+		header( 'Content-Type: text/html; charset=utf-8' );
+		if ( isset( $_GET['hoja'] ) && $d ) {
+			echo $head . '</head><body class="nd-solo"><div class="hoja" id="nd-hoja"></div>' . $pinta . '</body></html>'; // phpcs:ignore
+			exit;
+		}
+		$u    = wp_get_current_user();
+		$menu = '<nav class="texto-menu" aria-label="Casos de uso"><h2>Casos de uso</h2>';
+		foreach ( $casos as $k => $c ) {
+			$hay   = 'hoja-vacia' === $k || null !== cfs_nd_datos( $k );
+			$menu .= $hay ? '<a href="' . esc_url( home_url( '/nexoDATA/?caso=' . $k ) ) . '"' . ( $k === $slug ? ' aria-current="page"' : '' ) . '>' . esc_html( $c[0] ) . '</a>' : '<span aria-disabled="true">' . esc_html( $c[0] ) . '</span>';
+		}
+		$menu .= '</nav>';
+		$ficha = '';
+		if ( $d && ! empty( $d['hilo'] ) && is_array( $d['hilo'] ) ) {
+			$ficha = '<table class="cuadro-datos"><tbody>';
+			foreach ( $d['hilo'] as $et => $val ) { $ficha .= '<tr><td class="cuadro-etiqueta">' . esc_html( $et ) . '</td><td>' . esc_html( $val ) . '</td></tr>'; }
+			$ficha .= '</tbody></table>';
+		}
+		$o  = $head . '</head><body>';
+		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><img class="cabecera-avatar" src="' . esc_url( get_avatar_url( $u->ID, array( 'size' => 64 ) ) ) . '" alt=""><span>' . esc_html( $u->display_name ) . '</span></span></div>';
+		$o .= '<nav class="cabecera-menu" aria-label="nexoDATA"><a class="cabecera-opcion" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '" aria-current="page">Casos de uso</a></nav></header>';
+		$o .= '<main class="contenedor"><nav class="miga"><a href="' . esc_url( home_url( '/nexoDATA/' ) ) . '">nexoDATA</a><span>' . esc_html( $casos[ $slug ][0] ) . '</span></nav>';
+		$o .= '<div class="reticula"><aside class="col-3">' . $menu . '</aside><div class="col-9"><h1 class="titulo-pagina">' . esc_html( $casos[ $slug ][0] ) . '</h1><p>' . esc_html( $casos[ $slug ][1] ) . '</p>' . $ficha;
+		if ( $d ) {
+			$o .= '<p><a class="boton boton-secundario boton-pequeno" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&hoja=1' ) ) . '" target="_blank" rel="noopener">Ver la hoja sola para imprimir</a></p><div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
+		} else {
+			$o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Este caso todavía no tiene envío de prueba.</p></div>';
+		}
+		$o .= '</div></div></main>' . $pinta . '</body></html>';
+		echo $o; // phpcs:ignore
+		exit;
+	}
+	add_action( 'init', 'cfs_nd_servir', 1 );
+}
