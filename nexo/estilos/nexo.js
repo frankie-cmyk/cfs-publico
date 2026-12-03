@@ -186,7 +186,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 })();
 
 
-/* Logo de la cabecera de Verify (Claude 03-12-2026, Frankie: «la cabecera de verify debe ser como es ahora la de tatanka y sin cambiar nada las proporciones debe llevar el /verify en lima», «1», CAMBIALO 14:57). En /nexoTTK/verify/ el logo de Tatanka se cambia por cabecera-verify.svg: el mismo sello y «confirmsign» al mismo tamaño y sitio, más «/verify» en lima; todo en vector salvo el sello con brillo. La caja del logo crece lo justo (563 en vez de 408) para que no cambie la proporción. Volver atrás: borrar este bloque. */
+/* Logo de la cabecera de Verify (Claude 03-12-2026, Frankie: «la cabecera de verify debe ser como es ahora la de tatanka y sin cambiar nada las proporciones debe llevar el /verify en lima», «1», CAMBIALO 14:57). En /nexoTTK/verify/ el logo de Tatanka se cambia por cabecera-verify.svg: el mismo sello y «confirmsign» al mismo tamaño y sitio, más «/verify» en lima; todo en vector salvo el sello con brillo. La caja del logo crece lo justo (563 en vez de 408) para que no cambie la proporción. En el móvil, si no cabe, solo el logo de Tatanka (Frankie: «2», 15:04). Volver atrás: borrar este bloque. */
 (function () {
   if (!/^\/nexoTTK\/verify\/?$/.test(location.pathname)) { return; }
   var svg = null, ANCHO = 563, BASE = 408;
@@ -202,10 +202,12 @@ window.nxCarrusel = function (list, ant, sig, modo) {
   var mide = function () {
     var a = document.querySelector('a[class*="logoLink"]'), s = a && a.querySelector('svg.nx-logo-verify'); if (!s) { return; }
     var w = a.clientWidth * ANCHO / BASE, x = a.getBoundingClientRect().left, tope = Infinity;
-    /* En el móvil no cabe entero antes de «Iniciar sesión»: se encoge lo justo para dejar 16 de aire (pendiente de que Frankie decida cómo va en el móvil). */
+    /* Si no cabe entero antes de «Iniciar sesión» (móvil), va solo el logo de Tatanka, sin «/verify» (Frankie, 03-12-2026 15:04: «2»). */
     [].forEach.call(document.querySelectorAll('header button, header a'), function (e) { if (e === a || a.contains(e) || !e.offsetParent) { return; } var r = e.getBoundingClientRect(), al = a.getBoundingClientRect(); if (r.left > x + 40 && r.top < al.bottom && r.bottom > al.top) { tope = Math.min(tope, r.left); } });
-    if (tope !== Infinity) { w = Math.min(w, tope - 16 - x); }
-    s.style.width = w.toFixed(1) + 'px';
+    var cabe = tope === Infinity || w <= tope - 16 - x;
+    s.setAttribute('viewBox', cabe ? '0 0 ' + ANCHO + ' 93' : '0 0 ' + BASE + ' 93');
+    s.setAttribute('aria-label', cabe ? 'confirmsign/verify' : 'confirmsign');
+    s.style.width = (cabe ? w : a.clientWidth).toFixed(1) + 'px';
   };
   window.addEventListener('resize', mide);
   fetch('/nexoTTK/estilos/cabecera-verify.svg?v=1').then(function (r) { return r.ok ? r.text() : null; }).then(function (t) {
