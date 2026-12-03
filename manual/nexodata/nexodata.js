@@ -81,6 +81,19 @@
       'IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador) + '</div>' +
       '<div class="a nd-raya-fina" style="left:183.45pt;top:248.7pt;width:357.6pt"></div>';
   };
+  /* 0.5 · Paquete de canal (lámina 1.1, caso mínimo: correo): asunto y resguardo de la intervención del canal.
+   * Medidas del manual: «Asunto email:» Proxima 7 pt (Poppins 6,34) acabando en x 181,7, base 262,74; asunto en negrita Proxima 8 pt (Poppins 7,24), x 183,74, ancho hasta 486,73, interlínea 9,7;
+   * raya de 1 pt de x 170,14 a 559,74 en y 278,58; resguardo en x 183,45, bases 286,8 y 295,2; raya de 0,5 pt de x 183,45 a 541,05 en y 299,92. */
+  var paquete = function (d) {
+    if (!d.paquete) { return ''; }
+    var e = d.paquete, b = function (x) { return '<b>' + esc(x) + '</b>'; };
+    return '<div class="a nd-asunto-etq">' + esc(e.etiqueta) + '</div>' +
+      '<div class="a nd-asunto" data-bloque="Paquete de canal">' + esc(e.asunto) + '</div>' +
+      '<div class="a nd-raya-gruesa" style="left:170.14pt;top:278.08pt;width:389.6pt"></div>' +
+      '<div class="a nd-resguardo" style="top:280.39pt"><b>' + esc(e.titulo) + ':</b> ' + b(e.fecha + ' ' + e.hora + ' - (' + e.horaGMT + ' GMT)') + '<br>' +
+      'IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador) + '</div>' +
+      '<div class="a nd-raya-fina" style="left:183.45pt;top:299.67pt;width:357.6pt"></div>';
+  };
   window.cfsNexoHoja = function (el, d) {
     return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg')]).then(function (r) {
       var logo = r[4].replace('<svg ', '<svg style="width:140.2pt;height:auto;display:block" '), sello = r[5].replace('<svg ', '<svg style="width:57.2pt;height:auto;display:block" ');
@@ -107,7 +120,7 @@
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) ) + guias(d);
+        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) + paquete(d) ) + guias(d);
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });
