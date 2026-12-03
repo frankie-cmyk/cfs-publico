@@ -135,12 +135,12 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 				'Representación de gráfica de selector de rango pautado.',
 				'Label de información sobre el bloque donde se muestran las preferencias seleccionadas por el emisor.',
 			) ),
-			'3-10v' => array( '3.10 · Embebido de documento embebible', 'Certificado de contenido · Documento vertical', '3.10', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-10v' => array( '3.10 · Documento vertical embebido', 'Certificado de contenido · Documento vertical · Embebido de documento embebible', '3.10', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Imagen embebida de los formatos aceptados de forma independiente o tantas páginas como contenga.',
 				'Opción para formatos verticales.',
 				'Línea de información y huellas sobre el documento embebido: número de página y número de páginas que contiene el documento, nombre del documento original, CRC huella del documento representado y peso del documento representado.',
 			) ),
-			'3-10h' => array( '3.10 · Embebido de documento embebible', 'Certificado de contenido · Documento horizontal', '3.10', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-10h' => array( '3.10 · Documento horizontal embebido', 'Certificado de contenido · Documento horizontal · Embebido de documento embebible', '3.10', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Imagen embebida de los formatos aceptados de forma independiente o tantas páginas como contenga.',
 				'Opción para formatos horizontales.',
 				'Línea de información y huellas sobre el documento embebido: número de página y número de páginas que contiene el documento, nombre del documento original, CRC huella del documento representado y peso del documento representado.',
