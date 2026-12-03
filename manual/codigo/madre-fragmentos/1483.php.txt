@@ -390,6 +390,8 @@ Estilo (A4, pt)
 		 * Los datos de cada envío los saca Claude de Fennec y los guarda en cfs_privado( 'nexodata_casos' ) (fragmento 1348, nunca en GitHub).
 		 * ?ej=<envío> pinta la lámina con los datos de ese envío, hasta el bloque de la lámina. Los CFScode que se añaden quedan pendientes en la opción cfs_nd_pendientes. */
 		$ejs = function_exists( 'cfs_privado' ) ? cfs_privado( 'nexodata_casos' ) : array(); if ( ! is_array( $ejs ) ) { $ejs = array(); }
+		/* 04-12-2026 00:43 (Frankie: «ok»): solo salen los envíos que ya tienen todos sus datos; uno a medias dejaba la hoja casi vacía en todas las láminas. */
+		$ejs = array_filter( $ejs, function ( $e ) { foreach ( array( 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) as $b ) { if ( empty( $e[ $b ] ) ) { return false; } } return true; } );
 		$ej  = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : '';
 		if ( '' !== $ej && isset( $ejs[ $ej ] ) && $d ) {
 			$niveles = array( 'muestra' => array(), 'muestra-cabecera' => array( 'cabecera' ), 'muestra-emisor' => array( 'cabecera', 'emisor' ), 'muestra-destino' => array( 'cabecera', 'emisor', 'destino' ), 'muestra-imposicion' => array( 'cabecera', 'emisor', 'destino', 'imposicion' ), 'muestra-paquete' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-vinculante' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) );
