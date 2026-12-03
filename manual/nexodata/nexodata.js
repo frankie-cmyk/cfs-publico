@@ -82,7 +82,7 @@
       '<div class="a nd-raya-fina" style="left:183.45pt;top:248.7pt;width:357.6pt"></div>';
   };
   /* 0.5 · Paquete de canal (lámina 1.1, caso mínimo: correo): asunto y resguardo de la intervención del canal.
-   * Medidas del manual: «Asunto email:» Proxima 7 pt (Poppins 6,34) acabando en x 181,7, base 262,74; asunto en negrita Proxima 8 pt (Poppins 7,24), x 183,74, ancho hasta 486,73, interlínea 9,7;
+   * Medidas del manual: «Asunto email:» Proxima 7 pt (Poppins 6,34) acabando en x 181,7, base 262,74; asunto en negrita Proxima 8 pt (Poppins 7,24), x 183,74 hasta 556,8 (el borde de los demás bloques; con Poppins, hasta 486,73 no cabe en dos líneas), interlínea 9,7;
    * raya de 1 pt de x 170,14 a 559,74 en y 278,58; resguardo en x 183,45, bases 286,8 y 295,2; raya de 0,5 pt de x 183,45 a 541,05 en y 299,92. */
   var paquete = function (d) {
     if (!d.paquete) { return ''; }
