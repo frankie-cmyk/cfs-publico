@@ -140,7 +140,7 @@ add_action( 'wp_dashboard_setup', function () {
 	wp_add_dashboard_widget( 'cfs_salud', 'Salud de Madre', function () {
 		if ( isset( $_POST['cfs_salud_ya'] ) && check_admin_referer( 'cfs_salud_ya' ) ) { cfs_salud_parte( true ); }
 		$p = get_option( 'cfs_salud_parte' ); if ( ! is_array( $p ) ) { $p = cfs_salud_parte( true ); }
-		$c = array( 'ok' => array( '#d7e4d7', '#357a38', 'Bien' ), 'aviso' => array( '#f8fadb', 'var(--ttk-color-atencion-oscuro)', 'Atención' ), 'pendiente' => array( '#f8fadb', 'var(--ttk-color-atencion-oscuro)', 'Pendiente' ), 'fallo' => array( 'var(--ttk-color-error-fondo)', '#ec686a', 'Falla' ) );
+		$c = array( 'ok' => array( 'var(--ttk-color-correcto-fondo)', 'var(--ttk-color-correcto)', 'Bien' ), 'aviso' => array( 'var(--ttk-color-en-parte-fondo)', 'var(--ttk-color-atencion-oscuro)', 'Atención' ), 'pendiente' => array( 'var(--ttk-color-en-parte-fondo)', 'var(--ttk-color-atencion-oscuro)', 'Pendiente' ), 'fallo' => array( 'var(--ttk-color-error-fondo)', '#ec686a', 'Falla' ) );
 		$gt = array( 'ok' => 'Todo funciona.', 'aviso' => 'Funciona, con algo que mirar.', 'fallo' => 'Hay algo que falla.' );
 		$np = 0; foreach ( $p['l'] as $x ) { if ( 'pendiente' === $x['e'] ) { $np++; } }
 		echo '<p style="margin:0 0 var(--ttk-espacio-8)"><strong>' . esc_html( ( $gt[ $p['g'] ] ?? '' ) . ( $np ? ' Quedan ' . $np . ' cosas pendientes de la fase 1.' : '' ) ) . '</strong> Mirado el ' . esc_html( wp_date( 'd-m-Y H:i', (int) $p['t'] ) ) . '.</p><table style="width:100%;border-collapse:collapse">';
