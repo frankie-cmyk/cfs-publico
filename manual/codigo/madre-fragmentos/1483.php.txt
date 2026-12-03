@@ -13,6 +13,13 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		return array(
 			'hoja-vacia' => array( '0.1 · Línea corporativa', 'Estos elementos son la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.' ),
 			'cabecera'   => array( '1.0 · Cabecera de presentación', 'Cabecera de presentación de documento, ID de documento cfsData que coincide con la banda lateral. Quién solicita el certificado y cuándo.', 'datos' => 'leido' ),
+			/* Las demás piezas de la lámina 1.0, en su orden y con su nota del manual (Frankie, 03-12-2026: «vamos a trabajar pieza a pieza»). Se activan según se hacen. */
+			'texto-emisor'    => array( 'Texto del emisor', 'Texto natural que expone los datos del emisor y los datos que como remitente le acompañan.' ),
+			'texto-destino'   => array( 'Texto de destinatarios', 'Texto natural que expone a quién y a través de qué direcciones se ha solicitado que se comunique.' ),
+			'imposicion'      => array( 'Resguardo de imposición', 'Resguardo de imposición. Momento en que el emisor deposita la orden.' ),
+			'paquete-canal'   => array( 'Paquete de canal', 'Paquete de canal, solo la primera intervención y la última.' ),
+			'resultado'       => array( 'Resultado del acuerdo', 'Resultado en caso de acuerdo entre el emisor y concretamente el receptor.' ),
+			'resultado-varios'=> array( 'Resultado entre varias partes', 'Estado o resultado en caso de acuerdo entre diversas partes.' ),
 		);
 	}
 	/* Quién pide el cfsData (03-12-2026, Frankie: «hay que montar las tres opciones, emisor/receptor/notario»). En la hoja: «Requested by» en inglés; en la cabecera del certificado, «Solicitado por» en castellano (revisión del 19-03-2025). */
