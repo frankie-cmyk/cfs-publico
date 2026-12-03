@@ -1133,3 +1133,6 @@ body:has(.franja-accion) main.contenedor + .pie{margin-top:calc(var(--ttk-espaci
 .franja-seleccion{--ttk-boton-principal-claro:var(--ttk-color-atencion-oscuro);--ttk-boton-principal-claro-texto:var(--ttk-color-texto-sobre-oscuro)}
 /* 02-12-2026 Claude (Frankie, AÑADELO y CAMBIALO 22:12): con la escala naranja nueva, los textos naranjas sobre fondo claro (etiqueta de problema, cifra a atender) van en atención oscuro para leerse bien; la franja de selección lleva el fondo en el naranja medio, el botón en el más oscuro y el borde de «Quitar selección» en el más oscuro. */
 .franja-seleccion .boton-secundario{border-color:var(--ttk-color-atencion-oscuro)}
+
+/* 03-12-2026 Claude (Frankie: «los menús de la derecha deben tener esa banda por abajo»; «usa el de resalto de cada entorno mientras solo tengamos un menú derecho»): la opción de la derecha de la cabecera (Recursos, Herramientas) lleva siempre la raya de acento debajo, estés o no en su página, en el color de resalto de cada entorno (papel «acento»: lima en Madre y Tatanka, azul brillante en Rhino). Volver atrás: borrar esta regla. */
+.cabecera-opcion.cabecera-derecha::after{content:"";position:absolute;clip-path:none;left:0;transform:none;width:100%;height:var(--ttk-acento-fino);background:var(--ttk-color-acento);bottom:calc(-1 * (var(--cabecera-fila-alto) - var(--ttk-letra-parrafo-alto)) / 2)}

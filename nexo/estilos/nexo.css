@@ -698,7 +698,7 @@ input[class*="SearchBar-module"][class*="SearchBar-module"]{padding:0 var(--ttk-
 
 /* Menú Herramientas (Claude 27-11-2026, Frankie: CAMBIALO 11:04): a la derecha de la fila de canales, con la banda lima debajo. Valores del manual. Volver atrás: borrar este bloque y el de nexo.js. */
 .nx-herr{position:relative;display:flex;align-self:stretch;margin-left:auto}
-.nx-herr-btn{display:flex;align-items:center;height:100%;padding:0;border:0;background:transparent;color:var(--ttk-color-texto-sobre-oscuro);font-family:Poppins,sans-serif;font-size:var(--ttk-letra-parrafo);font-weight:var(--ttk-peso-normal);cursor:pointer;box-shadow:inset 0 calc(-1 * var(--ttk-espacio-4)) 0 var(--ttk-color-acento)}
+.nx-herr-btn{display:flex;align-items:center;height:100%;padding:0;border:0;background:transparent;color:var(--ttk-color-texto-sobre-oscuro);font-family:Poppins,sans-serif;font-size:var(--ttk-letra-parrafo);font-weight:var(--ttk-peso-normal);cursor:pointer;box-shadow:inset 0 calc(-1 * var(--ttk-acento-fino)) 0 var(--ttk-color-acento)}
 .nx-herr-btn:focus-visible{outline:var(--ttk-borde) solid var(--ttk-color-acento);outline-offset:var(--ttk-espacio-4)}
 .nx-herr-menu{position:absolute;top:100%;right:0;z-index:50}
 /* Arreglo (Claude 03-12-2026, Frankie: «no veo en herramientas…», «a esto hay que acceder desde herramientas del menú superior a la derecha»): la fila de canales de Tatanka recorta lo que sobresale (overflow), así que el desplegable de Herramientas se abría pero no se veía. En ordenador y tableta la fila deja ver el desplegable. Volver atrás: borrar esta regla. */
