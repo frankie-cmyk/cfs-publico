@@ -1021,6 +1021,15 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var img = function (m) { return m && m.url ? (/^https?:/.test(m.url) ? m.url : CMS + m.url) : ''; };
     var parrafos = function (bl) { return (bl || []).map(function (b) { return '<p>' + esc((b.children || []).map(function (c) { return c.text || ''; }).join('')) + '</p>'; }).join(''); };
     var sinMd = function (t) { return String(t || '').replace(/^#+\s*/gm, '').replace(/\s*\n\s*/g, ' ').trim(); };
+    function faqVerify(v) {
+      var gs = [v && v.faq_group_general, v && v.faq_group_especifica].filter(function (g) { return g && g.faqs && g.faqs.length; });
+      if (!gs.length) { return ''; }
+      if (!d.querySelector('link[href*="nexo-ficha.css"]')) { var lc = d.createElement('link'); lc.rel = 'stylesheet'; lc.href = '/nexoTTK/estilos/nexo-ficha.css?v=20261202c'; d.head.appendChild(lc); }
+      var pr = function (t) { return String(t || '').split(/\n\s*\n/).map(function (x) { return x.trim() ? '<p>' + esc(x.trim()) + '</p>' : ''; }).join(''); };
+      return '<div class="nxf nx-verify-faq"><div class="nxf-cont"><section aria-labelledby="nx-vf-faq-t" class="faq-zona"><h2 id="nx-vf-faq-t">Preguntas frecuentes</h2><div class="faq-cols">' +
+        gs.map(function (g) { return '<div><h3>' + esc(g.name) + '</h3><div class="faq">' + g.faqs.map(function (q, i) { return '<details' + (i === 0 ? ' open' : '') + '><summary>' + esc(q.question || '') + '</summary>' + pr(q.answer) + '</details>'; }).join('') + '</div></div>'; }).join('') +
+        '</div></section></div></div>';
+    }
     function dibuja(v) {
       var h = v && v.hero_banner && v.hero_banner.mainBanner, dos = v && v.twoColText, api = v && v.banner_api && v.banner_api.banner;
     main.innerHTML =
@@ -1068,6 +1077,9 @@ window.nxCarrusel = function (list, ant, sig, modo) {
           [dos.col1, dos.col2].map(function (t) { return '<article class="seccion nx-verify-compulsa"><p class="seccion-texto">' + esc(t) + '</p></article>'; }).join('') + '</div></section>' : '') +
         (api ? '<section class="banda-foto nx-verify-api"><img class="banda-foto-fondo" src="' + esc(img(api.bgImage)) + '" alt="">' +
           '<div class="banda-foto-contenido"><h2>' + esc(sinMd(api.title)) + '</h2><p>' + esc(api.content) + '</p></div></section>' : '') +
+        /* 03-12-2026 (Frankie: «colocar unas FAQs debajo del banner de integra, como en las plantillas», «ok a todo», «hazlo»): las dos preguntas
+         * frecuentes de Verify salen del gestor de contenidos (sub-home «verify»: grupo general y grupo específico), con la misma pieza que las fichas. */
+        faqVerify(v) +
       '</div>';
     var Q = function (s, r) { return [].slice.call((r || main).querySelectorAll(s)); };
     var aviso = function (form, txt) { var r = form.querySelector('.nx-verify-resultado'); r.outerHTML = avisoLinea('informacion', txt, '', 'nx-verify-resultado'); };
@@ -1312,7 +1324,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     if (location.hash === '#como-funciona' && d.getElementById('como-funciona')) { d.getElementById('como-funciona').scrollIntoView(); }
     buscaPruebas();
     }
-    fetch(CMS + '/api/sub-homes?filters[name][$eq]=verify&populate[hero_banner][populate][mainBanner][populate]=*&populate[twoColText]=*&populate[banner_api][populate][banner][populate]=*', { credentials: 'omit' })
+    fetch(CMS + '/api/sub-homes?filters[name][$eq]=verify&populate[hero_banner][populate][mainBanner][populate]=*&populate[twoColText]=*&populate[banner_api][populate][banner][populate]=*&populate[faq_group_general][populate][faqs]=*&populate[faq_group_especifica][populate][faqs]=*', { credentials: 'omit' })
       .then(function (r) { return r.json(); }).then(function (j) { dibuja(j && j.data && j.data[0]); }, function () { dibuja(null); });
   }
   pinta(); if (d.readyState === 'loading') { d.addEventListener('DOMContentLoaded', pinta); }
