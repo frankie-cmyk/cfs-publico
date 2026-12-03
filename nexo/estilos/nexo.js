@@ -193,6 +193,38 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 })();
 
 
+/* Enlace a Verify en la cabecera (Claude 03-12-2026, Frankie 19:58: «en la cabecera (la que no es verify) hay que poner a la izquierda de "iniciar sesión" o el menú de user el logo solo "verify" con el link a verify. Debe ser del alto de INICIAR SESIÓN»; 20:00: «lima», «quítalo del móvil»).
+   En todas las páginas de nexoTTK menos Verify: la palabra «verify» en vector (manual/marca/verify.svg), en el color de acento, del mismo alto que el botón de al lado, enlazada a /nexoTTK/verify/. En el móvil (menos de 768) no sale. Volver atrás: borrar este bloque. */
+(function () {
+  if (/^\/nexoTTK\/verify\/?$/.test(location.pathname)) { return; }
+  var svg = null;
+  var estilo = function () {
+    if (document.getElementById('nx-enlace-verify-estilo')) { return; }
+    var st = document.createElement('style'); st.id = 'nx-enlace-verify-estilo';
+    st.textContent = '.nx-enlace-verify{display:inline-flex;align-items:center;flex:0 0 auto;margin-right:24px;text-decoration:none}.nx-enlace-verify svg{display:block;width:auto}@media (max-width:767px){.nx-enlace-verify{display:none}}';
+    document.head.appendChild(st);
+  };
+  var pon = function () {
+    var caja = document.querySelector('[class*="cfs-header_user"]'); if (!caja || !svg) { return; }
+    var boton = caja.querySelector('button, a'); if (!boton) { return; }
+    var a = caja.querySelector('a.nx-enlace-verify');
+    if (!a) {
+      a = document.createElement('a'); a.className = 'nx-enlace-verify'; a.href = '/nexoTTK/verify/'; a.setAttribute('aria-label', 'Verify');
+      a.innerHTML = svg; caja.insertBefore(a, caja.firstChild);
+      if (getComputedStyle(caja).display.indexOf('flex') < 0) { caja.style.display = 'flex'; caja.style.alignItems = 'center'; }
+    }
+    var b = [].filter.call(caja.children, function (x) { return x !== a; })[0];
+    var h = b ? b.getBoundingClientRect().height : 0;
+    if (h > 0) { a.querySelector('svg').style.height = h + 'px'; }
+  };
+  fetch('/manual/marca/verify.svg?v=1').then(function (r) { return r.ok ? r.text() : null; }).then(function (t) {
+    if (!t) { return; } svg = t.replace(/<!--[\s\S]*?-->\s*/, ''); estilo(); pon();
+    var n = 0, r = setInterval(function () { pon(); if (++n > 10) { clearInterval(r); } }, 500);
+    window.addEventListener('resize', pon);
+  });
+})();
+
+
 /* Logo de la cabecera de Verify (Claude 03-12-2026, Frankie: «la cabecera de verify debe ser como es ahora la de tatanka y sin cambiar nada las proporciones debe llevar el /verify en lima», «1», CAMBIALO 14:57). En /nexoTTK/verify/ el logo de Tatanka se cambia por cabecera-verify.svg: el mismo sello y «confirmsign» al mismo tamaño y sitio, más «/verify» en lima; todo en vector salvo el sello con brillo. La caja del logo crece lo justo (563 en vez de 408) para que no cambie la proporción. En el móvil, si no cabe, solo el logo de Tatanka (Frankie: «2», 15:04). Volver atrás: borrar este bloque. */
 (function () {
   if (!/^\/nexoTTK\/verify\/?$/.test(location.pathname)) { return; }
