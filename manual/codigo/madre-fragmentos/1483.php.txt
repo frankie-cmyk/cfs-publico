@@ -44,7 +44,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		return $d;
 	}
 	/* Cómo se porta la hoja (03-12-2026, Frankie: «debajo de la hoja debemos explicar cómo y de qué forma se tiene que portar la hoja; exponer los márgenes»).
-	 * Sale de las láminas 0.0 y 0.1 del manual de 2024 y de lo aprobado el 03-12-2026 (MKT_Drop/90_cfsData/Nexo_/00_instruccion_nexodata.md). */
+	 * Sale de las láminas 0.0, 0.1 y 3 del manual de 2024, de la revisión del 19-03-2025 (papel timbrado) y de lo aprobado el 03-12-2026 (MKT_Drop/90_cfsData/Nexo_/00_instruccion_nexodata.md). */
 	function cfs_nd_explica() {
 		$fila = function ( $a, $b ) { return '<tr><td class="cuadro-etiqueta">' . esc_html( $a ) . '</td><td>' . esc_html( $b ) . '</td></tr>'; };
 		$o  = '<section class="nd-explica">';
@@ -53,12 +53,11 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		$o .= '<table class="cuadro-datos"><tbody>'
 			. $fila( 'Tamaño', 'A4 vertical: 210 × 297 mm (595,28 × 841,89 pt).' )
 			. $fila( 'Márgenes de impresión', 'Arriba 6,1 mm (17,2 pt) · derecha 6,3 mm (18 pt) · abajo 15 mm (42,4 pt) · izquierda 6,6 mm (18,7 pt). Salen de las impresoras de casa más usadas: fuera de ellos se puede perder lo impreso, así que no va nada importante.' )
-			. $fila( 'Zona de contenido', 'De x 76 a 574 pt y de y 95 a 800 pt (498 × 705 pt). Los bloques del cfsData van siempre dentro.' )
 			. $fila( 'Línea corporativa', 'En todas las hojas, en el mismo sitio: banda lateral (barras, QR con su KEY, cfsCode, nombre, descarga, huella y texto legal, sello), arriba página y «Requested by», abajo página, «Requested by» y Verify.' )
 			. $fila( 'Página', '«Page: x/y»: x es el número de esta hoja e y el total de hojas del cfsData.' )
 			. '</tbody></table>';
 		$o .= '<h2 class="acento-lima-fino">Dos clases de hoja</h2>';
-		$o .= '<p>Las dos respetan los mismos espacios. La de resumen cuenta la transmisión en lenguaje normal y lleva arriba el logotipo de Confirmsign con su lema. La de contenido es copia de lo que se transmitió y no lleva el logotipo: arriba solo quedan la página y «Requested by».</p>';
+		$o .= '<p>Como dice el manual (lámina 0.1), hay dos clases de hoja y las dos respetan siempre los mismos espacios: las que traducen la transmisión a lenguaje natural para que se entienda, y las que contienen copia de los contenidos transmitidos. El logotipo de Confirmsign solo va en las primeras; en las de contenido, arriba a la derecha va «You can verify this document on», como en las láminas 3 del manual.</p>';
 		$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja-contenido"></div></div>';
 		$o .= '</section>';
 		return $o;

@@ -26,9 +26,8 @@
 .nd-solo .hoja{margin:0 auto}
 /* Quién pide el cfsData (emisor, receptor o notario): la fila de chips del manual, con su aire encima y debajo. */
 .nd-quien{margin:var(--ttk-espacio-24) 0 var(--ttk-espacio-16)}
-/* Guías de la hoja (márgenes de impresión y zona de contenido): solo se ven al pedirlas («nd-con-guias») y nunca al imprimir. Rojo de las notas del manual. */
+/* Guías de la hoja (márgenes de impresión): solo se ven al pedirlas («nd-con-guias») y nunca al imprimir. Rojo de las notas del manual. */
 .hoja .nd-guia{position:absolute;display:none;box-sizing:border-box;border:0.5pt dashed var(--ttk-paleta-rojo-800);pointer-events:none}
-.hoja .nd-guia-contenido{border-style:dotted}
 .hoja .nd-guia span{position:absolute;left:2pt;top:-7pt;font-size:5pt;line-height:6pt;font-style:italic;color:var(--ttk-paleta-rojo-800);white-space:nowrap}
 .nd-con-guias .hoja .nd-guia{display:block}
 @media print{.hoja .nd-guia{display:none!important}}
