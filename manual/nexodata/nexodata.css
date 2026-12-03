@@ -20,6 +20,10 @@
 .hoja .nd-emisor b{font-weight:700}
 .hoja .nd-destino{left:170.14pt;top:199.62pt;width:386.66pt;font-size:7.24pt;line-height:9.6pt;font-weight:400}
 .hoja .nd-destino b{font-weight:700}
+.hoja .nd-raya-gruesa{height:1pt;background:currentColor}
+.hoja .nd-raya-fina{height:.5pt;background:currentColor}
+.hoja .nd-resguardo{left:183.45pt;top:225.78pt;font-size:6.34pt;line-height:8.4pt;font-weight:400;white-space:nowrap}
+.hoja .nd-resguardo b{font-weight:700}
 .hoja .nd-filete{height:0;border-top:0.5pt solid currentColor}
 /* La hoja en la página: a tamaño real; en pantallas estrechas se reduce entera. */
 /* 03-12-2026 (Frankie: «la sombra no se ve bien»): el marco no recorta la sombra de la hoja; solo en pantallas estrechas se desplaza de lado, con aire alrededor para que la sombra se vea entera. */

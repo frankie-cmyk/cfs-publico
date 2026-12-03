@@ -70,6 +70,17 @@
     var canales = c.length > 1 ? c.slice(0, -1).join(', ') + ', y ' + c[c.length - 1] : (c[0] || '');
     return '<div class="a nd-destino" data-bloque="Texto natural del destinatario">Indica que se comunique <b>el mismo contenido</b> ' + canales + '.</div>';
   };
+  /* 0.4 · Resguardo de imposición (lámina 1.0/1.1): momento en que el emisor deposita la orden.
+   * Medidas del manual: raya de 1 pt de x 170,14 a 559,74 en y 223,96; texto en x 183,45, bases 232,19 y 240,59 (Proxima Nova 7 pt = Poppins 6,34 pt, interlínea 8,4);
+   * raya de 0,5 pt de x 183,45 a 541,05 en y 248,95. El título va en mayúsculas y negrita; etiquetas en normal y datos en negrita. */
+  var imposicion = function (d) {
+    if (!d.imposicion) { return ''; }
+    var e = d.imposicion, b = function (x) { return '<b>' + esc(x) + '</b>'; };
+    return '<div class="a nd-raya-gruesa" style="left:170.14pt;top:223.46pt;width:389.6pt"></div>' +
+      '<div class="a nd-resguardo" data-bloque="Resguardo de imposición"><b>RESGUARDO DE IMPOSICIÓN:</b> ' + b(e.fecha + ' ' + e.hora + ' - (' + e.horaGMT + ' GMT)') + '<br>' +
+      'IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador) + '</div>' +
+      '<div class="a nd-raya-fina" style="left:183.45pt;top:248.7pt;width:357.6pt"></div>';
+  };
   window.cfsNexoHoja = function (el, d) {
     return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg')]).then(function (r) {
       var logo = r[4].replace('<svg ', '<svg style="width:140.2pt;height:auto;display:block" '), sello = r[5].replace('<svg ', '<svg style="width:57.2pt;height:auto;display:block" ');
@@ -96,7 +107,7 @@
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) ) + guias(d);
+        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) ) + guias(d);
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });
