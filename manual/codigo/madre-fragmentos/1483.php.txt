@@ -133,9 +133,9 @@ Texto
 
 Estilo (A4, pt)
   Frase        Poppins 7,24 · x 183,47 · base 312,45
-  Caja fecha   x 182,69 a 546,53 · y 321,77 a 333,86 · raya 0,25 · Poppins 5,44
+  Caja fecha   x 182,69 a 546,53 · y 321,77 a 333,86 · raya 0,25 · Poppins 5,44 · «Fecha:» seminegrita, dato en cursiva
   Trama        vector trama-vinculante.svg · x 60,46 a 550,87 · y 339,55 a 372,55
-  Sello        el de la identidad nueva, centrado en x 125,85, desde y 315,57
+  Sello        el de la identidad nueva, ancho 67,24, en x 93,06, y 322,53 (laureles donde van en el manual)
   Píldora      x 217,3 a 523,88 · y 347,23 a 365,97 · noche 800 · texto Poppins 7,24 negrita en blanco
   Solo en      hojas de resumen', 'texto' => array( 'Resultado último estado vinculante.' ), '0.6 · Último estado vinculante', 'Primeras hojas', '0.6', 'datos' => 'muestra-vinculante', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			'hoja-vacia' => array( 'texto' => array( 'Estos elementos serán la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.', 'Esta nueva versión de cfsData viene a eliminar los documentos anteriores denominados cfsData_Técnico y cfsData_Simple.', 'En esta nueva versión se incorpora la totalidad de los elementos periciales con un nuevo orden y estructura que permite una mejor comprensión de los datos para el uso por personal no técnico. Se incorporan nuevos elementos periciales que actualmente no se contemplan o son de difícil comprensión y se mejoran las garantías probatorias del documento tanto en digital como en impreso.', 'Hay dos páginas aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.', 'El documento tiene que ser plenamente funcional en caso de fotocopia en blanco y negro o por impresión sin color. Por lo que todos los elementos deben ser claros y no hacer uso de colores o usar distintos tonos para mostrar diferencias de información.' ), '0.1 · Línea corporativa de la evidencia', 'Definición', '0.1', 'datos' => 'muestra', 'explica' => false, 'hechas' => array( 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ), 'piezas' => array(
