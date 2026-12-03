@@ -262,9 +262,15 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		/* 03-12-2026 23:10 (Frankie: «borra toda esa mierda que has puesto y solo muestra lo que he aprobado»): solo la hoja (y en la 0.0 sus márgenes y la hoja de contenido).
 		 * Fuera los chips de quién lo pide, los botones, los avisos, la ficha del envío y la cabecera del certificado (no aprobada). */
 		if ( $d ) {
+			/* 23:15: vuelven las tres opciones (emisor, receptor, notario) y «Ver los márgenes», que pidió Frankie y quité por error. */
+			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
+			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
+			$o .= '</div>';
+			$o .= '<p class="filtro-chips"><button type="button" class="chip" aria-pressed="false" onclick="var on=document.body.classList.toggle(\'nd-con-guias\');this.setAttribute(\'aria-pressed\',on);this.classList.toggle(\'chip-elegida\',on);this.textContent=on?\'Quitar los márgenes\':\'Ver los márgenes\'">Ver los márgenes</button></p>';
 			$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
 			if ( ! empty( $casos[ $slug ]['explica'] ) ) { $o .= cfs_nd_explica(); }
 		}
+		if ( '0-0' === $slug ) { $o = str_replace( '<button type="button" class="chip" aria-pressed="false"', '<button type="button" class="chip chip-elegida" aria-pressed="true"', $o ); $o = str_replace( ':\'Ver los márgenes\'">Ver los márgenes</button>', ':\'Ver los márgenes\'">Quitar los márgenes</button>', $o ); }
 		$o .= '</div></div></main>' . $pinta . '</body></html>';
 		echo $o; // phpcs:ignore
 		exit;
