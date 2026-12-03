@@ -198,24 +198,10 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 	/* Cómo se porta la hoja (03-12-2026, Frankie: «debajo de la hoja debemos explicar cómo y de qué forma se tiene que portar la hoja; exponer los márgenes»).
 	 * Sale de las láminas 0.0, 0.1 y 3 del manual de 2024, de la revisión del 19-03-2025 (papel timbrado) y de lo aprobado el 03-12-2026 (MKT_Drop/90_cfsData/Nexo_/00_instruccion_nexodata.md). */
 	function cfs_nd_explica() {
-		$fila = function ( $a, $b ) { return '<tr><td><span class="cuadro-etiqueta">' . esc_html( $a ) . '</span></td><td>' . esc_html( $b ) . '</td></tr>'; };
+		/* 03-12-2026 23:05 (Frankie: «vamos como íbamos, primero las hojas y sus márgenes»): la 0.0 enseña las dos clases de hoja con sus márgenes, sin textos ni tablas de Claude.
+		 * Debajo de la hoja de Confirmsign, la frase de la lámina 0.1 sobre las dos clases de hoja, tal cual, y la hoja de contenido (lámina 3.1). */
 		$o  = '<section class="nd-explica">';
-		$o .= '<h2 class="acento-lima-fino">Márgenes de impresión</h2>';
-		/* 23:00: fuera los textos escritos por Claude; los de la lámina 0.0 están arriba, tal cual. Aquí solo las medidas. */
-		$o .= '<div class="cuadro-datos"><table><tbody>'
-			. $fila( 'Tamaño', 'A4 vertical (210 × 297 mm).' )
-			. $fila( 'Márgenes', 'Arriba 6,1 mm (17,2 pt) · derecha 6,3 mm (18 pt) · abajo 15 mm (42,4 pt) · izquierda 6,6 mm (18,7 pt). En todas las hojas.' )
-			. '</tbody></table></div>';
-		$o .= '<h2 class="acento-lima-fino">Dos clases de hoja</h2>';
-		$o .= '<p>Hay dos páginas, aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos. (Lámina 0.1)</p><p>En el reflejo de los contenidos emitidos por remitente, hemos de incorporar la línea corporativa que el cliente utilizó a tal efecto. En la parte superior e inferior del documento se reserva un espacio proporcional al que el cliente compuso para exponer en todas las páginas que contengan el contenido emitido. (Lámina 3.1)</p>';
-		/* 03-12-2026 22:45 (Frankie: «no estás respetando estas dos opciones de márgenes… lee los comentarios en magenta»): las medidas de la hoja de contenido, con las palabras de la lámina 3.1. */
-		$o .= '<div class="cuadro-datos"><table><tbody>'
-			. $fila( 'Cabecera del emisor', 'Cabecera corporativa definida por el usuario emisor como su línea corporativa. Aparecerá en todas las páginas como parte superior. De 51,8 a 112,5 pt desde arriba.' )
-			. $fila( 'Márgenes de contenido embebido', 'Tanto para la reconstrucción de los contenidos compuestos en el entorno Confirmsign como para embeber archivos adjuntos. A la izquierda, a 74,3 pt, junto a la banda; a la derecha, hasta el borde de la hoja.' )
-			. $fila( 'Texto', 'Texto tal y como se ha alineado y con los mismos saltos de párrafo que aparecen en el contenido definido por el emisor. Distancia de salto de párrafo: 6 pt.' )
-			. $fila( 'Imagen de firma', 'Imagen de firma o maquetada en cualquier lugar del texto como parte del diseño o el contenido, sin funciones adicionales. Siempre con 0 pt de margen.' )
-			. $fila( 'Pie del emisor', 'Pie corporativo definido por el usuario emisor como su línea corporativa. Aparecerá en todas las páginas como parte inferior. De 722,7 a 784,2 pt desde arriba.' )
-			. '</tbody></table></div>';
+		$o .= '<p>Hay dos páginas, aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.</p>';
 		$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja-contenido"></div></div>';
 		$o .= '</section>';
 		return $o;
