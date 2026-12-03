@@ -217,7 +217,10 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		$casos = cfs_nd_casos();
 		$slug  = isset( $_GET['caso'] ) ? sanitize_key( wp_unslash( $_GET['caso'] ) ) : '0-0';
 		if ( 'leido' === $slug || 'cabecera' === $slug ) { $slug = '1-1'; }
-		if ( ! isset( $casos[ $slug ] ) ) { $slug = 'hoja-vacia'; }
+		/* 03-12-2026 23:10 (Frankie: «¿qué mierda es ese menú de la izquierda?»): solo se enseñan las láminas aprobadas; las demás siguen en cfs_nd_casos() para trabajar, pero no salen. */
+		$aprobadas = array( '0-0', 'hoja-vacia' );
+		$casos     = array_intersect_key( $casos, array_flip( $aprobadas ) );
+		if ( ! isset( $casos[ $slug ] ) ) { $slug = '0-0'; }
 		$como = isset( $_GET['como'] ) ? sanitize_key( wp_unslash( $_GET['como'] ) ) : 'emisor';
 		if ( ! isset( cfs_nd_quien()[ $como ] ) ) { $como = 'emisor'; }
 		$d    = cfs_nd_datos( $slug, $como );
