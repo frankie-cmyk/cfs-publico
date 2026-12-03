@@ -32,9 +32,16 @@
       '<div class="a nd-filete" style="left:170.26pt;top:126.74pt;width:382.89pt"></div>';
   };
 
-  /* Guías de la hoja (03-12-2026, Frankie: «exponer los márgenes»): márgenes de impresión de la lámina 0.0 del manual de 2024
-   * (arriba 17,2 · derecha 17,98 · abajo 42,39 · izquierda 18,7 pt). Solo en pantalla. 03-12-2026 22:40: fuera la «zona de contenido», que no está en el manual (Frankie: «estás inventando cosas»). */
-  var guias = function () {
+  /* Guías de la hoja (03-12-2026, Frankie: «exponer los márgenes»). Solo en pantalla. Cada clase de hoja lleva las suyas, medidas a tamaño real en el manual de 2024:
+   * - hoja de Confirmsign (láminas 0.0 y 0.1): márgenes de impresión, arriba 17,2 · derecha 17,98 · abajo 42,39 · izquierda 18,7 pt;
+   * - hoja de contenido (lámina 3.1): márgenes de contenido embebido (izquierda 74,32 pt, derecha al borde de la hoja), cabecera del emisor de 51,83 a 112,48 pt
+   *   y pie del emisor de 722,74 a 784,15 pt. 03-12-2026 22:40: fuera la «zona de contenido» inventada (Frankie: «estás inventando cosas»). */
+  var guias = function (d) {
+    if ('contenido' === d.tipo) {
+      return '<div class="nd-guia" style="left:74.32pt;top:51.83pt;right:0;height:60.65pt"><span>Cabecera del emisor</span></div>' +
+        '<div class="nd-guia" style="left:74.32pt;top:722.74pt;right:0;height:61.41pt"><span>Pie del emisor</span></div>' +
+        '<div class="nd-guia nd-guia-lateral" style="left:74.32pt;top:0;right:0;bottom:0"><span>Márgenes de contenido embebido</span></div>';
+    }
     return '<div class="nd-guia nd-guia-impresion" style="left:18.7pt;top:17.2pt;width:558.6pt;height:782.3pt"><span>Margen de impresión</span></div>';
   };
   window.cfsNexoHoja = function (el, d) {
@@ -63,7 +70,7 @@
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        cabecera(d) + guias();
+        ( 'contenido' === d.tipo ? '' : cabecera(d) ) + guias(d);
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });

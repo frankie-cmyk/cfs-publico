@@ -30,6 +30,8 @@
 .hoja .nd-guia{position:absolute;display:none;box-sizing:border-box;border:0.5pt dashed var(--ttk-paleta-rojo-800);pointer-events:none}
 .hoja .nd-guia span{position:absolute;left:2pt;top:-7pt;font-size:5pt;line-height:6pt;font-style:italic;color:var(--ttk-paleta-rojo-800);white-space:nowrap}
 .nd-con-guias .hoja .nd-guia{display:block}
+.hoja .nd-guia-lateral{border-top:0;border-bottom:0}
+.hoja .nd-guia-lateral span{top:auto;bottom:50%;left:-1pt;transform:rotate(-90deg);transform-origin:left bottom}
 @media print{.hoja .nd-guia{display:none!important}}
 .nd-explica{margin-top:var(--ttk-espacio-32)}
 .nd-explica h2{margin:var(--ttk-espacio-32) 0 var(--ttk-espacio-16)}
