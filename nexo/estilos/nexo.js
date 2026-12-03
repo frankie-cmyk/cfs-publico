@@ -1324,7 +1324,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     if (location.hash === '#como-funciona' && d.getElementById('como-funciona')) { d.getElementById('como-funciona').scrollIntoView(); }
     buscaPruebas();
     }
-    fetch(CMS + '/api/sub-homes?filters[name][$eq]=verify&populate[hero_banner][populate][mainBanner][populate]=*&populate[twoColText]=*&populate[banner_api][populate][banner][populate]=*&populate[faq_group_general][populate][faqs]=*&populate[faq_group_especifica][populate][faqs]=*', { credentials: 'omit' })
+    fetch(CMS + '/api/sub-homes?filters[name][$eq]=verify&populate[hero_banner][populate][mainBanner][populate]=*&populate[twoColText]=*&populate[banner_api][populate][banner][populate]=*&populate[faq_group_general][populate][faqs][fields][0]=question&populate[faq_group_general][populate][faqs][fields][1]=answer&populate[faq_group_especifica][populate][faqs][fields][0]=question&populate[faq_group_especifica][populate][faqs][fields][1]=answer', { credentials: 'omit' })
       .then(function (r) { return r.json(); }).then(function (j) { dibuja(j && j.data && j.data[0]); }, function () { dibuja(null); });
   }
   pinta(); if (d.readyState === 'loading') { d.addEventListener('DOMContentLoaded', pinta); }
