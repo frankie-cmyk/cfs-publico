@@ -8,15 +8,11 @@
  * Volver atrás: desactivar este fragmento. */
 if ( ! function_exists( 'cfs_nd_servir' ) ) {
 	function cfs_nd_casos() {
-		/* De menos a más. «muestra»: datos de ejemplo del manual de 2024 (no son de nadie); los demás salen de Madre cuando hay envío real. */
+		/* 03-12-2026 22:50 (Frankie: «esto no es "leído", ya estás inventando»): fuera los casos inventados; cada entrada es una lámina del manual de 2024, con su nombre y su nota.
+		 * 'datos': clave de los datos reales en cfs_privado( 'nexodata_casos' ) (fragmento 1348); la 0.1 usa la muestra del manual. */
 		return array(
-			'hoja-vacia'     => array( 'Hoja vacía', 'La línea corporativa sola: banda lateral, cabecera y pie. La llevan todas las hojas del cfsData. Los datos son los de ejemplo del manual de 2024.' ),
-			'leido'          => array( 'Leído', 'Un correo certificado que el receptor abre y lee. Sin adjuntos, sin código de acceso y sin respuesta.' ),
-			'leido-adjuntos' => array( 'Leído con adjuntos', 'Lo mismo, con documentos adjuntos.' ),
-			'otp'            => array( 'Con código de acceso', 'El receptor tiene que poner un código (OTP) para abrirlo.' ),
-			'aceptado'       => array( 'Aceptado o rechazado', 'Con formulario: el receptor acepta o rechaza.' ),
-			'rehusado'       => array( 'Rehusado o sin abrir', 'El receptor no lo abre tras los avisos.' ),
-			'varios-canales' => array( 'Varios canales', 'Correo, SMS y postal a la vez: el caso máximo del manual.' ),
+			'hoja-vacia' => array( '0.1 · Línea corporativa', 'Estos elementos son la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.' ),
+			'cabecera'   => array( '1.0 · Cabecera de presentación', 'Cabecera de presentación de documento, ID de documento cfsData que coincide con la banda lateral. Quién solicita el certificado y cuándo.', 'datos' => 'leido' ),
 		);
 	}
 	/* Quién pide el cfsData (03-12-2026, Frankie: «hay que montar las tres opciones, emisor/receptor/notario»). En la hoja: «Requested by» en inglés; en la cabecera del certificado, «Solicitado por» en castellano (revisión del 19-03-2025). */
@@ -28,6 +24,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		if ( 'hoja-vacia' === $slug ) {
 			return array( 'cfs' => '1110307111120_4_1_14994_1f1ba', 'key' => '7dgU0uf', 'nombre' => 'docum...ebto.pdf', 'descarga' => '12/06/2022 - 14:35:16 GMT', 'pagina' => '1/24', 'pedido' => $q[ $como ][1], 'muestra' => true );
 		}
+		$cs = cfs_nd_casos(); if ( isset( $cs[ $slug ]['datos'] ) ) { $slug = $cs[ $slug ]['datos']; }
 		$p = function_exists( 'cfs_privado' ) ? cfs_privado( 'nexodata_casos' ) : array();
 		if ( ! is_array( $p ) || ! isset( $p[ $slug ] ) ) { return null; }
 		$d = $p[ $slug ];
@@ -80,6 +77,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		if ( ! current_user_can( 'manage_options' ) ) { status_header( 403 ); echo 'nexoDATA solo lo ve Master.'; exit; }
 		$casos = cfs_nd_casos();
 		$slug  = isset( $_GET['caso'] ) ? sanitize_key( wp_unslash( $_GET['caso'] ) ) : 'hoja-vacia';
+		if ( 'leido' === $slug ) { $slug = 'cabecera'; }
 		if ( ! isset( $casos[ $slug ] ) ) { $slug = 'hoja-vacia'; }
 		$como = isset( $_GET['como'] ) ? sanitize_key( wp_unslash( $_GET['como'] ) ) : 'emisor';
 		if ( ! isset( cfs_nd_quien()[ $como ] ) ) { $como = 'emisor'; }
@@ -98,7 +96,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 			exit;
 		}
 		$u    = wp_get_current_user();
-		$menu = '<nav class="texto-menu" aria-label="Casos de uso"><h2>Casos de uso</h2>';
+		$menu = '<nav class="texto-menu" aria-label="Láminas"><h2>Láminas</h2>';
 		foreach ( $casos as $k => $c ) {
 			$hay   = 'hoja-vacia' === $k || null !== cfs_nd_datos( $k );
 			$menu .= $hay ? '<a href="' . esc_url( home_url( '/nexoDATA/?caso=' . $k ) ) . '"' . ( $k === $slug ? ' aria-current="page"' : '' ) . '>' . esc_html( $c[0] ) . '</a>' : '<span aria-disabled="true">' . esc_html( $c[0] ) . '</span>';
@@ -112,7 +110,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		}
 		$o  = $head . '</head><body>';
 		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><img class="cabecera-avatar" src="' . esc_url( get_avatar_url( $u->ID, array( 'size' => 64 ) ) ) . '" alt=""><span>' . esc_html( $u->display_name ) . '</span></span></div>';
-		$o .= '<nav class="cabecera-menu" aria-label="nexoDATA"><a class="cabecera-opcion" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '" aria-current="page">Casos de uso</a></nav></header>';
+		$o .= '<nav class="cabecera-menu" aria-label="nexoDATA"><a class="cabecera-opcion" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '" aria-current="page">Láminas</a></nav></header>';
 		$o .= '<main class="contenedor"><nav class="miga"><a href="' . esc_url( home_url( '/nexoDATA/' ) ) . '">nexoDATA</a><span>' . esc_html( $casos[ $slug ][0] ) . '</span></nav>';
 		$o .= '<div class="reticula"><aside class="col-3">' . $menu . '</aside><div class="col-9"><h1 class="titulo-pagina">' . esc_html( $casos[ $slug ][0] ) . '</h1><p>' . esc_html( $casos[ $slug ][1] ) . '</p>' . $ficha;
 		if ( $d ) {
