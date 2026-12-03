@@ -62,7 +62,22 @@ Estilo (A4, pt)
   Caja         x 170,14 · ancho 386,66 · primera línea base en 139,75
   Solo en      hojas de resumen', 'texto' => array( 'Texto natural que expone los datos del emisor y los datos que como remitente le acompañan.' ), '0.2 · Texto natural del emisor', 'Primeras hojas', '0.2', 'datos' => 'muestra-emisor', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			/* 03-12-2026 23:37 (Frankie: «este»): texto natural del destinatario, con la Plantilla de cfsData. Datos: la muestra del manual (lámina 1.0). */
-			'0-3' => array( 'texto' => array( 'Texto natural que expone a quién y a través de qué direcciones se ha solicitado que se comunique.' ), '0.3 · Texto natural del destinatario', 'Primeras hojas', '0.3', 'datos' => 'muestra-destino', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
+			'0-3' => array( 'detalle' => '<h2 class="acento-lima-fino">De dónde sale cada dato</h2><ul><li><b>Email, teléfono y dirección del destinatario.</b> Son las direcciones a las que el emisor pidió que llegara el envío, una por canal. En el cfsData de hoy salen en «Destinatario»; en nuestra prueba, Frankie Gomez · fgomez@confirmsign.com. Solo se nombran los canales que tenga el envío.</li><li><b>«El mismo contenido».</b> Dice que por todos los canales va lo mismo. No he visto ningún envío con contenidos distintos por canal, así que no sé si ese caso existe.</li></ul><h2 class="acento-lima-fino">Qué supone</h2><ul><li>Deja claro a quién se quiso comunicar y por dónde. Si algo no llega, queda escrito adónde se mandó.</li><li>Es igual para el emisor, el receptor y el notario.</li></ul>', 'codigo' => 'TEXTO NATURAL DEL DESTINATARIO · ficha técnica
+
+Datos (los mismos que hoy; solo cambia la forma)
+  email        hoy: Destinatario (nombre · email)       → solo si hay canal correo
+  telefono     —                                         → solo si hay canal SMS
+  postal       —                                         → solo si hay canal postal
+
+Texto (en negrita lo que va entre llaves y las palabras marcadas con *)
+  Indica que se comunique *el mismo contenido* {canales}.
+  canales: «al email: {email}», «al SMS: {telefono}»,
+  «a la dirección postal: {postal}», separados por comas y el último con «y».
+
+Estilo (A4, pt)
+  Letra        Poppins 7,24 · interlínea 9,6 · color noche 800
+  Caja         x 170,14 · ancho 386,66 · primera línea base en 206,95
+  Solo en      hojas de resumen', 'texto' => array( 'Texto natural que expone a quién y a través de qué direcciones se ha solicitado que se comunique.' ), '0.3 · Texto natural del destinatario', 'Primeras hojas', '0.3', 'datos' => 'muestra-destino', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			'hoja-vacia' => array( 'texto' => array( 'Estos elementos serán la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.', 'Esta nueva versión de cfsData viene a eliminar los documentos anteriores denominados cfsData_Técnico y cfsData_Simple.', 'En esta nueva versión se incorpora la totalidad de los elementos periciales con un nuevo orden y estructura que permite una mejor comprensión de los datos para el uso por personal no técnico. Se incorporan nuevos elementos periciales que actualmente no se contemplan o son de difícil comprensión y se mejoran las garantías probatorias del documento tanto en digital como en impreso.', 'Hay dos páginas aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.', 'El documento tiene que ser plenamente funcional en caso de fotocopia en blanco y negro o por impresión sin color. Por lo que todos los elementos deben ser claros y no hacer uso de colores o usar distintos tonos para mostrar diferencias de información.' ), '0.1 · Línea corporativa de la evidencia', 'Definición', '0.1', 'datos' => 'muestra', 'explica' => false, 'hechas' => array( 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ), 'piezas' => array(
 				'Línea simulando código de barras ornamental.',
 				'Página y número de páginas de este documento.',
