@@ -52,7 +52,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		$o .= '<p>El cfsData se usa casi siempre impreso. Cada hoja es un A4 vertical y tiene que funcionar igual en PDF, impresa sin color o fotocopiada en blanco y negro: todo va en negro y nada se distingue por el color ni por tonos. También puede imprimirse en papel timbrado notarial, así que si no se respetan márgenes, tamaños y posiciones el contenido puede salir cortado o encima de los timbres.</p>';
 		$o .= '<table class="cuadro-datos"><tbody>'
 			. $fila( 'Tamaño', 'A4 vertical: 210 × 297 mm (595,28 × 841,89 pt).' )
-			. $fila( 'Márgenes de impresión', 'En las hojas de Confirmsign (lámina 0.1). Arriba 6,1 mm (17,2 pt) · derecha 6,3 mm (18 pt) · abajo 15 mm (42,4 pt) · izquierda 6,6 mm (18,7 pt). Salen de las impresoras de casa más usadas: fuera de ellos se puede perder lo impreso, así que no va nada importante.' )
+			. $fila( 'Márgenes de impresión', 'En todas las hojas, también en las de contenido: son el área de impresión. Arriba 6,1 mm (17,2 pt) · derecha 6,3 mm (18 pt) · abajo 15 mm (42,4 pt) · izquierda 6,6 mm (18,7 pt). Salen de las impresoras de casa más usadas: fuera de ellos se puede perder lo impreso, así que no va nada importante.' )
 			. $fila( 'Línea corporativa', 'En todas las hojas, en el mismo sitio: banda lateral (barras, QR con su KEY, cfsCode, nombre, descarga, huella y texto legal, sello), arriba página y «Requested by», abajo página, «Requested by» y Verify.' )
 			. $fila( 'Página', '«Page: x/y»: x es el número de esta hoja e y el total de hojas del cfsData.' )
 			. '</tbody></table>';

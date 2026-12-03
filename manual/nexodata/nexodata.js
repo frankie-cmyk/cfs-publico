@@ -33,16 +33,17 @@
   };
 
   /* Guías de la hoja (03-12-2026, Frankie: «exponer los márgenes»). Solo en pantalla. Cada clase de hoja lleva las suyas, medidas a tamaño real en el manual de 2024:
-   * - hoja de Confirmsign (láminas 0.0 y 0.1): márgenes de impresión, arriba 17,2 · derecha 17,98 · abajo 42,39 · izquierda 18,7 pt;
-   * - hoja de contenido (lámina 3.1): márgenes de contenido embebido (izquierda 74,32 pt, derecha al borde de la hoja), cabecera del emisor de 51,83 a 112,48 pt
+   * - todas las hojas (láminas 0.0 y 0.1): márgenes de impresión, siempre presentes porque son el área de impresión (Frankie, 03-12-2026 22:38), arriba 17,2 · derecha 17,98 · abajo 42,39 · izquierda 18,7 pt;
+   * - además, en la hoja de contenido (lámina 3.1): márgenes de contenido embebido (izquierda 74,32 pt, derecha al borde de la hoja), cabecera del emisor de 51,83 a 112,48 pt
    *   y pie del emisor de 722,74 a 784,15 pt. 03-12-2026 22:40: fuera la «zona de contenido» inventada (Frankie: «estás inventando cosas»). */
   var guias = function (d) {
+    var impresion = '<div class="nd-guia nd-guia-impresion" style="left:18.7pt;top:17.2pt;width:558.6pt;height:782.3pt"><span>Margen de impresión</span></div>';
     if ('contenido' === d.tipo) {
-      return '<div class="nd-guia" style="left:74.32pt;top:51.83pt;right:0;height:60.65pt"><span>Cabecera del emisor</span></div>' +
+      return impresion + '<div class="nd-guia" style="left:74.32pt;top:51.83pt;right:0;height:60.65pt"><span>Cabecera del emisor</span></div>' +
         '<div class="nd-guia" style="left:74.32pt;top:722.74pt;right:0;height:61.41pt"><span>Pie del emisor</span></div>' +
         '<div class="nd-guia nd-guia-lateral" style="left:74.32pt;top:0;right:0;bottom:0"><span>Márgenes de contenido embebido</span></div>';
     }
-    return '<div class="nd-guia nd-guia-impresion" style="left:18.7pt;top:17.2pt;width:558.6pt;height:782.3pt"><span>Margen de impresión</span></div>';
+    return impresion;
   };
   window.cfsNexoHoja = function (el, d) {
     return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg')]).then(function (r) {
