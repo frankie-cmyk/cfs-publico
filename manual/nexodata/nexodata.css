@@ -53,3 +53,20 @@
 @media print{.hoja .nd-guia{display:none!important}}
 .nd-explica{margin-top:var(--ttk-espacio-32)}
 .nd-explica h2{margin:var(--ttk-espacio-32) 0 var(--ttk-espacio-16)}
+/* Pestaña lateral «Ejemplos» (04-12-2026, Frankie, CAMBIALO a la maqueta 3): la pieza «pestana-lateral» del manual pegada al borde derecho,
+ * igual que «Pruebas» en el Verify de nexoTTK (nexo.css, .nx-vp). Abre la lista de envíos reales y el cajetín para añadir un CFScode. */
+.nd-ej{position:fixed;top:50%;right:0;transform:translateY(-50%);z-index:50;display:flex;flex-direction:row-reverse;align-items:center;font-family:var(--ttk-font-textos);font-size:var(--ttk-letra-minima);line-height:var(--ttk-letra-minima-alto);color:var(--ttk-color-texto-secundario)}
+.nd-ej .nd-ej-abre{margin:0;padding:var(--ttk-espacio-12) var(--ttk-espacio-8);border:var(--ttk-borde) solid var(--ttk-color-linea);border-right:0;border-radius:var(--ttk-radio-grande) 0 0 var(--ttk-radio-grande);font-weight:var(--ttk-peso-negrita);color:var(--ttk-color-texto);font-size:var(--ttk-letra-pequena)}
+.nd-ej-lista{width:min(320px,calc(100vw - 64px));max-height:80vh;overflow:auto;margin:0 var(--ttk-espacio-8) 0 0;padding:var(--ttk-espacio-8) var(--ttk-espacio-12);border:var(--ttk-borde) solid var(--ttk-color-linea);border-radius:var(--ttk-radio-pequeno);background:var(--ttk-color-fondo);box-shadow:var(--ttk-sombra-flotante);box-sizing:border-box}
+.nd-ej-lista[hidden]{display:none}
+.nd-ej ul{list-style:none;margin:var(--ttk-espacio-4) 0 var(--ttk-espacio-16);padding:0}
+.nd-ej li{display:flex;align-items:center;justify-content:space-between;gap:var(--ttk-espacio-8);padding:var(--ttk-espacio-4) 0;border-top:var(--ttk-borde) solid var(--ttk-color-linea-suave)}
+.nd-ej li a{flex:none;color:inherit;text-decoration:underline}
+.nd-ej li em{flex:none;font-style:normal}
+.nd-ej p.nd-ej-nota{margin:0}
+.nd-ej p.nd-ej-tit{margin:0 0 var(--ttk-espacio-4);font-weight:var(--ttk-peso-negrita);font-size:var(--ttk-letra-pequena);color:var(--ttk-color-texto)}
+.nd-ej li.nd-ej-esta{margin:0 calc(-1 * var(--ttk-espacio-12));padding-left:var(--ttk-espacio-12);padding-right:var(--ttk-espacio-12);background:var(--ttk-color-fondo-acento-suave);box-shadow:inset var(--ttk-acento-grueso,6px) 0 0 var(--ttk-color-acento)}
+.nd-ej li.nd-ej-esta span{color:var(--ttk-color-texto);font-weight:var(--ttk-peso-negrita)}
+.nd-ej li.nd-ej-esta a{font-weight:var(--ttk-peso-negrita);text-decoration:none}
+.nd-ej-form{display:flex;flex-direction:column;gap:var(--ttk-espacio-12);margin-top:var(--ttk-espacio-8)}
+@media print{.nd-ej{display:none!important}}

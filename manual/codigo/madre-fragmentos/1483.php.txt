@@ -386,6 +386,22 @@ Estilo (A4, pt)
 		$como = isset( $_GET['como'] ) ? sanitize_key( wp_unslash( $_GET['como'] ) ) : 'emisor';
 		if ( ! isset( cfs_nd_quien()[ $como ] ) ) { $como = 'emisor'; }
 		$d    = cfs_nd_datos( $slug, $como );
+		/* 04-12-2026 00:30 (Frankie, CAMBIALO a la maqueta 3: «en data, en la pestaña lateral, modo dios»): pestaña «Ejemplos» con envíos reales.
+		 * Los datos de cada envío los saca Claude de Fennec y los guarda en cfs_privado( 'nexodata_casos' ) (fragmento 1348, nunca en GitHub).
+		 * ?ej=<envío> pinta la lámina con los datos de ese envío, hasta el bloque de la lámina. Los CFScode que se añaden quedan pendientes en la opción cfs_nd_pendientes. */
+		$ejs = function_exists( 'cfs_privado' ) ? cfs_privado( 'nexodata_casos' ) : array(); if ( ! is_array( $ejs ) ) { $ejs = array(); }
+		$ej  = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : '';
+		if ( '' !== $ej && isset( $ejs[ $ej ] ) && $d ) {
+			$niveles = array( 'muestra' => array(), 'muestra-cabecera' => array( 'cabecera' ), 'muestra-emisor' => array( 'cabecera', 'emisor' ), 'muestra-destino' => array( 'cabecera', 'emisor', 'destino' ), 'muestra-imposicion' => array( 'cabecera', 'emisor', 'destino', 'imposicion' ), 'muestra-paquete' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-vinculante' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) );
+			$nivel = isset( $niveles[ $casos[ $slug ]['datos'] ] ) ? $niveles[ $casos[ $slug ]['datos'] ] : array();
+			$r = $ejs[ $ej ]; $vi = isset( $r['vistas'][ $como ] ) ? $r['vistas'][ $como ] : null; unset( $r['vistas'] );
+			if ( $vi ) { $r = array_merge( $r, $vi ); } else { $r = array_merge( $r, array( 'key' => '———', 'pagina' => '—', 'descarga' => '——/——/—— - ——:——:—— GMT', 'cabecera' => array( 'fecha' => '——/——/——', 'horaES' => '——:——:——', 'horaGMT' => '——:——:——' ) ) ); }
+			$q2 = cfs_nd_quien();
+			$n  = array( 'cfs' => isset( $r['cfs'] ) ? $r['cfs'] : '', 'key' => $r['key'], 'nombre' => isset( $r['nombre'] ) ? $r['nombre'] : '', 'descarga' => $r['descarga'], 'pagina' => $r['pagina'], 'pedido' => $q2[ $como ][1], 'real' => (bool) $vi );
+			foreach ( $nivel as $b ) { if ( isset( $r[ $b ] ) && $r[ $b ] ) { $n[ $b ] = $r[ $b ]; } }
+			if ( isset( $n['cabecera'] ) ) { $n['cabecera']['solicitado'] = $q2[ $como ][0]; }
+			$d = $n;
+		} else { $ej = ''; }
 		$v    = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( $f ) . '_ult', '' ) ), 0, 8 ); };
 		$head = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">'
 			. '<link rel="preload" href="/manual/estilos/fonts/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>'
@@ -403,7 +419,7 @@ Estilo (A4, pt)
 		$u    = wp_get_current_user();
 		$menu = '<nav class="texto-menu" aria-label="Láminas"><h2>Láminas</h2>';
 		foreach ( $casos as $k => $c ) {
-			$menu .= '<a href="' . esc_url( home_url( '/nexoDATA/?caso=' . $k ) ) . '"' . ( $k === $slug ? ' aria-current="page"' : '' ) . '>' . esc_html( $c[0] ) . '</a>';
+			$menu .= '<a href="' . esc_url( home_url( '/nexoDATA/?caso=' . $k . ( $ej ? '&ej=' . $ej : '' ) ) ) . '"' . ( $k === $slug ? ' aria-current="page"' : '' ) . '>' . esc_html( $c[0] ) . '</a>';
 		}
 		$menu .= '</nav>';
 		/* 03-12-2026 22:55 (Frankie: «es puto relleno de campos que no hacen nada»): fuera la lista de piezas de la página; las piezas y sus notas quedan solo aquí, en cfs_nd_casos(), para trabajar. */
@@ -427,7 +443,7 @@ Estilo (A4, pt)
 		if ( $d ) {
 			/* 23:15: vuelven las tres opciones (emisor, receptor, notario) y «Ver los márgenes», que pidió Frankie y quité por error. */
 			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
-			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
+			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k . ( $ej ? '&ej=' . $ej : '' ) ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
 			$o .= '</div>';
 			$o .= '<p class="filtro-chips"><button type="button" class="chip" aria-pressed="false" onclick="var on=document.body.classList.toggle(\'nd-con-guias\');this.setAttribute(\'aria-pressed\',on);this.classList.toggle(\'chip-elegida\',on);this.textContent=on?\'Quitar los márgenes\':\'Ver los márgenes\'">Ver los márgenes</button></p>';
 			$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
@@ -436,9 +452,39 @@ Estilo (A4, pt)
 		if ( '0-0' === $slug ) { $o = str_replace( '<button type="button" class="chip" aria-pressed="false"', '<button type="button" class="chip chip-elegida" aria-pressed="true"', $o ); $o = str_replace( ':\'Ver los márgenes\'">Ver los márgenes</button>', ':\'Ver los márgenes\'">Quitar los márgenes</button>', $o ); }
 		/* «Copiar el código»: lo mismo que hace el manual (manual.js) con su caja de código. */
 		$o .= '<script>document.addEventListener("click",function(e){var cp=e.target.closest(".m-copiar");if(cp){var pre=cp.parentNode.querySelector("pre");var hecho=function(){cp.textContent="Copiado";setTimeout(function(){cp.textContent="Copiar el código";},1500);};if(navigator.clipboard){navigator.clipboard.writeText(pre.textContent).then(hecho,function(){});}}});</script>';
+		/* Pestaña lateral «Ejemplos» (la pieza «pestana-lateral» del manual, como «Pruebas» en el Verify de nexoTTK). */
+		$pend = get_option( 'cfs_nd_pendientes', array() ); if ( ! is_array( $pend ) ) { $pend = array(); }
+		$lis  = '<li' . ( '' === $ej ? ' class="nd-ej-esta"' : '' ) . '><span>Datos del manual</span><a href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como ) ) . '">' . ( '' === $ej ? 'Viendo' : 'Ver' ) . '</a></li>';
+		foreach ( $ejs as $k => $e ) {
+			$t = isset( $e['t'] ) ? $e['t'] : ( isset( $e['hilo']['Asunto'] ) ? $e['hilo']['Asunto'] : $k );
+			$lis .= '<li' . ( $k === $ej ? ' class="nd-ej-esta"' : '' ) . '><span>' . esc_html( $t ) . '</span><a href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como . '&ej=' . $k ) ) . '">' . ( $k === $ej ? 'Viendo' : 'Ver' ) . '</a></li>';
+		}
+		foreach ( $pend as $pc ) { $lis .= '<li class="nd-ej-pendiente"><span>' . esc_html( $pc['cc'] ) . '</span><em>Pendiente</em></li>'; }
+		$o .= '<div class="nd-ej"><button type="button" class="pestana-lateral nd-ej-abre" aria-expanded="false" onclick="var l=this.nextElementSibling;l.hidden=!l.hidden;this.setAttribute(\'aria-expanded\',!l.hidden)"><span>Ejemplos</span></button>'
+			. '<div class="nd-ej-lista" hidden><p class="nd-ej-tit">Ejemplos</p><p class="nd-ej-nota">Envíos reales. Elige uno para ver su cfsData.</p><ul>' . $lis . '</ul>'
+			. '<p class="nd-ej-tit">Añadir un envío</p><p class="nd-ej-nota">Pon su CFScode. Claude saca sus datos de Fennec y lo añade a la lista.</p>'
+			. '<form class="nd-ej-form" onsubmit="event.preventDefault();var f=this,c=f.cc.value.trim();if(!c){return;}fetch(\'/wp-json/cfs-nd/v1/pendiente\',{method:\'POST\',credentials:\'same-origin\',headers:{\'Content-Type\':\'application/json\',\'X-WP-Nonce\':\'' . esc_js( wp_create_nonce( 'wp_rest' ) ) . '\'},body:JSON.stringify({cc:c})}).then(function(r){if(r.ok){location.reload();}else{f.querySelector(\'.campo-error\').hidden=false;}});">'
+			. '<div class="campo-grupo"><label class="campo-etiqueta" for="nd-ej-cc">CFScode</label><input class="campo" id="nd-ej-cc" name="cc" autocomplete="off"><p class="campo-error" hidden>No se ha podido guardar. Vuelve a intentarlo.</p></div>'
+			. '<div class="formulario-botones"><button type="submit" class="boton boton-principal">Añadir a pendientes</button></div></form></div></div>';
 		$o .= '</div></div></main>' . $pinta . '</body></html>';
 		echo $o; // phpcs:ignore
 		exit;
 	}
 	add_action( 'init', 'cfs_nd_servir', 1 );
+	/* 04-12-2026: guarda un CFScode pendiente de la pestaña «Ejemplos» de nexoDATA (solo Master). Queda en la base de datos de Madre, no en GitHub. */
+	add_action( 'rest_api_init', function () {
+		register_rest_route( 'cfs-nd/v1', '/pendiente', array(
+			'methods' => 'POST',
+			'permission_callback' => function () { return current_user_can( 'manage_options' ); },
+			'callback' => function ( $req ) {
+				$cc = preg_replace( '/[^0-9A-Za-z_]/', '', (string) $req->get_param( 'cc' ) );
+				if ( '' === $cc || strlen( $cc ) > 80 ) { return new WP_Error( 'cfs_nd_cc', 'CFScode no válido', array( 'status' => 400 ) ); }
+				$p = get_option( 'cfs_nd_pendientes', array() ); if ( ! is_array( $p ) ) { $p = array(); }
+				foreach ( $p as $x ) { if ( $x['cc'] === $cc ) { return array( 'ok' => true ); } }
+				$p[] = array( 'cc' => $cc, 'fecha' => current_time( 'mysql' ) );
+				update_option( 'cfs_nd_pendientes', $p, false );
+				return array( 'ok' => true );
+			},
+		) );
+	} );
 }
