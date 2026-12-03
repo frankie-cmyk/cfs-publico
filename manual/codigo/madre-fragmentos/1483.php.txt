@@ -61,6 +61,8 @@ Estilo (A4, pt)
   Letra        Poppins 7,24 · interlínea 9,6 · color noche 800
   Caja         x 170,14 · ancho 386,66 · primera línea base en 139,75
   Solo en      hojas de resumen', 'texto' => array( 'Texto natural que expone los datos del emisor y los datos que como remitente le acompañan.' ), '0.2 · Texto natural del emisor', 'Primeras hojas', '0.2', 'datos' => 'muestra-emisor', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
+			/* 03-12-2026 23:37 (Frankie: «este»): texto natural del destinatario, con la Plantilla de cfsData. Datos: la muestra del manual (lámina 1.0). */
+			'0-3' => array( 'texto' => array( 'Texto natural que expone a quién y a través de qué direcciones se ha solicitado que se comunique.' ), '0.3 · Texto natural del destinatario', 'Primeras hojas', '0.3', 'datos' => 'muestra-destino', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			'hoja-vacia' => array( 'texto' => array( 'Estos elementos serán la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.', 'Esta nueva versión de cfsData viene a eliminar los documentos anteriores denominados cfsData_Técnico y cfsData_Simple.', 'En esta nueva versión se incorpora la totalidad de los elementos periciales con un nuevo orden y estructura que permite una mejor comprensión de los datos para el uso por personal no técnico. Se incorporan nuevos elementos periciales que actualmente no se contemplan o son de difícil comprensión y se mejoran las garantías probatorias del documento tanto en digital como en impreso.', 'Hay dos páginas aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.', 'El documento tiene que ser plenamente funcional en caso de fotocopia en blanco y negro o por impresión sin color. Por lo que todos los elementos deben ser claros y no hacer uso de colores o usar distintos tonos para mostrar diferencias de información.' ), '0.1 · Línea corporativa de la evidencia', 'Definición', '0.1', 'datos' => 'muestra', 'explica' => false, 'hechas' => array( 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ), 'piezas' => array(
 				'Línea simulando código de barras ornamental.',
 				'Página y número de páginas de este documento.',
@@ -222,6 +224,12 @@ Estilo (A4, pt)
 		$q = cfs_nd_quien(); if ( ! isset( $q[ $como ] ) ) { $como = 'emisor'; }
 		$cs = cfs_nd_casos(); $clave = isset( $cs[ $slug ] ) ? $cs[ $slug ]['datos'] : $slug;
 		if ( null === $clave ) { return null; }
+		if ( 'muestra-destino' === $clave ) {
+			return array( 'cfs' => '1110307111120_4_1_14994_1f1ba', 'key' => '7dgU0uf', 'nombre' => 'docum...ebto.pdf', 'descarga' => '12/06/2022 - 14:35:16 GMT', 'pagina' => '1/24', 'pedido' => $q[ $como ][1], 'muestra' => true,
+				'cabecera' => array( 'solicitado' => $q[ $como ][0], 'fecha' => '20/12/24', 'horaES' => '14:23:12', 'horaGMT' => '13:23:12' ),
+				'emisor' => array( 'usuario' => 'Nombre Apellido (Usuario)', 'empresa' => 'Empresa (Empresa si procede)', 'cif' => 'B70194394', 'fecha' => '21/04/2015', 'hora' => '19:27:17', 'horaGMT' => '17:27:17', 'email' => 'plopez@dominioojones.com', 'telefono' => '+34 678 786 678', 'postal' => 'c/ Concepción Arenal 21 1º 34 - 1ºD 15003 - A Coruña - Spain' ),
+				'destino' => array( 'email' => 'm.bernardo@dominiolargo.com', 'telefono' => '+34 876 427 982', 'postal' => 'c/ Real 21 1º Der. 15003 - A Coruña - Spain' ) );
+		}
 		if ( 'muestra-emisor' === $clave ) {
 			return array( 'cfs' => '1110307111120_4_1_14994_1f1ba', 'key' => '7dgU0uf', 'nombre' => 'docum...ebto.pdf', 'descarga' => '12/06/2022 - 14:35:16 GMT', 'pagina' => '1/24', 'pedido' => $q[ $como ][1], 'muestra' => true,
 				'cabecera' => array( 'solicitado' => $q[ $como ][0], 'fecha' => '20/12/24', 'horaES' => '14:23:12', 'horaGMT' => '13:23:12' ),
@@ -273,7 +281,7 @@ Estilo (A4, pt)
 		$slug  = isset( $_GET['caso'] ) ? sanitize_key( wp_unslash( $_GET['caso'] ) ) : '0-0';
 		if ( 'leido' === $slug || 'cabecera' === $slug ) { $slug = '1-1'; }
 		/* 03-12-2026 23:10 (Frankie: «¿qué mierda es ese menú de la izquierda?»): solo se enseñan las láminas aprobadas; las demás siguen en cfs_nd_casos() para trabajar, pero no salen. */
-		$aprobadas = array( '0-0', '0-1', '0-2' ); /* 23:20: la 0.1 se junta con la 0.0 (Frankie: «1»). */
+		$aprobadas = array( '0-0', '0-1', '0-2', '0-3' ); /* 23:20: la 0.1 se junta con la 0.0 (Frankie: «1»). */
 		$casos     = array_intersect_key( $casos, array_flip( $aprobadas ) );
 		if ( ! isset( $casos[ $slug ] ) ) { $slug = '0-0'; }
 		$como = isset( $_GET['como'] ) ? sanitize_key( wp_unslash( $_GET['como'] ) ) : 'emisor';

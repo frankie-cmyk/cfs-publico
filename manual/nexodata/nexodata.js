@@ -59,6 +59,17 @@
       (e.empresa ? ' en nombre de ' + b(e.empresa) : '') + ' con ' + b('CIF/NIE ' + e.cif) + ', ha solicitado el ' + b(e.fecha) + ' a las ' + b(e.hora + ' - (' + e.horaGMT + ' GMT)') +
       ' que se realice una comunicación <b>con evidencia electrónica a través del sistema Confirmsign</b> ' + canales + '.</div>';
   };
+  /* 0.3 · Texto natural del destinatario (lámina 1.0/1.1): a quién y por qué direcciones se ha pedido comunicar.
+   * Medidas del manual: x 170,14; primera línea base 206,95; interlínea 9,6; Poppins 7,24. Solo los canales que tenga el envío. */
+  var destino = function (d) {
+    if (!d.destino) { return ''; }
+    var e = d.destino, b = function (x) { return '<b>' + esc(x) + '</b>'; }, c = [];
+    if (e.email) { c.push('al email: ' + b(e.email)); }
+    if (e.telefono) { c.push('al SMS: ' + b(e.telefono)); }
+    if (e.postal) { c.push('a la dirección postal: ' + b(e.postal)); }
+    var canales = c.length > 1 ? c.slice(0, -1).join(', ') + ', y ' + c[c.length - 1] : (c[0] || '');
+    return '<div class="a nd-destino" data-bloque="Texto natural del destinatario">Indica que se comunique <b>el mismo contenido</b> ' + canales + '.</div>';
+  };
   window.cfsNexoHoja = function (el, d) {
     return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg')]).then(function (r) {
       var logo = r[4].replace('<svg ', '<svg style="width:140.2pt;height:auto;display:block" '), sello = r[5].replace('<svg ', '<svg style="width:57.2pt;height:auto;display:block" ');
@@ -85,7 +96,7 @@
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) ) + guias(d);
+        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) ) + guias(d);
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });

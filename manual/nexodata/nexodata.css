@@ -18,6 +18,8 @@
 .hoja .nd-cab b{font-weight:700}
 .hoja .nd-emisor{left:170.14pt;top:132.42pt;width:386.66pt;font-size:7.24pt;line-height:9.6pt;font-weight:400}
 .hoja .nd-emisor b{font-weight:700}
+.hoja .nd-destino{left:170.14pt;top:199.62pt;width:386.66pt;font-size:7.24pt;line-height:9.6pt;font-weight:400}
+.hoja .nd-destino b{font-weight:700}
 .hoja .nd-filete{height:0;border-top:0.5pt solid currentColor}
 /* La hoja en la página: a tamaño real; en pantallas estrechas se reduce entera. */
 /* 03-12-2026 (Frankie: «la sombra no se ve bien»): el marco no recorta la sombra de la hoja; solo en pantallas estrechas se desplaza de lado, con aire alrededor para que la sombra se vea entera. */
