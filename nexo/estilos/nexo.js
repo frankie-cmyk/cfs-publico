@@ -186,6 +186,26 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 })();
 
 
+/* Logo de la cabecera de Verify (Claude 03-12-2026, Frankie: «la cabecera de verify debe ser como es ahora la de tatanka y sin cambiar nada las proporciones debe llevar el /verify en lima», «1», CAMBIALO 14:57). En /nexoTTK/verify/ el logo de Tatanka se cambia por cabecera-verify.svg: el mismo sello y «confirmsign» al mismo tamaño y sitio, más «/verify» en lima; todo en vector salvo el sello con brillo. La caja del logo crece lo justo (563 en vez de 408) para que no cambie la proporción. Volver atrás: borrar este bloque. */
+(function () {
+  if (!/^\/nexoTTK\/verify\/?$/.test(location.pathname)) { return; }
+  var svg = null, ANCHO = 563, BASE = 408;
+  var pon = function () {
+    var a = document.querySelector('a[class*="logoLink"]'); if (!a || !svg || a.querySelector('svg.nx-logo-verify')) { return; }
+    var im = a.querySelector('img'); if (!im) { return; }
+    var caja = document.createElement('span'); caja.innerHTML = svg;
+    var s = caja.querySelector('svg'); if (!s) { return; }
+    s.setAttribute('class', im.className + ' nx-logo-verify'); s.style.width = '100%'; s.style.height = 'auto'; s.style.display = 'block';
+    a.style.flexBasis = ANCHO + 'px'; a.style.width = 'min(' + ANCHO + 'px, ' + (40 * ANCHO / BASE).toFixed(2) + 'vw)';
+    im.replaceWith(s);
+  };
+  fetch('/nexoTTK/estilos/cabecera-verify.svg?v=1').then(function (r) { return r.ok ? r.text() : null; }).then(function (t) {
+    if (!t) { return; } svg = t.replace(/<!--[\s\S]*?-->/, ''); pon();
+    var n = 0, r = setInterval(function () { pon(); if (++n > 10) { clearInterval(r); } }, 500);
+  });
+})();
+
+
 /* Logo del pie (Claude 17-11-2026, Frankie: «en los footer, el logo tiene que ser este»): en el pie va el logo de línea en blanco de los parches nuevos, no el cromado. Volver atrás: borrar este bloque. */
 (function () {
   var cambia = function () {

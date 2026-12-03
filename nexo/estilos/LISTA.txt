@@ -8,3 +8,5 @@ nexo-fotos.js
 nexo-arbol-etiquetas.json
 tatanka-tokens.css
 logo-confirmsign-linea-blanco.png
+cabecera-verify.svg
+sello-cfs-brillo.png
