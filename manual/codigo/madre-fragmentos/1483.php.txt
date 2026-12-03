@@ -98,7 +98,26 @@ Estilo (A4, pt)
   Raya abajo   0,5 pt, de x 183,45 a 541,05, en y 248,95
   Solo en      hojas de resumen', 'texto' => array( 'Resguardo de imposición. Momento en que el emisor deposita la orden.' ), '0.4 · Resguardo de imposición', 'Primeras hojas', '0.4', 'datos' => 'muestra-imposicion', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			/* 03-12-2026 23:52 (Frankie: «siguiente»): paquete de canal (correo, caso mínimo de la lámina 1.1), con la Plantilla de cfsData. Datos: la muestra del manual. */
-			'0-5' => array( 'texto' => array( 'Paquete de canal, solo la primera intervención y la última.' ), '0.5 · Paquete de canal', 'Primeras hojas', '0.5', 'datos' => 'muestra-paquete', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
+			'0-5' => array( 'detalle' => '<h2 class="acento-lima-fino">De dónde sale cada dato</h2><ul><li><b>Asunto.</b> El que escribió el emisor al redactar el envío. En el cfsData de hoy sale en «Asunto». En nuestra prueba el «·» del asunto salía como espacios, un fallo del cfsData actual.</li><li><b>Resguardos del canal.</b> Cada intervención del canal (1.ª notificación, primera lectura, última lectura) con su fecha y hora, IP, sistema y navegador. En el cfsData de hoy salen en «Resguardo de eMail».</li></ul><h2 class="acento-lima-fino">Qué supone</h2><ul><li>Agrupa todo lo de un canal: qué se mandó (el asunto) y qué pasó (la primera intervención y la última). Si hay varios canales, va un paquete por canal: correo, SMS y postal.</li><li>Solo se muestran la primera y la última intervención; el resto queda en la línea temporal de evidencias (lámina 4.0).</li></ul>', 'codigo' => 'PAQUETE DE CANAL · ficha técnica
+
+Datos (los mismos que hoy; solo cambia la forma)
+  asunto       hoy: Asunto                               → igual (corregir el «·»)
+  resguardos   hoy: Resguardo de eMail (1.ª notificación,
+                    primera lectura, última lectura)      → solo la primera y la última
+  por canal    correo «Asunto email:», SMS «Mensaje SMS:», postal «Transporte»
+
+Texto (en negrita lo que va entre llaves y las palabras marcadas con *)
+  {etiqueta} {asunto}
+  *{CANAL} - RESGUARDO DE {INTERVENCIÓN}:* {fecha hora - (horaGMT GMT)}
+  IP: {ip -} Sistema Operativo: {so -} Navegador: {navegador}
+
+Estilo (A4, pt)
+  Etiqueta     Poppins 6,34 · acaba en x 181,7 · base 262,74
+  Asunto       Poppins 7,24 negrita · interlínea 9,7 · x 183,74 a 556,8
+  Raya arriba  1 pt, de x 170,14 a 559,74, en y 278,58
+  Resguardo    Poppins 6,34 · interlínea 8,4 · x 183,45 · bases 286,8 y 295,2
+  Raya abajo   0,5 pt, de x 183,45 a 541,05, en y 299,92
+  Solo en      hojas de resumen', 'texto' => array( 'Paquete de canal, solo la primera intervención y la última.' ), '0.5 · Paquete de canal', 'Primeras hojas', '0.5', 'datos' => 'muestra-paquete', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			'hoja-vacia' => array( 'texto' => array( 'Estos elementos serán la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.', 'Esta nueva versión de cfsData viene a eliminar los documentos anteriores denominados cfsData_Técnico y cfsData_Simple.', 'En esta nueva versión se incorpora la totalidad de los elementos periciales con un nuevo orden y estructura que permite una mejor comprensión de los datos para el uso por personal no técnico. Se incorporan nuevos elementos periciales que actualmente no se contemplan o son de difícil comprensión y se mejoran las garantías probatorias del documento tanto en digital como en impreso.', 'Hay dos páginas aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.', 'El documento tiene que ser plenamente funcional en caso de fotocopia en blanco y negro o por impresión sin color. Por lo que todos los elementos deben ser claros y no hacer uso de colores o usar distintos tonos para mostrar diferencias de información.' ), '0.1 · Línea corporativa de la evidencia', 'Definición', '0.1', 'datos' => 'muestra', 'explica' => false, 'hechas' => array( 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ), 'piezas' => array(
 				'Línea simulando código de barras ornamental.',
 				'Página y número de páginas de este documento.',
