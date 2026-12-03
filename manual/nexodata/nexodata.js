@@ -96,13 +96,13 @@
   };
   /* 0.6 · Resultado último estado vinculante (lámina 1.1). Medidas del manual: frase en x 183,47, base 312,45 (Poppins 7,24);
    * caja de fecha de x 182,69 a 546,53 y de y 321,77 a 333,86 (raya 0,25), texto en x 189, base 329,74 (Proxima 6 = Poppins 5,44);
-   * trama en vector (trama-vinculante.svg, del manual) de x 60,46 a 550,87 y de y 339,55 a 372,55; sello de la identidad nueva centrado en x 125,85, de y 315,57 (alto 72,12);
+   * trama en vector (trama-vinculante.svg, del manual) de x 60,46 a 550,87 y de y 339,55 a 372,55; sello de la identidad nueva con sus laureles donde van los del manual (x 85,13 a 167,99, y 322,82 a 385,99): ancho 67,24, en x 93,06, y 322,53; «Fecha:» en seminegrita y el dato en cursiva, como el manual;
    * píldora negra de x 217,3 a 523,88 y de y 347,23 a 365,97, con el estado en negrita blanca (Proxima 8 = Poppins 7,24), base 359,35. Etiquetas en normal y datos en negrita. */
   var vinculante = function (d, trama, sello) {
     if (!d.vinculante) { return ''; }
     var e = d.vinculante;
     return '<div class="a nd-vinc-frase">' + esc(e.frase) + '</div>' +
-      '<div class="a nd-vinc-fecha">Fecha: <b>' + esc(e.fecha) + '</b></div>' +
+      '<div class="a nd-vinc-fecha"><b>Fecha:</b> <i>' + esc(e.fecha) + '</i></div>' +
       '<div class="a nd-vinc-trama">' + trama + '</div>' +
       '<div class="a nd-vinc-sello">' + sello + '</div>' +
       '<div class="a nd-vinc-estado" data-bloque="Último estado vinculante">' + esc(e.estado) + '</div>';
