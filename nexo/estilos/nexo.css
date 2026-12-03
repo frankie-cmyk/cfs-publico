@@ -703,6 +703,9 @@ input[class*="SearchBar-module"][class*="SearchBar-module"]{padding:0 var(--ttk-
 .nx-herr-menu{position:absolute;top:100%;right:0;z-index:50}
 /* Arreglo (Claude 03-12-2026, Frankie: «no veo en herramientas…», «a esto hay que acceder desde herramientas del menú superior a la derecha»): la fila de canales de Tatanka recorta lo que sobresale (overflow), así que el desplegable de Herramientas se abría pero no se veía. En ordenador y tableta la fila deja ver el desplegable. Volver atrás: borrar esta regla. */
 @media (min-width:768px){ul[class*="cfsPrimaryNav"]:has(> .nx-herr){overflow:visible}}
+/* 03-12-2026 (Frankie, CAMBIALO 20:38): en el desplegable, «Componentes» en negrita y sus familias debajo con sangría. Pieza «Menú desplegable» del manual; solo cambian el peso y la sangría, con valores del manual. */
+.nx-herr-menu .nx-herr-grupo{font-weight:var(--ttk-peso-negrita)}
+.nx-herr-menu .nx-herr-sub{padding-left:var(--ttk-espacio-32)}
 
 /* Ayuda de Herramientas (Claude 27-11-2026, Frankie: CAMBIALO 11:21; maqueta aprobada el 30-11-2026: «damos esta maqueta por buena»). Páginas de «?herramientas=…» dentro de Centro de ayuda: portada, familia, ficha de componente, fichas comunes y páginas de función. Todo con valores del manual. Ordenado en un solo bloque el 30-11-2026 (antes eran capas de ajustes del 27-11). Volver atrás: poner la copia de nexo.css de «zz_Versiones anteriores» con fecha 2026-11-30. */
 /* Base y títulos */

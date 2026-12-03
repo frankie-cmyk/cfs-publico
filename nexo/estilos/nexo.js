@@ -182,7 +182,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203a'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203b'; document.head.appendChild(l);
 })();
 
 
@@ -932,7 +932,8 @@ window.nxCarrusel = function (list, ant, sig, modo) {
   var apartados = function (d) { var orden = Object.keys(NOMK), aps = []; d.forEach(function (x) { if (aps.indexOf(x.apartado) < 0) { aps.push(x.apartado); } }); aps.sort(function (a, b) { return orden.indexOf(a) - orden.indexOf(b); }); return aps; };
   var llena = function () {
     var m = document.querySelector('.nx-herr-menu'); if (!m || m.getAttribute('data-ok')) { return; } m.setAttribute('data-ok', '1');
-    Promise.all([lee(), leeT()]).then(function (dd) { var d = dd[0], aps = apartados(d); m.innerHTML = aps.map(function (a) { return '<li role="none"><a role="menuitem" class="menu-opcion" href="' + BASE + '?herramientas=' + a + '">' + esc(NOM[a] || a) + '</a></li>'; }).join(''); });
+    /* 03-12-2026 (Frankie, CAMBIALO 20:38: «que el desplegable lleve también las familias»): debajo de «Componentes», sus familias (las de la banda crema de Tatanka que tienen fichas en el gestor), cada una a su página. Volver atrás: poner la copia «2026-12-03 2038 nexo.js». */
+    Promise.all([lee(), leeT()]).then(function (dd) { var d = dd[0], aps = apartados(d), fs = familias(); m.innerHTML = aps.map(function (a) { var h = '<li role="none"><a role="menuitem" class="menu-opcion' + (a === 'componentes' && fs.length ? ' nx-herr-grupo' : '') + '" href="' + BASE + '?herramientas=' + a + '">' + esc(NOM[a] || a) + '</a></li>'; if (a === 'componentes') { h += fs.filter(function (f) { return d.some(function (x) { return x.apartado === a && x.familia === f.slug; }); }).map(function (f) { return '<li role="none"><a role="menuitem" class="menu-opcion nx-herr-sub" href="' + BASE + '?herramientas=' + a + '&familia=' + esc(f.slug) + '">' + esc(f.nombre) + '</a></li>'; }).join(''); } return h; }).join(''); });
   };
   var q = new URLSearchParams(location.search), ap = q.get('herramientas'), fam = q.get('familia'), pz = q.get('pieza'), fn = q.get('funcion');
   var pinta = function () {
