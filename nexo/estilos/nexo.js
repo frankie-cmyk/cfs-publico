@@ -195,10 +195,15 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var im = a.querySelector('img'); if (!im) { return; }
     var caja = document.createElement('span'); caja.innerHTML = svg;
     var s = caja.querySelector('svg'); if (!s) { return; }
-    s.setAttribute('class', im.className + ' nx-logo-verify'); s.style.width = '100%'; s.style.height = 'auto'; s.style.display = 'block';
-    a.style.flexBasis = ANCHO + 'px'; a.style.width = 'min(' + ANCHO + 'px, ' + (40 * ANCHO / BASE).toFixed(2) + 'vw)';
-    im.replaceWith(s);
+    s.setAttribute('class', im.className + ' nx-logo-verify'); s.style.height = 'auto'; s.style.display = 'block'; s.style.flex = '0 0 auto'; s.style.maxWidth = 'none';
+    im.replaceWith(s); mide();
   };
+  /* La caja del logo conserva su ancho de Tatanka en cada tamaño de pantalla (408, o el del móvil); «confirmsign» ocupa ese ancho y «/verify» sigue a la derecha. */
+  var mide = function () {
+    var a = document.querySelector('a[class*="logoLink"]'), s = a && a.querySelector('svg.nx-logo-verify'); if (!s) { return; }
+    s.style.width = (a.clientWidth * ANCHO / BASE).toFixed(1) + 'px';
+  };
+  window.addEventListener('resize', mide);
   fetch('/nexoTTK/estilos/cabecera-verify.svg?v=1').then(function (r) { return r.ok ? r.text() : null; }).then(function (t) {
     if (!t) { return; } svg = t.replace(/<!--[\s\S]*?-->/, ''); pon();
     var n = 0, r = setInterval(function () { pon(); if (++n > 10) { clearInterval(r); } }, 500);
