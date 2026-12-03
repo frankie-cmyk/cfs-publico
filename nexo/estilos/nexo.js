@@ -1400,3 +1400,30 @@ window.nxCarrusel = function (list, ant, sig, modo) {
   }
   pinta(); if (d.readyState === 'loading') { d.addEventListener('DOMContentLoaded', pinta); }
 })();
+
+
+/* Carrito y lineas separadoras en la cabecera (Claude 03-12-2026, Frankie: "hay un carrito de la compra y unas lineas blancas verticales; hay que pasarlas a nexo con los iconos pertinentes acordados y mantener la filosofia de nexo de colores", CAMBIALO 21:19).
+   En todas las paginas de nexoTTK menos Verify: tres lineas de 1x34 en el papel de linea sobre oscuro, y el carrito de la galeria del manual (shopping-cart-01, anadido a la galeria en esta misma tanda) en el papel de texto sobre oscuro, a 24, entre el verify y el boton de entrar, todo con 16 de separacion (lo de Tatanka, que ahi va en imagen gris #D8DDE6 hecha a mano). En el movil (menos de 600) no salen, como el verify. Volver atras: borrar este bloque. */
+(function () {
+  if (/^\/nexoTTK\/verify\/?$/.test(location.pathname)) { return; }
+  var estilo = function () {
+    if (document.getElementById('nx-cab-carrito-estilo')) { return; }
+    var st = document.createElement('style'); st.id = 'nx-cab-carrito-estilo';
+    st.textContent = '.nx-cab-sep{width:1px;height:34px;background:var(--ttk-color-linea-sobre-oscuro);flex:none;margin:0 16px}.nx-cab-carrito{color:var(--ttk-color-texto-sobre-oscuro)}.nx-enlace-verify{margin-right:0 !important}@media (max-width:599px){.nx-cab-sep,.nx-cab-carrito{display:none}}';
+    document.head.appendChild(st);
+  };
+  var pon = function () {
+    var caja = document.querySelector('[class*="cfs-header_user"]'); if (!caja) { return false; }
+    var verify = caja.querySelector('a.nx-enlace-verify'); if (!verify) { return false; }
+    if (caja.querySelector('.nx-cab-sep')) { return true; }
+    estilo();
+    var sep = function () { var s = document.createElement('span'); s.className = 'nx-cab-sep'; s.setAttribute('aria-hidden', 'true'); return s; };
+    var carrito = document.createElement('span'); carrito.className = 'icono nx-cab-carrito'; carrito.setAttribute('data-icono', 'shopping-cart-01'); carrito.setAttribute('role', 'img'); carrito.setAttribute('aria-label', 'Carrito');
+    caja.insertBefore(sep(), verify);
+    var resto = verify.nextSibling;
+    caja.insertBefore(sep(), resto); caja.insertBefore(carrito, resto); caja.insertBefore(sep(), resto);
+    return true;
+  };
+  var n = 0, r = setInterval(function () { if (pon() || ++n > 14) { clearInterval(r); } }, 500);
+  pon();
+})();
