@@ -15,6 +15,9 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 			'0-0' => array( 'texto' => array( 'Se trata del documento que recoge la totalidad de los registros de contenido, actividad e interacciones que acontecen en una transmisión a través del sistema confirmsign desde el momento de la imposición hasta su rehúso, período de actividad o indefinidamente.', 'El uso finalista de este documento es casi en la totalidad de los casos en que sea preciso mediante un uso impreso. A tal efecto se parte de un tamaño A4 vertical para la disposición de los contenidos que aquí se van a recoger.', 'Importante mantener una forma y estilo que permita al destinatario de un cfsData en .pdf o impreso de que tiene ante él una evidencia con peso legal y con todos los elementos claramente definidos y sencillos de comprender.', 'Es importante tener en cuenta que según que sistemas de impresión se usen puede haber unas perdidas en los márgenes que no deben contener información importante para que el documento cumpla su función. A tal efecto se han definido unos márgenes basado en las impresoras domésticas más usadas para dejar fuera de estos los datos de importancia.' ), '0.0 · Evidencia electrónica cfsData', 'Definición', '0.0', 'datos' => 'muestra', 'explica' => true, 'hechas' => array( 0 ), 'piezas' => array(
 				'Márgenes de impresión.',
 			) ),
+			/* 03-12-2026 23:15 (Frankie: «vamos con este elemento del cfsData, crea 0.1»): la cabecera de presentación, con la Plantilla de cfsData.
+			 * Texto: la nota del manual (lámina 1.0/1.1); datos: la muestra del manual (lámina 1.0). */
+			'0-1' => array( 'texto' => array( 'Cabecera de presentación de documento, ID de documento cfsData que coincide con la banda lateral. Quién solicita el certificado y cuándo.' ), '0.1 · Cabecera de presentación', 'Primeras hojas', '0.1', 'datos' => 'muestra-cabecera', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			'hoja-vacia' => array( 'texto' => array( 'Estos elementos serán la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.', 'Esta nueva versión de cfsData viene a eliminar los documentos anteriores denominados cfsData_Técnico y cfsData_Simple.', 'En esta nueva versión se incorpora la totalidad de los elementos periciales con un nuevo orden y estructura que permite una mejor comprensión de los datos para el uso por personal no técnico. Se incorporan nuevos elementos periciales que actualmente no se contemplan o son de difícil comprensión y se mejoran las garantías probatorias del documento tanto en digital como en impreso.', 'Hay dos páginas aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.', 'El documento tiene que ser plenamente funcional en caso de fotocopia en blanco y negro o por impresión sin color. Por lo que todos los elementos deben ser claros y no hacer uso de colores o usar distintos tonos para mostrar diferencias de información.' ), '0.1 · Línea corporativa de la evidencia', 'Definición', '0.1', 'datos' => 'muestra', 'explica' => false, 'hechas' => array( 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ), 'piezas' => array(
 				'Línea simulando código de barras ornamental.',
 				'Página y número de páginas de este documento.',
@@ -176,6 +179,10 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		$q = cfs_nd_quien(); if ( ! isset( $q[ $como ] ) ) { $como = 'emisor'; }
 		$cs = cfs_nd_casos(); $clave = isset( $cs[ $slug ] ) ? $cs[ $slug ]['datos'] : $slug;
 		if ( null === $clave ) { return null; }
+		if ( 'muestra-cabecera' === $clave ) {
+			return array( 'cfs' => '1110307111120_4_1_14994_1f1ba', 'key' => '7dgU0uf', 'nombre' => 'docum...ebto.pdf', 'descarga' => '12/06/2022 - 14:35:16 GMT', 'pagina' => '1/24', 'pedido' => $q[ $como ][1], 'muestra' => true,
+				'cabecera' => array( 'solicitado' => $q[ $como ][0], 'fecha' => '20/12/24', 'horaES' => '14:23:12', 'horaGMT' => '13:23:12' ) );
+		}
 		if ( 'muestra' === $clave ) {
 			return array( 'cfs' => '1110307111120_4_1_14994_1f1ba', 'key' => '7dgU0uf', 'nombre' => 'docum...ebto.pdf', 'descarga' => '12/06/2022 - 14:35:16 GMT', 'pagina' => '1/24', 'pedido' => $q[ $como ][1], 'muestra' => true );
 		}
@@ -218,7 +225,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		$slug  = isset( $_GET['caso'] ) ? sanitize_key( wp_unslash( $_GET['caso'] ) ) : '0-0';
 		if ( 'leido' === $slug || 'cabecera' === $slug ) { $slug = '1-1'; }
 		/* 03-12-2026 23:10 (Frankie: «¿qué mierda es ese menú de la izquierda?»): solo se enseñan las láminas aprobadas; las demás siguen en cfs_nd_casos() para trabajar, pero no salen. */
-		$aprobadas = array( '0-0' ); /* 23:20: la 0.1 se junta con la 0.0 (Frankie: «1»). */
+		$aprobadas = array( '0-0', '0-1' ); /* 23:20: la 0.1 se junta con la 0.0 (Frankie: «1»). */
 		$casos     = array_intersect_key( $casos, array_flip( $aprobadas ) );
 		if ( ! isset( $casos[ $slug ] ) ) { $slug = '0-0'; }
 		$como = isset( $_GET['como'] ) ? sanitize_key( wp_unslash( $_GET['como'] ) ) : 'emisor';
