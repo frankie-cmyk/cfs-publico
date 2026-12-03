@@ -186,6 +186,13 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 })();
 
 
+/* Marca en vector (Claude 03-12-2026, Frankie: «usa vectores en todas partes», CAMBIALO 15:20): carga la pieza común del manual que cambia los logos y el sello de imagen por sus vectores, con los colores de los papeles. Volver atrás: borrar este bloque. */
+(function () {
+  if (window.cfsMarca || document.querySelector('script[src*="cfs-marca.js"]')) { return; }
+  var s = document.createElement('script'); s.src = '/manual/estilos/cfs-marca.js?v=1'; s.defer = true; document.head.appendChild(s);
+})();
+
+
 /* Logo de la cabecera de Verify (Claude 03-12-2026, Frankie: «la cabecera de verify debe ser como es ahora la de tatanka y sin cambiar nada las proporciones debe llevar el /verify en lima», «1», CAMBIALO 14:57). En /nexoTTK/verify/ el logo de Tatanka se cambia por cabecera-verify.svg: el mismo sello y «confirmsign» al mismo tamaño y sitio, más «/verify» en lima; todo en vector salvo el sello con brillo. La caja del logo crece lo justo (563 en vez de 408) para que no cambie la proporción. En el móvil, si no cabe, solo el logo de Tatanka (Frankie: «2», 15:04). Volver atrás: borrar este bloque. */
 (function () {
   if (!/^\/nexoTTK\/verify\/?$/.test(location.pathname)) { return; }
