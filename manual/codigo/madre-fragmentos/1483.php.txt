@@ -43,6 +43,26 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		if ( isset( $d['cabecera'] ) ) { $d['cabecera']['solicitado'] = $q[ $como ][0]; }
 		return $d;
 	}
+	/* Cómo se porta la hoja (03-12-2026, Frankie: «debajo de la hoja debemos explicar cómo y de qué forma se tiene que portar la hoja; exponer los márgenes»).
+	 * Sale de las láminas 0.0 y 0.1 del manual de 2024 y de lo aprobado el 03-12-2026 (MKT_Drop/90_cfsData/Nexo_/00_instruccion_nexodata.md). */
+	function cfs_nd_explica() {
+		$fila = function ( $a, $b ) { return '<tr><td class="cuadro-etiqueta">' . esc_html( $a ) . '</td><td>' . esc_html( $b ) . '</td></tr>'; };
+		$o  = '<section class="nd-explica">';
+		$o .= '<h2 class="acento-lima-fino">Cómo se porta la hoja</h2>';
+		$o .= '<p>El cfsData se usa casi siempre impreso. Cada hoja es un A4 vertical y tiene que funcionar igual en PDF, impresa sin color o fotocopiada en blanco y negro: todo va en negro y nada se distingue por el color ni por tonos. También puede imprimirse en papel timbrado notarial, así que si no se respetan márgenes, tamaños y posiciones el contenido puede salir cortado o encima de los timbres.</p>';
+		$o .= '<table class="cuadro-datos"><tbody>'
+			. $fila( 'Tamaño', 'A4 vertical: 210 × 297 mm (595,28 × 841,89 pt).' )
+			. $fila( 'Márgenes de impresión', 'Arriba 6,1 mm (17,2 pt) · derecha 6,3 mm (18 pt) · abajo 15 mm (42,4 pt) · izquierda 6,6 mm (18,7 pt). Salen de las impresoras de casa más usadas: fuera de ellos se puede perder lo impreso, así que no va nada importante.' )
+			. $fila( 'Zona de contenido', 'De x 76 a 574 pt y de y 95 a 800 pt (498 × 705 pt). Los bloques del cfsData van siempre dentro.' )
+			. $fila( 'Línea corporativa', 'En todas las hojas, en el mismo sitio: banda lateral (barras, QR con su KEY, cfsCode, nombre, descarga, huella y texto legal, sello), arriba página y «Requested by», abajo página, «Requested by» y Verify.' )
+			. $fila( 'Página', '«Page: x/y»: x es el número de esta hoja e y el total de hojas del cfsData.' )
+			. '</tbody></table>';
+		$o .= '<h2 class="acento-lima-fino">Dos clases de hoja</h2>';
+		$o .= '<p>Las dos respetan los mismos espacios. La de resumen cuenta la transmisión en lenguaje normal y lleva arriba el logotipo de Confirmsign con su lema. La de contenido es copia de lo que se transmitió y no lleva el logotipo: arriba solo quedan la página y «Requested by».</p>';
+		$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja-contenido"></div></div>';
+		$o .= '</section>';
+		return $o;
+	}
 	function cfs_nd_servir() {
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
@@ -64,7 +84,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 			. '<link rel="stylesheet" href="/manual/estilos/cfs-tokens.css?v=' . $v( 'estilos/cfs-tokens.css' ) . '"><link rel="stylesheet" href="/manual/estilos/cfs-componentes.css?v=' . $v( 'estilos/cfs-componentes.css' ) . '">'
 			. '<link rel="stylesheet" href="/manual/nexodata/nexodata.css?v=' . $v( 'nexodata/nexodata.css' ) . '"><script src="/manual/nexodata/nexodata.js?v=' . $v( 'nexodata/nexodata.js' ) . '"></script>'
 			. '<script defer src="/manual/estilos/cfs-marca.js?v=' . $v( 'estilos/cfs-marca.js' ) . '"></script>';
-		$pinta = $d ? '<script>window.cfsNexoData=' . wp_json_encode( $d ) . ';cfsNexoHoja(document.getElementById("nd-hoja"),window.cfsNexoData);</script>' : '';
+		$pinta = $d ? '<script>window.cfsNexoData=' . wp_json_encode( $d ) . ';cfsNexoHoja(document.getElementById("nd-hoja"),window.cfsNexoData);var nc=document.getElementById("nd-hoja-contenido");if(nc){cfsNexoHoja(nc,Object.assign({},window.cfsNexoData,{tipo:"contenido",pagina:"2/24"}));}</script>' : '';
 		header( 'Content-Type: text/html; charset=utf-8' );
 		if ( isset( $_GET['hoja'] ) && $d ) {
 			echo $head . '</head><body class="nd-solo"><div class="hoja" id="nd-hoja"></div>' . $pinta . '</body></html>'; // phpcs:ignore
@@ -94,7 +114,9 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
 			$o .= '</div>';
 			if ( isset( $d['real'] ) && ! $d['real'] ) { $o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Este hilo todavía no tiene descarga real del ' . esc_html( strtolower( cfs_nd_quien()[ $como ][0] ) ) . ': la hoja sale sin fecha, sin hora y sin KEY.</p></div>'; }
-			$o .= '<p><a class="boton boton-secundario boton-pequeno" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como . '&hoja=1' ) ) . '" target="_blank" rel="noopener">Ver la hoja sola para imprimir</a></p><div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
+			/* 03-12-2026 (Frankie: «debajo de la hoja debemos explicar cómo se tiene que portar la hoja; exponer los márgenes»): botón para ver las guías sobre la hoja. */
+			$o .= '<p class="filtro-chips"><a class="boton boton-secundario boton-pequeno" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como . '&hoja=1' ) ) . '" target="_blank" rel="noopener">Ver la hoja sola para imprimir</a> <button type="button" class="chip" aria-pressed="false" onclick="var on=document.body.classList.toggle(\'nd-con-guias\');this.setAttribute(\'aria-pressed\',on);this.classList.toggle(\'chip-elegida\',on);this.textContent=on?\'Quitar los márgenes\':\'Ver los márgenes\'">Ver los márgenes</button></p><div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
+			if ( 'hoja-vacia' === $slug ) { $o .= cfs_nd_explica(); }
 		} else {
 			$o .= '<div class="aviso-linea aviso-informacion"><span class="aviso-icono" aria-hidden="true"></span><p><b>Información.</b> Este caso todavía no tiene envío de prueba.</p></div>';
 		}

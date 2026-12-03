@@ -32,6 +32,12 @@
       '<div class="a nd-filete" style="left:170.26pt;top:126.74pt;width:382.89pt"></div>';
   };
 
+  /* Guías de la hoja (03-12-2026, Frankie: «exponer los márgenes»): márgenes de impresión de la lámina 0.0 del manual de 2024
+   * (arriba 17,2 · derecha 17,98 · abajo 42,39 · izquierda 18,7 pt) y zona de contenido de la hoja aprobada (x 76-574, y 95-800 pt). Solo en pantalla. */
+  var guias = function () {
+    return '<div class="nd-guia nd-guia-impresion" style="left:18.7pt;top:17.2pt;width:558.6pt;height:782.3pt"><span>Margen de impresión</span></div>' +
+      '<div class="nd-guia nd-guia-contenido" style="left:76pt;top:95pt;width:498pt;height:705pt"><span>Zona de contenido</span></div>';
+  };
   window.cfsNexoHoja = function (el, d) {
     return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg')]).then(function (r) {
       var logo = r[4].replace('<svg ', '<svg style="width:140.2pt;height:auto;display:block" '), sello = r[5].replace('<svg ', '<svg style="width:57.2pt;height:auto;display:block" ');
@@ -49,14 +55,15 @@
         /* cabecera */
         '<div class="a pag" style="left:75.8pt;top:32pt">Page: <span>' + esc(d.pagina) + '</span></div>' +
         '<div class="a req" style="left:256.7pt;top:32pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
-        '<div class="a" style="left:418.6pt;top:25.8pt;width:140.2pt">' + logo + '</div>' +
-        '<div class="a lema" data-ancho="89.7" style="left:469.7pt;top:52.7pt;line-height:1">Truthful transmissions</div>' +
+        /* El logo y su lema solo van en las hojas que no son copia del contenido transmitido (lámina 0.1 del manual). */
+        ( 'contenido' === d.tipo ? '' : '<div class="a" style="left:418.6pt;top:25.8pt;width:140.2pt">' + logo + '</div>' +
+        '<div class="a lema" data-ancho="89.7" style="left:469.7pt;top:52.7pt;line-height:1">Truthful transmissions</div>' ) +
         /* pie */
         '<div class="a pag" style="left:75.8pt;top:814.4pt">Page: <span>' + esc(d.pagina) + '</span></div>' +
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        cabecera(d);
+        cabecera(d) + guias();
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });
