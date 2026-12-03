@@ -96,7 +96,7 @@
   };
   /* 0.6 · Resultado último estado vinculante (lámina 1.1). Medidas del manual: frase en x 183,47, base 312,45 (Poppins 7,24);
    * caja de fecha de x 182,69 a 546,53 y de y 321,77 a 333,86 (raya 0,25), texto en x 189, base 329,74 (Proxima 6 = Poppins 5,44);
-   * trama en vector (trama-vinculante.svg, del manual) de x 60,46 a 550,87 y de y 339,55 a 372,55; sello de la identidad nueva con sus laureles donde van los del manual (x 85,13 a 167,99, y 322,82 a 385,99): ancho 67,24, en x 93,06, y 322,53; «Fecha:» en seminegrita y el dato en cursiva, como el manual;
+   * trama en vector (trama-vinculante.svg, del manual) de x 60,46 a 550,87 y de y 339,55 a 372,55; sello de la identidad nueva con sus laureles donde van los del manual (x 85,13 a 167,99, y 322,82 a 385,99): ancho 79,95, en x 100,7, y 320,6 (sus textos laterales de x 101 a 179, como el sello del manual, llenando el hueco de la trama); «Fecha:» en seminegrita y el dato en cursiva, como el manual;
    * píldora negra de x 217,3 a 523,88 y de y 347,23 a 365,97, con el estado en negrita blanca (Proxima 8 = Poppins 7,24), base 359,35. Etiquetas en normal y datos en negrita. */
   var vinculante = function (d, trama, sello) {
     if (!d.vinculante) { return ''; }
