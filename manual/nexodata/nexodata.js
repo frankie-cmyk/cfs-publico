@@ -45,6 +45,20 @@
     }
     return impresion;
   };
+  /* 0.2 · Texto natural del emisor (lámina 1.0/1.1 del manual de 2024): párrafo en lenguaje natural con los datos del emisor y del remitente.
+   * Medidas del manual a tamaño real: x 170,14; primera línea base 139,75; interlínea 9,6; Proxima Nova 8 pt = Poppins 7,24 pt; etiquetas normal, datos negrita.
+   * Solo los canales que tenga el envío (correo, SMS, postal). */
+  var emisor = function (d) {
+    if (!d.emisor) { return ''; }
+    var e = d.emisor, b = function (x) { return '<b>' + esc(x) + '</b>'; }, c = [];
+    if (e.email) { c.push('por canal SMTP desde el email: ' + b(e.email)); }
+    if (e.telefono) { c.push('por canal SMS desde el teléfono: ' + b(e.telefono)); }
+    if (e.postal) { c.push('por canal postal con la dirección remitente: ' + b(e.postal)); }
+    var canales = c.length > 1 ? c.slice(0, -1).join(', ') + ', y ' + c[c.length - 1] : (c[0] || '');
+    return '<div class="a nd-emisor" data-bloque="Texto natural del emisor">El presente documento <b>certifica</b> que el usuario registrado en <b>Confirmsign</b> como ' + b(e.usuario) +
+      (e.empresa ? ' en nombre de ' + b(e.empresa) : '') + ' con ' + b('CIF/NIE ' + e.cif) + ', ha solicitado el ' + b(e.fecha) + ' a las ' + b(e.hora + ' - (' + e.horaGMT + ' GMT)') +
+      ' que se realice una comunicación <b>con evidencia electrónica a través del sistema Confirmsign</b> ' + canales + '.</div>';
+  };
   window.cfsNexoHoja = function (el, d) {
     return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg')]).then(function (r) {
       var logo = r[4].replace('<svg ', '<svg style="width:140.2pt;height:auto;display:block" '), sello = r[5].replace('<svg ', '<svg style="width:57.2pt;height:auto;display:block" ');
@@ -71,7 +85,7 @@
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        ( 'contenido' === d.tipo ? '' : cabecera(d) ) + guias(d);
+        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) ) + guias(d);
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });
