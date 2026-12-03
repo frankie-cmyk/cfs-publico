@@ -108,7 +108,7 @@
       '<div class="a nd-vinc-estado" data-bloque="Último estado vinculante">' + esc(e.estado) + '</div>';
   };
   window.cfsNexoHoja = function (el, d) {
-    return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg'), trae('/manual/nexodata/trama-vinculante.svg')]).then(function (r) {
+    return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg'), trae('/manual/nexodata/trama-vinculante.svg?v=7eea741')]).then(function (r) {
       var logo = r[4].replace('<svg ', '<svg style="width:140.2pt;height:auto;display:block" '), sello = r[5].replace('<svg ', '<svg style="width:57.2pt;height:auto;display:block" ');
       el.innerHTML =
         /* banda lateral */
