@@ -235,6 +235,8 @@ main h1{border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-acento-color,va
 .nx-faq-pagina .DraftDetailFAQSection-module__R3IxoG__cfs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ttk-espacio-32)}
 .nx-faq-pagina .DraftDetailFAQSection-module__R3IxoG__cfs-list{margin:0;padding:0}
 .nx-faq-pagina .DraftDetailFAQSection-module__R3IxoG__cfs-item{margin:0}
+/* 03-12-2026 22:44 (Frankie: «alinea», CAMBIALO): una regla de Tatanka bajaba 80 la primera columna de preguntas; las dos empiezan a la misma altura. Volver atrás: borrar esta regla. */
+.nx-faq-pagina section:first-child{margin-top:0}
 .nx-faq-pagina .DraftDetailFAQSection-module__R3IxoG__cfs-item+.DraftDetailFAQSection-module__R3IxoG__cfs-item{margin-top:var(--ttk-espacio-16)}
 .nx-faq-pagina .DraftDetailFAQSection-module__R3IxoG__cfs-question{margin:0}
 .nx-faq-pagina .DraftDetailFAQSection-module__R3IxoG__cfs-questionButton{cursor:pointer;text-align:left;background:none;border:0;display:flex;justify-content:space-between;align-items:flex-start;gap:var(--ttk-espacio-16);width:100%;padding:0 0 var(--ttk-espacio-16)}

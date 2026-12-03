@@ -177,7 +177,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203f'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203g'; document.head.appendChild(l);
 })();
 
 
@@ -324,6 +324,8 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       var caja = document.createElement('div'); caja.className = 'nx-faq-pagina';
       caja.innerHTML = '<h2>' + esc(g.name) + '</h2><div class="' + D + 'cfs-grid">' + col(fs.slice(0, mitad)) + col(fs.slice(mitad)) + '</div>';
       sec.appendChild(caja);
+      /* 03-12-2026 22:44 (Frankie: «quita», CAMBIALO): fuera el texto legal de relleno que Tatanka pinta encima de las preguntas («Contenido pendiente de validación legal…»). Volver atrás: borrar esta línea. */
+      Array.prototype.forEach.call(sec.querySelectorAll(':scope > section[class*="FooterContentPage-module"][class*="__section"]'), function (x) { x.remove(); });
       caja.addEventListener('click', function (e) {
         var b = e.target.closest('button[aria-expanded]'); if (!b) { return; }
         var abre = b.getAttribute('aria-expanded') !== 'true';
