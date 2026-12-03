@@ -177,7 +177,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
 
 /* Estilos comunes del nexo (Claude 17-11-2026): carga nexo.css en todas las páginas. Ahí van las reglas que valen para toda la web, como los radios, que salen de los tokens del Sketch (tatanka-tokens.css). Volver atrás: borrar este bloque. */
 (function () {
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203g'; document.head.appendChild(l);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nexoTTK/estilos/nexo.css?v=20261203h'; document.head.appendChild(l);
 })();
 
 
@@ -862,13 +862,9 @@ window.nxCarrusel = function (list, ant, sig, modo) {
     var ul = document.querySelector('ul[class*="cfsPrimaryNav"]');
     if (!ul || ul.querySelector('.nx-herr')) { return; }
     var li = document.createElement('li'); li.className = 'nx-herr';
-    li.innerHTML = '<button type="button" class="nx-herr-btn" aria-haspopup="true" aria-expanded="false">Herramientas</button><ul class="menu nx-herr-menu" role="menu" hidden></ul>';
+    /* 03-12-2026 (Frankie: «esta mierda no»; «debe solo tener el menú izquierdo con campos y subcampos», CAMBIALO): sin desplegable; «Herramientas» lleva a su página y los apartados y familias van en el menú de la izquierda. Volver atrás: poner la copia «2026-12-03 2350 nexo.js». */
+    li.innerHTML = '<a class="nx-herr-btn" href="/nexoTTK/centro-de-ayuda/?herramientas=componentes">Herramientas</a>';
     ul.appendChild(li);
-    var b = li.querySelector('.nx-herr-btn'), m = li.querySelector('.nx-herr-menu');
-    var cierra = function () { m.hidden = true; b.setAttribute('aria-expanded', 'false'); };
-    b.addEventListener('click', function (e) { e.stopPropagation(); if (!m.children.length) { return; } var abrir = m.hidden; m.hidden = !abrir; b.setAttribute('aria-expanded', String(abrir)); });
-    document.addEventListener('click', function (e) { if (!li.contains(e.target)) { cierra(); } });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { cierra(); } });
   };
   monta();
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', monta); }
@@ -961,7 +957,7 @@ window.nxCarrusel = function (list, ant, sig, modo) {
       }
       art.innerHTML = '<div class="nx-ayuda">' + h + '</div>';
       /* Menú de la izquierda (Claude 30-11-2026, Frankie: «el menú de la iz tiene que ser el correspondiente a herramientas»; elige la opción 1): la misma pieza del menú lateral de Tatanka, con un solo grupo, el de «Herramientas», y sus apartados, los mismos del desplegable (salen del gestor). Volver atrás: borrar estas líneas. */
-      (function () { var sl = document.querySelector('aside[class*="layout-module__"] ul[class*="__sections"]'); var sec = sl && sl.querySelector('li[class*="__section"]'); var lk = sec && sec.querySelector('a[class*="__link"]'); var act = sl && sl.querySelector('a[class*="__linkActive"]'); var btn = document.querySelector('.nx-herr-btn'); if (!lk || !btn || sl.getAttribute('data-nx-herr')) { return; } var ka = act ? Array.prototype.filter.call(act.classList, function (k) { return /__linkActive$/.test(k); })[0] : ''; var nueva = sec.cloneNode(false), t2 = sec.querySelector('h2').cloneNode(false), u2 = sec.querySelector('ul').cloneNode(false); t2.textContent = btn.textContent; apartados(d).forEach(function (a) { var li2 = document.createElement('li'), x = lk.cloneNode(false); if (ka) { x.classList.remove(ka); } x.removeAttribute('aria-current'); x.setAttribute('href', BASE + '?herramientas=' + a); x.textContent = NOM[a] || a; if (a === ap) { if (ka) { x.classList.add(ka); } x.setAttribute('aria-current', 'page'); } li2.appendChild(x); u2.appendChild(li2); }); nueva.appendChild(t2); nueva.appendChild(u2); sl.innerHTML = ''; sl.appendChild(nueva); sl.setAttribute('data-nx-herr', '1'); })();
+      (function () { var sl = document.querySelector('aside[class*="layout-module__"] ul[class*="__sections"]'); var sec = sl && sl.querySelector('li[class*="__section"]'); var lk = sec && sec.querySelector('a[class*="__link"]'); var act = sl && sl.querySelector('a[class*="__linkActive"]'); var btn = document.querySelector('.nx-herr-btn'); if (!lk || !btn || sl.getAttribute('data-nx-herr')) { return; } var ka = act ? Array.prototype.filter.call(act.classList, function (k) { return /__linkActive$/.test(k); })[0] : ''; var nueva = sec.cloneNode(false), t2 = sec.querySelector('h2').cloneNode(false), u2 = sec.querySelector('ul').cloneNode(false); t2.textContent = btn.textContent; apartados(d).forEach(function (a) { var li2 = document.createElement('li'), x = lk.cloneNode(false); if (ka) { x.classList.remove(ka); } x.removeAttribute('aria-current'); x.setAttribute('href', BASE + '?herramientas=' + a); x.textContent = NOM[a] || a; if (a === ap && !fam) { if (ka) { x.classList.add(ka); } x.setAttribute('aria-current', 'page'); } li2.appendChild(x); u2.appendChild(li2); /* 03-12-2026 (CAMBIALO): debajo de cada apartado, sus familias con fichas (subcampos) */ if (a === 'componentes') { fs.filter(function (f) { return d.some(function (z) { return z.apartado === a && z.familia === f.slug; }); }).forEach(function (f) { var li3 = document.createElement('li'), y = lk.cloneNode(false); if (ka) { y.classList.remove(ka); } y.removeAttribute('aria-current'); y.classList.add('nx-lat-sub'); y.setAttribute('href', BASE + '?herramientas=' + a + '&familia=' + f.slug); y.textContent = f.nombre; if (a === ap && fam === f.slug) { if (ka) { y.classList.add(ka); } y.setAttribute('aria-current', 'page'); } li3.appendChild(y); u2.appendChild(li3); }); } }); nueva.appendChild(t2); nueva.appendChild(u2); sl.innerHTML = ''; sl.appendChild(nueva); sl.setAttribute('data-nx-herr', '1'); })();
       Array.prototype.forEach.call(art.querySelectorAll('img[data-x2]'), function (im) { var fija = function () { if (im.naturalWidth) { im.width = Math.round(im.naturalWidth / 2); } }; if (im.complete) { fija(); } else { im.addEventListener('load', fija); } });
       if (una && f) { var pag = art.closest('div[class*="layout-module__"][class*="__layout"]') || art.closest('div[class*="FooterContentPage-module__"][class*="__page"]') || art; pag.setAttribute('data-nx-titulo', una.titulo); carrusel(una.familia, f.nombre, pag); }
       if (fn) { var ob = document.getElementById(fn); if (ob) { setTimeout(function () { ob.scrollIntoView({ block: 'start' }); }, 300); } }

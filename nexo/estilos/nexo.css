@@ -707,6 +707,9 @@ input[class*="SearchBar-module"][class*="SearchBar-module"]{padding:0 var(--ttk-
 /* Ayuda de Herramientas (Claude 27-11-2026, Frankie: CAMBIALO 11:21; maqueta aprobada el 30-11-2026: «damos esta maqueta por buena»). Páginas de «?herramientas=…» dentro de Centro de ayuda: portada, familia, ficha de componente, fichas comunes y páginas de función. Todo con valores del manual. Ordenado en un solo bloque el 30-11-2026 (antes eran capas de ajustes del 27-11). Volver atrás: poner la copia de nexo.css de «zz_Versiones anteriores» con fecha 2026-11-30. */
 /* Base y títulos */
 .nx-herr.nx-activo .nx-herr-btn{font-weight:var(--ttk-peso-negrita)}
+/* 03-12-2026 (Frankie, CAMBIALO): «Herramientas» es un enlace, sin desplegable; en el menú de la izquierda las familias van como subcampos, con sangría. Volver atrás: borrar estas dos reglas. */
+a.nx-herr-btn{text-decoration:none}
+aside a.nx-lat-sub{padding-left:var(--ttk-espacio-16)}
 .nx-ayuda{padding-top:var(--ttk-espacio-80);color:var(--ttk-color-texto);font-family:Poppins,sans-serif;font-size:var(--ttk-letra-parrafo);line-height:var(--ttk-letra-parrafo-alto)}
 .nx-ayuda h1{font-family:Syne,sans-serif;font-size:var(--ttk-letra-h1);line-height:var(--ttk-letra-h1-alto);margin:0 0 var(--ttk-espacio-32)}
 .nx-ayuda h2{font-family:Syne,sans-serif;font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-h2-alto);margin:0 0 var(--ttk-espacio-16)}
