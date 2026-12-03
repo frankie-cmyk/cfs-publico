@@ -178,6 +178,8 @@ main h1{border-left:var(--ttk-acento-grueso,6px) solid var(--ttk-acento-color,va
 .page-module___8aEwW__homeEvidenceDataFooter.page-module___8aEwW__homeEvidenceDataFooter{font-size:var(--ttk-letra-h2);line-height:var(--ttk-letra-entradilla-alto);font-weight:var(--ttk-peso-negrita);text-transform:uppercase;letter-spacing:var(--ttk-espaciado-mayusculas)}
 
 /* Contadores de evidencias (03-12-2026, Frankie: «vuelve a fallar este contador… hazlo bien y no vuelva a fallar»): fuera el adorno propio del nexo (la ventana que se abría con desenfoque al girar): peleaba con el pintado de Chrome y dejaba restos arriba y la cifra cortada. El contador queda EXACTAMENTE como el de Tatanka (su misma mecánica, que va limpia); el giro al aparecer lo sigue disparando nexo.js. Volver atrás: registro de TTK, 03-12-2026. */
+.page-module___8aEwW__homeEvidenceData .RollingNumber-module__gs_rIq__digit{padding-block:33.6px!important;margin-block:-33.6px!important;height:56px!important}
+/* Con la letra de la casa, el relleno del hueco de cada cifra computaba 32 y la banda fija de la máscara de Tatanka (27,3 % a 72,7 %) ya no caía exactamente sobre la cifra: quedaba cortada arriba y abajo y asomaban las vecinas. Se fija la geometría de Tatanka en píxeles (56 de cifra con 33,6 de hueco por lado: la banda del 27,3 % cae clavada en la cifra). */
 
 /* Carruseles de las páginas de canal iguales que los de Inicio (17-11-2026, Frankie: «CAMBIAR»; la instrucción pide un solo carrusel para todos). Copia de las reglas de Inicio con la clase de la página de canal. */
 .CanalMain-module__mpw2qa__moreUsedTemplatesList.CanalMain-module__mpw2qa__moreUsedTemplatesList{width:100%;margin-left:0;margin-right:0}
