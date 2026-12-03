@@ -12,10 +12,10 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		 * cada una con sus piezas en orden y la nota en magenta de cada pieza (solo erratas corregidas). 0 nombre, 1 sección, 2 número.
 		 * 'datos': 'muestra' (datos de ejemplo del manual) o la clave de un envío real en cfs_privado( 'nexodata_casos' ) (fragmento 1348); 'hechas': piezas ya montadas (desde 0). */
 		return array(
-			'0-0' => array( '0.0 · Evidencia electrónica cfsData', 'Definición', '0.0', 'datos' => 'muestra', 'explica' => true, 'hechas' => array( 0 ), 'piezas' => array(
+			'0-0' => array( 'texto' => array( 'Se trata del documento que recoge la totalidad de los registros de contenido, actividad e interacciones que acontecen en una transmisión a través del sistema confirmsign desde el momento de la imposición hasta su rehúso, período de actividad o indefinidamente.', 'El uso finalista de este documento es casi en la totalidad de los casos en que sea preciso mediante un uso impreso. A tal efecto se parte de un tamaño A4 vertical para la disposición de los contenidos que aquí se van a recoger.', 'Importante mantener una forma y estilo que permita al destinatario de un cfsData en .pdf o impreso de que tiene ante él una evidencia con peso legal y con todos los elementos claramente definidos y sencillos de comprender.', 'Es importante tener en cuenta que según que sistemas de impresión se usen puede haber unas perdidas en los márgenes que no deben contener información importante para que el documento cumpla su función. A tal efecto se han definido unos márgenes basado en las impresoras domésticas más usadas para dejar fuera de estos los datos de importancia.' ), '0.0 · Evidencia electrónica cfsData', 'Definición', '0.0', 'datos' => 'muestra', 'explica' => true, 'hechas' => array( 0 ), 'piezas' => array(
 				'Márgenes de impresión.',
 			) ),
-			'hoja-vacia' => array( '0.1 · Línea corporativa de la evidencia', 'Definición', '0.1', 'datos' => 'muestra', 'explica' => false, 'hechas' => array( 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ), 'piezas' => array(
+			'hoja-vacia' => array( 'texto' => array( 'Estos elementos serán la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.', 'Esta nueva versión de cfsData viene a eliminar los documentos anteriores denominados cfsData_Técnico y cfsData_Simple.', 'En esta nueva versión se incorpora la totalidad de los elementos periciales con un nuevo orden y estructura que permite una mejor comprensión de los datos para el uso por personal no técnico. Se incorporan nuevos elementos periciales que actualmente no se contemplan o son de difícil comprensión y se mejoran las garantías probatorias del documento tanto en digital como en impreso.', 'Hay dos páginas aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.', 'El documento tiene que ser plenamente funcional en caso de fotocopia en blanco y negro o por impresión sin color. Por lo que todos los elementos deben ser claros y no hacer uso de colores o usar distintos tonos para mostrar diferencias de información.' ), '0.1 · Línea corporativa de la evidencia', 'Definición', '0.1', 'datos' => 'muestra', 'explica' => false, 'hechas' => array( 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ), 'piezas' => array(
 				'Línea simulando código de barras ornamental.',
 				'Página y número de páginas de este documento.',
 				'Por quién ha sido requerido el cfsData: emisor, receptor o notarial.',
@@ -27,7 +27,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 				'Número de ID del documento o cfsCode.',
 				'Gráfica corporativa de certificados Confirmsign.',
 			) ),
-			'1-0' => array( '1.0 · Resumen de transmisión máxima', 'Primeras hojas', '1.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'1-0' => array( 'texto' => array( 'Esta primera o primeras hojas, muestra un resumen de la transmisión donde se exponen en lenguaje natural los elementos necesarios para la comprensión y sustento de las evidencias que se van a acompañar en las páginas sucesivas.', 'Algunos de los datos presentes en los laterales, que son importantes para la sustentación de la evidencia deben aparecer representados en el texto de forma que sean identificados y comprendidos como parte de este documento.', 'Ejemplo de máximos: esta representación refleja un caso con una gran profusión de canales, interacciones e intervinientes. Siendo un caso extremo de uso.' ), '1.0 · Resumen de transmisión máxima', 'Primeras hojas', '1.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Cabecera de presentación de documento, ID de documento cfsData que coincide con la banda lateral. Quién solicita el certificado y cuándo.',
 				'Texto natural que expone los datos del emisor y los datos que como remitente le acompañan.',
 				'Texto natural que expone a quién y a través de qué direcciones se ha solicitado que se comunique.',
@@ -38,7 +38,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 				'Resultado en caso de acuerdo entre el emisor y concretamente el receptor.',
 				'Estado o resultado en caso de acuerdo entre diversas partes.',
 			) ),
-			'1-1' => array( '1.1 · Resumen de transmisión mínima', 'Primeras hojas', '1.1', 'datos' => 'leido', 'explica' => false, 'hechas' => array( 0 ), 'piezas' => array(
+			'1-1' => array( 'texto' => array( 'Esta primera o primeras hojas, muestra un resumen de la transmisión donde se exponen en lenguaje natural los elementos necesarios para la comprensión y sustento de las evidencias que se van a acompañar en las páginas sucesivas.', 'Ejemplo de mínimos: esta representación refleja un caso mínimo. Siendo un caso extremo de uso.', 'Este caso presenta como evolución con la representación de la maquetación del aviso (solo en caso de haber solicitado ticket de lectura) que fue enviado al receptor.', 'Muestra fuera de hoja como se mostraría en caso de uso de canal SMS.' ), '1.1 · Resumen de transmisión mínima', 'Primeras hojas', '1.1', 'datos' => 'leido', 'explica' => false, 'hechas' => array( 0 ), 'piezas' => array(
 				'Cabecera de presentación de documento, ID de documento cfsData que coincide con la banda lateral. Quién solicita el certificado y cuándo.',
 				'Texto natural que expone los datos del emisor y los datos que como remitente le acompañan.',
 				'Texto natural que expone a quién y a través de qué direcciones se ha solicitado que se comunique.',
@@ -51,7 +51,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 				'Contenido definido por el emisor para el aviso en caso de uso de SMS.',
 				'Footer compuesto por el emisor como línea corporativa de sus emisiones.',
 			) ),
-			'2-0' => array( '2.0 · Certificado de identificación', 'Validación selfie', '2.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'2-0' => array( 'texto' => array( 'Esta página resume el proceso de identificación mediante video selfie. Este proceso se realiza a través de un tercero y siendo cual sea el proveedor de este servicio, esta debe ser la forma en la que se muestra.', 'Este punto es susceptible de ser utilizado de forma independiente del resto del contenido por parte del cliente.', 'Es importante que quede claramente reconocible que se ha realizado un selfie y las imágenes de anverso y reverso del documento identificador.', 'Es imprescindible mostrar el check de aceptación de grabación y uso de los datos.', 'Es importante mostrar la imagen del documento y los elementos obtenidos de cada cara asi como una conversión simple del sujeto identificado.', 'Labels de las capas de validación que se han procesado sobre el selfie y el documento.' ), '2.0 · Certificado de identificación', 'Validación selfie', '2.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Cabecera de enunciado donde se identifica quién pide el certificado y en qué fecha. Esta debe coincidir con la que figura en el lateral izquierdo.',
 				'Texto natural que expone de qué se trata este documento, presentando el cfsCode del lateral izquierdo, quién es el emisor, persona o empresa, así como sus datos.',
 				'Resultado con ID del proceso de identificación y porcentaje de validez de la misma.',
@@ -64,10 +64,10 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 				'Datos obtenidos en cada cara del documento así como un resumen sencillo del individuo reconocido. Cada línea presenta a la derecha el porcentaje de validación asumible.',
 				'Capas de validación aplicadas y porcentaje asumible de cada una.',
 			) ),
-			'3-0' => array( '3.0 · Conversión de estilos web a PDF', 'Certificado de contenido · Estilos', '3.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-0' => array( 'texto' => array( 'El entorno on-line dispone de unos estilos definidos con leves modificaciones que el usuario puede ajustar. Estos estilos están basados en la visualización en entornos on-line. Debe existir una conversión de estos estilos aquí reflejados, que están adaptados a visualización en dispositivos de sobremesa o portátil, a dispositivos móviles o diferentes.', 'Tomando como referencia estos estilos para pantallas, se hace una conversión para la representación en impresión con escalas y tamaños lógicos y que se ajusten a legibilidad e importancia.' ), '3.0 · Conversión de estilos web a PDF', 'Certificado de contenido · Estilos', '3.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 
 			) ),
-			'3-1' => array( '3.1 · Texto plano e imágenes o firmas', 'Certificado de contenido · Hoja', '3.1', 'datos' => null, 'explica' => false, 'hechas' => array( 1, 4, 6 ), 'piezas' => array(
+			'3-1' => array( 'texto' => array( 'Representación simple de caja de texto con imágenes confeccionado por el emisor.', 'En el reflejo de los contenidos emitidos por remitente, hemos de incorporar la línea corporativa que el cliente utilizó a tal efecto.', 'En la parte superior e inferior del documento se reserva un espacio proporcional al que el cliente compuso para exponer en todas las páginas que contengan el contenido emitido.', 'El texto adaptado a las proporciones expuestas en la página anterior se muestra con las mismas alineaciones que hubiese maquetado el emisor.', 'Las imágenes sean simples de maquetación o firmas también se presentan con ajuste de porcentaje al reflejado en la maquetación y respetando las alineaciones.', 'Las imágenes no se cortan,' ), '3.1 · Texto plano e imágenes o firmas', 'Certificado de contenido · Hoja', '3.1', 'datos' => null, 'explica' => false, 'hechas' => array( 1, 4, 6 ), 'piezas' => array(
 				'Cabecera corporativa definida por el usuario emisor como su línea corporativa. Aparecerá en todas las páginas como parte superior.',
 				'Espacio destinado a incorporar la cabecera que el emisor ha definido para esa comunicación en concreto.',
 				'Texto <p> tal y como se ha alineado y con los mismos saltos de párrafo que aparecen en el contenido definido por el emisor.',
@@ -77,7 +77,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 				'Espacio destinado a incorporar el pie que el emisor ha definido para esa comunicación en concreto.',
 				'Pie corporativo definido por el usuario emisor como su línea corporativa. Aparecerá en todas las páginas como parte inferior.',
 			) ),
-			'3-2' => array( '3.2 · Texto con estilos e imágenes o firmas', 'Certificado de contenido · Texto estilos', '3.2', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-2' => array( 'texto' => array( 'La representación de un texto con estilos debe quedar similar a como se muestra, dejando siempre 5pts entre párrafos o secciones.' ), '3.2 · Texto con estilos e imágenes o firmas', 'Certificado de contenido · Texto estilos', '3.2', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Texto en H1.',
 				'Texto en H2.',
 				'Texto en <p>.',
@@ -88,14 +88,14 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 				'Imagen de firma o maquetada en cualquier lugar del texto como parte del diseño o el contenido, sin funciones adicionales. Siempre con 0 pt de margin o padding.',
 				'Texto en TINY.',
 			) ),
-			'3-3' => array( '3.3 · Formularios abiertos y editables', 'Certificado de contenido · Formularios', '3.3', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-3' => array( 'texto' => array( 'Una de las bases del servicio actual es la transmisión de formularios. Existe la posibilidad de enviar formularios abiertos con libertad de intervención o formularios precubiertos donde el receptor puede dejar lo expuesto o corregirlo.', 'La representación en papel de estos elementos debe dejar claro que se trata de un elemento formulario donde un label a la izquierda presenta el texto del campo solicitado y a la derecha se muestra el contenido ingresado por el receptor.', 'En el caso de los formularios editables siempre se ha de mostrar el label, el contenido emitido y la corrección en caso de haberla, sino damos por entendido que el campo es correcto y aparecerá en grande como un dato validado.', 'En el caso de los combos, se mostrará en la parte superior la opción seleccionada y en linea separados por comas las opciones posibles del punto en cuestión.' ), '3.3 · Formularios abiertos y editables', 'Certificado de contenido · Formularios', '3.3', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Espacio entre párrafos y elementos de interacción 10 pt.',
 				'Representación del formulario limpio con los campos cubiertos por el receptor.',
 				'Label de explicación sobre el formulario superior.',
 				'Representación del formulario emitido con campos precubiertos para edición, con el contenido emitido en segundo plano y las correcciones.',
 				'Representación en caso de combo.',
 			) ),
-			'3-4' => array( '3.4 · Documentos adjuntos', 'Certificado de contenido · Adjuntos', '3.4', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-4' => array( 'texto' => array( 'Los documentos adjuntos emitidos se dividen en dos grandes categorías, los embebibles y los no embebibles. Estos segundos tienen que disponer de acceso mediante un QR y un key para poder ser descargados.', 'Todos los documentos enviados por un emisor que puedan ser embebidos, independientemente del formato elegido de presentación on-line serán mostrados en las páginas siguientes a página completa o ajustado a ancho completo en caso de apaisado.', 'Todos los adjuntos tienen que disponer de una huella CRC, nombre original del documento, peso y número de páginas si es posible.', 'Leyenda a pie de cada uno con la fecha de la descarga si la hubiese y podrán convivir con otras opciones del servicio.' ), '3.4 · Documentos adjuntos', 'Certificado de contenido · Adjuntos', '3.4', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Código QR con KEY para la obtención vía móvil del documento implicado. Solo en caso de documentos no embebibles.',
 				'CRC del documento emitido.',
 				'Fecha y hora de descarga del documento.',
@@ -103,7 +103,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 				'Fecha de aceptación en el check. No tiene por qué coincidir con la descarga, pero siempre tiene que ser anterior.',
 				'Espacio entre párrafos y elementos de interacción 10 pt.',
 			) ),
-			'3-5' => array( '3.5 · Aceptación de archivos o secciones', 'Certificado de contenido · Aceptación parcial', '3.5', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-5' => array( 'texto' => array( 'La última función en muchos casos es la firma o consolidación de un acuerdo concreto. Este puede ser total al final del documento o tener aprobaciones parciales o concretas a lo largo del documento.', 'En el caso de incluir función de botones de acuerdo en un modo parcial aparece como en el ejemplo expuesto. Presentando una banda centrada con ambos botones o representación de las opciones seleccionadas en el sistema.', 'En el caso de ser una aprobación global aparecerá con el sello de certificación Confirmsign.', 'RECHAZO ACEPTO', 'No estoy de acuerdo ACEPTO ACEPTO', 'RECHAZO ACEPTO', 'ACEPTO' ), '3.5 · Aceptación de archivos o secciones', 'Certificado de contenido · Aceptación parcial', '3.5', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Aceptación vs rechazo de un documento concreto dentro de una transacción global en estado pendiente de intervención.',
 				'Aceptación vs rechazo de un documento concreto dentro de una transacción global.',
 				'Aceptación vs rechazo de un documento concreto con botón y link dentro de una transacción global.',
@@ -112,56 +112,56 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 				'Firmado mediante PIN por SMS con fecha y hora de ese evento.',
 				'Opción con botón único.',
 			) ),
-			'3-6' => array( '3.6 · Conjuntos de opciones', 'Certificado de contenido · Formato mixto', '3.6', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-6' => array( 'texto' => array( 'El emisor puede construir con diferentes servicios un mensaje, construyendo un discurso único a traves de distintas partes.' ), '3.6 · Conjuntos de opciones', 'Certificado de contenido · Formato mixto', '3.6', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Opción mixta de formularios precubiertos, combo, formularios limpios y checks.',
 				'Representación opciones check con opción única obligatoria.',
 				'Aceptación vs rechazo de un documento concreto dentro de una transacción global.',
 			) ),
-			'3-7' => array( '3.7 · Check y opciones de selección', 'Certificado de contenido · Check y select', '3.7', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-7' => array( 'texto' => array( 'Los Checks o Selects se diferencian en que uno es de selección única y el otro permite más de una. Como en el caso de los Combo muestra las opciones marcadas y las opciones posibles en línea separadas por comas en la parte inferior.' ), '3.7 · Check y opciones de selección', 'Certificado de contenido · Check y select', '3.7', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Representación opciones radio button con opción única obligatoria.',
 				'Representación opciones check con opciones varias y obligatoria.',
 				'Representación opciones check con opciones varias y NO obligatoria.',
 				'Aceptación vs rechazo de un documento concreto dentro de una transacción global.',
 			) ),
-			'3-8' => array( '3.8 · Textos y documentos en respuesta', 'Certificado de contenido · Respuesta', '3.8', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-8' => array( 'texto' => array( 'Cuando el receptor debe responder mediante campos de texto o adjuntar archivos de vuelta para completar la transmisión, se mostrarán dentro de un cuadro delimitador con las opciones que hubiera seleccionado el emisor para ser cumplimentadas.' ), '3.8 · Textos y documentos en respuesta', 'Certificado de contenido · Respuesta', '3.8', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Caja de distinción de contenido aportado por el destinatario.',
 				'Maquetación en 1 pt menos de cuerpo y 1 pt menos de interlineado respecto a los estilos predominantes.',
 				'Label de información sobre el bloque.',
 			) ),
-			'3-9' => array( '3.9 · Barras de selección de cantidad', 'Certificado de contenido · Selector de cantidad', '3.9', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-9' => array( 'texto' => array( 'Selección de cantidad sobre barras libre o pautada o selector de rango libre o pautado.', 'La leyenda inferior debe contener las preferencias que el emisor ha tomado como elementos de construcción de la comunicación.' ), '3.9 · Barras de selección de cantidad', 'Certificado de contenido · Selector de cantidad', '3.9', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Representación de gráfica de selector de cantidad libre.',
 				'Representación de gráfica de selector de cantidad pautada.',
 				'Representación de gráfica de selector de rango libre.',
 				'Representación de gráfica de selector de rango pautado.',
 				'Label de información sobre el bloque donde se muestran las preferencias seleccionadas por el emisor.',
 			) ),
-			'3-10v' => array( '3.10 · Documento vertical embebido', 'Certificado de contenido · Documento vertical · Embebido de documento embebible', '3.10', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-10v' => array( 'texto' => array(  ), '3.10 · Documento vertical embebido', 'Certificado de contenido · Documento vertical · Embebido de documento embebible', '3.10', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Imagen embebida de los formatos aceptados de forma independiente o tantas páginas como contenga.',
 				'Opción para formatos verticales.',
 				'Línea de información y huellas sobre el documento embebido: número de página y número de páginas que contiene el documento, nombre del documento original, CRC huella del documento representado y peso del documento representado.',
 			) ),
-			'3-10h' => array( '3.10 · Documento horizontal embebido', 'Certificado de contenido · Documento horizontal · Embebido de documento embebible', '3.10', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-10h' => array( 'texto' => array(  ), '3.10 · Documento horizontal embebido', 'Certificado de contenido · Documento horizontal · Embebido de documento embebible', '3.10', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Imagen embebida de los formatos aceptados de forma independiente o tantas páginas como contenga.',
 				'Opción para formatos horizontales.',
 				'Línea de información y huellas sobre el documento embebido: número de página y número de páginas que contiene el documento, nombre del documento original, CRC huella del documento representado y peso del documento representado.',
 			) ),
-			'3-11' => array( '3.11 · Adjuntos de audio', 'Certificado de contenido · Audio', '3.11', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-11' => array( 'texto' => array(  ), '3.11 · Adjuntos de audio', 'Certificado de contenido · Audio', '3.11', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Representación de archivo de audio enviado por el emisor.',
 				'Como documento no embebible dispone de link y QR para su descarga, así como una gráfica de espectro.',
 				'Check de aceptación del presente documento.',
 				'Cuadro de fondo que diferencia los documentos emitidos de los solicitados.',
 			) ),
-			'3-12' => array( '3.12 · Adjuntos de vídeo', 'Certificado de contenido · Vídeo', '3.12', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'3-12' => array( 'texto' => array(  ), '3.12 · Adjuntos de vídeo', 'Certificado de contenido · Vídeo', '3.12', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Representación de archivo de vídeo enviado por el emisor.',
 				'Como documento no embebible dispone de link y QR para su descarga, así como una captura principal y una secuencia de imágenes de cada 10 % del metraje del vídeo.',
 				'Cuadro de fondo que diferencia los documentos emitidos de los solicitados.',
 			) ),
-			'4-0' => array( '4.0 · Todos los tickets evidenciados', 'Línea temporal de evidencias', '4.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'4-0' => array( 'texto' => array( 'Este punto presenta todos los tickets expuestos de forma cronológica independiente del canal utilizado como linea de comunicaciones.' ), '4.0 · Todos los tickets evidenciados', 'Línea temporal de evidencias', '4.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Enunciado identificativo del documento.',
 				'Descripción del siguiente contenido con referencia al ID de la transacción.',
 				'Listado cronológico de los tickets que se han recopilado en el proceso.',
 			) ),
-			'5-0' => array( '5.0 · Explicación de servicio y nomenclatura', 'Certificado de contenido', '5.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
+			'5-0' => array( 'texto' => array( 'Última hoja donde se expone funcionamientos y valores del servicio Confirmsign así como un desglose de nomenclatura de algunos términos de uso exclusivo del sistema Confirmsign.' ), '5.0 · Explicación de servicio y nomenclatura', 'Certificado de contenido', '5.0', 'datos' => null, 'explica' => false, 'hechas' => array(  ), 'piezas' => array(
 				'Texto explicativo del servicio Confirmsign.',
 				'Nomenclatura y sistemas utilizados para la recopilación de las evidencias.',
 				'Cuadro resumen del documento con sello de la empresa.',
@@ -200,16 +200,14 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 	function cfs_nd_explica() {
 		$fila = function ( $a, $b ) { return '<tr><td><span class="cuadro-etiqueta">' . esc_html( $a ) . '</span></td><td>' . esc_html( $b ) . '</td></tr>'; };
 		$o  = '<section class="nd-explica">';
-		$o .= '<h2 class="acento-lima-fino">Cómo se porta la hoja</h2>';
-		$o .= '<p>El cfsData se usa casi siempre impreso. Cada hoja es un A4 vertical y tiene que funcionar igual en PDF, impresa sin color o fotocopiada en blanco y negro: todo va en negro y nada se distingue por el color ni por tonos. También puede imprimirse en papel timbrado notarial, así que si no se respetan márgenes, tamaños y posiciones el contenido puede salir cortado o encima de los timbres.</p>';
+		$o .= '<h2 class="acento-lima-fino">Márgenes de impresión</h2>';
+		/* 23:00: fuera los textos escritos por Claude; los de la lámina 0.0 están arriba, tal cual. Aquí solo las medidas. */
 		$o .= '<div class="cuadro-datos"><table><tbody>'
-			. $fila( 'Tamaño', 'A4 vertical: 210 × 297 mm (595,28 × 841,89 pt).' )
-			. $fila( 'Márgenes de impresión', 'En todas las hojas, también en las de contenido: son el área de impresión. Arriba 6,1 mm (17,2 pt) · derecha 6,3 mm (18 pt) · abajo 15 mm (42,4 pt) · izquierda 6,6 mm (18,7 pt). Salen de las impresoras de casa más usadas: fuera de ellos se puede perder lo impreso, así que no va nada importante.' )
-			. $fila( 'Línea corporativa', 'En todas las hojas, en el mismo sitio: banda lateral (barras, QR con su KEY, cfsCode, nombre, descarga, huella y texto legal, sello), arriba página y «Requested by», abajo página, «Requested by» y Verify.' )
-			. $fila( 'Página', '«Page: x/y»: x es el número de esta hoja e y el total de hojas del cfsData.' )
+			. $fila( 'Tamaño', 'A4 vertical (210 × 297 mm).' )
+			. $fila( 'Márgenes', 'Arriba 6,1 mm (17,2 pt) · derecha 6,3 mm (18 pt) · abajo 15 mm (42,4 pt) · izquierda 6,6 mm (18,7 pt). En todas las hojas.' )
 			. '</tbody></table></div>';
 		$o .= '<h2 class="acento-lima-fino">Dos clases de hoja</h2>';
-		$o .= '<p>Como dice el manual (lámina 0.1), hay dos clases de hoja y las dos respetan siempre los mismos espacios: las que traducen la transmisión a lenguaje natural para que se entienda, y las que contienen copia de los contenidos transmitidos. El logotipo de Confirmsign solo va en las primeras; en las de contenido, arriba a la derecha va «You can verify this document on», como en las láminas 3 del manual.</p>';
+		$o .= '<p>Hay dos páginas, aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos. (Lámina 0.1)</p><p>En el reflejo de los contenidos emitidos por remitente, hemos de incorporar la línea corporativa que el cliente utilizó a tal efecto. En la parte superior e inferior del documento se reserva un espacio proporcional al que el cliente compuso para exponer en todas las páginas que contengan el contenido emitido. (Lámina 3.1)</p>';
 		/* 03-12-2026 22:45 (Frankie: «no estás respetando estas dos opciones de márgenes… lee los comentarios en magenta»): las medidas de la hoja de contenido, con las palabras de la lámina 3.1. */
 		$o .= '<div class="cuadro-datos"><table><tbody>'
 			. $fila( 'Cabecera del emisor', 'Cabecera corporativa definida por el usuario emisor como su línea corporativa. Aparecerá en todas las páginas como parte superior. De 51,8 a 112,5 pt desde arriba.' )
@@ -257,6 +255,10 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		}
 		$menu .= '</nav>';
 		/* 03-12-2026 22:55 (Frankie: «es puto relleno de campos que no hacen nada»): fuera la lista de piezas de la página; las piezas y sus notas quedan solo aquí, en cfs_nd_casos(), para trabajar. */
+		/* 03-12-2026 23:00 (Frankie: «¿por qué no estás tomando los textos correctos que hablan de cada asunto en el documento origen en lugar de hacer inventos?»):
+		 * el texto de cada lámina es el del manual de 2024, tal cual (la entrada en negrita y los párrafos), solo con las erratas corregidas. */
+		$texto = '';
+		foreach ( $casos[ $slug ]['texto'] as $i => $par ) { $texto .= '<p>' . ( 0 === $i ? '<b>' . esc_html( $par ) . '</b>' : esc_html( $par ) ) . '</p>'; }
 		$ficha = '';
 		if ( $d && ! empty( $d['hilo'] ) && is_array( $d['hilo'] ) ) {
 			$ficha = '<h2 class="acento-lima-fino">Envío de prueba</h2><div class="cuadro-datos"><table><tbody>';
@@ -267,7 +269,7 @@ if ( ! function_exists( 'cfs_nd_servir' ) ) {
 		$o .= '<header class="cabecera"><div class="cabecera-arriba"><a class="cabecera-logo" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '"><img src="https://tatanka-sandbox.confirmsign.com/cfs-logo.png" alt="Confirmsign"></a><span class="cabecera-usuario"><img class="cabecera-avatar" src="' . esc_url( get_avatar_url( $u->ID, array( 'size' => 64 ) ) ) . '" alt=""><span>' . esc_html( $u->display_name ) . '</span></span></div>';
 		$o .= '<nav class="cabecera-menu" aria-label="nexoDATA"><a class="cabecera-opcion" href="' . esc_url( home_url( '/nexoDATA/' ) ) . '" aria-current="page">Láminas</a></nav></header>';
 		$o .= '<main class="contenedor"><nav class="miga"><a href="' . esc_url( home_url( '/nexoDATA/' ) ) . '">nexoDATA</a><span>' . esc_html( $casos[ $slug ][0] ) . '</span></nav>';
-		$o .= '<div class="reticula"><aside class="col-3">' . $menu . '</aside><div class="col-9"><h1 class="titulo-pagina">' . esc_html( $casos[ $slug ][0] ) . '</h1>' . $ficha;
+		$o .= '<div class="reticula"><aside class="col-3">' . $menu . '</aside><div class="col-9"><h1 class="titulo-pagina">' . esc_html( $casos[ $slug ][0] ) . '</h1>' . $texto . $ficha;
 		if ( $d ) {
 			/* Quién pide el cfsData: pieza «Fila de chips» del manual (Filtros y orden; el elegido, «chip-elegida»). */
 			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
