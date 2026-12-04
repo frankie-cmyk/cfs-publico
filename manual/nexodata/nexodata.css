@@ -89,3 +89,5 @@
 .hoja .nd-av-sms{position:relative;width:194pt;margin:8pt auto 0;padding:9pt 14pt 12pt 22pt;box-sizing:border-box;font-weight:700}
 .hoja .nd-av-sms svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .hoja .nd-av-sms p{margin:0;position:relative}
+/* Página siguiente cuando un bloque no cabe (04-12-2026 17:27): la segunda hoja va debajo de la primera, con el mismo aire. */
+.nd-hoja-sigue{margin-top:var(--ttk-espacio-24)}

@@ -155,7 +155,7 @@
     var dd = d.destino || {}, de = d.emisor || {};
     if (a) {
       var c = a.cabecera || {}, p = a.pie || {};
-      o += '<p class="nd-av-frase">Reflejo del aviso de la notificación que se ha enviado al email: ' + b(dd.email) + ' y que el emisor ' + b(de.email) + ' desde el canal email.</p>' +
+      o += '<div class="nd-av-grupo"><p class="nd-av-frase">Reflejo del aviso de la notificación que se ha enviado al email: ' + b(dd.email) + ' y que el emisor ' + b(de.email) + ' desde el canal email.</p>' +
         '<div class="nd-av-caja">' +
         (c.img ? '<img class="nd-av-cab" src="' + esc(c.img) + '" alt="">' : '') +
         '<p class="nd-av-txt">' + esc(a.texto) + '</p>' +
@@ -164,14 +164,34 @@
         '<p class="nd-av-txt nd-av-enlace">Si no funciona el botón, copia el enlace correspondiente y pégalo en el navegador.<br>' + esc(a.enlace) + '</p>' +
         ((p.izq || p.img || p.der) ? '<div class="nd-av-pie"><div>' + (p.izq || []).map(function (x) { return x[1] ? b(x[0]) + esc(x[2] || '') : esc(x[0]); }).join('<br>') + '</div>' +
           (p.img ? '<img src="' + esc(p.img) + '" alt="">' : '<div class="nd-av-der">' + (p.der || []).map(esc).join('<br>') + '</div>') + '</div>' : '') +
-        '</div>';
+        '</div></div>';
     }
     if (s) {
-      o += '<p class="nd-av-frase' + (a ? ' nd-av-otra' : '') + '">Reflejo del aviso de la notificación que se ha enviado al SMS: ' + b(dd.telefono) + ' y que el emisor ' + b(de.telefono) + ' desde el canal SMS.</p>' +
+      o += '<div class="nd-av-grupo"><p class="nd-av-frase' + (a ? ' nd-av-otra' : '') + '">Reflejo del aviso de la notificación que se ha enviado al SMS: ' + b(dd.telefono) + ' y que el emisor ' + b(de.telefono) + ' desde el canal SMS.</p>' +
         '<div class="nd-av-sms"><svg viewBox="0 0 200 76" preserveAspectRatio="none" aria-hidden="true"><path d="M19 1 H189 Q199 1 199 11 V64 Q199 74 189 74 H24 Q19 74 15 71.5 Q10 75 1 74.5 Q8 70 9 62 V11 Q9 1 19 1 Z" fill="none" stroke="currentColor" stroke-width=".7" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
-        '<p>' + esc(s.texto) + ' ' + esc(s.enlace) + '</p></div>'; /* el SMS real sigue el texto con el enlace en la misma línea («…a través de https://…») */
+        '<p>' + esc(s.texto) + ' ' + esc(s.enlace) + '</p></div></div>'; /* el SMS real sigue el texto con el enlace en la misma línea («…a través de https://…») */
     }
     return o + '</div>';
+  };
+  /* Salto de página (04-12-2026 17:27, Frankie: «¿lo ves tú? ¿sabes cómo resolverlo?»): ningún bloque se parte ni se sale de la hoja.
+   * Si un bloque del reflejo del aviso pasa del margen de impresión (y 799,5; se deja aire hasta 790), ese bloque y los siguientes pasan a la página siguiente,
+   * que es otra hoja de resumen con la misma línea corporativa, empezando donde empieza el contenido de la primera (y 101,08). */
+  var sigue = function (el, d) {
+    if ('contenido' === d.tipo || 'sigue' === d.tipo) { return; }
+    var vieja = el.parentNode && el.parentNode.querySelector('.nd-hoja-sigue'); if (vieja) { vieja.remove(); }
+    var av = el.querySelector('.nd-aviso'); if (!av) { return; }
+    var esc2 = (el.getBoundingClientRect().width / el.offsetWidth) || 1, top = el.getBoundingClientRect().top, fuera = [];
+    av.querySelectorAll('.nd-av-grupo').forEach(function (g) { if (fuera.length || (g.getBoundingClientRect().bottom - top) / esc2 * 0.75 > 790) { fuera.push(g); } });
+    if (!fuera.length) { return; }
+    var pg = String(d.pagina || '').split('/'), n2 = document.createElement('div');
+    n2.className = 'hoja nd-hoja-sigue';
+    el.parentNode.insertBefore(n2, el.nextSibling);
+    return window.cfsNexoHoja(n2, Object.assign({}, d, { tipo: 'sigue', pagina: (pg.length === 2 && +pg[0] ? (+pg[0] + 1) + '/' + pg[1] : d.pagina) })).then(function () {
+      var c = document.createElement('div'); c.className = 'a nd-aviso'; c.style.top = '101.08pt';
+      fuera.forEach(function (g, i) { if (!i) { var f = g.querySelector('.nd-av-otra'); if (f) { f.classList.remove('nd-av-otra'); } } c.appendChild(g); });
+      n2.appendChild(c);
+      if (!av.querySelector('.nd-av-grupo')) { av.remove(); }
+    });
   };
   window.cfsNexoHoja = function (el, d) {
     return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg'), trae('/manual/nexodata/trama-vinculante.svg?v=7eea741')]).then(function (r) {
@@ -199,11 +219,13 @@
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) + paquete(d) + vinculante(d, r[6].replace('<svg ', '<svg style="width:100%;height:100%;display:block" '), r[5].replace('<svg ', '<svg style="width:100%;height:auto;display:block" ')) + aviso(d) ) + guias(d);
+        ( 'contenido' === d.tipo || 'sigue' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) + paquete(d) + vinculante(d, r[6].replace('<svg ', '<svg style="width:100%;height:100%;display:block" '), r[5].replace('<svg ', '<svg style="width:100%;height:auto;display:block" ')) + aviso(d) ) + guias(d);
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });
         flujo(el);
+        return sigue(el, d);
+      }).then(function () {
         el.dataset.listo = 1;
       });
     });
