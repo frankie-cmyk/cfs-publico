@@ -95,7 +95,7 @@
         '<div class="a nd-asunto" data-flujo="asunto" data-p="' + i + '"' + (i ? '' : ' data-bloque="Paquete de canal"') + '>' + esc(p.asunto) + '</div>' +
         '<div class="a nd-raya-gruesa" data-flujo="raya" data-p="' + i + '" style="left:170.14pt;top:278.08pt;width:389.6pt"></div>';
       (p.resguardos || []).forEach(function (e) {
-        o += '<div class="a nd-resguardo" data-flujo="resg" data-p="' + i + '" style="top:280.39pt"><b>' + esc(e.titulo) + ':</b> ' + b(e.fecha + ' ' + e.hora + ' - (' + e.horaGMT + ' GMT)') +
+        o += '<div class="a nd-resguardo" data-flujo="resg" data-p="' + i + '" style="top:280.39pt"><b>' + esc(e.titulo) + (e.fecha ? ':</b> ' + b(e.fecha + ' ' + e.hora + ' - (' + e.horaGMT + ' GMT)') : '</b>') + /* 16:37: el resguardo postal no lleva fecha propia (cfsData postal de MRW). */
           (e.ip ? '<br>IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador || '') + (e.dispositivo ? ' - Dispositivo: ' + b(e.dispositivo) : '') : '') +
           (e.origen ? '<br>Lo registra: ' + b(e.origen) : '') + /* 16:30: resguardos automáticos o del postal (Dove, Confirmsign, centro de impresión, compañía postal). */
           (e.textos || []).map(function (x) { return '<br>' + esc(x[0]) + ': ' + b(x[1]); }).join('') + '</div>' + /* 15:45: textos de los botones de una respuesta, como el bloque «Conformidad» del cfsData antiguo. */
