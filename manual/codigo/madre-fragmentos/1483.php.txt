@@ -430,7 +430,8 @@ Estilo (A4, pt)
 		$estados = array( 'envio' => 'ENVIO', 'envio-sms' => 'ENVIO SMS', 'entrega' => 'ENTREGA', 'entrega-sms' => 'ENTREGA SMS', 'lectura' => 'LECTURA', 'lectura-sms' => 'LECTURA SMS', 'r-email' => 'R. EMAIL', 'r-email-pos' => 'R. EMAIL POSITIVA', 'r-email-neg' => 'R. EMAIL NEGATIVA', 'r-sms' => 'R. SMS', 'r-sms-pos' => 'R. SMS POSITIVA', 'r-sms-neg' => 'R. SMS NEGATIVA', 'rechazado' => 'RECHAZADO', 'rehusado' => 'REHUSADO', 'anulado' => 'ANULADO', 'factura' => 'FACTURA PAGADA', 'desconocido' => 'DESCONOCIDO', 'destruido' => 'DESTRUIDO' );
 		$ej_estado = array(); foreach ( $ejs as $k => $e ) { if ( ! empty( $e['estado'] ) && ! isset( $ej_estado[ $e['estado'] ] ) ) { $ej_estado[ $e['estado'] ] = $k; } }
 		$estado  = isset( $_GET['estado'] ) ? sanitize_key( wp_unslash( $_GET['estado'] ) ) : '';
-		if ( '0-7' !== $slug || ! empty( $_GET['ej'] ) ) { $estado = ''; } elseif ( ! isset( $estados[ $estado ] ) ) { $estado = 'lectura'; }
+		/* 15:52 (Frankie: «?caso=0-7&ej=canal-certificado no lo veo»): en la 0.7 siempre salen los estados; si se llega con un envío (?ej=), se abre su estado. */
+		if ( '0-7' !== $slug ) { $estado = ''; } else { $ej_get = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : ''; if ( ! isset( $estados[ $estado ] ) ) { $estado = ( '' !== $ej_get && ! empty( $ejs[ $ej_get ]['estado'] ) ) ? $ejs[ $ej_get ]['estado'] : 'lectura'; } }
 		$ej_canal = array(); foreach ( $ejs as $k => $e ) { if ( ! empty( $e['canal'] ) && ! isset( $ej_canal[ $e['canal'] ] ) ) { $ej_canal[ $e['canal'] ] = $k; } }
 		$ej_pedido = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : '';
 		/* 04-12-2026 11:44 (Frankie: «cada vez que cambio de pestaña se recarga toda la página», elige la 1): los datos de cada botón de encima de la hoja
