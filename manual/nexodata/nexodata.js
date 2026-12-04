@@ -180,17 +180,43 @@
     var c = d.contenido; if (!c) { return ''; }
     var s = 502.98 / 600, k = s * 4 / 3, o = '', hb = 60.65 * 0.82;
     if (c.cabecera && c.cabecera.img) { o += '<img class="a nd-carta-cab" src="' + esc(c.cabecera.img) + '" alt="" style="left:' + (74.32 + (c.cabecera.x || 0) * s).toFixed(2) + 'pt;top:' + (51.83 + (60.65 - hb) / 2).toFixed(2) + 'pt;height:' + hb.toFixed(2) + 'pt">'; }
-    if (c.cuerpo) { o += '<div class="a nd-carta" style="left:74.32pt;top:112.48pt;width:600px;transform:scale(' + k.toFixed(4) + ');transform-origin:0 0">' + c.cuerpo + '</div>'; }
+    if (c.cuerpo) { o += '<div class="a nd-carta nd-carta-cuerpo" style="left:74.32pt;top:112.48pt;width:600px;transform:scale(' + k.toFixed(4) + ');transform-origin:0 0">' + c.cuerpo + '</div>'; }
     if (c.pie) { o += '<div class="a nd-carta" style="left:74.32pt;top:730.74pt;width:600px;transform:scale(' + k.toFixed(4) + ');transform-origin:0 0">' + c.pie + '</div>'; }
     return o;
   };
   var contenido = function (el, d, tras) {
     if (!d.contenido || 'contenido' === d.tipo || 'sigue' === d.tipo) { return; }
-    var vieja = el.parentNode && el.parentNode.querySelector('.nd-hoja-cont'); if (vieja) { vieja.remove(); }
+    if (el.parentNode) { el.parentNode.querySelectorAll('.nd-hoja-cont').forEach(function (v) { v.remove(); }); }
     var pg = String(d.pagina || '').split('/'), n = (tras && tras !== el) ? 3 : 2, h = document.createElement('div');
     h.className = 'hoja nd-hoja-cont';
     (tras || el).parentNode.insertBefore(h, (tras || el).nextSibling);
-    return window.cfsNexoHoja(h, Object.assign({}, d, { tipo: 'contenido', pagina: (pg.length === 2 ? n + '/' + pg[1] : d.pagina) }));
+    return window.cfsNexoHoja(h, Object.assign({}, d, { tipo: 'contenido', pagina: (pg.length === 2 ? n + '/' + pg[1] : d.pagina) })).then(function () { return partir(h, d); });
+  };
+  /* Salto de página del contenido (04-12-2026, lámina 3.1: «una imagen nunca se corta: si no cabe, pasa entera a la página siguiente»).
+   * Si un párrafo o una imagen de la carta pasa del final de la zona de contenido (y 722,74; se deja aire hasta 712), pasa entero, con los que le siguen,
+   * a otra hoja de contenido con la misma cabecera y el mismo pie de la carta. Se repite hasta que todo cabe. */
+  var partir = function (h, d) {
+    var cu = h.querySelector('.nd-carta-cuerpo'), w = cu && cu.firstElementChild; if (!w) { return; }
+    var esc2 = (h.getBoundingClientRect().width / h.offsetWidth) || 1, top = h.getBoundingClientRect().top, fuera = [];
+    [].slice.call(w.children).forEach(function (b, i) { if (fuera.length || (i && (b.getBoundingClientRect().bottom - top) / esc2 * 0.75 > 712)) { fuera.push(b); } });
+    if (!fuera.length) { return; }
+    var n = document.createElement('div'); n.className = 'hoja nd-hoja-cont';
+    h.parentNode.insertBefore(n, h.nextSibling);
+    return window.cfsNexoHoja(n, Object.assign({}, d, { tipo: 'contenido' })).then(function () {
+      var cu2 = n.querySelector('.nd-carta-cuerpo'), w2 = w.cloneNode(false);
+      fuera.forEach(function (b) { w2.appendChild(b); });
+      cu2.innerHTML = ''; cu2.appendChild(w2);
+      return partir(n, d);
+    });
+  };
+  /* Numeración (04-12-2026): las hojas se numeran en orden (resumen, la que sigue, las de contenido). El total es el del cfsData real,
+   * o el número de hojas si salen más. */
+  var numera = function (el, d) {
+    var hs = [el], x = el.nextElementSibling;
+    while (x && (x.classList.contains('nd-hoja-sigue') || x.classList.contains('nd-hoja-cont'))) { hs.push(x); x = x.nextElementSibling; }
+    var pg = String(d.pagina || '').split('/'); if (pg.length !== 2) { return; }
+    var t = Math.max(+pg[1] || 0, hs.length);
+    hs.forEach(function (hh, i) { hh.querySelectorAll('.pag').forEach(function (e) { var s = e.querySelector('span'); if (s && /^Page/.test(e.textContent)) { s.textContent = (i + 1) + '/' + t; } }); });
   };
   /* Salto de página (04-12-2026 17:27, Frankie: «¿lo ves tú? ¿sabes cómo resolverlo?»): ningún bloque se parte ni se sale de la hoja.
    * Si un bloque del reflejo del aviso pasa del margen de impresión (y 799,5; se deja aire hasta 790), ese bloque y los siguientes pasan a la página siguiente,
@@ -247,6 +273,7 @@
       }).then(function () {
         return contenido(el, d, el.parentNode ? el.parentNode.querySelector('.nd-hoja-sigue') : null);
       }).then(function () {
+        if (!d.tipo) { numera(el, d); }
         el.dataset.listo = 1;
       });
     });
