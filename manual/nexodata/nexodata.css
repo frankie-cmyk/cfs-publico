@@ -96,6 +96,3 @@
 .hoja .nd-carta{font-weight:400;line-height:normal}
 .hoja .nd-carta img{display:inline-block;max-width:none}
 .hoja .nd-carta-cab{display:block;width:auto}
-/* 3.1 · solo texto: los párrafos de la carta a todo el ancho de los márgenes, 6 pt entre ellos (7,16 px de la carta a escala 502,98/600) */
-.hoja .nd-carta-texto{width:600px;font:12px/18px 'Open Sans',sans-serif}
-.hoja .nd-carta-texto p{margin:0 0 7.16px}
