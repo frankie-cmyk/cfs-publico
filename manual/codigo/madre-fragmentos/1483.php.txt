@@ -466,7 +466,7 @@ Imágenes
 		if ( in_array( $slug, array( '0-6', '0-8' ), true ) && '' === $canal && empty( $_GET['ej'] ) ) { $canal = 'certificado'; }
 		/* 3.1 (04-12-2026 18:19, Frankie: «estamos con el contenido, ya no hay que hacer todas las permutaciones, solo mostrar opciones con el componente texto»):
 		 * en la 3.1 no hay canales ni estados; tres opciones de contenido, cada una con un envío real, y solo sus hojas de contenido. */
-		$conts = array( 'carta' => array( 'Carta con cabecera, pie e imágenes', '' ), 'texto' => array( 'Solo texto', 'estado-rehusado' ), 'largo' => array( 'Texto largo', 'estado-envio' ) );
+		$conts = array( 'carta' => array( 'Carta con cabecera, pie e imágenes', 'canal-certificado' ), 'texto' => array( 'Solo texto', 'estado-rehusado' ), 'largo' => array( 'Texto largo', 'estado-envio' ) );
 		$cont  = isset( $_GET['cont'] ) ? sanitize_key( wp_unslash( $_GET['cont'] ) ) : '';
 		if ( '3-1' !== $slug ) { $cont = ''; } elseif ( ! isset( $conts[ $cont ] ) ) { $cont = 'carta'; } /* 18:25 (Frankie: «tú qué ves aquí: …?caso=3-1&ej=canal-mixto»): en la 3.1 un envío de otra lámina (?ej=) no cuenta; siempre salen las opciones de contenido. */
 		/* 04-12-2026 13:46 (Frankie: «haz o busca todos los estados vinculantes para crear esa lámina»; «aplícalo y los vemos en la web»): en la 0.7, una opción por estado.
@@ -505,7 +505,7 @@ Imágenes
 		$arma_est = function ( $como, $k ) use ( $arma, $ej_estado, $slug ) { if ( ! isset( $ej_estado[ $k ] ) ) { $pin = cfs_nd_pintados(); if ( isset( $pin[ $k ] ) ) { $d = cfs_nd_datos( $slug, $como ); unset( $d['paquete'] ); $d['descarga'] = '20/04/2026 - 10:15:00 GMT'; $d['cabecera'] = array_merge( $d['cabecera'], array( 'fecha' => '20/04/26', 'horaES' => '12:15:00', 'horaGMT' => '10:15:00' ) ); return array( 'd' => array_merge( $d, $pin[ $k ] ), 'ej' => '', 'pend' => false, 'pinta' => true ); } return array( 'd' => null, 'ej' => '', 'pend' => true ); } return $arma( $como, '', $ej_estado[ $k ] ); };
 		/* 18:22 (Frankie: «pon este puto ejemplo»): la carta es la hoja de muestra del manual (KEY 7dgU0uf, página 2/24) con la carta HELLO de la prueba 1. */
 		$hello = isset( $ejs['canal-certificado']['contenido'] ) ? $ejs['canal-certificado']['contenido'] : null;
-		$solo = function ( $x ) use ( $slug, $hello ) { if ( '3-1' === $slug && ! empty( $x['d'] ) ) { if ( empty( $x['d']['contenido'] ) && $hello ) { $x['d']['contenido'] = $hello; } $x['d']['tipo'] = 'contenido'; $x['d']['solo'] = true; } return $x; };
+		$solo = function ( $x ) use ( $slug, $hello ) { if ( '3-1' === $slug && ! empty( $x['d'] ) ) { if ( empty( $x['d']['contenido'] ) && $hello ) { $x['d']['contenido'] = $hello; } return $x; /* 18:27 (Frankie: «tienen que estar todos los pasos previos… estamos mostrando paso a paso cada componente del cfsData»): la 3.1 es el cfsData entero hasta el contenido (resumen 0.1 a 0.8, aviso y hojas de contenido); las opciones solo cambian el contenido. */ $x['d']['tipo'] = 'contenido'; $x['d']['solo'] = true; } return $x; };
 		$st = ( '' !== $estado ) ? $arma_est( $como, $estado ) : $solo( $arma( $como, $canal, $ej_pedido ) ); $ej = $st['ej']; $pend = $st['pend']; if ( $st['d'] ) { $d = $st['d']; }
 		$opciones = array(); $sel_canal = ( '' !== $canal ) ? array( $canal ) : array( '' );
 		if ( in_array( $slug, array( '0-5', '0-6', '0-8' ), true ) ) { $sel_canal = array_merge( array( '' === $canal ? '' : $canal ), array_keys( $canales ) ); }
