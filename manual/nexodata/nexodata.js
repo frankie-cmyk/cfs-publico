@@ -78,7 +78,7 @@
     var e = d.imposicion, b = function (x) { return '<b>' + esc(x) + '</b>'; };
     return '<div class="a nd-raya-gruesa" style="left:170.14pt;top:223.46pt;width:389.6pt"></div>' +
       '<div class="a nd-resguardo" data-bloque="Resguardo de imposición"><b>RESGUARDO DE IMPOSICIÓN:</b> ' + b(e.fecha + ' ' + e.hora + ' - (' + e.horaGMT + ' GMT)') + '<br>' +
-      'IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador) + '</div>' +
+      'IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador) + (e.dispositivo ? ' - Dispositivo: ' + b(e.dispositivo) : '') + '</div>' +
       '<div class="a nd-raya-fina" style="left:183.45pt;top:248.7pt;width:357.6pt"></div>';
   };
   /* 0.5 · Paquete de canal (lámina 1.1, caso mínimo: correo): asunto y resguardo de la intervención del canal.
@@ -96,7 +96,7 @@
         '<div class="a nd-raya-gruesa" data-flujo="raya" data-p="' + i + '" style="left:170.14pt;top:278.08pt;width:389.6pt"></div>';
       (p.resguardos || []).forEach(function (e) {
         o += '<div class="a nd-resguardo" data-flujo="resg" data-p="' + i + '" style="top:280.39pt"><b>' + esc(e.titulo) + ':</b> ' + b(e.fecha + ' ' + e.hora + ' - (' + e.horaGMT + ' GMT)') +
-          (e.ip ? '<br>IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador || '') : '') + '</div>' +
+          (e.ip ? '<br>IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador || '') + (e.dispositivo ? ' - Dispositivo: ' + b(e.dispositivo) : '') : '') + '</div>' +
           '<div class="a nd-raya-fina" data-flujo="fina" data-p="' + i + '" style="left:183.45pt;top:299.67pt;width:357.6pt"></div>';
       });
     });
