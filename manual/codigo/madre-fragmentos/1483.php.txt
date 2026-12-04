@@ -398,10 +398,14 @@ Estilo (A4, pt)
 		$canal   = isset( $_GET['canal'] ) ? sanitize_key( wp_unslash( $_GET['canal'] ) ) : '';
 		if ( ! isset( $canales[ $canal ] ) ) { $canal = ''; }
 		$ej_canal = array(); foreach ( $ejs as $k => $e ) { if ( ! empty( $e['canal'] ) && ! isset( $ej_canal[ $e['canal'] ] ) ) { $ej_canal[ $e['canal'] ] = $k; } }
-		$ej  = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : '';
-		if ( '' !== $canal ) { $ej = isset( $ej_canal[ $canal ] ) ? $ej_canal[ $canal ] : ''; }
-		if ( '' !== $ej && isset( $ejs[ $ej ] ) && $d ) {
-			$niveles = array( 'muestra' => array(), 'muestra-cabecera' => array( 'cabecera' ), 'muestra-emisor' => array( 'cabecera', 'emisor' ), 'muestra-destino' => array( 'cabecera', 'emisor', 'destino' ), 'muestra-imposicion' => array( 'cabecera', 'emisor', 'destino', 'imposicion' ), 'muestra-paquete' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-vinculante' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) );
+		$ej_pedido = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : '';
+		/* 04-12-2026 11:44 (Frankie: «cada vez que cambio de pestaña se recarga toda la página», elige la 1): los datos de cada botón de encima de la hoja
+		 * («Solicitado por…» y los canales) van ya en la página; al pulsar, solo se vuelve a pintar la hoja, sin recargar. $arma da los datos de una opción. */
+		$niveles = array( 'muestra' => array(), 'muestra-cabecera' => array( 'cabecera' ), 'muestra-emisor' => array( 'cabecera', 'emisor' ), 'muestra-destino' => array( 'cabecera', 'emisor', 'destino' ), 'muestra-imposicion' => array( 'cabecera', 'emisor', 'destino', 'imposicion' ), 'muestra-paquete' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-vinculante' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) );
+		$arma = function ( $como, $canal, $ej ) use ( $slug, $casos, $ejs, $ej_canal, $niveles ) {
+			$d = cfs_nd_datos( $slug, $como );
+			if ( '' !== $canal ) { $ej = isset( $ej_canal[ $canal ] ) ? $ej_canal[ $canal ] : ''; if ( '' === $ej ) { return array( 'd' => null, 'ej' => '', 'pend' => true ); } }
+			if ( '' === $ej || ! isset( $ejs[ $ej ] ) || ! $d ) { return array( 'd' => $d, 'ej' => '', 'pend' => false ); }
 			$nivel = isset( $niveles[ $casos[ $slug ]['datos'] ] ) ? $niveles[ $casos[ $slug ]['datos'] ] : array();
 			$r = $ejs[ $ej ]; $vi = isset( $r['vistas'][ $como ] ) ? $r['vistas'][ $como ] : null; unset( $r['vistas'] );
 			if ( $vi ) { $r = array_merge( $r, $vi ); } else { $r = array_merge( $r, array( 'key' => '———', 'pagina' => '—', 'descarga' => '——/——/—— - ——:——:—— GMT', 'cabecera' => array( 'fecha' => '——/——/——', 'horaES' => '——:——:——', 'horaGMT' => '——:——:——' ) ) ); }
@@ -410,8 +414,12 @@ Estilo (A4, pt)
 			if ( in_array( 'paquete', $nivel, true ) ) { $nivel[] = 'paquetes'; }
 			foreach ( $nivel as $b ) { if ( isset( $r[ $b ] ) && $r[ $b ] ) { $n[ $b ] = $r[ $b ]; } }
 			if ( isset( $n['cabecera'] ) ) { $n['cabecera']['solicitado'] = $q2[ $como ][0]; }
-			$d = $n;
-		} else { $ej = ''; }
+			return array( 'd' => $n, 'ej' => $ej, 'pend' => false );
+		};
+		$st = $arma( $como, $canal, $ej_pedido ); $ej = $st['ej']; $pend = $st['pend']; if ( $st['d'] ) { $d = $st['d']; }
+		$opciones = array(); $sel_canal = ( '' !== $canal ) ? array( $canal ) : array( '' );
+		if ( '0-5' === $slug ) { $sel_canal = array_merge( array( '' === $canal ? '' : $canal ), array_keys( $canales ) ); }
+		foreach ( array_keys( cfs_nd_quien() ) as $qc ) { foreach ( array_unique( $sel_canal ) as $cn ) { $o1 = $arma( $qc, $cn, '' === $cn ? $ej_pedido : '' ); $opciones[ $qc . '|' . ( '' !== $cn ? $cn : 'ej:' . $ej_pedido ) ] = $o1; } }
 		$v    = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( $f ) . '_ult', '' ) ), 0, 8 ); };
 		$head = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">'
 			. '<link rel="preload" href="/manual/estilos/fonts/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>'
@@ -420,7 +428,7 @@ Estilo (A4, pt)
 			. '<link rel="stylesheet" href="/manual/manual.css?v=' . $v( 'manual.css' ) . '">'
 			. '<link rel="stylesheet" href="/manual/nexodata/nexodata.css?v=' . $v( 'nexodata/nexodata.css' ) . '"><script src="/manual/nexodata/nexodata.js?v=' . $v( 'nexodata/nexodata.js' ) . '"></script>'
 			. '<script defer src="/manual/estilos/cfs-marca.js?v=' . $v( 'estilos/cfs-marca.js' ) . '"></script>';
-		$pinta = ( $d && ! ( '' !== $canal && '' === $ej ) ) ? '<script>window.cfsNexoData=' . wp_json_encode( $d ) . ';cfsNexoHoja(document.getElementById("nd-hoja"),window.cfsNexoData);var nc=document.getElementById("nd-hoja-contenido");if(nc){cfsNexoHoja(nc,Object.assign({},window.cfsNexoData,{tipo:"contenido",pagina:"2/24"}));}</script>' : '';
+		$pinta = $d ? '<script>window.cfsNexoData=' . wp_json_encode( $d ) . ';window.cfsNdOpciones=' . wp_json_encode( $opciones ) . ';' . ( $pend ? '' : 'cfsNexoHoja(document.getElementById("nd-hoja"),window.cfsNexoData);var nc=document.getElementById("nd-hoja-contenido");if(nc){cfsNexoHoja(nc,Object.assign({},window.cfsNexoData,{tipo:"contenido",pagina:"2/24"}));}' ) . '</script>' : '';
 		header( 'Content-Type: text/html; charset=utf-8' );
 		if ( isset( $_GET['hoja'] ) && $d ) {
 			echo $head . '</head><body class="nd-solo"><div class="hoja" id="nd-hoja"></div>' . $pinta . '</body></html>'; // phpcs:ignore
@@ -453,21 +461,31 @@ Estilo (A4, pt)
 		if ( $d ) {
 			/* 23:15: vuelven las tres opciones (emisor, receptor, notario) y «Ver los márgenes», que pidió Frankie y quité por error. */
 			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
-			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k . ( $ej ? '&ej=' . $ej : '' ) ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
+			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k . ( '' !== $canal ? '&canal=' . $canal : ( $ej ? '&ej=' . $ej : '' ) ) ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
 			$o .= '</div>';
 			if ( '0-5' === $slug ) {
 				$o .= '<div class="filtro-chips nd-canal" role="group" aria-label="Canal de emisión">';
 				foreach ( $canales as $k => $nom ) { $sel = ( $k === $canal ) || ( '' === $canal && '' !== $ej && isset( $ejs[ $ej ]['canal'] ) && $ejs[ $ej ]['canal'] === $k ); $o .= '<a class="chip' . ( $sel ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=0-5&como=' . $como . '&canal=' . $k ) ) . '"' . ( $sel ? ' aria-current="true"' : '' ) . '>' . esc_html( $nom ) . '</a>'; }
 				$o .= '</div>';
 			}
-			if ( '' !== $canal && '' === $ej ) { $o .= '<p>Pendiente: todavía no hay un envío real con ' . esc_html( $canales[ $canal ] ) . '.</p>'; }
-			else {
+			$o .= '<p class="nd-pendiente"' . ( $pend ? '' : ' hidden' ) . '>Pendiente: todavía no hay un envío real con <span>' . esc_html( '' !== $canal ? $canales[ $canal ] : '' ) . '</span>.</p>';
+			$o .= '<div class="nd-con-hoja"' . ( $pend ? ' hidden' : '' ) . '>';
 			$o .= '<p class="filtro-chips"><button type="button" class="chip" aria-pressed="false" onclick="var on=document.body.classList.toggle(\'nd-con-guias\');this.setAttribute(\'aria-pressed\',on);this.classList.toggle(\'chip-elegida\',on);this.textContent=on?\'Quitar los márgenes\':\'Ver los márgenes\'">Ver los márgenes</button></p>';
 			$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
 			if ( ! empty( $casos[ $slug ]['explica'] ) ) { $o .= cfs_nd_explica(); }
-			}
+			$o .= '</div>';
 		}
 		if ( '0-0' === $slug ) { $o = str_replace( '<button type="button" class="chip" aria-pressed="false"', '<button type="button" class="chip chip-elegida" aria-pressed="true"', $o ); $o = str_replace( ':\'Ver los márgenes\'">Ver los márgenes</button>', ':\'Ver los márgenes\'">Quitar los márgenes</button>', $o ); }
+		/* 11:44: los botones de encima de la hoja cambian la hoja sin recargar (los datos de cada opción van en window.cfsNdOpciones). */
+		$o .= '<script>document.addEventListener("click",function(e){var a=e.target.closest(".nd-quien a,.nd-canal a");if(!a||!window.cfsNdOpciones||e.metaKey||e.ctrlKey||e.shiftKey)return;var u=new URL(a.href),c=u.searchParams.get("como")||"emisor",cn=u.searchParams.get("canal")||"",k=c+"|"+(cn||"ej:"+(u.searchParams.get("ej")||"")),op=window.cfsNdOpciones[k];if(!op)return;e.preventDefault();'
+			. 'a.parentNode.querySelectorAll("a").forEach(function(x){var s=x===a;x.classList.toggle("chip-elegida",s);if(s){x.setAttribute("aria-current","true");}else{x.removeAttribute("aria-current");}});'
+			. 'var pe=document.querySelector(".nd-pendiente"),ch=document.querySelector(".nd-con-hoja");if(pe){pe.hidden=!op.pend;if(op.pend){pe.querySelector("span").textContent=a.textContent;}}if(ch){ch.hidden=op.pend;}'
+			. 'if(op.d){window.cfsNexoData=op.d;cfsNexoHoja(document.getElementById("nd-hoja"),op.d);var nc=document.getElementById("nd-hoja-contenido");if(nc){cfsNexoHoja(nc,Object.assign({},op.d,{tipo:"contenido",pagina:"2/24"}));}}'
+			. 'var fija=function(x,n,v){var w=new URL(x.href);if(v){w.searchParams.set(n,v);}else{w.searchParams.delete(n);}x.href=w.toString();};'
+			. 'document.querySelectorAll(".nd-quien a").forEach(function(x){fija(x,"canal",cn);fija(x,"ej",cn?"":op.ej);});document.querySelectorAll(".nd-canal a").forEach(function(x){fija(x,"como",c);});'
+			. 'document.querySelectorAll(".texto-menu a").forEach(function(x){fija(x,"ej",op.ej);});'
+			. 'document.querySelectorAll(".nd-ej-lista li a").forEach(function(x){fija(x,"como",c);var v=new URL(x.href).searchParams.get("ej")||"";var li=x.closest("li");var es=v===op.ej;li.classList.toggle("nd-ej-esta",es);x.textContent=es?"Viendo":"Ver";});'
+			. 'history.replaceState(null,"",a.href);});</script>';
 		/* «Copiar el código»: lo mismo que hace el manual (manual.js) con su caja de código. */
 		$o .= '<script>document.addEventListener("click",function(e){var cp=e.target.closest(".m-copiar");if(cp){var pre=cp.parentNode.querySelector("pre");var hecho=function(){cp.textContent="Copiado";setTimeout(function(){cp.textContent="Copiar el código";},1500);};if(navigator.clipboard){navigator.clipboard.writeText(pre.textContent).then(hecho,function(){});}}});</script>';
 		/* Pestaña lateral «Ejemplos» (la pieza «pestana-lateral» del manual, como «Pruebas» en el Verify de nexoTTK). */
