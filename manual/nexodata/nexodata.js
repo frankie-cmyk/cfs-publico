@@ -127,6 +127,8 @@
     });
     var dv = ultima - 299.67;
     if (Math.abs(dv) > 0.01) { el.querySelectorAll('.nd-vinc-frase,.nd-vinc-fecha,.nd-vinc-trama,.nd-vinc-sello,.nd-vinc-estado').forEach(function (e) { pon(e, parseFloat(getComputedStyle(e).top) * 0.75 + dv); }); }
+    /* 0.8: el reflejo del aviso va debajo de la trama del estado vinculante (manual: la frase en y 391, 19 pt bajo la trama, que acaba en 372,55). */
+    var av = q('.nd-aviso'); if (av) { pon(av, 372.55 + dv + 17.5); }
   };
   /* 0.6 · Resultado último estado vinculante (lámina 1.1). Medidas del manual: frase en x 183,47, base 312,45 (Poppins 7,24);
    * caja de fecha de x 182,69 a 546,53 y de y 321,77 a 333,86 (raya 0,25), texto en x 189, base 329,74 (Proxima 6 = Poppins 5,44);
@@ -140,6 +142,36 @@
       '<div class="a nd-vinc-trama">' + trama + '</div>' +
       '<div class="a nd-vinc-sello">' + sello + '</div>' +
       '<div class="a nd-vinc-estado" data-bloque="Último estado vinculante">' + esc(e.estado) + '</div>';
+  };
+  /* 0.8 · Reflejo del aviso (lámina 1.1 del manual de 2024; 04-12-2026, Frankie: «toma como referencia esta captura y usa los datos reales de un envío»;
+   * «tiene que salir lo mismo que cabecera y pie corporativo de la hoja de carta»; «usa HELLO»; el SMS en su globito, como el manual).
+   * Solo hay aviso en el eMail certificado y en el SMS: el eMail registrado lleva el contenido en el propio correo.
+   * Email: la frase y un recuadro con el aviso tal como se envió: cabecera de la carta, texto, «Para acceder…», botón VER MENSAJE, enlace cortado y pie de la carta.
+   * SMS: la frase y el texto del SMS con su enlace cortado, en un globito (vector). Sale debajo del estado vinculante. */
+  var aviso = function (d) {
+    var a = d.aviso, s = d.aviso_sms;
+    if (!a && !s) { return ''; }
+    var b = function (x) { return '<b>' + esc(x) + '</b>'; }, o = '<div class="a nd-aviso" data-bloque="Reflejo del aviso">';
+    var dd = d.destino || {}, de = d.emisor || {};
+    if (a) {
+      var c = a.cabecera || {}, p = a.pie || {};
+      o += '<p class="nd-av-frase">Reflejo del aviso de la notificación que se ha enviado al email: ' + b(dd.email) + ' y que el emisor ' + b(de.email) + ' desde el canal email.</p>' +
+        '<div class="nd-av-caja">' +
+        (c.img ? '<img class="nd-av-cab" src="' + esc(c.img) + '" alt="">' : '') +
+        '<p class="nd-av-txt">' + esc(a.texto) + '</p>' +
+        '<p class="nd-av-txt">Para acceder al mensaje pulsa sobre el siguiente botón:</p>' +
+        '<span class="nd-av-boton">VER MENSAJE</span>' +
+        '<p class="nd-av-txt nd-av-enlace">Si no funciona el botón, copia el enlace correspondiente y pégalo en el navegador.<br>' + esc(a.enlace) + '</p>' +
+        ((p.izq || p.img || p.der) ? '<div class="nd-av-pie"><div>' + (p.izq || []).map(function (x) { return x[1] ? b(x[0]) + esc(x[2] || '') : esc(x[0]); }).join('<br>') + '</div>' +
+          (p.img ? '<img src="' + esc(p.img) + '" alt="">' : '<div class="nd-av-der">' + (p.der || []).map(esc).join('<br>') + '</div>') + '</div>' : '') +
+        '</div>';
+    }
+    if (s) {
+      o += '<p class="nd-av-frase' + (a ? ' nd-av-otra' : '') + '">Reflejo del aviso de la notificación que se ha enviado al SMS: ' + b(dd.telefono) + ' y que el emisor ' + b(de.telefono) + ' desde el canal SMS.</p>' +
+        '<div class="nd-av-sms"><svg viewBox="0 0 200 76" preserveAspectRatio="none" aria-hidden="true"><path d="M19 1 H189 Q199 1 199 11 V64 Q199 74 189 74 H24 Q19 74 15 71.5 Q10 75 1 74.5 Q8 70 9 62 V11 Q9 1 19 1 Z" fill="none" stroke="currentColor" stroke-width=".7" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
+        '<p>' + esc(s.texto) + ' ' + esc(s.enlace) + '</p></div>'; /* el SMS real sigue el texto con el enlace en la misma línea («…a través de https://…») */
+    }
+    return o + '</div>';
   };
   window.cfsNexoHoja = function (el, d) {
     return Promise.all([sha(d.cfs + 'a'), sha(d.cfs + 'b'), sha(d.cfs + 'c'), sha(d.cfs + 'd'), trae('/manual/marca/logo-confirmsign.svg'), trae('/manual/nexodata/sello-certificacion.svg'), trae('/manual/nexodata/trama-vinculante.svg?v=7eea741')]).then(function (r) {
@@ -167,7 +199,7 @@
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) + paquete(d) + vinculante(d, r[6].replace('<svg ', '<svg style="width:100%;height:100%;display:block" '), r[5].replace('<svg ', '<svg style="width:100%;height:auto;display:block" ')) ) + guias(d);
+        ( 'contenido' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) + paquete(d) + vinculante(d, r[6].replace('<svg ', '<svg style="width:100%;height:100%;display:block" '), r[5].replace('<svg ', '<svg style="width:100%;height:auto;display:block" ')) + aviso(d) ) + guias(d);
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });

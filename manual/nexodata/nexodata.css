@@ -71,3 +71,21 @@
 .nd-ej-form{display:flex;flex-direction:column;gap:var(--ttk-espacio-12);margin-top:var(--ttk-espacio-8)}
 @media print{.nd-ej{display:none!important}}
 .nd-ej .campo-error[hidden]{display:none}
+/* 0.8 · Reflejo del aviso (04-12-2026, Frankie: la referencia de la lámina 1.1 del manual de 2024). Medidas del manual: frase en x 183,47 y 391 (Poppins 7,24);
+ * recuadro de x 170 a 559,6 y de y 419,6 a 688 (raya 0,5); cabecera arriba a la izquierda; textos centrados; botón de x 300,9 a 430,9 y de y 552,7 a 570,6, en gris;
+ * pie: lo de la izquierda en x 186 y lo de la derecha pegado a 546,8. El SMS va en su globito con el pico abajo a la izquierda. Todo en noche 800 (Frankie 17:23: «hay que pasar todo a negro»). Logos al tamaño de la carta: la carta de 600 px cabe en el recuadro (0,65 pt por px): cabecera 128 px = 83 pt, logo del pie 95 px = 62 pt (Frankie: «has reducido mucho los logos»). El globito del SMS, centrado (Frankie: «el sms, alineación central»). */
+.hoja .nd-aviso{left:170.14pt;top:390.05pt;width:389.46pt;font-size:7.24pt;line-height:9.6pt;font-weight:400}
+.hoja .nd-aviso b{font-weight:700}
+.hoja .nd-av-frase{margin:0 0 0 13.33pt;width:367pt}
+.hoja .nd-av-frase.nd-av-otra{margin-top:14pt}
+.hoja .nd-av-caja{margin-top:10.4pt;border:.5pt solid currentColor;padding:20.9pt 13pt 13pt 16.3pt}
+.hoja .nd-av-cab{display:block;width:83pt;height:auto;margin:0 0 12pt}
+.hoja .nd-av-txt{margin:0 0 9.6pt;text-align:center}
+.hoja .nd-av-boton{display:block;box-sizing:border-box;width:130pt;height:17.9pt;margin:2pt auto 5pt;border:.5pt solid currentColor;border-radius:3.2pt;color:inherit;font-weight:700;line-height:17.4pt;text-align:center;letter-spacing:.2pt}
+.hoja .nd-av-enlace{margin:0}
+.hoja .nd-av-pie{display:flex;justify-content:space-between;align-items:center;gap:12pt;margin-top:39pt}
+.hoja .nd-av-pie img{width:62pt;height:auto;display:block}
+.hoja .nd-av-der{text-align:right}
+.hoja .nd-av-sms{position:relative;width:194pt;margin:8pt auto 0;padding:9pt 14pt 12pt 22pt;box-sizing:border-box;font-weight:700}
+.hoja .nd-av-sms svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.hoja .nd-av-sms p{margin:0;position:relative}
