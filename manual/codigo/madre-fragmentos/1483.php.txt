@@ -463,7 +463,7 @@ Imágenes
 		$canales = array( 'certificado' => 'eMail certificado', 'registrado' => 'eMail registrado', 'sms' => 'SMS', 'mixto' => 'eMail certificado + SMS' );
 		$canal   = isset( $_GET['canal'] ) ? sanitize_key( wp_unslash( $_GET['canal'] ) ) : '';
 		if ( ! isset( $canales[ $canal ] ) ) { $canal = ''; }
-		if ( in_array( $slug, array( '0-6', '0-8', '3-1' ), true ) && '' === $canal && empty( $_GET['ej'] ) ) { $canal = 'certificado'; }
+		if ( in_array( $slug, array( '0-6', '0-8', '3-1' ), true ) && '' === $canal && ( empty( $_GET['ej'] ) || '3-1' === $slug ) ) { $canal = 'certificado'; }
 		/* 04-12-2026 13:46 (Frankie: «haz o busca todos los estados vinculantes para crear esa lámina»; «aplícalo y los vemos en la web»): en la 0.7, una opción por estado.
 		 * Fecha = la del último hilo real de la cuenta de Frankie que acabó en ese estado (Kraken, status.date y status.gmt). Sin fecha = no hay ninguno: pendiente. */
 		/* 15:45 (Frankie: «no puede estar leído si no tiene su ticket de lectura»; «examina los cfsData antiguos y crea los nuevos comparando, para que no inventes»):
@@ -475,6 +475,8 @@ Imágenes
 		/* 15:52 (Frankie: «?caso=0-7&ej=canal-certificado no lo veo»): en la 0.7 siempre salen los estados; si se llega con un envío (?ej=), se abre su estado. */
 		if ( '0-7' !== $slug ) { $estado = ''; } else { $ej_get = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : ''; if ( ! isset( $estados[ $estado ] ) ) { $estado = ( '' !== $ej_get && ! empty( $ejs[ $ej_get ]['estado'] ) ) ? $ejs[ $ej_get ]['estado'] : 'lectura'; } }
 		$ej_canal = array(); foreach ( $ejs as $k => $e ) { if ( ! empty( $e['canal'] ) && ! isset( $ej_canal[ $e['canal'] ] ) ) { $ej_canal[ $e['canal'] ] = $k; } }
+		/* 3.1 (04-12-2026 19:41, Frankie: «ponlo en la web»): por canal, cada opción es su propio envío real con la carta HELLO (pruebas 10 y 11 del sandbox, marcadas 'c31'); sin envío real, pendiente. */
+		if ( '3-1' === $slug ) { $ej_canal = array(); foreach ( $ejs as $k => $e ) { if ( ! empty( $e['c31'] ) ) { $ej_canal[ $e['c31'] ] = $k; } } }
 		$ej_pedido = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : '';
 		/* 04-12-2026 11:44 (Frankie: «cada vez que cambio de pestaña se recarga toda la página», elige la 1): los datos de cada botón de encima de la hoja
 		 * («Solicitado por…» y los canales) van ya en la página; al pulsar, solo se vuelve a pintar la hoja, sin recargar. $arma da los datos de una opción. */
@@ -500,7 +502,7 @@ Imágenes
 		$arma_est = function ( $como, $k ) use ( $arma, $ej_estado, $slug ) { if ( ! isset( $ej_estado[ $k ] ) ) { $pin = cfs_nd_pintados(); if ( isset( $pin[ $k ] ) ) { $d = cfs_nd_datos( $slug, $como ); unset( $d['paquete'] ); $d['descarga'] = '20/04/2026 - 10:15:00 GMT'; $d['cabecera'] = array_merge( $d['cabecera'], array( 'fecha' => '20/04/26', 'horaES' => '12:15:00', 'horaGMT' => '10:15:00' ) ); return array( 'd' => array_merge( $d, $pin[ $k ] ), 'ej' => '', 'pend' => false, 'pinta' => true ); } return array( 'd' => null, 'ej' => '', 'pend' => true ); } return $arma( $como, '', $ej_estado[ $k ] ); };
 		$st = ( '' !== $estado ) ? $arma_est( $como, $estado ) : $arma( $como, $canal, $ej_pedido ); $ej = $st['ej']; $pend = $st['pend']; if ( $st['d'] ) { $d = $st['d']; }
 		$opciones = array(); $sel_canal = ( '' !== $canal ) ? array( $canal ) : array( '' );
-		if ( in_array( $slug, array( '0-5', '0-6', '0-8' ), true ) ) { $sel_canal = array_merge( array( '' === $canal ? '' : $canal ), array_keys( $canales ) ); }
+		if ( in_array( $slug, array( '0-5', '0-6', '0-8', '3-1' ), true ) ) { $sel_canal = array_merge( array( '' === $canal ? '' : $canal ), array_keys( $canales ) ); }
 		if ( '' !== $estado ) { foreach ( array_keys( cfs_nd_quien() ) as $qc ) { foreach ( array_keys( $estados ) as $ek ) { $opciones[ $qc . '|est:' . $ek ] = $arma_est( $qc, $ek ); } } $sel_canal = array(); }
 		foreach ( array_keys( cfs_nd_quien() ) as $qc ) { foreach ( array_unique( $sel_canal ) as $cn ) { $o1 = $arma( $qc, $cn, '' === $cn ? $ej_pedido : '' ); $opciones[ $qc . '|' . ( '' !== $cn ? $cn : 'ej:' . $ej_pedido ) ] = $o1; } }
 		$v    = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( $f ) . '_ult', '' ) ), 0, 8 ); };
@@ -547,7 +549,7 @@ Imágenes
 			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
 			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k . ( '' !== $estado ? '&estado=' . $estado : '' ) . ( '' !== $canal ? '&canal=' . $canal : ( $ej ? '&ej=' . $ej : '' ) ) ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
 			$o .= '</div>';
-			if ( in_array( $slug, array( '0-5', '0-6', '0-8' ), true ) ) {
+			if ( in_array( $slug, array( '0-5', '0-6', '0-8', '3-1' ), true ) ) {
 				$o .= '<div class="filtro-chips nd-canal" role="group" aria-label="Canal de emisión">';
 				foreach ( $canales as $k => $nom ) { $sel = ( $k === $canal ) || ( '' === $canal && '' !== $ej && isset( $ejs[ $ej ]['canal'] ) && $ejs[ $ej ]['canal'] === $k ); $o .= '<a class="chip' . ( $sel ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como . '&canal=' . $k ) ) . '"' . ( $sel ? ' aria-current="true"' : '' ) . '>' . esc_html( $nom ) . '</a>'; }
 				$o .= '</div>';
