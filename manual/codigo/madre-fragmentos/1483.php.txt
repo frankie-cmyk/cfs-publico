@@ -463,7 +463,12 @@ Imágenes
 		$canales = array( 'certificado' => 'eMail certificado', 'registrado' => 'eMail registrado', 'sms' => 'SMS', 'mixto' => 'eMail certificado + SMS' );
 		$canal   = isset( $_GET['canal'] ) ? sanitize_key( wp_unslash( $_GET['canal'] ) ) : '';
 		if ( ! isset( $canales[ $canal ] ) ) { $canal = ''; }
-		if ( in_array( $slug, array( '0-6', '0-8', '3-1' ), true ) && '' === $canal && empty( $_GET['ej'] ) ) { $canal = 'certificado'; }
+		if ( in_array( $slug, array( '0-6', '0-8' ), true ) && '' === $canal && empty( $_GET['ej'] ) ) { $canal = 'certificado'; }
+		/* 3.1 (04-12-2026 18:19, Frankie: «estamos con el contenido, ya no hay que hacer todas las permutaciones, solo mostrar opciones con el componente texto»):
+		 * en la 3.1 no hay canales ni estados; tres opciones de contenido, cada una con un envío real, y solo sus hojas de contenido. */
+		$conts = array( 'carta' => array( 'Carta con cabecera, pie e imágenes', '' ), 'texto' => array( 'Solo texto', 'estado-rehusado' ), 'largo' => array( 'Texto largo', 'estado-envio' ) );
+		$cont  = isset( $_GET['cont'] ) ? sanitize_key( wp_unslash( $_GET['cont'] ) ) : '';
+		if ( '3-1' !== $slug ) { $cont = ''; } elseif ( ! isset( $conts[ $cont ] ) ) { $cont = empty( $_GET['ej'] ) ? 'carta' : ''; }
 		/* 04-12-2026 13:46 (Frankie: «haz o busca todos los estados vinculantes para crear esa lámina»; «aplícalo y los vemos en la web»): en la 0.7, una opción por estado.
 		 * Fecha = la del último hilo real de la cuenta de Frankie que acabó en ese estado (Kraken, status.date y status.gmt). Sin fecha = no hay ninguno: pendiente. */
 		/* 15:45 (Frankie: «no puede estar leído si no tiene su ticket de lectura»; «examina los cfsData antiguos y crea los nuevos comparando, para que no inventes»):
@@ -475,7 +480,7 @@ Imágenes
 		/* 15:52 (Frankie: «?caso=0-7&ej=canal-certificado no lo veo»): en la 0.7 siempre salen los estados; si se llega con un envío (?ej=), se abre su estado. */
 		if ( '0-7' !== $slug ) { $estado = ''; } else { $ej_get = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : ''; if ( ! isset( $estados[ $estado ] ) ) { $estado = ( '' !== $ej_get && ! empty( $ejs[ $ej_get ]['estado'] ) ) ? $ejs[ $ej_get ]['estado'] : 'lectura'; } }
 		$ej_canal = array(); foreach ( $ejs as $k => $e ) { if ( ! empty( $e['canal'] ) && ! isset( $ej_canal[ $e['canal'] ] ) ) { $ej_canal[ $e['canal'] ] = $k; } }
-		$ej_pedido = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : '';
+		$ej_pedido = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : ''; if ( '' !== $cont ) { $ej_pedido = $conts[ $cont ][1]; }
 		/* 04-12-2026 11:44 (Frankie: «cada vez que cambio de pestaña se recarga toda la página», elige la 1): los datos de cada botón de encima de la hoja
 		 * («Solicitado por…» y los canales) van ya en la página; al pulsar, solo se vuelve a pintar la hoja, sin recargar. $arma da los datos de una opción. */
 		$niveles = array( 'muestra' => array(), 'muestra-cabecera' => array( 'cabecera' ), 'muestra-emisor' => array( 'cabecera', 'emisor' ), 'muestra-destino' => array( 'cabecera', 'emisor', 'destino' ), 'muestra-imposicion' => array( 'cabecera', 'emisor', 'destino', 'imposicion' ), 'muestra-paquete' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-lecturas' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-vinculante' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ), 'muestra-aviso' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante', 'aviso', 'aviso_sms' ), 'muestra-contenido' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante', 'aviso', 'aviso_sms', 'contenido' ) );
@@ -498,11 +503,15 @@ Imágenes
 			return array( 'd' => $n, 'ej' => $ej, 'pend' => false );
 		};
 		$arma_est = function ( $como, $k ) use ( $arma, $ej_estado, $slug ) { if ( ! isset( $ej_estado[ $k ] ) ) { $pin = cfs_nd_pintados(); if ( isset( $pin[ $k ] ) ) { $d = cfs_nd_datos( $slug, $como ); unset( $d['paquete'] ); $d['descarga'] = '20/04/2026 - 10:15:00 GMT'; $d['cabecera'] = array_merge( $d['cabecera'], array( 'fecha' => '20/04/26', 'horaES' => '12:15:00', 'horaGMT' => '10:15:00' ) ); return array( 'd' => array_merge( $d, $pin[ $k ] ), 'ej' => '', 'pend' => false, 'pinta' => true ); } return array( 'd' => null, 'ej' => '', 'pend' => true ); } return $arma( $como, '', $ej_estado[ $k ] ); };
-		$st = ( '' !== $estado ) ? $arma_est( $como, $estado ) : $arma( $como, $canal, $ej_pedido ); $ej = $st['ej']; $pend = $st['pend']; if ( $st['d'] ) { $d = $st['d']; }
+		/* 18:22 (Frankie: «pon este puto ejemplo»): la carta es la hoja de muestra del manual (KEY 7dgU0uf, página 2/24) con la carta HELLO de la prueba 1. */
+		$hello = isset( $ejs['canal-certificado']['contenido'] ) ? $ejs['canal-certificado']['contenido'] : null;
+		$solo = function ( $x ) use ( $slug, $hello ) { if ( '3-1' === $slug && ! empty( $x['d'] ) ) { if ( empty( $x['d']['contenido'] ) && $hello ) { $x['d']['contenido'] = $hello; } $x['d']['tipo'] = 'contenido'; $x['d']['solo'] = true; } return $x; };
+		$st = ( '' !== $estado ) ? $arma_est( $como, $estado ) : $solo( $arma( $como, $canal, $ej_pedido ) ); $ej = $st['ej']; $pend = $st['pend']; if ( $st['d'] ) { $d = $st['d']; }
 		$opciones = array(); $sel_canal = ( '' !== $canal ) ? array( $canal ) : array( '' );
 		if ( in_array( $slug, array( '0-5', '0-6', '0-8' ), true ) ) { $sel_canal = array_merge( array( '' === $canal ? '' : $canal ), array_keys( $canales ) ); }
 		if ( '' !== $estado ) { foreach ( array_keys( cfs_nd_quien() ) as $qc ) { foreach ( array_keys( $estados ) as $ek ) { $opciones[ $qc . '|est:' . $ek ] = $arma_est( $qc, $ek ); } } $sel_canal = array(); }
 		foreach ( array_keys( cfs_nd_quien() ) as $qc ) { foreach ( array_unique( $sel_canal ) as $cn ) { $o1 = $arma( $qc, $cn, '' === $cn ? $ej_pedido : '' ); $opciones[ $qc . '|' . ( '' !== $cn ? $cn : 'ej:' . $ej_pedido ) ] = $o1; } }
+		if ( '' !== $cont ) { foreach ( array_keys( cfs_nd_quien() ) as $qc ) { foreach ( $conts as $ck => $cv ) { $opciones[ $qc . '|cont:' . $ck ] = $solo( $arma( $qc, '', $cv[1] ) ); } } }
 		$v    = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( $f ) . '_ult', '' ) ), 0, 8 ); };
 		$head = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">'
 			. '<link rel="preload" href="/manual/estilos/fonts/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/manual/estilos/fonts/poppins-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>'
@@ -545,11 +554,16 @@ Imágenes
 		if ( $d ) {
 			/* 23:15: vuelven las tres opciones (emisor, receptor, notario) y «Ver los márgenes», que pidió Frankie y quité por error. */
 			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
-			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k . ( '' !== $estado ? '&estado=' . $estado : '' ) . ( '' !== $canal ? '&canal=' . $canal : ( $ej ? '&ej=' . $ej : '' ) ) ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
+			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k . ( '' !== $estado ? '&estado=' . $estado : '' ) . ( '' !== $cont ? '&cont=' . $cont : ( '' !== $canal ? '&canal=' . $canal : ( $ej ? '&ej=' . $ej : '' ) ) ) ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
 			$o .= '</div>';
 			if ( in_array( $slug, array( '0-5', '0-6', '0-8' ), true ) ) {
 				$o .= '<div class="filtro-chips nd-canal" role="group" aria-label="Canal de emisión">';
 				foreach ( $canales as $k => $nom ) { $sel = ( $k === $canal ) || ( '' === $canal && '' !== $ej && isset( $ejs[ $ej ]['canal'] ) && $ejs[ $ej ]['canal'] === $k ); $o .= '<a class="chip' . ( $sel ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como . '&canal=' . $k ) ) . '"' . ( $sel ? ' aria-current="true"' : '' ) . '>' . esc_html( $nom ) . '</a>'; }
+				$o .= '</div>';
+			}
+			if ( '' !== $cont ) {
+				$o .= '<div class="filtro-chips nd-cont" role="group" aria-label="Contenido">';
+				foreach ( $conts as $k => $cv ) { $sel = ( $k === $cont ); $o .= '<a class="chip' . ( $sel ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como . '&cont=' . $k ) ) . '"' . ( $sel ? ' aria-current="true"' : '' ) . '>' . esc_html( $cv[0] ) . '</a>'; }
 				$o .= '</div>';
 			}
 			if ( '' !== $estado ) {
@@ -573,12 +587,12 @@ Imágenes
 		}
 		if ( '0-0' === $slug ) { $o = str_replace( '<button type="button" class="chip" aria-pressed="false"', '<button type="button" class="chip chip-elegida" aria-pressed="true"', $o ); $o = str_replace( ':\'Ver los márgenes\'">Ver los márgenes</button>', ':\'Ver los márgenes\'">Quitar los márgenes</button>', $o ); }
 		/* 11:44: los botones de encima de la hoja cambian la hoja sin recargar (los datos de cada opción van en window.cfsNdOpciones). */
-		$o .= '<script>document.addEventListener("click",function(e){var a=e.target.closest(".nd-quien a,.nd-canal a,.nd-estado a");if(!a||!window.cfsNdOpciones||e.metaKey||e.ctrlKey||e.shiftKey)return;var u=new URL(a.href),c=u.searchParams.get("como")||"emisor",cn=u.searchParams.get("canal")||"",es=u.searchParams.get("estado")||"",k=c+"|"+(es?"est:"+es:(cn||"ej:"+(u.searchParams.get("ej")||""))),op=window.cfsNdOpciones[k];if(!op)return;e.preventDefault();'
+		$o .= '<script>document.addEventListener("click",function(e){var a=e.target.closest(".nd-quien a,.nd-canal a,.nd-estado a,.nd-cont a");if(!a||!window.cfsNdOpciones||e.metaKey||e.ctrlKey||e.shiftKey)return;var u=new URL(a.href),c=u.searchParams.get("como")||"emisor",cn=u.searchParams.get("canal")||"",es=u.searchParams.get("estado")||"",ct=u.searchParams.get("cont")||"",k=c+"|"+(ct?"cont:"+ct:es?"est:"+es:(cn||"ej:"+(u.searchParams.get("ej")||""))),op=window.cfsNdOpciones[k];if(!op)return;e.preventDefault();'
 			. 'a.parentNode.querySelectorAll("a").forEach(function(x){var s=x===a;x.classList.toggle("chip-elegida",s);if(s){x.setAttribute("aria-current","true");}else{x.removeAttribute("aria-current");}});'
 			. 'var pp=document.querySelector(".nd-pintado");if(pp){pp.hidden=!op.pinta;}var sa=document.querySelector(".nd-sin-aviso");if(sa){sa.hidden=op.pend||!op.d||!!(op.d.aviso||op.d.aviso_sms);}var pe=document.querySelector(".nd-pendiente:not(.nd-pintado)"),ch=document.querySelector(".nd-con-hoja");if(pe){pe.hidden=!op.pend;if(op.pend){pe.querySelector("span").textContent=a.textContent;}}if(ch){ch.hidden=op.pend;}'
 			. 'if(op.d){window.cfsNexoData=op.d;cfsNexoHoja(document.getElementById("nd-hoja"),op.d);var nc=document.getElementById("nd-hoja-contenido");if(nc){cfsNexoHoja(nc,Object.assign({},op.d,{tipo:"contenido",pagina:"2/24"}));}}'
 			. 'var fija=function(x,n,v){var w=new URL(x.href);if(v){w.searchParams.set(n,v);}else{w.searchParams.delete(n);}x.href=w.toString();};'
-			. 'document.querySelectorAll(".nd-quien a").forEach(function(x){fija(x,"canal",cn);fija(x,"ej",cn?"":op.ej);});document.querySelectorAll(".nd-canal a,.nd-estado a").forEach(function(x){fija(x,"como",c);});document.querySelectorAll(".nd-quien a").forEach(function(x){fija(x,"estado",es);});'
+			. 'document.querySelectorAll(".nd-quien a").forEach(function(x){fija(x,"canal",cn);fija(x,"ej",cn?"":op.ej);});document.querySelectorAll(".nd-canal a,.nd-estado a,.nd-cont a").forEach(function(x){fija(x,"como",c);});document.querySelectorAll(".nd-quien a").forEach(function(x){fija(x,"cont",ct);if(ct){fija(x,"ej","");}});document.querySelectorAll(".nd-quien a").forEach(function(x){fija(x,"estado",es);});'
 			. 'document.querySelectorAll(".texto-menu a").forEach(function(x){fija(x,"ej",op.ej);});'
 			. 'document.querySelectorAll(".nd-ej-lista li a").forEach(function(x){fija(x,"como",c);var v=new URL(x.href).searchParams.get("ej")||"";var li=x.closest("li");var es=v===op.ej;li.classList.toggle("nd-ej-esta",es);x.textContent=es?"Viendo":"Ver";});'
 			. 'history.replaceState(null,"",a.href);});</script>';

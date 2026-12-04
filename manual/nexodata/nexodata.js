@@ -202,7 +202,7 @@
     if (!fuera.length) { return; }
     var n = document.createElement('div'); n.className = 'hoja nd-hoja-cont';
     h.parentNode.insertBefore(n, h.nextSibling);
-    return window.cfsNexoHoja(n, Object.assign({}, d, { tipo: 'contenido' })).then(function () {
+    return window.cfsNexoHoja(n, Object.assign({}, d, { tipo: 'contenido', solo: false })).then(function () {
       var cu2 = n.querySelector('.nd-carta-cuerpo'), w2 = w.cloneNode(false);
       fuera.forEach(function (b) { w2.appendChild(b); });
       cu2.innerHTML = ''; cu2.appendChild(w2);
@@ -211,12 +211,12 @@
   };
   /* Numeración (04-12-2026): las hojas se numeran en orden (resumen, la que sigue, las de contenido). El total es el del cfsData real,
    * o el número de hojas si salen más. */
-  var numera = function (el, d) {
+  var numera = function (el, d, ini) {
     var hs = [el], x = el.nextElementSibling;
     while (x && (x.classList.contains('nd-hoja-sigue') || x.classList.contains('nd-hoja-cont'))) { hs.push(x); x = x.nextElementSibling; }
     var pg = String(d.pagina || '').split('/'); if (pg.length !== 2) { return; }
-    var t = Math.max(+pg[1] || 0, hs.length);
-    hs.forEach(function (hh, i) { hh.querySelectorAll('.pag').forEach(function (e) { var s = e.querySelector('span'); if (s && /^Page/.test(e.textContent)) { s.textContent = (i + 1) + '/' + t; } }); });
+    var t = Math.max(+pg[1] || 0, hs.length + (ini || 1) - 1);
+    hs.forEach(function (hh, i) { hh.querySelectorAll('.pag').forEach(function (e) { var s = e.querySelector('span'); if (s && /^Page/.test(e.textContent)) { s.textContent = (i + (ini || 1)) + '/' + t; } }); });
   };
   /* Salto de página (04-12-2026 17:27, Frankie: «¿lo ves tú? ¿sabes cómo resolverlo?»): ningún bloque se parte ni se sale de la hoja.
    * Si un bloque del reflejo del aviso pasa del margen de impresión (y 799,5; se deja aire hasta 790), ese bloque y los siguientes pasan a la página siguiente,
@@ -271,9 +271,11 @@
         flujo(el);
         return sigue(el, d);
       }).then(function () {
+        /* 3.1 (Frankie 18:19): la lámina enseña solo las hojas de contenido; la primera es la página 2 del cfsData (la 1 es el resumen). */
+        if (d.solo) { el.parentNode && el.parentNode.querySelectorAll('.nd-hoja-cont,.nd-hoja-sigue').forEach(function (v) { v.remove(); }); return partir(el, d); }
         return contenido(el, d, el.parentNode ? el.parentNode.querySelector('.nd-hoja-sigue') : null);
       }).then(function () {
-        if (!d.tipo) { numera(el, d); }
+        if (!d.tipo) { numera(el, d); } else if (d.solo) { numera(el, d, 2); }
         el.dataset.listo = 1;
       });
     });
