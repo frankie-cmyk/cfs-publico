@@ -468,7 +468,7 @@ Imágenes
 		 * en la 3.1 no hay canales ni estados; tres opciones de contenido, cada una con un envío real, y solo sus hojas de contenido. */
 		$conts = array( 'carta' => array( 'Carta con cabecera, pie e imágenes', '' ), 'texto' => array( 'Solo texto', 'estado-rehusado' ), 'largo' => array( 'Texto largo', 'estado-envio' ) );
 		$cont  = isset( $_GET['cont'] ) ? sanitize_key( wp_unslash( $_GET['cont'] ) ) : '';
-		if ( '3-1' !== $slug ) { $cont = ''; } elseif ( ! isset( $conts[ $cont ] ) ) { $cont = empty( $_GET['ej'] ) ? 'carta' : ''; }
+		if ( '3-1' !== $slug ) { $cont = ''; } elseif ( ! isset( $conts[ $cont ] ) ) { $cont = 'carta'; } /* 18:25 (Frankie: «tú qué ves aquí: …?caso=3-1&ej=canal-mixto»): en la 3.1 un envío de otra lámina (?ej=) no cuenta; siempre salen las opciones de contenido. */
 		/* 04-12-2026 13:46 (Frankie: «haz o busca todos los estados vinculantes para crear esa lámina»; «aplícalo y los vemos en la web»): en la 0.7, una opción por estado.
 		 * Fecha = la del último hilo real de la cuenta de Frankie que acabó en ese estado (Kraken, status.date y status.gmt). Sin fecha = no hay ninguno: pendiente. */
 		/* 15:45 (Frankie: «no puede estar leído si no tiene su ticket de lectura»; «examina los cfsData antiguos y crea los nuevos comparando, para que no inventes»):
