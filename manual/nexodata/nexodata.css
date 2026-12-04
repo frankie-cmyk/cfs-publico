@@ -91,3 +91,8 @@
 .hoja .nd-av-sms p{margin:0;position:relative}
 /* Página siguiente cuando un bloque no cabe (04-12-2026 17:27): la segunda hoja va debajo de la primera, con el mismo aire. */
 .nd-hoja-sigue{margin-top:var(--ttk-espacio-24)}
+/* 3.1 · La carta del emisor en la hoja de contenido (04-12-2026 18:01): la segunda hoja va debajo de la primera; la carta lleva su propia letra. */
+.nd-hoja-cont{margin-top:var(--ttk-espacio-24)}
+.hoja .nd-carta{font-weight:400;line-height:normal}
+.hoja .nd-carta img{display:inline-block;max-width:none}
+.hoja .nd-carta-cab{display:block;width:auto}

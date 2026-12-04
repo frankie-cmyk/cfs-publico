@@ -173,6 +173,25 @@
     }
     return o + '</div>';
   };
+  /* 3.1 · Texto plano con imágenes o firmas (04-12-2026 18:01, CAMBIALO de Frankie al boceto): en la hoja de contenido, la carta del emisor.
+   * Lámina 3.1 del manual de 2024: cabecera del emisor en su franja (y 51,83 a 112,48), pie en la suya (y 722,74 a 784,15) y la carta a escala dentro de los
+   * márgenes de contenido (x 74,32 a 577,3): la carta de Fennec mide 600 px y se ajusta a 502,98 pt. La cabecera se ajusta a su franja (82 % del alto). */
+  var carta = function (d) {
+    var c = d.contenido; if (!c) { return ''; }
+    var s = 502.98 / 600, k = s * 4 / 3, o = '', hb = 60.65 * 0.82;
+    if (c.cabecera && c.cabecera.img) { o += '<img class="a nd-carta-cab" src="' + esc(c.cabecera.img) + '" alt="" style="left:' + (74.32 + (c.cabecera.x || 0) * s).toFixed(2) + 'pt;top:' + (51.83 + (60.65 - hb) / 2).toFixed(2) + 'pt;height:' + hb.toFixed(2) + 'pt">'; }
+    if (c.cuerpo) { o += '<div class="a nd-carta" style="left:74.32pt;top:112.48pt;width:600px;transform:scale(' + k.toFixed(4) + ');transform-origin:0 0">' + c.cuerpo + '</div>'; }
+    if (c.pie) { o += '<div class="a nd-carta" style="left:74.32pt;top:730.74pt;width:600px;transform:scale(' + k.toFixed(4) + ');transform-origin:0 0">' + c.pie + '</div>'; }
+    return o;
+  };
+  var contenido = function (el, d, tras) {
+    if (!d.contenido || 'contenido' === d.tipo || 'sigue' === d.tipo) { return; }
+    var vieja = el.parentNode && el.parentNode.querySelector('.nd-hoja-cont'); if (vieja) { vieja.remove(); }
+    var pg = String(d.pagina || '').split('/'), n = (tras && tras !== el) ? 3 : 2, h = document.createElement('div');
+    h.className = 'hoja nd-hoja-cont';
+    (tras || el).parentNode.insertBefore(h, (tras || el).nextSibling);
+    return window.cfsNexoHoja(h, Object.assign({}, d, { tipo: 'contenido', pagina: (pg.length === 2 ? n + '/' + pg[1] : d.pagina) }));
+  };
   /* Salto de página (04-12-2026 17:27, Frankie: «¿lo ves tú? ¿sabes cómo resolverlo?»): ningún bloque se parte ni se sale de la hoja.
    * Si un bloque del reflejo del aviso pasa del margen de impresión (y 799,5; se deja aire hasta 790), ese bloque y los siguientes pasan a la página siguiente,
    * que es otra hoja de resumen con la misma línea corporativa, empezando donde empieza el contenido de la primera (y 101,08). */
@@ -219,12 +238,14 @@
         '<div class="a req" style="left:256.7pt;top:814.4pt">Requested by: <span>' + esc(d.pedido) + '</span></div>' +
         '<div class="a verifica" style="left:400.9pt;top:815.1pt">You can verify this document on: <u>verify.confirmsign.com</u></div>' +
         /* bloques del contenido */
-        ( 'contenido' === d.tipo || 'sigue' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) + paquete(d) + vinculante(d, r[6].replace('<svg ', '<svg style="width:100%;height:100%;display:block" '), r[5].replace('<svg ', '<svg style="width:100%;height:auto;display:block" ')) + aviso(d) ) + guias(d);
+        ( 'contenido' === d.tipo ? carta(d) : 'sigue' === d.tipo ? '' : cabecera(d) + emisor(d) + destino(d) + imposicion(d) + paquete(d) + vinculante(d, r[6].replace('<svg ', '<svg style="width:100%;height:100%;display:block" '), r[5].replace('<svg ', '<svg style="width:100%;height:auto;display:block" ')) + aviso(d) ) + guias(d);
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });
         flujo(el);
         return sigue(el, d);
+      }).then(function () {
+        return contenido(el, d, el.parentNode ? el.parentNode.querySelector('.nd-hoja-sigue') : null);
       }).then(function () {
         el.dataset.listo = 1;
       });
