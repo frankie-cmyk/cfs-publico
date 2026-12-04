@@ -119,7 +119,10 @@ Estilo (A4, pt)
   Raya abajo   0,5 pt, de x 183,45 a 541,05, en y 299,92
   Solo en      hojas de resumen', 'texto' => array( 'Paquete de canal, solo la primera intervención y la última.' ), '0.5 · Paquete de canal', 'Primeras hojas', '0.5', 'datos' => 'muestra-paquete', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			/* 03-12-2026 23:58 (Frankie: «y vamos con el siguiente»; «usa la identidad nueva»): resultado último estado vinculante, con la Plantilla de cfsData. Datos: la muestra del manual (lámina 1.1); sello de la identidad nueva. */
-			'0-6' => array( 'detalle' => '<h2 class="acento-lima-fino">De dónde sale cada dato</h2><ul><li><b>Estado.</b> Cómo está el envío para este receptor en el momento de sacar el cfsData: notificado, leído, aceptado, rehusado… En el cfsData de hoy sale arriba, en «Estado» (en nuestra prueba, LECTURA).</li><li><b>Fecha.</b> Cuándo se llegó a ese estado, en hora GMT y de España.</li></ul><h2 class="acento-lima-fino">Qué supone</h2><ul><li>Es la conclusión de todo el resumen: lo que vale ante un tercero en la fecha en que se pide el cfsData.</li><li>Si el estado cambia después (por ejemplo, el receptor lo lee más tarde), un cfsData nuevo ya lo mostrará.</li></ul>', 'codigo' => 'ÚLTIMO ESTADO VINCULANTE · ficha técnica
+			/* 04-12-2026 12:05 (Frankie: «esto tiene que ser una sección nueva, lecturas, y no ampliar canal»; «1 / 0.6»): lecturas de cada canal, antes del estado vinculante, que pasa a 0.7.
+			 * Qué lecturas salen en cada canal, como las da el cfsData de Fennec producción. Texto de Claude, pendiente de que Frankie lo dé por bueno. */
+			'0-6' => array( 'texto' => array( 'Primera y última lectura de cada canal, antes del estado vinculante.' ), '0.6 · Lecturas', 'Primeras hojas', '0.6', 'datos' => 'muestra-lecturas', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
+			'0-7' => array( 'detalle' => '<h2 class="acento-lima-fino">De dónde sale cada dato</h2><ul><li><b>Estado.</b> Cómo está el envío para este receptor en el momento de sacar el cfsData: notificado, leído, aceptado, rehusado… En el cfsData de hoy sale arriba, en «Estado» (en nuestra prueba, LECTURA).</li><li><b>Fecha.</b> Cuándo se llegó a ese estado, en hora GMT y de España.</li></ul><h2 class="acento-lima-fino">Qué supone</h2><ul><li>Es la conclusión de todo el resumen: lo que vale ante un tercero en la fecha en que se pide el cfsData.</li><li>Si el estado cambia después (por ejemplo, el receptor lo lee más tarde), un cfsData nuevo ya lo mostrará.</li></ul>', 'codigo' => 'ÚLTIMO ESTADO VINCULANTE · ficha técnica
 
 Datos (los mismos que hoy; solo cambia la forma)
   estado       hoy: Estado (cabecera de cada página)    → en la píldora, en mayúsculas
@@ -137,7 +140,7 @@ Estilo (A4, pt)
   Trama        vector trama-vinculante.svg · x 60,46 a 550,87 · y 339,55 a 372,55
   Sello        el de la identidad nueva, ancho 79,95, en x 100,7, y 320,6 (llena el hueco de la trama, como en el manual)
   Píldora      x 217,3 a 523,88 · y 347,23 a 365,97 · noche 800 · texto Poppins 7,24 negrita en blanco
-  Solo en      hojas de resumen', 'texto' => array( 'Resultado último estado vinculante.' ), '0.6 · Último estado vinculante', 'Primeras hojas', '0.6', 'datos' => 'muestra-vinculante', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
+  Solo en      hojas de resumen', 'texto' => array( 'Resultado último estado vinculante.' ), '0.7 · Último estado vinculante', 'Primeras hojas', '0.7', 'datos' => 'muestra-vinculante', 'explica' => false, 'hechas' => array(), 'piezas' => array() ),
 			'hoja-vacia' => array( 'texto' => array( 'Estos elementos serán la línea gráfica obligatoria para cualquier cfsData que se genere desde el sistema Confirmsign. Todos los elementos aquí presentes configuran la forma de identificar, validar y referirse a la evidencia electrónica concreta.', 'Esta nueva versión de cfsData viene a eliminar los documentos anteriores denominados cfsData_Técnico y cfsData_Simple.', 'En esta nueva versión se incorpora la totalidad de los elementos periciales con un nuevo orden y estructura que permite una mejor comprensión de los datos para el uso por personal no técnico. Se incorporan nuevos elementos periciales que actualmente no se contemplan o son de difícil comprensión y se mejoran las garantías probatorias del documento tanto en digital como en impreso.', 'Hay dos páginas aunque siempre se respetan los espacios, una para las hojas que son contenido traducido por el sistema para su comprensión en lenguaje natural y las que contienen copia de los contenidos transmitidos.', 'El documento tiene que ser plenamente funcional en caso de fotocopia en blanco y negro o por impresión sin color. Por lo que todos los elementos deben ser claros y no hacer uso de colores o usar distintos tonos para mostrar diferencias de información.' ), '0.1 · Línea corporativa de la evidencia', 'Definición', '0.1', 'datos' => 'muestra', 'explica' => false, 'hechas' => array( 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ), 'piezas' => array(
 				'Línea simulando código de barras ornamental.',
 				'Página y número de páginas de este documento.',
@@ -380,7 +383,7 @@ Estilo (A4, pt)
 		$slug  = isset( $_GET['caso'] ) ? sanitize_key( wp_unslash( $_GET['caso'] ) ) : '0-0';
 		if ( 'leido' === $slug || 'cabecera' === $slug ) { $slug = '1-1'; }
 		/* 03-12-2026 23:10 (Frankie: «¿qué mierda es ese menú de la izquierda?»): solo se enseñan las láminas aprobadas; las demás siguen en cfs_nd_casos() para trabajar, pero no salen. */
-		$aprobadas = array( '0-0', '0-1', '0-2', '0-3', '0-4', '0-5', '0-6' ); /* 23:20: la 0.1 se junta con la 0.0 (Frankie: «1»). */
+		$aprobadas = array( '0-0', '0-1', '0-2', '0-3', '0-4', '0-5', '0-6', '0-7' ); /* 23:20: la 0.1 se junta con la 0.0 (Frankie: «1»). */
 		$casos     = array_intersect_key( $casos, array_flip( $aprobadas ) );
 		if ( ! isset( $casos[ $slug ] ) ) { $slug = '0-0'; }
 		$como = isset( $_GET['como'] ) ? sanitize_key( wp_unslash( $_GET['como'] ) ) : 'emisor';
@@ -397,15 +400,16 @@ Estilo (A4, pt)
 		$canales = array( 'certificado' => 'eMail certificado', 'registrado' => 'eMail registrado', 'sms' => 'SMS', 'mixto' => 'eMail certificado + SMS' );
 		$canal   = isset( $_GET['canal'] ) ? sanitize_key( wp_unslash( $_GET['canal'] ) ) : '';
 		if ( ! isset( $canales[ $canal ] ) ) { $canal = ''; }
+		if ( '0-6' === $slug && '' === $canal && empty( $_GET['ej'] ) ) { $canal = 'certificado'; } /* 12:05: la 0.6 no tiene datos del manual; abre con el envío real de eMail certificado. */
 		$ej_canal = array(); foreach ( $ejs as $k => $e ) { if ( ! empty( $e['canal'] ) && ! isset( $ej_canal[ $e['canal'] ] ) ) { $ej_canal[ $e['canal'] ] = $k; } }
 		$ej_pedido = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : '';
 		/* 04-12-2026 11:44 (Frankie: «cada vez que cambio de pestaña se recarga toda la página», elige la 1): los datos de cada botón de encima de la hoja
 		 * («Solicitado por…» y los canales) van ya en la página; al pulsar, solo se vuelve a pintar la hoja, sin recargar. $arma da los datos de una opción. */
-		$niveles = array( 'muestra' => array(), 'muestra-cabecera' => array( 'cabecera' ), 'muestra-emisor' => array( 'cabecera', 'emisor' ), 'muestra-destino' => array( 'cabecera', 'emisor', 'destino' ), 'muestra-imposicion' => array( 'cabecera', 'emisor', 'destino', 'imposicion' ), 'muestra-paquete' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-vinculante' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) );
+		$niveles = array( 'muestra' => array(), 'muestra-cabecera' => array( 'cabecera' ), 'muestra-emisor' => array( 'cabecera', 'emisor' ), 'muestra-destino' => array( 'cabecera', 'emisor', 'destino' ), 'muestra-imposicion' => array( 'cabecera', 'emisor', 'destino', 'imposicion' ), 'muestra-paquete' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-lecturas' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-vinculante' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) );
 		$arma = function ( $como, $canal, $ej ) use ( $slug, $casos, $ejs, $ej_canal, $niveles ) {
 			$d = cfs_nd_datos( $slug, $como );
 			if ( '' !== $canal ) { $ej = isset( $ej_canal[ $canal ] ) ? $ej_canal[ $canal ] : ''; if ( '' === $ej ) { return array( 'd' => null, 'ej' => '', 'pend' => true ); } }
-			if ( '' === $ej || ! isset( $ejs[ $ej ] ) || ! $d ) { return array( 'd' => $d, 'ej' => '', 'pend' => false ); }
+			if ( '' === $ej || ! isset( $ejs[ $ej ] ) || ( ! $d && 'muestra-lecturas' !== $casos[ $slug ]['datos'] ) ) { return array( 'd' => $d, 'ej' => '', 'pend' => false ); }
 			$nivel = isset( $niveles[ $casos[ $slug ]['datos'] ] ) ? $niveles[ $casos[ $slug ]['datos'] ] : array();
 			$r = $ejs[ $ej ]; $vi = isset( $r['vistas'][ $como ] ) ? $r['vistas'][ $como ] : null; unset( $r['vistas'] );
 			if ( $vi ) { $r = array_merge( $r, $vi ); } else { $r = array_merge( $r, array( 'key' => '———', 'pagina' => '—', 'descarga' => '——/——/—— - ——:——:—— GMT', 'cabecera' => array( 'fecha' => '——/——/——', 'horaES' => '——:——:——', 'horaGMT' => '——:——:——' ) ) ); }
@@ -414,11 +418,13 @@ Estilo (A4, pt)
 			if ( in_array( 'paquete', $nivel, true ) ) { $nivel[] = 'paquetes'; }
 			foreach ( $nivel as $b ) { if ( isset( $r[ $b ] ) && $r[ $b ] ) { $n[ $b ] = $r[ $b ]; } }
 			if ( isset( $n['cabecera'] ) ) { $n['cabecera']['solicitado'] = $q2[ $como ][0]; }
+			/* 12:05: la 0.5 enseña el paquete sin las lecturas; las lecturas van en la 0.6. */
+			if ( 'muestra-paquete' === $casos[ $slug ]['datos'] && ! empty( $n['paquetes'] ) ) { foreach ( $n['paquetes'] as $i => $pq ) { $n['paquetes'][ $i ]['resguardos'] = array_values( array_filter( $pq['resguardos'], function ( $g ) { return false === strpos( $g['titulo'], 'LECTURA' ); } ) ); } }
 			return array( 'd' => $n, 'ej' => $ej, 'pend' => false );
 		};
 		$st = $arma( $como, $canal, $ej_pedido ); $ej = $st['ej']; $pend = $st['pend']; if ( $st['d'] ) { $d = $st['d']; }
 		$opciones = array(); $sel_canal = ( '' !== $canal ) ? array( $canal ) : array( '' );
-		if ( '0-5' === $slug ) { $sel_canal = array_merge( array( '' === $canal ? '' : $canal ), array_keys( $canales ) ); }
+		if ( in_array( $slug, array( '0-5', '0-6' ), true ) ) { $sel_canal = array_merge( array( '' === $canal ? '' : $canal ), array_keys( $canales ) ); }
 		foreach ( array_keys( cfs_nd_quien() ) as $qc ) { foreach ( array_unique( $sel_canal ) as $cn ) { $o1 = $arma( $qc, $cn, '' === $cn ? $ej_pedido : '' ); $opciones[ $qc . '|' . ( '' !== $cn ? $cn : 'ej:' . $ej_pedido ) ] = $o1; } }
 		$v    = function ( $f ) { return substr( md5( (string) get_option( 'cfs_manual_' . md5( $f ) . '_ult', '' ) ), 0, 8 ); };
 		$head = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">'
@@ -463,9 +469,9 @@ Estilo (A4, pt)
 			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
 			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k . ( '' !== $canal ? '&canal=' . $canal : ( $ej ? '&ej=' . $ej : '' ) ) ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
 			$o .= '</div>';
-			if ( '0-5' === $slug ) {
+			if ( in_array( $slug, array( '0-5', '0-6' ), true ) ) {
 				$o .= '<div class="filtro-chips nd-canal" role="group" aria-label="Canal de emisión">';
-				foreach ( $canales as $k => $nom ) { $sel = ( $k === $canal ) || ( '' === $canal && '' !== $ej && isset( $ejs[ $ej ]['canal'] ) && $ejs[ $ej ]['canal'] === $k ); $o .= '<a class="chip' . ( $sel ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=0-5&como=' . $como . '&canal=' . $k ) ) . '"' . ( $sel ? ' aria-current="true"' : '' ) . '>' . esc_html( $nom ) . '</a>'; }
+				foreach ( $canales as $k => $nom ) { $sel = ( $k === $canal ) || ( '' === $canal && '' !== $ej && isset( $ejs[ $ej ]['canal'] ) && $ejs[ $ej ]['canal'] === $k ); $o .= '<a class="chip' . ( $sel ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $como . '&canal=' . $k ) ) . '"' . ( $sel ? ' aria-current="true"' : '' ) . '>' . esc_html( $nom ) . '</a>'; }
 				$o .= '</div>';
 			}
 			$o .= '<p class="nd-pendiente"' . ( $pend ? '' : ' hidden' ) . '>Pendiente: todavía no hay un envío real con <span>' . esc_html( '' !== $canal ? $canales[ $canal ] : '' ) . '</span>.</p>';
