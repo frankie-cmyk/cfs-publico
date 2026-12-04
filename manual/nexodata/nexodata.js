@@ -85,14 +85,46 @@
    * Medidas del manual: «Asunto email:» Proxima 7 pt (Poppins 6,34) acabando en x 181,7, base 262,74; asunto en negrita Proxima 8 pt (Poppins 7,24), x 183,74 hasta 556,8 (el borde de los demás bloques; con Poppins, hasta 486,73 no cabe en dos líneas), interlínea 9,7;
    * raya de 1 pt de x 170,14 a 559,74 en y 278,58; resguardo en x 183,45, bases 286,8 y 295,2; raya de 0,5 pt de x 183,45 a 541,05 en y 299,92. */
   var paquete = function (d) {
-    if (!d.paquete) { return ''; }
-    var e = d.paquete, b = function (x) { return '<b>' + esc(x) + '</b>'; };
-    return '<div class="a nd-asunto-etq">' + esc(e.etiqueta) + '</div>' +
-      '<div class="a nd-asunto" data-bloque="Paquete de canal">' + esc(e.asunto) + '</div>' +
-      '<div class="a nd-raya-gruesa" style="left:170.14pt;top:278.08pt;width:389.6pt"></div>' +
-      '<div class="a nd-resguardo" style="top:280.39pt"><b>' + esc(e.titulo) + ':</b> ' + b(e.fecha + ' ' + e.hora + ' - (' + e.horaGMT + ' GMT)') + '<br>' +
-      'IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador) + '</div>' +
-      '<div class="a nd-raya-fina" style="left:183.45pt;top:299.67pt;width:357.6pt"></div>';
+    /* 04-12-2026 (Frankie: «hay más canales y tienen su repercusión en el cfsData»; CAMBIALO 11:29): un paquete por canal (lámina 1.0 del manual),
+     * cada uno con su etiqueta («Asunto email:», «Mensaje SMS:»…), lo enviado, raya de 1 pt y sus resguardos (la primera intervención y la última), cada uno con su raya fina.
+     * Con datos reales los bloques se empujan unos a otros (ver flujo() más abajo). Sin IP en el resguardo, solo sale la primera línea: no se inventa nada. */
+    var ps = d.paquetes || (d.paquete ? [{ etiqueta: d.paquete.etiqueta, asunto: d.paquete.asunto, resguardos: [d.paquete] }] : []);
+    var b = function (x) { return '<b>' + esc(x) + '</b>'; }, o = '';
+    ps.forEach(function (p, i) {
+      o += '<div class="a nd-asunto-etq" data-flujo="etq" data-p="' + i + '">' + esc(p.etiqueta) + '</div>' +
+        '<div class="a nd-asunto" data-flujo="asunto" data-p="' + i + '"' + (i ? '' : ' data-bloque="Paquete de canal"') + '>' + esc(p.asunto) + '</div>' +
+        '<div class="a nd-raya-gruesa" data-flujo="raya" data-p="' + i + '" style="left:170.14pt;top:278.08pt;width:389.6pt"></div>';
+      (p.resguardos || []).forEach(function (e) {
+        o += '<div class="a nd-resguardo" data-flujo="resg" data-p="' + i + '" style="top:280.39pt"><b>' + esc(e.titulo) + ':</b> ' + b(e.fecha + ' ' + e.hora + ' - (' + e.horaGMT + ' GMT)') +
+          (e.ip ? '<br>IP: ' + b(e.ip + ' - ') + 'Sistema Operativo: ' + b(e.so + ' - ') + 'Navegador: ' + b(e.navegador || '') : '') + '</div>' +
+          '<div class="a nd-raya-fina" data-flujo="fina" data-p="' + i + '" style="left:183.45pt;top:299.67pt;width:357.6pt"></div>';
+      });
+    });
+    return o;
+  };
+  /* Flujo (04-12-2026): coloca los bloques uno detrás de otro con los mismos espacios que la lámina 1.1 aprobada, midiendo lo que ocupa cada texto.
+   * Con los datos del manual da exactamente las posiciones aprobadas. Medidas en pt (1 px = 0,75 pt). */
+  var flujo = function (el) {
+    var q = function (s) { return el.querySelector(s); }, h = function (e) { return e.getBoundingClientRect().height * 0.75 / (el.getBoundingClientRect().width / el.offsetWidth || 1); }, pon = function (e, y) { e.style.top = y.toFixed(2) + 'pt'; };
+    var em = q('.nd-emisor'), de = q('.nd-destino');
+    if (!em) { return; }
+    var y = 132.42 + h(em);
+    if (de) { pon(de, y + 9.6); y = y + 9.6 + h(de); }
+    var imp = q('.nd-resguardo:not([data-flujo])');
+    if (!imp) { return; }
+    var rg = imp.previousElementSibling, rf = imp.nextElementSibling;
+    pon(rg, y + 4.64); pon(imp, y + 6.96); pon(rf, y + 6.96 + h(imp) + 6.12); y = y + 6.96 + h(imp) + 6.12;
+    var ultima = y;
+    el.querySelectorAll('[data-flujo="asunto"]').forEach(function (as) {
+      var i = as.dataset.p, etq = q('[data-flujo="etq"][data-p="' + i + '"]'), raya = q('[data-flujo="raya"][data-p="' + i + '"]');
+      pon(as, y + 6.66); pon(etq, y + 7.63); y = y + 6.66 + h(as) + 3.32; pon(raya, y);
+      el.querySelectorAll('[data-flujo="resg"][data-p="' + i + '"]').forEach(function (r) {
+        pon(r, y + 2.31); y = y + 2.31 + h(r) + 2.48; pon(r.nextElementSibling, y);
+      });
+      ultima = y;
+    });
+    var dv = ultima - 299.67;
+    if (Math.abs(dv) > 0.01) { el.querySelectorAll('.nd-vinc-frase,.nd-vinc-fecha,.nd-vinc-trama,.nd-vinc-sello,.nd-vinc-estado').forEach(function (e) { pon(e, parseFloat(getComputedStyle(e).top) * 0.75 + dv); }); }
   };
   /* 0.6 · Resultado último estado vinculante (lámina 1.1). Medidas del manual: frase en x 183,47, base 312,45 (Poppins 7,24);
    * caja de fecha de x 182,69 a 546,53 y de y 321,77 a 333,86 (raya 0,25), texto en x 189, base 329,74 (Proxima 6 = Poppins 5,44);
@@ -137,6 +169,7 @@
       return document.fonts.ready.then(function () {
         el.querySelectorAll('[data-largo]').forEach(function (e) { var L = +e.dataset.largo * 96 / 72, f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > L && f > 3) { f -= 0.1; e.style.fontSize = f + 'px'; } });
         el.querySelectorAll('[data-ancho]').forEach(function (e) { var A = +e.dataset.ancho * 96 / 72, f = 8; e.style.fontSize = f + 'pt'; f = f * A / e.offsetWidth; e.style.fontSize = f + 'pt'; });
+        flujo(el);
         el.dataset.listo = 1;
       });
     });

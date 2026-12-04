@@ -391,8 +391,15 @@ Estilo (A4, pt)
 		 * ?ej=<envío> pinta la lámina con los datos de ese envío, hasta el bloque de la lámina. Los CFScode que se añaden quedan pendientes en la opción cfs_nd_pendientes. */
 		$ejs = function_exists( 'cfs_privado' ) ? cfs_privado( 'nexodata_casos' ) : array(); if ( ! is_array( $ejs ) ) { $ejs = array(); }
 		/* 04-12-2026 00:43 (Frankie: «ok»): solo salen los envíos que ya tienen todos sus datos; uno a medias dejaba la hoja casi vacía en todas las láminas. */
-		$ejs = array_filter( $ejs, function ( $e ) { foreach ( array( 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) as $b ) { if ( empty( $e[ $b ] ) ) { return false; } } return true; } );
+		$ejs = array_filter( $ejs, function ( $e ) { if ( empty( $e['paquete'] ) && ! empty( $e['paquetes'] ) ) { $e['paquete'] = $e['paquetes']; } foreach ( array( 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) as $b ) { if ( empty( $e[ $b ] ) ) { return false; } } return true; } );
+		/* 04-12-2026 11:36 (Frankie, CAMBIALO a las imágenes de la 0.5): en la lámina 0.5 «Paquete de canal», una opción por canal de emisión.
+		 * Cada opción enseña un envío real de ese canal (el que en cfs_privado lleva 'canal' => <clave>), hasta el paquete. */
+		$canales = array( 'certificado' => 'eMail certificado', 'registrado' => 'eMail registrado', 'sms' => 'SMS', 'mixto' => 'eMail certificado + SMS' );
+		$canal   = isset( $_GET['canal'] ) ? sanitize_key( wp_unslash( $_GET['canal'] ) ) : '';
+		if ( ! isset( $canales[ $canal ] ) ) { $canal = ''; }
+		$ej_canal = array(); foreach ( $ejs as $k => $e ) { if ( ! empty( $e['canal'] ) && ! isset( $ej_canal[ $e['canal'] ] ) ) { $ej_canal[ $e['canal'] ] = $k; } }
 		$ej  = isset( $_GET['ej'] ) ? sanitize_key( wp_unslash( $_GET['ej'] ) ) : '';
+		if ( '' !== $canal ) { $ej = isset( $ej_canal[ $canal ] ) ? $ej_canal[ $canal ] : ''; }
 		if ( '' !== $ej && isset( $ejs[ $ej ] ) && $d ) {
 			$niveles = array( 'muestra' => array(), 'muestra-cabecera' => array( 'cabecera' ), 'muestra-emisor' => array( 'cabecera', 'emisor' ), 'muestra-destino' => array( 'cabecera', 'emisor', 'destino' ), 'muestra-imposicion' => array( 'cabecera', 'emisor', 'destino', 'imposicion' ), 'muestra-paquete' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete' ), 'muestra-vinculante' => array( 'cabecera', 'emisor', 'destino', 'imposicion', 'paquete', 'vinculante' ) );
 			$nivel = isset( $niveles[ $casos[ $slug ]['datos'] ] ) ? $niveles[ $casos[ $slug ]['datos'] ] : array();
@@ -400,6 +407,7 @@ Estilo (A4, pt)
 			if ( $vi ) { $r = array_merge( $r, $vi ); } else { $r = array_merge( $r, array( 'key' => '———', 'pagina' => '—', 'descarga' => '——/——/—— - ——:——:—— GMT', 'cabecera' => array( 'fecha' => '——/——/——', 'horaES' => '——:——:——', 'horaGMT' => '——:——:——' ) ) ); }
 			$q2 = cfs_nd_quien();
 			$n  = array( 'cfs' => isset( $r['cfs'] ) ? $r['cfs'] : '', 'key' => $r['key'], 'nombre' => isset( $r['nombre'] ) ? $r['nombre'] : '', 'descarga' => $r['descarga'], 'pagina' => $r['pagina'], 'pedido' => $q2[ $como ][1], 'real' => (bool) $vi );
+			if ( in_array( 'paquete', $nivel, true ) ) { $nivel[] = 'paquetes'; }
 			foreach ( $nivel as $b ) { if ( isset( $r[ $b ] ) && $r[ $b ] ) { $n[ $b ] = $r[ $b ]; } }
 			if ( isset( $n['cabecera'] ) ) { $n['cabecera']['solicitado'] = $q2[ $como ][0]; }
 			$d = $n;
@@ -412,7 +420,7 @@ Estilo (A4, pt)
 			. '<link rel="stylesheet" href="/manual/manual.css?v=' . $v( 'manual.css' ) . '">'
 			. '<link rel="stylesheet" href="/manual/nexodata/nexodata.css?v=' . $v( 'nexodata/nexodata.css' ) . '"><script src="/manual/nexodata/nexodata.js?v=' . $v( 'nexodata/nexodata.js' ) . '"></script>'
 			. '<script defer src="/manual/estilos/cfs-marca.js?v=' . $v( 'estilos/cfs-marca.js' ) . '"></script>';
-		$pinta = $d ? '<script>window.cfsNexoData=' . wp_json_encode( $d ) . ';cfsNexoHoja(document.getElementById("nd-hoja"),window.cfsNexoData);var nc=document.getElementById("nd-hoja-contenido");if(nc){cfsNexoHoja(nc,Object.assign({},window.cfsNexoData,{tipo:"contenido",pagina:"2/24"}));}</script>' : '';
+		$pinta = ( $d && ! ( '' !== $canal && '' === $ej ) ) ? '<script>window.cfsNexoData=' . wp_json_encode( $d ) . ';cfsNexoHoja(document.getElementById("nd-hoja"),window.cfsNexoData);var nc=document.getElementById("nd-hoja-contenido");if(nc){cfsNexoHoja(nc,Object.assign({},window.cfsNexoData,{tipo:"contenido",pagina:"2/24"}));}</script>' : '';
 		header( 'Content-Type: text/html; charset=utf-8' );
 		if ( isset( $_GET['hoja'] ) && $d ) {
 			echo $head . '</head><body class="nd-solo"><div class="hoja" id="nd-hoja"></div>' . $pinta . '</body></html>'; // phpcs:ignore
@@ -447,9 +455,17 @@ Estilo (A4, pt)
 			$o .= '<div class="filtro-chips nd-quien" role="group" aria-label="Solicitado por">';
 			foreach ( cfs_nd_quien() as $k => $qq ) { $o .= '<a class="chip' . ( $k === $como ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=' . $slug . '&como=' . $k . ( $ej ? '&ej=' . $ej : '' ) ) ) . '"' . ( $k === $como ? ' aria-current="true"' : '' ) . '>Solicitado por ' . esc_html( strtolower( $qq[0] ) ) . '</a>'; }
 			$o .= '</div>';
+			if ( '0-5' === $slug ) {
+				$o .= '<div class="filtro-chips nd-canal" role="group" aria-label="Canal de emisión">';
+				foreach ( $canales as $k => $nom ) { $sel = ( $k === $canal ) || ( '' === $canal && '' !== $ej && isset( $ejs[ $ej ]['canal'] ) && $ejs[ $ej ]['canal'] === $k ); $o .= '<a class="chip' . ( $sel ? ' chip-elegida' : '' ) . '" href="' . esc_url( home_url( '/nexoDATA/?caso=0-5&como=' . $como . '&canal=' . $k ) ) . '"' . ( $sel ? ' aria-current="true"' : '' ) . '>' . esc_html( $nom ) . '</a>'; }
+				$o .= '</div>';
+			}
+			if ( '' !== $canal && '' === $ej ) { $o .= '<p>Pendiente: todavía no hay un envío real con ' . esc_html( $canales[ $canal ] ) . '.</p>'; }
+			else {
 			$o .= '<p class="filtro-chips"><button type="button" class="chip" aria-pressed="false" onclick="var on=document.body.classList.toggle(\'nd-con-guias\');this.setAttribute(\'aria-pressed\',on);this.classList.toggle(\'chip-elegida\',on);this.textContent=on?\'Quitar los márgenes\':\'Ver los márgenes\'">Ver los márgenes</button></p>';
 			$o .= '<div class="nd-hoja-marco"><div class="hoja" id="nd-hoja"></div></div>';
 			if ( ! empty( $casos[ $slug ]['explica'] ) ) { $o .= cfs_nd_explica(); }
+			}
 		}
 		if ( '0-0' === $slug ) { $o = str_replace( '<button type="button" class="chip" aria-pressed="false"', '<button type="button" class="chip chip-elegida" aria-pressed="true"', $o ); $o = str_replace( ':\'Ver los márgenes\'">Ver los márgenes</button>', ':\'Ver los márgenes\'">Quitar los márgenes</button>', $o ); }
 		/* «Copiar el código»: lo mismo que hace el manual (manual.js) con su caja de código. */
